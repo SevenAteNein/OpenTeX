@@ -7,6 +7,7 @@ opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex export [PATH] -o OUT.zip   export a project's sources
 opentex doctor                     show the TeX tools OpenTeX can use
+opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD)
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui")
+_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-desktop-entry")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -137,6 +138,13 @@ def cmd_doctor(_a) -> int:
     return 0
 
 
+def cmd_install_desktop_entry(_a) -> int:
+    from opentex.core.desktop import install_desktop_entry
+
+    print(install_desktop_entry(force=True))
+    return 0
+
+
 def cmd_gui(a) -> int:
     try:
         from opentex.gui.app import run
@@ -173,6 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
     sub.add_parser("doctor", help="check the TeX installation")
+    sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD)")
     return ap
 
 
@@ -190,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": cmd_export,
         "doctor": cmd_doctor,
         "gui": cmd_gui,
+        "install-desktop-entry": cmd_install_desktop_entry,
         None: cmd_gui,
     }
     return handlers[a.command](a)

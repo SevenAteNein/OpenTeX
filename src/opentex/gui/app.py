@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from opentex import APP_NAME, __version__
 from opentex.core import history
 from opentex.core.compiler import resolve_backend
+from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.palettes import desktop_palette_path
 from opentex.core.project import Project, create_project
 from opentex.core.settings import Settings
@@ -592,9 +593,15 @@ class MainWindow(QMainWindow):
 
 def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    # Name the process "opentex" (X11's WM_CLASS) rather than the interpreter's,
+    # and give Wayland the app ID that docks match against opentex.desktop.
+    argv = ["opentex", *argv[1:]]
     QApplication.setApplicationName(APP_NAME)
+    QApplication.setApplicationDisplayName(APP_NAME)
     QApplication.setOrganizationName(APP_NAME)
     QApplication.setApplicationVersion(__version__)
+    QGuiApplication.setDesktopFileName(DESKTOP_ID)
+    ensure_desktop_entry()
     app = QApplication.instance() or QApplication(argv)
     icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
     if icon.is_file():

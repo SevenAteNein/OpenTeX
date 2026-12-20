@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- New app icon and text logo.
+- Linux and BSD: docks and task bars show OpenTeX by name with its icon (the window's app ID is now `opentex`,
+  matching `opentex.desktop`), and a docked OpenTeX starts normally. Installed with pip or pipx, OpenTeX adds its
+  launcher to `~/.local/share/applications` on first start; `opentex install-desktop-entry` does it on request.
+- Windows and macOS builds carry the app icon.
+- The roadmap lists every Texifier feature OpenTeX does not have yet.
+
 ## 0.2.0 — a Mac-like redesign
 
 - New interface in the spirit of macOS / SwiftUI and Texifier: unified toolbar with a Typeset button (engine menu on

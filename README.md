@@ -112,6 +112,7 @@ opentex templates               # list templates
 opentex compile ~/Papers/thesis # compile and print problems (add --json for tools)
 opentex import overleaf.zip     # import an Overleaf "Download → Source" archive
 opentex doctor                  # show which TeX tools were found
+opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, BSD; pip installs)
 ```
 
 | Action | Shortcut |
@@ -191,6 +192,54 @@ PDF pages are rendered with [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL), o
 not installed.
 
 ## Roadmap
+
+### From Texifier
+
+Texifier features that OpenTeX does not have yet (Texifier Connect aside):
+
+- **Typesetting**
+  - Live typesetting as you type, with its own fast engine, and a smart typeset that skips steps whose inputs
+    did not change (bibliography, index); auto-typeset on a timer; force a full typeset.
+  - A bundled TeX installation with a bundle manager that downloads LaTeX packages on demand, plus a TeX
+    distribution health check and a picker for a custom distribution path.
+  - Typesetting in the cloud, for machines without TeX.
+  - Build scripts (`.tpbuild`), per project or global, for custom tool chains, with examples such as Word, ePub and
+    minted.
+  - Japanese typesetting (pLaTeX / upLaTeX), Sweave / knitr (`.Rnw`) preprocessing, glossaries and nomenclature, and
+    index ordering options (letter or word ordering, German ordering).
+  - Shared folders for `.bib` / `.bst` files and custom `.sty` / `.cls` files, used by every project.
+  - Shell escape on a per-use prompt ("ask when first needed") as well as on / off.
+  - Notifications when a typeset finishes; a power-saving policy on battery.
+- **Editor**
+  - A snippet manager (add and edit snippets, with a hotkey), editable autocompletion lists and user templates.
+  - Spelling and grammar checking as you type.
+  - Editor themes chosen separately from the interface colours.
+  - Soft wrap with a hanging indent, and a hard 80-column wrap.
+  - Indent / unindent block, upper / lower / capitalise, and jump back / forward through recent positions.
+  - File encodings: reopen with another encoding, convert line endings.
+  - Inserting images from a browser of the project's images.
+- **Outline and search**
+  - TODO markers and other marker sets (labels, citations, figures, tables) in the outline, with tag search and
+    options for how deep the outline goes.
+  - Project-wide search and replace with regular expressions, and a quick jump to any file, label, citation, section
+    or line.
+- **PDF viewer**
+  - Page layouts: single page, continuous, two pages with a cover page, and a thumbnail grid.
+  - Single-click sync between editor and PDF, and a sync lock.
+  - Detaching the PDF into its own window, e.g. for a second monitor, and a slideshow mode for Beamer talks.
+  - Printing the PDF or the source.
+- **Projects and files**
+  - An organiser window with favourites and recent documents.
+  - Dropbox and WebDAV file storages, synced for offline work.
+  - Exporting a project as a folder, and sending the PDF, the sources or a zip by email.
+  - Backing up and restoring settings, and resetting the workspace cache.
+- **Elsewhere**
+  - Apps for iPad and iPhone, with an extra keyboard row for LaTeX.
+  - Scripting (AppleScript on macOS); for OpenTeX this could be D-Bus on Linux.
+  - A built-in help centre and a guided tour; interface translations (Catalan, German, Italian, Japanese,
+    Portuguese, Russian, Chinese).
+
+### From TexIt
 
 TexIt features that are not in this preview yet:
 
