@@ -84,7 +84,14 @@ class _Renderer:
             img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888)
             return img.copy()
         w, h = self._sizes[i]
-        return self._doc.render(i, QSize(int(w * scale), int(h * scale)))
+        page = self._doc.render(i, QSize(int(w * scale), int(h * scale)))
+        # QtPdf leaves the page transparent; PDF viewers show paper as white.
+        img = QImage(page.size(), QImage.Format_RGB32)
+        img.fill(QColor("white"))
+        p = QPainter(img)
+        p.drawImage(0, 0, page)
+        p.end()
+        return img
 
     def text(self) -> str:
         if self.kind == "pymupdf":
