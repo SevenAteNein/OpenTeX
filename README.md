@@ -5,14 +5,14 @@
   </picture>
 </p>
 
-**A local-first LaTeX studio for Linux, macOS and Windows.** Write LaTeX next to a live PDF, compile it with the TeX
-on your own machine, and keep your projects as ordinary folders on your disk. No account, no server, no tracking.
+**A free and open-source local-first (to-be collaborative) LaTeX studio for Linux, BSD, macOS and Windows.** Write in LaTeX right beside a live-compiled PDF preview using the version of TeX
+you prefer, on your machine. Your projects are kept as ordinary folders on your disk. No account, no server, no telemetry.
 
-OpenTeX is a Python port of [TexIt](https://github.com/fernandevdaza/texit) (see [NOTICE.md](NOTICE.md)) and is
-licensed under the [GNU AGPL v3.0 or later](LICENSE).
+**OpenTeX** began long ago as a port of [TexIt](https://github.com/fernandevdaza/texit) to Python — a language I was far more comfortable and familiar with using for on-device app design than JavaScript at the time. (see [NOTICE.md](NOTICE.md)) Beyond its now-alien codebase, OpenTex has since diverged in scope, appearance, data structure, and philosophy. It is nevertheless still
+licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
 
-> **Status: 0.2.0 preview.** The core workflow (templates → edit → compile → PDF with SyncTeX) is complete and tested;
-> see the [roadmap](#roadmap) for what TexIt has that OpenTeX does not have yet.
+> **Status: 0.2.0.α** The core workflow (templates → edit → compile → PDF with SyncTeX) is complete and tested;
+> see the [roadmap](#roadmap) for what features will be coming to OpenTeX in time, (or that I would like any contributors to help realize).
 
 <p align="center"><img src="docs/screenshots/workspace.png" alt="Editor, PDF and outline" width="100%"></p>
 
