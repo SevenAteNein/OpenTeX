@@ -1,25 +1,50 @@
-"""Light and dark palettes plus a small stylesheet."""
+"""Theme: a palette turned into interface colours, a Qt palette and a stylesheet.
+
+The look follows macOS / SwiftUI conventions: a tinted sidebar, a flat
+unified toolbar, hairline separators, generous rounding, and one accent
+colour. Every colour comes from the active palette (see core/palettes.py),
+so community palettes and the desktop's own colours restyle everything.
+"""
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPalette
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
+
+from opentex.core import palettes as P
 
 
 @dataclass(frozen=True)
 class Colors:
     dark: bool
-    bg: str
-    surface: str
-    surface2: str
-    border: str
+    name: str
+    # surfaces
+    bg: str  # window / content
+    sidebar: str
+    toolbar: str
+    surface: str  # editor, inputs
+    surface2: str  # raised: cards, popovers, tab strip
+    card: str
+    border: str  # hairline separators
+    hover: str
+    pressed: str
+    # text
     text: str
     muted: str
+    faint: str
+    # accent
     accent: str
-    # syntax
+    on_accent: str
+    accent_soft: str
+    # states
+    error: str
+    warning: str
+    success: str
+    # editor
     command: str
     environment: str
     math: str
@@ -27,105 +52,251 @@ class Colors:
     brace: str
     argument: str
     number: str
-    error: str
-    warning: str
     current_line: str
+    selection: str
+    logo: str  # the text logo's colour
 
 
-def colors_for(dark: bool, accent: str = "#7c3aed") -> Colors:
-    if dark:
-        return Colors(
-            True,
-            "#16161d",
-            "#1e1e27",
-            "#262632",
-            "#33333f",
-            "#e6e6ef",
-            "#9a9aae",
-            accent,
-            "#c4a5ff",
-            "#ff9e64",
-            "#7dcfff",
-            "#6b7089",
-            "#e0af68",
-            "#9ece6a",
-            "#ff9e64",
-            "#f7768e",
-            "#e0af68",
-            "#22222c",
-        )
-    return Colors(
-        False,
-        "#f6f6f9",
-        "#ffffff",
-        "#f0f0f5",
-        "#dcdce4",
-        "#1d1d27",
-        "#6b6b80",
-        accent,
-        "#6d28d9",
-        "#c2410c",
-        "#0369a1",
-        "#8a8aa0",
-        "#b45309",
-        "#15803d",
-        "#c2410c",
-        "#dc2626",
-        "#d97706",
-        "#f3f0ff",
-    )
+def _system_variant() -> tuple[dict[str, str], bool]:
+    """Roles from the platform palette (macOS, Windows, KDE, GNOME…)."""
+    pal = QGuiApplication.palette()
+    dark = system_is_dark()
+
+    def c(role) -> str:
+        return pal.color(role).name()
+
+    accent = c(QPalette.Accent) if hasattr(QPalette, "Accent") else c(QPalette.Highlight)
+    window = c(QPalette.Window)
+    text = c(QPalette.WindowText)
+    if dark != P.is_dark(window):  # platform palette not following the scheme (e.g. Fusion)
+        base = P.builtin("OpenTeX").variant(dark)
+        return {**base, "primary": accent, "hover": accent}, dark
+    return (
+        P._normalise({
+            "primary": accent, "on_primary": "#ffffff", "surface": window, "on_surface": text,
+            "surface_container": P.mix(window, text, 0.05), "on_surface_variant": P.mix(text, window, 0.4),
+            "outline_variant": P.mix(window, text, 0.14), "error": "#e5484d",
+        }),
+        dark,
+    )  # fmt: skip
 
 
 def system_is_dark() -> bool:
     hints = QGuiApplication.styleHints()
     try:
-        return hints.colorScheme() == Qt.ColorScheme.Dark
+        scheme = hints.colorScheme()
+        if scheme != Qt.ColorScheme.Unknown:
+            return scheme == Qt.ColorScheme.Dark
     except AttributeError:  # Qt < 6.5
-        return QGuiApplication.palette().color(QPalette.Window).lightness() < 128
+        pass
+    return QGuiApplication.palette().color(QPalette.Window).lightness() < 128
 
 
-def apply_theme(app: QApplication, mode: str, accent: str) -> Colors:
-    dark = system_is_dark() if mode == "system" else mode == "dark"
-    c = colors_for(dark, accent)
-    app.setStyle("Fusion")
-    pal = QPalette()
-    pal.setColor(QPalette.Window, QColor(c.bg))
-    pal.setColor(QPalette.WindowText, QColor(c.text))
-    pal.setColor(QPalette.Base, QColor(c.surface))
-    pal.setColor(QPalette.AlternateBase, QColor(c.surface2))
-    pal.setColor(QPalette.Text, QColor(c.text))
-    pal.setColor(QPalette.Button, QColor(c.surface2))
-    pal.setColor(QPalette.ButtonText, QColor(c.text))
-    pal.setColor(QPalette.ToolTipBase, QColor(c.surface))
-    pal.setColor(QPalette.ToolTipText, QColor(c.text))
-    pal.setColor(QPalette.PlaceholderText, QColor(c.muted))
-    pal.setColor(QPalette.Highlight, QColor(c.accent))
-    pal.setColor(QPalette.HighlightedText, QColor("#ffffff"))
-    pal.setColor(QPalette.Link, QColor(c.accent))
-    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
-        pal.setColor(QPalette.Disabled, role, QColor(c.muted))
-    app.setPalette(pal)
-    app.setStyleSheet(
-        f"""
-        QToolBar {{ border: none; spacing: 4px; padding: 4px; background: {c.bg}; }}
-        QToolButton {{ padding: 4px 8px; border-radius: 6px; }}
-        QToolButton:hover {{ background: {c.surface2}; }}
-        QPushButton {{ padding: 5px 12px; border-radius: 6px; border: 1px solid {c.border}; background: {c.surface}; }}
-        QPushButton:hover {{ border-color: {c.accent}; }}
-        QPushButton#primary {{ background: {c.accent}; color: white; border: none; font-weight: 600; }}
-        QLineEdit, QComboBox, QSpinBox, QPlainTextEdit#plain, QTextBrowser {{
-            border: 1px solid {c.border}; border-radius: 6px; padding: 4px; background: {c.surface}; }}
-        QTabBar::tab {{ padding: 5px 12px; border: none; background: transparent; color: {c.muted}; }}
-        QTabBar::tab:selected {{ color: {c.text}; border-bottom: 2px solid {c.accent}; }}
-        QTreeView, QListView, QListWidget, QTreeWidget {{ border: none; background: {c.bg}; }}
-        QSplitter::handle {{ background: {c.border}; }}
-        QStatusBar {{ background: {c.bg}; color: {c.muted}; }}
-        QDockWidget::title {{ padding: 4px; background: {c.bg}; }}
-        QLabel#muted {{ color: {c.muted}; }}
-        QLabel#h1 {{ font-size: 22px; font-weight: 700; }}
-        QLabel#h2 {{ font-size: 15px; font-weight: 600; }}
-        QFrame#card {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 10px; }}
-        QFrame#card:hover {{ border-color: {c.accent}; }}
-        """
+def resolve(source: str, appearance: str) -> tuple[dict[str, str], bool, str]:
+    """(roles, dark, name) for a theme source and an appearance (dark | light | system)."""
+    want_dark = system_is_dark() if appearance == "system" else appearance != "light"
+    if source == "desktop":
+        got = P.load_desktop_palette()
+        if got:
+            pal, mode = got
+            return pal.variant(mode == "dark"), mode == "dark", "Desktop (Noctalia)"
+        roles, dark = _system_variant()
+        return roles, dark, "Desktop"
+    pal = P.find(source) or P.builtin()
+    return pal.variant(want_dark), want_dark, pal.name
+
+
+def colors_from_roles(r: dict[str, str], dark: bool, name: str = "") -> Colors:
+    mix, readable = P.mix, P.readable
+    surface, text = r["surface"], r["on_surface"]
+    # Some palettes use on_surface for muted text and on_surface_variant for the
+    # bright one: take whichever contrasts more as the main text colour.
+    if P.contrast(r["on_surface_variant"], surface) > P.contrast(text, surface) + 1.5:
+        text, muted = r["on_surface_variant"], r["on_surface"]
+    else:
+        muted = r["on_surface_variant"]
+    text = readable(text, surface, 7.0)
+    muted = readable(mix(muted, surface, 0.1), surface, 3.2)
+    accent = readable(r["primary"], surface, 2.6)
+    container = r["surface_container"]
+    if P.contrast(container, surface) < 1.04:  # flat palettes: derive a tint
+        container = mix(surface, text, 0.045 if dark else 0.035)
+    sidebar = mix(container, surface, 0.25)
+    return Colors(
+        dark=dark,
+        name=name,
+        bg=surface,
+        sidebar=sidebar,
+        toolbar=mix(surface, container, 0.5),
+        surface=surface,
+        surface2=container,
+        card=mix(surface, text, 0.07 if dark else 0.0) if dark else "#ffffff",
+        border=mix(surface, text, 0.13 if dark else 0.11),
+        hover=mix(surface, text, 0.08 if dark else 0.06),
+        pressed=mix(surface, text, 0.14 if dark else 0.11),
+        text=text,
+        muted=muted,
+        faint=mix(muted, surface, 0.35),
+        accent=accent,
+        on_accent=r["on_primary"]
+        if P.contrast(r["on_primary"], r["primary"]) >= 3
+        else ("#ffffff" if P.is_dark(r["primary"]) else "#000000"),
+        accent_soft=mix(surface, accent, 0.22 if dark else 0.14),
+        error=readable(r["error"], surface, 3.0),
+        warning=readable(mix(r["tertiary"], "#f5a524", 0.5), surface, 2.6),
+        success=readable(mix(r["secondary"], "#30d158", 0.6), surface, 2.6),
+        command=readable(accent, surface, 3.5),
+        environment=readable(r["secondary"], surface, 3.5),
+        math=readable(r["tertiary"], surface, 3.5),
+        comment=readable(mix(muted, surface, 0.15), surface, 2.4),
+        brace=readable(mix(text, accent, 0.35), surface, 3.0),
+        argument=readable(mix(r["secondary"], text, 0.4), surface, 3.5),
+        number=readable(mix(r["tertiary"], r["error"], 0.4), surface, 3.5),
+        current_line=mix(surface, text, 0.045 if dark else 0.035),
+        selection=mix(surface, accent, 0.35 if dark else 0.25),
+        logo="#ffffff" if dark else text,
     )
+
+
+def colors_for(dark: bool, accent: str | None = None) -> Colors:
+    """OpenTeX's own palette (used by tests and as a fallback)."""
+    roles = dict(P.builtin().variant(dark))
+    if accent:
+        roles["primary"] = accent
+    return colors_from_roles(roles, dark, "OpenTeX")
+
+
+def ui_font() -> QFont:
+    f = QGuiApplication.font()
+    if sys.platform == "darwin":
+        f.setFamily(".AppleSystemUIFont")
+    if f.pointSizeF() < 12.5 and sys.platform == "darwin":
+        f.setPointSizeF(13)
+    return f
+
+
+def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: str = "dark") -> Colors:
+    roles, dark, name = resolve(source, appearance)
+    c = colors_from_roles(roles, dark, name)
+    app.setStyle("Fusion")
+    app.setFont(ui_font())
+    pal = QPalette()
+    for role, col in (
+        (QPalette.Window, c.bg), (QPalette.WindowText, c.text), (QPalette.Base, c.surface),
+        (QPalette.AlternateBase, c.surface2), (QPalette.Text, c.text), (QPalette.Button, c.surface2),
+        (QPalette.ButtonText, c.text), (QPalette.ToolTipBase, c.surface2), (QPalette.ToolTipText, c.text),
+        (QPalette.PlaceholderText, c.faint), (QPalette.Highlight, c.selection), (QPalette.HighlightedText, c.text),
+        (QPalette.Link, c.accent), (QPalette.Light, c.hover), (QPalette.Midlight, c.border), (QPalette.Mid, c.border),
+        (QPalette.Dark, c.border), (QPalette.Shadow, "#000000"),
+    ):  # fmt: skip
+        pal.setColor(role, QColor(col))
+    if hasattr(QPalette, "Accent"):
+        pal.setColor(QPalette.Accent, QColor(c.accent))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(c.faint))
+    app.setPalette(pal)
+    app.setStyleSheet(stylesheet(c))
     return c
+
+
+def stylesheet(c: Colors) -> str:
+    return f"""
+    * {{ outline: none; }}
+    QMainWindow, QDialog, QWidget#page {{ background: {c.bg}; }}
+    QToolTip {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 6px; padding: 4px 8px; }}
+
+    /* unified toolbar */
+    QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 6px 10px; spacing: 6px; }}
+    QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
+    QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
+    QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
+    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-weight: 600; padding: 5px 12px 5px 9px; border-radius: 8px; }}
+    QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
+    QLabel#windowTitle {{ font-weight: 600; color: {c.text}; }}
+    QLabel#windowSubtitle {{ color: {c.muted}; }}
+
+    /* segmented control */
+    QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; }}
+    QFrame#segmented QToolButton {{ border: none; border-radius: 6px; padding: 3px 9px; margin: 1px; color: {c.muted}; }}
+    QFrame#segmented QToolButton:hover {{ color: {c.text}; }}
+    QFrame#segmented QToolButton:checked {{ background: {c.card if not c.dark else c.pressed}; color: {c.text}; }}
+
+    /* buttons */
+    QPushButton {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 8px; padding: 6px 14px; }}
+    QPushButton:hover {{ background: {c.hover}; }}
+    QPushButton:pressed {{ background: {c.pressed}; }}
+    QPushButton:default, QPushButton#primary {{ background: {c.accent}; color: {c.on_accent}; border: 1px solid {c.accent}; font-weight: 600; }}
+    QPushButton#primary:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
+    QPushButton#plain {{ background: transparent; border: none; color: {c.accent}; padding: 4px 6px; }}
+    QPushButton#plain:hover {{ text-decoration: underline; }}
+    QToolButton {{ border: none; border-radius: 6px; padding: 3px; color: {c.text}; }}
+    QToolButton:hover {{ background: {c.hover}; }}
+    QToolButton:checked {{ background: {c.pressed}; }}
+
+    /* inputs */
+    QLineEdit, QComboBox, QSpinBox, QPlainTextEdit#plain, QTextBrowser, QFontComboBox {{
+        background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 7px; padding: 5px 8px;
+        selection-background-color: {c.selection}; selection-color: {c.text}; }}
+    QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit#plain:focus {{ border: 1px solid {c.accent}; }}
+    QLineEdit#search {{ border-radius: 9px; padding: 6px 10px; }}
+    QComboBox::drop-down {{ border: none; width: 18px; }}
+    QComboBox QAbstractItemView {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; padding: 4px;
+        selection-background-color: {c.accent}; selection-color: {c.on_accent}; }}
+    QCheckBox {{ spacing: 8px; color: {c.text}; }}
+
+    /* sidebar and lists */
+    QWidget#sidebar, QWidget#sidebar QTreeView, QWidget#sidebar QTreeWidget, QWidget#sidebar QListWidget {{ background: {c.sidebar}; border: none; }}
+    QWidget#sidebarTabs {{ background: {c.sidebar}; border-bottom: 1px solid {c.border}; }}
+    QTreeView, QTreeWidget, QListWidget, QListView {{ background: {c.bg}; border: none; color: {c.text}; }}
+    QTreeView::item, QTreeWidget::item, QListWidget::item {{ padding: 3px 4px; border-radius: 6px; }}
+    QTreeView::item:hover, QTreeWidget::item:hover, QListWidget::item:hover {{ background: {c.hover}; }}
+    QTreeView::item:selected, QTreeWidget::item:selected, QListWidget::item:selected {{ background: {c.accent_soft}; color: {c.text}; }}
+    QHeaderView::section {{ background: {c.bg}; color: {c.muted}; border: none; border-bottom: 1px solid {c.border}; padding: 4px 6px; }}
+    QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
+
+    /* editor tabs */
+    QTabWidget#editorTabs::pane {{ border: none; }}
+    QTabBar {{ background: transparent; }}
+    QTabBar::tab {{ background: transparent; color: {c.muted}; padding: 6px 14px; margin: 4px 2px 4px 2px; border-radius: 7px; }}
+    QTabBar::tab:selected {{ background: {c.surface2}; color: {c.text}; }}
+    QTabBar::tab:hover:!selected {{ background: {c.hover}; }}
+    QTabWidget::pane {{ border: none; }}
+    QToolButton#tabClose {{ padding: 1px; border-radius: 4px; }}
+    QToolButton#tabClose:hover {{ background: {c.pressed}; }}
+    QTabWidget#prefs QTabBar::tab {{ padding: 6px 16px; }}
+
+    /* splitters, scrollbars */
+    QSplitter::handle {{ background: {c.border}; }}
+    QSplitter::handle:horizontal {{ width: 1px; }}
+    QSplitter::handle:vertical {{ height: 1px; }}
+    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+    QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+    QScrollBar::handle {{ background: {P.mix(c.bg, c.text, 0.25)}; border-radius: 3px; min-height: 28px; min-width: 28px; }}
+    QScrollBar::handle:hover {{ background: {P.mix(c.bg, c.text, 0.4)}; }}
+    QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ background: none; border: none; height: 0; width: 0; }}
+
+    /* typeset bar */
+    QWidget#typesetBar {{ background: {c.toolbar}; border-top: 1px solid {c.border}; }}
+    QWidget#typesetBar QLabel {{ color: {c.muted}; }}
+    QWidget#typesetBar QToolButton {{ color: {c.muted}; padding: 2px 6px; }}
+    QWidget#typesetBar QToolButton:hover {{ color: {c.text}; }}
+    QWidget#pdfBar {{ background: {c.bg}; border-bottom: 1px solid {c.border}; }}
+    QWidget#pdfBar QLabel {{ color: {c.muted}; }}
+    QWidget#pdfPane {{ background: {P.mix(c.bg, "#000000", 0.18 if c.dark else 0.06)}; }}
+
+    QMenu {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 9px; padding: 5px; }}
+    QMenu::item {{ padding: 5px 22px 5px 12px; border-radius: 6px; }}
+    QMenu::item:selected {{ background: {c.accent}; color: {c.on_accent}; }}
+    QMenu::separator {{ height: 1px; background: {c.border}; margin: 4px 6px; }}
+    QMenuBar {{ background: {c.toolbar}; color: {c.text}; }}
+    QMenuBar::item:selected {{ background: {c.hover}; border-radius: 5px; }}
+    QStatusBar {{ background: {c.toolbar}; color: {c.muted}; border-top: 1px solid {c.border}; }}
+    QDockWidget {{ color: {c.text}; }}
+    QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; }}
+    QLabel#muted {{ color: {c.muted}; }}
+    QLabel#h1 {{ font-size: 26px; font-weight: 700; color: {c.text}; }}
+    QLabel#h2 {{ font-size: 15px; font-weight: 600; color: {c.text}; }}
+    QLabel#cardTitle {{ font-weight: 600; color: {c.text}; }}
+    QLabel#cardSubtitle {{ color: {c.muted}; font-size: 11px; }}
+    QDialog#sheet {{ background: {c.bg}; }}
+    """

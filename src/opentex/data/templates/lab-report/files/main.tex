@@ -7,25 +7,7 @@
 %  Engine: pdfLaTeX.
 % =====================================================================
 \documentclass[11pt,a4paper]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[margin=2.4cm]{geometry}
-\usepackage{amsmath}
-\usepackage{siunitx}
-\sisetup{per-mode=symbol,uncertainty-mode=separate}
-\usepackage{booktabs}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
-\usepackage[font=small,labelfont=bf]{caption}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage[capitalise]{cleveref}
-
-\definecolor{labblue}{HTML}{0E7490}
-\definecolor{laborange}{HTML}{EA580C}
+\input{formatting}  % packages, layout and macros: formatting.tex
 
 \title{\textbf{Measuring the Gravitational Acceleration\\with a Simple Pendulum}}
 \author{Physics 101 -- Laboratory 2\\[0.3em]

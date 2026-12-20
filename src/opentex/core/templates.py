@@ -29,6 +29,14 @@ class Template:
     files: dict[str, str | bytes]  # project-relative path → content
     tags: list[str] = field(default_factory=list)
     colors: list[str] = field(default_factory=list)
+    preview: object = None  # data/templates/<id>/preview.png (importlib Traversable), if any
+
+    def preview_bytes(self) -> bytes | None:
+        """PNG of the compiled first page (scripts/build_previews.py makes them)."""
+        try:
+            return self.preview.read_bytes() if self.preview is not None else None
+        except OSError:
+            return None
 
 
 _extra: dict[str, Template] = {}
@@ -60,6 +68,7 @@ def _load_builtin() -> tuple[list[Template], list[dict]]:
                     files=files,
                     tags=meta.get("tags", []),
                     colors=meta.get("colors", []),
+                    preview=(d / "preview.png") if (d / "preview.png").is_file() else None,
                 )
             )
         _cache = (out, index["categories"])

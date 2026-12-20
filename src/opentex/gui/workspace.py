@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QModelIndex, QObject, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QDir, QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QFontDatabase
 
 try:
     from PySide6.QtWidgets import QFileSystemModel
@@ -15,13 +15,17 @@ except ImportError:  # moved between modules across Qt 6 releases
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
-    QHeaderView,
     QInputDialog,
+    QLabel,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
     QSplitter,
+    QStackedWidget,
+    QTabBar,
     QTabWidget,
+    QTextBrowser,
+    QToolButton,
     QTreeView,
     QTreeWidget,
     QTreeWidgetItem,
@@ -39,6 +43,7 @@ from opentex.core.settings import Settings
 from .editor import CodeEditor, FindBar
 from .pdfview import PdfView
 from .theme import Colors
+from .widgets import Segmented, icon
 
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
@@ -73,6 +78,8 @@ class Workspace(QWidget):
 
     def __init__(self, project: Project, settings: Settings, colors: Colors, parent=None):
         super().__init__(parent)
+        self.setObjectName("page")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.project = project
         self.settings = settings
         self.colors = colors
@@ -108,37 +115,56 @@ class Workspace(QWidget):
         self.outline.itemActivated.connect(self._outline_go)
         self.outline.itemClicked.connect(self._outline_go)
 
-        self.left = QTabWidget()
-        self.left.setDocumentMode(True)
-        self.left.addTab(self.tree, "Files")
-        self.left.addTab(self.outline, "Outline")
+        # Issues (compile problems), in the sidebar as in Texifier: a short
+        # report whose entries wrap and link to their source line.
+        self.problems = QTextBrowser()
+        self.problems.setOpenLinks(False)
+        self.problems.setFrameShape(QTextBrowser.NoFrame)
+        self.problems.anchorClicked.connect(self._problem_link)
+        self._problem_targets: list[tuple[str | None, int | None]] = []
+
+        # ── left: sidebar with an icon tab strip ──
+        self.side_stack = QStackedWidget()
+        for w in (self.tree, self.outline, self.problems):
+            self.side_stack.addWidget(w)
+        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues")])
+        self.side_tabs.changed.connect(self.side_stack.setCurrentIndex)
+        strip = QWidget()
+        strip.setObjectName("sidebarTabs")
+        sl = QHBoxLayout(strip)
+        sl.setContentsMargins(10, 8, 10, 8)
+        sl.addStretch(1)
+        sl.addWidget(self.side_tabs)
+        sl.addStretch(1)
+        self.left = QWidget()
+        self.left.setObjectName("sidebar")
+        ll = QVBoxLayout(self.left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(0)
+        ll.addWidget(strip)
+        ll.addWidget(self.side_stack, 1)
+        self.left.setMinimumWidth(190)
 
         # ── center: editors ──
         self.tabs = QTabWidget()
+        self.tabs.setObjectName("editorTabs")
         self.tabs.setDocumentMode(True)
-        self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
         self.findbar = FindBar()
-        center = QWidget()
-        cl = QVBoxLayout(center)
+        self.center = QWidget()
+        cl = QVBoxLayout(self.center)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(0)
         cl.addWidget(self.tabs, 1)
         cl.addWidget(self.findbar)
 
         # ── right: PDF ──
-        self.pdf = PdfView(accent=colors.accent)
+        self.pdf = PdfView(colors=colors)
         self.pdf.inverse_search.connect(self.inverse_search)
 
-        # ── bottom: problems + output ──
-        self.problems = QTreeWidget()
-        self.problems.setHeaderLabels(["", "Location", "Message"])
-        self.problems.setRootIsDecorated(False)
-        self.problems.header().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.problems.itemActivated.connect(self._problem_go)
-        self.problems.itemClicked.connect(self._problem_go)
+        # ── bottom: log panel (hidden until asked for) and the typeset bar ──
         self.output = QPlainTextEdit(readOnly=True)
         self.output.setObjectName("plain")
         self.output.setMaximumBlockCount(20000)
@@ -146,27 +172,62 @@ class Workspace(QWidget):
         self.rawlog = QPlainTextEdit(readOnly=True)
         self.rawlog.setObjectName("plain")
         self.rawlog.setLineWrapMode(QPlainTextEdit.NoWrap)
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.output.setFont(mono)
+        self.rawlog.setFont(mono)
         self.bottom = QTabWidget()
         self.bottom.setDocumentMode(True)
-        self.bottom.addTab(self.problems, "Problems")
         self.bottom.addTab(self.output, "Output")
         self.bottom.addTab(self.rawlog, "Raw log")
+        self.bottom.hide()
+
+        self.status_dot = QLabel()
+        self.status_text = QLabel("Ready")
+        self.b_errors = QToolButton()
+        self.b_errors.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.b_errors.clicked.connect(lambda: self.show_issues())
+        self.b_warnings = QToolButton()
+        self.b_warnings.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.b_warnings.clicked.connect(lambda: self.show_issues())
+        self.b_log = QToolButton()
+        self.b_log.setCheckable(True)
+        self.b_log.setToolTip("Show the typesetting log")
+        self.b_log.toggled.connect(self.bottom.setVisible)
+        self.typeset_bar = QWidget()
+        self.typeset_bar.setObjectName("typesetBar")
+        tb = QHBoxLayout(self.typeset_bar)
+        tb.setContentsMargins(12, 3, 8, 3)
+        tb.setSpacing(6)
+        tb.addWidget(self.status_dot)
+        tb.addWidget(self.status_text, 1)
+        self.words_label = QLabel()
+        tb.addWidget(self.words_label)
+        tb.addSpacing(8)
+        tb.addWidget(self.b_errors)
+        tb.addWidget(self.b_warnings)
+        tb.addWidget(self.b_log)
 
         self.hsplit = QSplitter(Qt.Horizontal)
+        self.hsplit.setHandleWidth(1)
         self.hsplit.addWidget(self.left)
-        self.hsplit.addWidget(center)
+        self.hsplit.addWidget(self.center)
         self.hsplit.addWidget(self.pdf)
         self.hsplit.setStretchFactor(0, 0)
         self.hsplit.setStretchFactor(1, 3)
         self.hsplit.setStretchFactor(2, 3)
-        self.hsplit.setSizes([220, 640, 620])
+        self.hsplit.setSizes([230, 640, 620])
         self.vsplit = QSplitter(Qt.Vertical)
+        self.vsplit.setHandleWidth(1)
         self.vsplit.addWidget(self.hsplit)
         self.vsplit.addWidget(self.bottom)
-        self.vsplit.setSizes([720, 160])
-        lay = QHBoxLayout(self)
+        self.vsplit.setSizes([720, 180])
+        lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(self.vsplit)
+        lay.setSpacing(0)
+        lay.addWidget(self.vsplit, 1)
+        lay.addWidget(self.typeset_bar)
+        self._set_status("idle", "Ready")
+        self.apply_colors(colors)
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
         self._analysis_timer = QTimer(self, singleShot=True, interval=500, timeout=self._refresh_analysis)
@@ -211,6 +272,13 @@ class Workspace(QWidget):
             ed.context_provider = self._complete
             self.editors[rel] = ed
             i = self.tabs.addTab(ed, Path(rel).name)
+            close = QToolButton()
+            close.setObjectName("tabClose")
+            close.setIcon(icon("close", self.colors.muted, 12))
+            close.setIconSize(QSize(12, 12))
+            close.setToolTip("Close")
+            close.clicked.connect(lambda _=False, e=ed: self.close_tab(self.tabs.indexOf(e)))
+            self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
             self.tabs.setTabToolTip(i, rel)
             self.tabs.setCurrentIndex(i)
             self._apply_diagnostics(ed)
@@ -440,6 +508,7 @@ class Workspace(QWidget):
                 self.save_editor(ed)
         self.output.clear()
         self.status.emit("Compiling…")
+        self._set_status("busy", "Typesetting…")
         backend = None if self.project.meta.backend != "auto" else self.settings.backend
         self._thread = QThread(self)
         self._worker = _CompileWorker(self.project, backend)
@@ -474,8 +543,10 @@ class Workspace(QWidget):
         for ed in self.editors.values():
             self._apply_diagnostics(ed)
         self.status.emit(res.message)
+        state = "error" if (res.errors or not res.pdf) else ("warning" if res.warnings else "ok")
+        self._set_status(state, res.message)
         if res.errors or not res.pdf:
-            self.bottom.setCurrentWidget(self.problems)
+            self.show_issues()
         self.compiled.emit(res)
 
     def _load_pdf(self, pdf: Path, syn: Path | None):
@@ -488,24 +559,69 @@ class Workspace(QWidget):
                 self._syncdata = None
 
     def _fill_problems(self, res: CompileResult):
-        self.problems.clear()
-        icons = {"error": "⛔", "warning": "⚠️", "badbox": "▭", "info": "ℹ️"}
-        order = {"error": 0, "warning": 1, "info": 2, "badbox": 3}
-        for d in sorted(res.diagnostics, key=lambda d: order.get(d.severity, 9)):
-            loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
-            it = QTreeWidgetItem([icons.get(d.severity, ""), loc, d.message])
-            it.setToolTip(2, (d.context or d.raw or d.message)[:2000])
-            it.setData(0, Qt.UserRole, (d.file, d.line))
-            self.problems.addTopLevelItem(it)
-        for c in (0, 1):
-            self.problems.resizeColumnToContents(c)
-        e, w = len(res.errors), len(res.warnings)
-        self.bottom.setTabText(0, f"Problems ({e} errors, {w} warnings)" if (e or w) else "Problems")
+        import html
 
-    def _problem_go(self, item: QTreeWidgetItem):
-        file, line = item.data(0, Qt.UserRole)
+        c = self.colors
+        tint = {"error": c.error, "warning": c.warning, "badbox": c.muted, "info": c.accent}
+        label = {"error": "Error", "warning": "Warning", "badbox": "Bad box", "info": "Note"}
+        order = {"error": 0, "warning": 1, "info": 2, "badbox": 3}
+        self._problem_targets = []
+        parts = [f"<style>a {{ color: {c.text}; text-decoration: none; }} .loc {{ color: {c.muted}; }}</style>"]
+        for d in sorted(res.diagnostics, key=lambda d: order.get(d.severity, 9)):
+            i = len(self._problem_targets)
+            self._problem_targets.append((d.file, d.line))
+            loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
+            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message))
+            parts.append(
+                f"<p style='margin: 0 0 9px 0'><span style='color:{tint.get(d.severity, c.muted)}; font-weight:600'>"
+                f"{label.get(d.severity, '')}</span><br><a href='issue:{i}'>{msg}</a>"
+                + (f"<br><span class='loc'>{html.escape(loc)}</span>" if loc else "")
+                + "</p>"
+            )
+        if len(parts) == 1:
+            parts.append(f"<p style='color:{c.muted}'>No problems.</p>")
+        self.problems.setHtml("".join(parts))
+        self._update_counts(len(res.errors), len(res.warnings))
+
+    def _problem_link(self, url) -> None:
+        try:
+            file, line = self._problem_targets[int(url.toString().split(":", 1)[1])]
+        except (ValueError, IndexError):
+            return
         if file:
             self.open_file(file, line)
+
+    def _update_counts(self, errors: int, warnings: int) -> None:
+        c = self.colors
+        self.b_errors.setText(str(errors))
+        self.b_errors.setIcon(icon("warning", c.error if errors else c.faint, 14))
+        self.b_errors.setToolTip(f"{errors} error{'s' if errors != 1 else ''}")
+        self.b_warnings.setText(str(warnings))
+        self.b_warnings.setIcon(icon("warning", c.warning if warnings else c.faint, 14))
+        self.b_warnings.setToolTip(f"{warnings} warning{'s' if warnings != 1 else ''}")
+
+    def _set_status(self, state: str, text: str) -> None:
+        self._state = state
+        c = self.colors
+        col = {"busy": c.accent, "ok": c.success, "warning": c.warning, "error": c.error}.get(state, c.faint)
+        self.status_dot.setPixmap(icon("circle-fill", col, 14).pixmap(14, 14))
+        self._status_msg = text
+        self.status_text.setText(text)
+
+    def flash(self, text: str, ms: int = 5000) -> None:
+        """Show a short message in the typeset bar, then return to the compile status."""
+        self.status_text.setText(text)
+        QTimer.singleShot(ms, lambda: self.status_text.setText(self._status_msg) if self.status_text.text() == text else None)
+
+    def show_issues(self) -> None:
+        self.left.show()
+        self.side_tabs.set_index(2)
+        self.side_stack.setCurrentIndex(2)
+
+    def set_layout(self, mode: int) -> None:
+        """0 = editor only, 1 = editor and PDF, 2 = PDF only."""
+        self.center.setVisible(mode != 2)
+        self.pdf.setVisible(mode != 0)
 
     def _apply_diagnostics(self, ed: CodeEditor, lint=None):
         rel = self.rel(ed.path) if ed.path else ""
@@ -545,10 +661,20 @@ class Workspace(QWidget):
 
     # ───────────────────────────── misc ─────────────────────────────
 
+    def apply_colors(self, colors: Colors) -> None:
+        self.colors = colors
+        self.side_tabs.set_colors(colors.muted, colors.text)
+        self.b_log.setIcon(icon("log", colors.muted, 16))
+        self.pdf.apply_colors(colors)
+        self._set_status(getattr(self, "_state", "idle"), self.status_text.text())
+        if self.last_result:
+            self._fill_problems(self.last_result)
+        else:
+            self._update_counts(0, 0)
+
     def apply_settings(self, settings: Settings, colors: Colors):
         self.settings = settings
-        self.colors = colors
-        self.pdf.accent = colors.accent
+        self.apply_colors(colors)
         for ed in self.editors.values():
             ed.apply_settings(
                 settings.editor_font, settings.editor_font_size, settings.word_wrap, settings.tab_width, settings.auto_close_brackets

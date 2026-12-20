@@ -15,7 +15,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.1.0";
+  version = "0.2.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -82,6 +82,8 @@ python3Packages.buildPythonApplication {
 
   postInstall = ''
     install -Dm644 src/opentex/data/icon.svg $out/share/icons/hicolor/scalable/apps/opentex.svg
+    # Noctalia user template: lets OpenTeX's Desktop theme follow Noctalia's palette.
+    install -Dm644 src/opentex/data/noctalia/opentex.json $out/share/opentex/noctalia-template.json
   '';
 
   pythonImportsCheck = [

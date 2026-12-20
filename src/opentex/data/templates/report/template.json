@@ -17,6 +17,7 @@
   ],
   "files": [
     "main.tex",
+    "formatting.tex",
     "references.bib"
   ]
 }

@@ -6,8 +6,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -34,21 +34,33 @@ from PySide6.QtWidgets import (
 
 from opentex.ai import client as ai
 from opentex.core import history
+from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
-ACCENTS = {
-    "Violet": "#7c3aed",
-    "Blue": "#2563eb",
-    "Teal": "#0d9488",
-    "Green": "#16a34a",
-    "Amber": "#d97706",
-    "Rose": "#e11d48",
-    "Slate": "#475569",
-    "Pink": "#db2777",
-}
+
+def _swatch(pal, dark: bool) -> QIcon:
+    """Four dots: surface, text, primary, secondary."""
+    from PySide6.QtGui import QColor, QPainter, QPixmap
+
+    pm = QPixmap(128, 32)
+    pm.fill(Qt.transparent)
+    pm.setDevicePixelRatio(2.0)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    if pal is None:
+        cols = ["#888888", "#cccccc", "#555555", "#aaaaaa"]
+    else:
+        v = pal.variant(dark)
+        cols = [v["surface"], v["on_surface"], v["primary"], v["secondary"]]
+    for i, col in enumerate(cols):
+        p.setBrush(QColor(col))
+        p.setPen(QColor(0, 0, 0, 60))
+        p.drawEllipse(2 + i * 15, 2, 12, 12)
+    p.end()
+    return QIcon(pm)
 
 
 def _combo(values, current) -> QComboBox:
@@ -67,6 +79,8 @@ class SettingsDialog(QDialog):
         self.resize(560, 480)
         self.s = settings
         tabs = QTabWidget()
+        tabs.setObjectName("prefs")
+        tabs.setDocumentMode(True)
 
         # General
         g = QWidget()
@@ -78,14 +92,42 @@ class SettingsDialog(QDialog):
         row.addWidget(self.projects_dir, 1)
         row.addWidget(browse)
         f.addRow("Projects folder", row)
-        self.theme = _combo(["system", "light", "dark"], settings.theme)
-        f.addRow("Theme", self.theme)
-        self.accent = QComboBox()
-        for name, col in ACCENTS.items():
-            self.accent.addItem(name, col)
-        self.accent.setCurrentIndex(max(0, self.accent.findData(settings.accent)))
-        f.addRow("Accent color", self.accent)
         tabs.addTab(g, "General")
+
+        # Appearance: light/dark and where the colours come from
+        ap = QWidget()
+        al = QVBoxLayout(ap)
+        f2 = QFormLayout()
+        self.appearance = _combo(["dark", "light", "system"], settings.appearance)
+        for i, label in enumerate(("Dark", "Light", "Follow the system")):
+            self.appearance.setItemText(i, label)
+        self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
+        f2.addRow("Appearance", self.appearance)
+        al.addLayout(f2)
+        head = QHBoxLayout()
+        lab = QLabel("COLOURS")
+        lab.setObjectName("sectionTitle")
+        head.addWidget(lab)
+        head.addStretch(1)
+        self.palette_search = QLineEdit(placeholderText="Filter palettes")
+        self.palette_search.setFixedWidth(200)
+        self.palette_search.textChanged.connect(self._filter_palettes)
+        head.addWidget(self.palette_search)
+        al.addLayout(head)
+        self.palettes = QListWidget()
+        self.palettes.setIconSize(QSize(64, 16))
+        al.addWidget(self.palettes, 1)
+        row2 = QHBoxLayout()
+        self.community_note = QLabel()
+        self.community_note.setObjectName("muted")
+        self.community_note.setWordWrap(True)
+        row2.addWidget(self.community_note, 1)
+        self.b_download = QPushButton("Download community palettes")
+        self.b_download.clicked.connect(self._download_palettes)
+        row2.addWidget(self.b_download)
+        al.addLayout(row2)
+        self._fill_palettes()
+        tabs.addTab(ap, "Appearance")
 
         # Editor
         e = QWidget()
@@ -99,9 +141,9 @@ class SettingsDialog(QDialog):
         self.tabw = QSpinBox(minimum=1, maximum=8, value=settings.tab_width)
         f.addRow("Indent width", self.tabw)
         self.wrap = QCheckBox("Wrap long lines", checked=settings.word_wrap)
-        self.close = QCheckBox("Auto-close brackets and $", checked=settings.auto_close_brackets)
+        self.autoclose = QCheckBox("Auto-close brackets and $", checked=settings.auto_close_brackets)
         f.addRow(self.wrap)
-        f.addRow(self.close)
+        f.addRow(self.autoclose)
         self.autosave = QSpinBox(minimum=0, maximum=60000, singleStep=250, value=settings.auto_save_ms, suffix=" ms")
         self.autosave.setSpecialValueText("off")
         f.addRow("Auto-save after typing", self.autosave)
@@ -172,6 +214,55 @@ class SettingsDialog(QDialog):
         lay.addWidget(tabs)
         lay.addWidget(bb)
 
+    def _fill_palettes(self) -> None:
+        self.palettes.clear()
+        current = self.s.theme_source
+        desk = P.load_desktop_palette()
+        entries = [("desktop", "Desktop", "Noctalia's current palette, live" if desk else "The system's light/dark mode and accent colour",
+                    desk[0] if desk else None)]  # fmt: skip
+        entries += [(p.key, p.name, "Built in", p) for p in P.BUILTIN]
+        community = P.community_palettes()
+        entries += [(p.key, p.name, "Community", p) for p in community]
+        for key, name, note, pal in entries:
+            it = QListWidgetItem(f"{name}\n{note}")
+            it.setData(Qt.UserRole, key)
+            it.setIcon(_swatch(pal, self.appearance.currentData() != "light"))
+            self.palettes.addItem(it)
+            if key == current:
+                self.palettes.setCurrentItem(it)
+        if self.palettes.currentItem() is None:
+            self.palettes.setCurrentRow(1)
+        age = P.community_cache_age()
+        if community and age is not None:
+            days = int(age // 86400)
+            when = "today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago"
+            self.community_note.setText(f"{len(community)} community palettes, downloaded {when} from {P.SOURCE_URL}.")
+            self.b_download.setText("Update")
+        else:
+            self.community_note.setText(
+                f"Community palettes come from {P.SOURCE_URL}. OpenTeX downloads them once when you ask, and keeps a copy."
+            )
+        self._filter_palettes(self.palette_search.text())
+
+    def _filter_palettes(self, text: str) -> None:
+        t = text.lower().strip()
+        for i in range(self.palettes.count()):
+            it = self.palettes.item(i)
+            it.setHidden(bool(t) and t not in it.text().lower())
+
+    def _download_palettes(self) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        self.b_download.setEnabled(False)
+        self.community_note.setText("Downloading…")
+        QApplication.processEvents()
+        try:
+            P.download_community_palettes()
+        except Exception as e:  # noqa: BLE001 - network, JSON
+            QMessageBox.warning(self, "Community palettes", f"The download failed:\n{e}")
+        self.b_download.setEnabled(True)
+        self._fill_palettes()
+
     def _browse(self):
         d = QFileDialog.getExistingDirectory(self, "Projects folder", self.projects_dir.text())
         if d:
@@ -180,13 +271,15 @@ class SettingsDialog(QDialog):
     def apply(self) -> None:
         s = self.s
         s.projects_dir = self.projects_dir.text().strip() or s.projects_dir
-        s.theme = self.theme.currentData()
-        s.accent = self.accent.currentData()
+        s.appearance = self.appearance.currentData()
+        it = self.palettes.currentItem()
+        if it is not None:
+            s.theme_source = it.data(Qt.UserRole)
         s.editor_font = self.font.currentFont().family()
         s.editor_font_size = self.size.value()
         s.tab_width = self.tabw.value()
         s.word_wrap = self.wrap.isChecked()
-        s.auto_close_brackets = self.close.isChecked()
+        s.auto_close_brackets = self.autoclose.isChecked()
         s.auto_save_ms = self.autosave.value()
         s.auto_compile = self.autocompile.isChecked()
         s.backend = self.backend.currentData()

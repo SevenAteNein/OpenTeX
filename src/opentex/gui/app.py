@@ -5,25 +5,28 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
-from PySide6.QtGui import QAction, QIcon, QKeySequence
+from PySide6.QtCore import QByteArray, QFileSystemWatcher, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QDockWidget,
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSizePolicy,
     QStackedWidget,
     QToolBar,
+    QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
 from opentex import APP_NAME, __version__
 from opentex.core import history
 from opentex.core.compiler import resolve_backend
+from opentex.core.palettes import desktop_palette_path
 from opentex.core.project import Project, create_project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
@@ -34,6 +37,7 @@ from .ai_panel import AIPanel
 from .dashboard import Dashboard, NewProjectDialog
 from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
 from .theme import apply_theme
+from .widgets import Segmented, icon
 from .workspace import Workspace
 
 
@@ -42,13 +46,13 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.app = app
         self.settings = settings
-        self.colors = apply_theme(app, settings.theme, settings.accent)
+        self.colors = apply_theme(app, settings.theme_source, settings.appearance)
         self.workspace: Workspace | None = None
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
 
         self.stack = QStackedWidget()
-        self.dashboard = Dashboard(settings)
+        self.dashboard = Dashboard(settings, self.colors)
         self.dashboard.open_project.connect(self.open_project)
         self.dashboard.new_project.connect(self.new_project)
         self.dashboard.import_zip.connect(self.import_zip)
@@ -62,10 +66,10 @@ class MainWindow(QMainWindow):
         self.registry = load_plugins(Registry(), host=self, disabled=settings.disabled_plugins)
         self._build_actions()
         self._build_docks()
-        self._status_words = QLabel()
-        self.statusBar().addPermanentWidget(self._status_words)
         self._status_timer = QTimer(self, interval=1500, timeout=self._update_status_items)
         self._status_timer.start()
+        self._watch_theme()
+        self.statusBar().hide()
         self._sync_ui()
         if settings.window_geometry:
             self.restoreGeometry(QByteArray.fromBase64(settings.window_geometry.encode()))
@@ -161,31 +165,95 @@ class MainWindow(QMainWindow):
             self.plugin_menu.addAction(a)
         mb.addMenu("&Help").addAction(self.a_about)
 
-        tb = QToolBar("Main")
+        self._build_toolbar()
+
+    def _build_toolbar(self):
+        tb = QToolBar("Toolbar")
+        tb.setObjectName("unified")
         tb.setMovable(False)
-        tb.setObjectName("main-toolbar")
+        tb.setFloatable(False)
+        tb.setIconSize(QSize(18, 18))
+        tb.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(tb)
-        self.a_home = QAction("◀ Projects", self)
+        self.setUnifiedTitleAndToolBarOnMac(True)
+        self.toolbar = tb
+        self.a_home = QAction("All Projects", self)
+        self.a_home.setToolTip("Back to all projects")
         self.a_home.triggered.connect(self.close_project)
+        self.a_toggle_files.setToolTip("Show or hide the sidebar (Ctrl+Alt+B)")
+        tb.addAction(self.a_toggle_files)
         tb.addAction(self.a_home)
-        tb.addSeparator()
-        self.engine_box = QComboBox()
+
+        def spacer() -> QWidget:
+            w = QWidget()
+            w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+            return w
+
+        tb.addWidget(spacer())
+        title = QWidget()
+        tl = QVBoxLayout(title)
+        tl.setContentsMargins(0, 0, 0, 0)
+        tl.setSpacing(0)
+        self.title_label = QLabel(APP_NAME)
+        self.title_label.setObjectName("windowTitle")
+        self.title_label.setAlignment(Qt.AlignCenter)
+        self.subtitle_label = QLabel()
+        self.subtitle_label.setObjectName("windowSubtitle")
+        self.subtitle_label.setAlignment(Qt.AlignCenter)
+        tl.addWidget(self.title_label)
+        tl.addWidget(self.subtitle_label)
+        tb.addWidget(title)
+        tb.addWidget(spacer())
+
+        self.layout_ctl = Segmented([("layout-editor", "Editor only"), ("layout-split", "Editor and PDF"), ("layout-pdf", "PDF only")])
+        self.layout_ctl.set_index(1)
+        self.layout_ctl.changed.connect(lambda i: self.ws and self.ws.set_layout(i))
+        self.layout_act = tb.addWidget(self.layout_ctl)
+
+        # Typeset: click compiles, the arrow picks the engine.
+        self.typeset_btn = QToolButton()
+        self.typeset_btn.setObjectName("typeset")
+        self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.typeset_btn.setPopupMode(QToolButton.MenuButtonPopup)
+        self.typeset_btn.clicked.connect(self.toggle_compile)
+        self.typeset_btn.setToolTip("Typeset (Ctrl+Enter)")
+        self.engine_menu = QMenu(self)
+        self.engine_group = QActionGroup(self)
         for e in ENGINES:
-            self.engine_box.addItem(e, e)
-        self.engine_box.setToolTip("TeX engine")
-        self.engine_box.activated.connect(self._engine_changed)
-        self.engine_act = tb.addWidget(self.engine_box)
-        tb.addAction(self.a_compile)
-        tb.addAction(self.a_sync)
-        tb.addSeparator()
-        tb.addAction(self.a_history)
-        tb.addAction(self.a_proj)
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        tb.addWidget(spacer)
+            a = self.engine_menu.addAction(e)
+            a.setCheckable(True)
+            a.setData(e)
+            self.engine_group.addAction(a)
+        self.engine_group.triggered.connect(lambda a: self._engine_changed(a.data()))
+        self.typeset_btn.setMenu(self.engine_menu)
+        self.typeset_act = tb.addWidget(self.typeset_btn)
+        self.engine_act = self.typeset_act
+        for a in (self.a_sync, self.a_history, self.a_proj):
+            tb.addAction(a)
+        self.tb_sep = tb.addSeparator()
+        self.a_ai = self.docks_ai_action = QAction("AI assistant", self)
+        self.a_ai.setCheckable(True)
+        self.a_ai.setToolTip("AI assistant (Ctrl+Alt+A)")
+        tb.addAction(self.a_ai)
         tb.addAction(self.a_palette)
         tb.addAction(self.a_settings)
-        self.toolbar = tb
+        self.a_sync.setToolTip("Show the cursor's position in the PDF (Ctrl+Alt+J)")
+        self.a_history.setToolTip("Version history")
+        self.a_proj.setToolTip("Project settings")
+        self.a_palette.setToolTip("Command palette (Ctrl+Shift+P)")
+        self.a_settings.setToolTip("Settings")
+        self.apply_icons()
+
+    def apply_icons(self):
+        c = self.colors
+        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "chevron-left"), (self.a_sync, "sync"),
+                        (self.a_history, "clock"), (self.a_proj, "sliders"), (self.a_ai, "sparkles"),
+                        (self.a_palette, "command"), (self.a_settings, "gear")):  # fmt: skip
+            a.setIcon(icon(name, c.text))
+        self.layout_ctl.set_colors(c.muted, c.text)
+        compiling = bool(self.workspace and self.workspace.compiling)
+        self.typeset_btn.setIcon(icon("stop" if compiling else "play", c.on_accent, 14))
+        self.typeset_btn.setText("Stop" if compiling else "Typeset")
 
     def _build_docks(self):
         self.docks: list[QDockWidget] = []
@@ -211,9 +279,50 @@ class MainWindow(QMainWindow):
         for d in self.docks:
             a = d.toggleViewAction()
             self.view_menu.addAction(a)
-        self.docks[0].toggleViewAction().setShortcut(QKeySequence("Ctrl+Alt+A"))
+        ai = self.docks[0]
+        ai.toggleViewAction().setShortcut(QKeySequence("Ctrl+Alt+A"))
+        self.a_ai.toggled.connect(lambda on: ai.setVisible(on))
+        ai.visibilityChanged.connect(self.a_ai.setChecked)
 
     # ───────────────────────────── helpers ─────────────────────────────
+
+    def flash(self, text: str, ms: int = 5000) -> None:
+        if self.workspace:
+            self.workspace.flash(text, ms)
+        else:
+            self.statusBar().show()
+            self.statusBar().showMessage(text, ms)
+            QTimer.singleShot(ms + 50, lambda: self.workspace is None and not self.statusBar().currentMessage() and self.statusBar().hide())
+
+    def reapply_theme(self) -> None:
+        self.colors = apply_theme(self.app, self.settings.theme_source, self.settings.appearance)
+        self.dashboard.apply_colors(self.colors)
+        if self.workspace:
+            self.workspace.apply_settings(self.settings, self.colors)
+        self.ai_panel.setStyleSheet("")
+        self.apply_icons()
+
+    def _watch_theme(self) -> None:
+        """Follow the desktop: light/dark switches and Noctalia's palette file."""
+        hints = QGuiApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(lambda *_: self._theme_maybe_changed(system=True))
+        self.palette_watcher = QFileSystemWatcher(self)
+        f = desktop_palette_path()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        self.palette_watcher.addPath(str(f.parent))
+        if f.exists():
+            self.palette_watcher.addPath(str(f))
+        self.palette_watcher.directoryChanged.connect(lambda *_: self._theme_maybe_changed())
+        self.palette_watcher.fileChanged.connect(lambda *_: self._theme_maybe_changed())
+        self._theme_timer = QTimer(self, singleShot=True, interval=250, timeout=self.reapply_theme)
+
+    def _theme_maybe_changed(self, system: bool = False) -> None:
+        f = desktop_palette_path()
+        if f.exists() and str(f) not in self.palette_watcher.files():
+            self.palette_watcher.addPath(str(f))
+        if self.settings.theme_source == "desktop" or (system and self.settings.appearance == "system"):
+            self._theme_timer.start()
 
     @property
     def ws(self) -> Workspace | None:
@@ -250,21 +359,23 @@ class MainWindow(QMainWindow):
             self.a_goto,
         ):
             a.setEnabled(has)
-        for a in (self.a_home, self.a_compile, self.a_sync, self.a_history, self.a_proj, self.engine_act):
-            a.setVisible(has)
+        self.toolbar.setVisible(has)
+        self.menuBar().setVisible(True)
         if has:
             p = self.workspace.project
-            self.engine_box.setCurrentIndex(max(0, self.engine_box.findData(p.effective_engine())))
-            self.a_compile.setText("■ Stop" if self.workspace.compiling else "▶ Compile")
-            dirty = " •" if self.workspace.is_dirty() else ""
-            self.setWindowTitle(f"{p.name}{dirty} — {p.meta.main} — {APP_NAME}")
+            eng = p.effective_engine()
+            for a in self.engine_group.actions():
+                a.setChecked(a.data() == eng)
+            dirty = " — Edited" if self.workspace.is_dirty() else ""
+            self.title_label.setText(p.name)
+            self.subtitle_label.setText(f"{p.meta.main} · {eng}{dirty}")
+            self.setWindowTitle(f"{p.name}{dirty} — {APP_NAME}")
         else:
-            self.a_compile.setText("▶ Compile")
             self.setWindowTitle(APP_NAME)
+        self.apply_icons()
 
     def _update_status_items(self):
         if not self.workspace:
-            self._status_words.setText("")
             return
         texts = []
         for item in self.registry.status_items.values():
@@ -274,7 +385,7 @@ class MainWindow(QMainWindow):
                 t = ""
             if t:
                 texts.append(t)
-        self._status_words.setText("   ".join(texts))
+        self.workspace.words_label.setText("   ".join(texts))
 
     # ───────────────────────────── projects ─────────────────────────────
 
@@ -287,7 +398,7 @@ class MainWindow(QMainWindow):
         self.close_project(go_home=False)
         project.save_meta()
         self.workspace = Workspace(project, self.settings, self.colors)
-        self.workspace.status.connect(lambda m: self.statusBar().showMessage(m, 6000))
+        self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
         self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
         self.workspace.saved.connect(lambda: self.registry.emit("saved", self.workspace))
@@ -299,7 +410,7 @@ class MainWindow(QMainWindow):
         self._sync_ui()
         self.registry.emit("project-opened", self.workspace)
         if resolve_backend(project.meta.backend, project.effective_engine()) is None:
-            self.statusBar().showMessage("No TeX installation found — see Settings → Compiler.", 15000)
+            self.flash("No TeX installation found — see Settings → Compiler.", 15000)
 
     def close_project(self, go_home: bool = True):
         if not self.workspace:
@@ -332,7 +443,7 @@ class MainWindow(QMainWindow):
             self._watch()
 
     def new_project(self):
-        dlg = NewProjectDialog(self)
+        dlg = NewProjectDialog(self.colors, self)
         if dlg.exec():
             name, template = dlg.result_value()
             try:
@@ -369,7 +480,7 @@ class MainWindow(QMainWindow):
         dest, _ = QFileDialog.getSaveFileName(self, "Export project", str(Path.home() / f"{p.name}.zip"), "Zip archives (*.zip)")
         if dest:
             export_zip(p, dest)
-            self.statusBar().showMessage(f"Exported to {dest}", 6000)
+            self.flash(f"Exported to {dest}", 6000)
 
     def toggle_compile(self):
         if not self.workspace:
@@ -380,20 +491,20 @@ class MainWindow(QMainWindow):
             self.workspace.compile()
         self._sync_ui()
 
-    def _engine_changed(self, _i):
+    def _engine_changed(self, engine: str):
         if self.workspace:
             p = self.workspace.project
-            p.meta.engine = self.engine_box.currentData()
+            p.meta.engine = engine
             p.save_meta()
             if p.effective_engine() != p.meta.engine:
-                self.statusBar().showMessage(f"The main file's % !TEX program comment selects {p.effective_engine()}.", 8000)
+                self.flash(f"The main file's % !TEX program comment selects {p.effective_engine()}.", 8000)
             self._sync_ui()
 
     def clean_build(self):
         if self.workspace:
             self.workspace.project.clean_build()
             self.workspace.pdf.clear()
-            self.statusBar().showMessage("Build files removed.", 4000)
+            self.flash("Build files removed.", 4000)
 
     def go_to_line(self):
         from PySide6.QtWidgets import QInputDialog
@@ -412,7 +523,7 @@ class MainWindow(QMainWindow):
         if ok:
             self.workspace.save_all(compile_after=False)
             v = history.save_version(self.workspace.project, label)
-            self.statusBar().showMessage(f"Saved version {v.label or v.id}", 5000)
+            self.flash(f"Saved version {v.label or v.id}", 5000)
 
     def show_history(self):
         if not self.workspace:
@@ -437,7 +548,7 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self.settings, self.registry.plugins, self)
         if dlg.exec():
             dlg.apply()
-            self.colors = apply_theme(self.app, self.settings.theme, self.settings.accent)
+            self.reapply_theme()
             if self.workspace:
                 self.workspace.apply_settings(self.settings, self.colors)
             self.dashboard.refresh()

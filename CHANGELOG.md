@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 — a Mac-like redesign
+
+- New interface in the spirit of macOS / SwiftUI and Texifier: unified toolbar with a Typeset button (engine menu on
+  its arrow) and an editor / both / PDF layout switch; a sidebar with Files, Outline and Issues; a typeset bar with the
+  compile status, error and warning counts and the log; a PDF toolbar; OpenTeX's own monochrome icon set; the OpenTeX
+  text logo on the start screen and in the template gallery. Dark by default.
+- Colours: Desktop (Noctalia's live palette through a template OpenTeX ships, otherwise the system's mode and accent),
+  two built-in palettes, and Noctalia's 125 community palettes, downloaded on request. Light, dark or follow the system.
+- Template gallery and project grid show page previews with rounded corners that tilt towards the pointer.
+- Every template comes with a preview of its compiled first page (`scripts/build_previews.py` makes them).
+- Templates keep their preamble in `formatting.tex`; `main.tex` keeps `\documentclass`, the document's details and
+  the document. All 15 still compile to the same text.
+- Fixed: the Settings dialog could not be closed from code (a checkbox hid its `close` method).
+
 ## 0.1.0 — first preview
 
 - Desktop app (PySide6) for Linux, macOS and Windows: project dashboard, template gallery, LaTeX editor,

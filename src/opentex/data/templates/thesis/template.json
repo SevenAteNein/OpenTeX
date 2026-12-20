@@ -17,6 +17,7 @@
   ],
   "files": [
     "main.tex",
+    "formatting.tex",
     "frontmatter/titlepage.tex",
     "frontmatter/abstract.tex",
     "frontmatter/acknowledgements.tex",

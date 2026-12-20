@@ -15,6 +15,7 @@
     "#be123c"
   ],
   "files": [
-    "main.tex"
+    "main.tex",
+    "formatting.tex"
   ]
 }

@@ -18,6 +18,12 @@ Everything else (the Qt desktop app, project model, compiler backends,
 history, plugin system, AI client, CLI and Nix packaging) was written for
 OpenTeX. TexIt's name and branding were replaced throughout.
 
+Design: OpenTeX's 0.2 interface takes its layout ideas (unified toolbar, sidebar tabs, layout switch, typeset bar)
+from Texifier, a commercial macOS app. No Texifier code, artwork or icons are used; OpenTeX's icons are its own.
+
+Colours: the community palettes come from github.com/noctalia-dev/community-palettes, which carries no licence, so
+they are not part of OpenTeX: the app downloads them from that repository only when the user asks.
+
 OpenTeX as a whole is distributed under the same license, the GNU Affero
 General Public License v3.0 or later; see `LICENSE`.
 

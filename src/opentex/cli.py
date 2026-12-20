@@ -125,6 +125,9 @@ def cmd_doctor(_a) -> int:
     except ImportError:
         pass
     print(f"  config: {config_dir()}")
+    from importlib import resources
+
+    print(f"  Noctalia template: {resources.files('opentex') / 'data' / 'noctalia' / 'opentex.json'}")
     if not (tools["latexmk"] or tools["pdflatex"] or tools["tectonic"]):
         print(
             "\nNo TeX found. Install TeX Live (Linux, or `nix profile install nixpkgs#texliveMedium`), MacTeX (macOS),\n"

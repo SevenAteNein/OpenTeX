@@ -1,0 +1,57 @@
+% Formatting for main.tex: packages, page layout, colours and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details (title,
+% author, date ...) stay in main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage[skins,breakable,theorems]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% ---- Colours ---------------------------------------------------------------
+\definecolor{thmblue}{HTML}{1D4ED8}
+\definecolor{defgreen}{HTML}{047857}
+\definecolor{exorange}{HTML}{C2410C}
+
+% ---- Theorem boxes ------------------------------------------------------------
+\tcbset{
+  notebox/.style={
+    enhanced, breakable,
+    colback=#1!4, colframe=#1, coltitle=#1!85!black,
+    boxrule=0pt, leftrule=2.5pt, arc=0pt, outer arc=0pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    fonttitle=\bfseries,
+    separator sign none,
+    description delimiters parenthesis,
+    attach title to upper={.\ },
+    before skip=12pt, after skip=12pt}}
+
+\newtcbtheorem[number within=section]{definition}{Definition}{notebox=defgreen}{def}
+\newtcbtheorem[use counter from=definition]{theorem}{Theorem}{notebox=thmblue}{thm}
+\newtcbtheorem[use counter from=definition]{lemma}{Lemma}{notebox=thmblue}{lem}
+\newtcbtheorem[use counter from=definition]{corollary}{Corollary}{notebox=thmblue}{cor}
+\newtcbtheorem[use counter from=definition]{example}{Example}{notebox=exorange}{ex}
+
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% ---- Header -------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Linear Algebra II}}
+\fancyhead[R]{\small Lecture 7: Eigenvalues and Diagonalisation}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- Shortcuts -------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\diag}{diag}

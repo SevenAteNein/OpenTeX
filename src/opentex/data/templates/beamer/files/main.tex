@@ -8,108 +8,7 @@
 %  Engine: pdfLaTeX.
 % =====================================================================
 \documentclass[aspectratio=169,11pt]{beamer}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{booktabs}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
-
-% ---- Palette ------------------------------------------------------------
-\definecolor{brandDark}{HTML}{23373B}
-\definecolor{brandAccent}{HTML}{EB811B}
-\definecolor{brandLight}{HTML}{FAFAFA}
-\definecolor{brandGreen}{HTML}{14B03D}
-
-% ---- Colours --------------------------------------------------------------
-\setbeamercolor{normal text}{fg=brandDark,bg=brandLight}
-\setbeamercolor{background canvas}{bg=brandLight}
-\setbeamercolor{structure}{fg=brandDark}
-\setbeamercolor{alerted text}{fg=brandAccent}
-\setbeamercolor{example text}{fg=brandGreen!80!black}
-\setbeamercolor{frametitle}{fg=brandLight,bg=brandDark}
-\setbeamercolor{title}{fg=brandDark}
-\setbeamercolor{subtitle}{fg=brandDark!75}
-\setbeamercolor{item}{fg=brandAccent}
-\setbeamercolor{block title}{fg=brandDark,bg=brandDark!12}
-\setbeamercolor{block body}{fg=brandDark,bg=brandDark!4}
-\setbeamercolor{block title alerted}{fg=brandLight,bg=brandAccent}
-\setbeamercolor{block body alerted}{fg=brandDark,bg=brandAccent!8}
-\setbeamercolor{block title example}{fg=brandLight,bg=brandGreen!80!black}
-\setbeamercolor{block body example}{fg=brandDark,bg=brandGreen!7}
-\setbeamercolor{page number in head/foot}{fg=brandDark!60}
-
-% ---- Fonts and inner elements -------------------------------------------------
-\setbeamerfont{title}{size=\LARGE,series=\bfseries}
-\setbeamerfont{subtitle}{size=\large}
-\setbeamerfont{frametitle}{size=\large,series=\bfseries}
-\setbeamerfont{section title}{size=\Large,series=\bfseries}
-\setbeamerfont{block title}{series=\bfseries}
-\setbeamerfont{page number in head/foot}{size=\scriptsize}
-\setbeamertemplate{navigation symbols}{}
-\setbeamertemplate{itemize items}[triangle]
-\setbeamertemplate{enumerate items}[default]
-\setbeamertemplate{blocks}[rounded][shadow=false]
-\setbeamertemplate{section in toc}[sections numbered]
-
-% ---- Progress bar: \progressbar[width] ------------------------------------------
-\makeatletter
-\newlength{\opentex@progress}
-\newcommand{\progressbar}[1][\paperwidth]{%
-  \pgfmathsetlength{\opentex@progress}{#1*min(1,\insertframenumber/\inserttotalframenumber)}%
-  \begin{tikzpicture}
-    \fill[brandAccent!25] (0,0) rectangle (#1,0.4ex);
-    \fill[brandAccent] (0,0) rectangle (\opentex@progress,0.4ex);
-  \end{tikzpicture}%
-}
-\makeatother
-
-% ---- Templates ---------------------------------------------------------------------
-\setbeamertemplate{frametitle}{%
-  \nointerlineskip
-  \begin{beamercolorbox}[wd=\paperwidth,ht=3.2ex,dp=1.6ex,leftskip=1.2em,rightskip=1.2em]{frametitle}%
-    \usebeamerfont{frametitle}\insertframetitle
-  \end{beamercolorbox}%
-  \nointerlineskip
-  \hbox to \paperwidth{\progressbar\hss}%
-}
-
-\setbeamertemplate{title page}{%
-  \vfill
-  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
-  \vspace{0.4em}
-  {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
-  \vspace{0.8em}
-  \progressbar[\textwidth]\par
-  \vspace{0.8em}
-  {\usebeamerfont{author}\insertauthor\par}
-  \vspace{0.3em}
-  {\usebeamerfont{institute}\color{brandDark!70}\insertinstitute\par}
-  \vspace{0.3em}
-  {\usebeamerfont{date}\color{brandDark!70}\insertdate\par}
-  \vfill
-}
-
-\setbeamertemplate{footline}{%
-  \hfill
-  \usebeamercolor[fg]{page number in head/foot}%
-  \usebeamerfont{page number in head/foot}%
-  \insertframenumber\,/\,\inserttotalframenumber\kern1.2em\vskip8pt
-}
-
-\AtBeginSection[]{%
-  \begin{frame}[plain,noframenumbering]
-    \vfill
-    {\usebeamerfont{section title}\usebeamercolor[fg]{structure}\insertsectionhead\par}
-    \vspace{0.6em}
-    \progressbar[\textwidth]
-    \vfill
-  \end{frame}
-}
-
-% Overlay-aware TikZ styles: \node[onslide=<2>{fill=red}] ...
-\tikzset{onslide/.code args={<#1>#2}{\only<#1>{\pgfkeysalso{#2}}}}
+\input{formatting}  % packages, layout and macros: formatting.tex
 
 % ---- Title information ---------------------------------------------------------------
 \title{Writing Beautiful Papers Together}
@@ -243,7 +142,7 @@
   \begin{itemize}[<+->]
     \item Beamer gives you a complete slide toolkit in plain text.
     \item This look uses only built-in templates and a few colours.
-    \item Edit the palette in the preamble to match your brand.
+    \item Edit the palette in formatting.tex to match your brand.
   \end{itemize}
 \end{frame}
 

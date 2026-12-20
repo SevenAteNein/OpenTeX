@@ -13,8 +13,11 @@ from .paths import config_dir, default_projects_dir
 class Settings:
     projects_dir: str = field(default_factory=lambda: str(default_projects_dir()))
     recent_projects: list[str] = field(default_factory=list)
-    theme: str = "system"  # system | light | dark
-    accent: str = "#7c3aed"
+    # Colours: where they come from, and light or dark.
+    #   theme_source: "desktop" (Noctalia's palette, else the system's),
+    #   "opentex:<name>" (built in) or "community:<name>" (downloaded palette)
+    theme_source: str = "opentex:OpenTeX"
+    appearance: str = "dark"  # dark | light | system (ignored by "desktop": it follows the desktop)
     editor_font: str = ""
     editor_font_size: int = 13
     tab_width: int = 2
@@ -42,6 +45,8 @@ class Settings:
             data = json.loads(cls.path().read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return cls()
+        if "theme" in data and "appearance" not in data:  # settings from 0.1
+            data["appearance"] = data["theme"]
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
     def save(self) -> None:

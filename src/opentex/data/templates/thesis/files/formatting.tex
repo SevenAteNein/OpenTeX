@@ -1,0 +1,52 @@
+% Formatting for main.tex: packages, page layout, colours and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details (title,
+% author, date ...) stay in main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,inner=3cm,outer=2.5cm,top=2.8cm,bottom=2.8cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[round,authoryear]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\linespread{1.1}
+\definecolor{thesisblue}{HTML}{1E3A8A}
+
+% Deferred: \thesistitle and \thesisauthor are defined in main.tex, after this file.
+\AtBeginDocument{\hypersetup{pdftitle={\thesistitle},pdfauthor={\thesisauthor}}}
+
+% ---- Chapter headings ----------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{thesisblue}}
+  {\LARGE\chaptertitlename\ \thechapter}
+  {0.6em}
+  {\Huge}
+\titlespacing*{\chapter}{0pt}{1cm}{2cm}
+
+% ---- Running headers (chapter on even pages, section on odd pages) --------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\small\thepage\quad\nouppercase{\leftmark}}
+\fancyhead[RO]{\small\nouppercase{\rightmark}\quad\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+% ---- Theorem-like environments ---------------------------------------------
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]

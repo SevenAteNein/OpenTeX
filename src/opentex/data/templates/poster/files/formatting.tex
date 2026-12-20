@@ -1,0 +1,43 @@
+% Formatting for main.tex: packages, page layout, colours and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details (title,
+% author, date ...) stay in main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning}
+
+% ---- Colour style ---------------------------------------------------------
+\definecolorstyle{OpenTeX}{
+  \definecolor{colorOne}{HTML}{0F172A}
+  \definecolor{colorTwo}{HTML}{0284C7}
+  \definecolor{colorThree}{HTML}{F59E0B}
+}{
+  % Background
+  \colorlet{backgroundcolor}{colorOne!3}
+  \colorlet{framecolor}{colorOne}
+  % Title
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{colorOne}
+  % Blocks
+  \colorlet{blocktitlebgcolor}{colorTwo}
+  \colorlet{blocktitlefgcolor}{white}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{colorOne}
+  % Inner blocks
+  \colorlet{innerblocktitlebgcolor}{colorThree}
+  \colorlet{innerblocktitlefgcolor}{white}
+  \colorlet{innerblockbodybgcolor}{colorThree!12}
+  \colorlet{innerblockbodyfgcolor}{colorOne}
+  % Notes
+  \colorlet{notefgcolor}{colorOne}
+  \colorlet{notebgcolor}{colorThree!25}
+  \colorlet{noteframecolor}{colorThree}
+}
+\usetheme{Default}
+\usecolorstyle{OpenTeX}

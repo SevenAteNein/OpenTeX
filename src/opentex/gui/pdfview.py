@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .widgets import icon
+
 
 class _Renderer:
     """Minimal interface over PyMuPDF / QtPdf.
@@ -163,9 +165,12 @@ class _Page(QWidget):
 class PdfView(QWidget):
     inverse_search = Signal(int, float, float)
 
-    def __init__(self, parent=None, accent: str = "#7c3aed"):
+    def __init__(self, parent=None, colors=None, accent: str = "#7c3aed"):
         super().__init__(parent)
-        self.accent = accent
+        self.setObjectName("pdfPane")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.colors = colors
+        self.accent = colors.accent if colors else accent
         self.renderer: _Renderer | None = None
         self.zoom = 1.0
         self.base_scale = 1.0  # points → logical pixels (screen dpi / 72)
@@ -173,20 +178,31 @@ class PdfView(QWidget):
         self.pages: list[_Page] = []
         self.path: Path | None = None
 
-        bar = QHBoxLayout()
-        bar.setContentsMargins(6, 4, 6, 4)
-        self.info = QLabel("No PDF yet. Compile with Ctrl+Enter.")
-        self.info.setObjectName("muted")
-        bar.addWidget(self.info, 1)
-        for text, tip, fn in (
-            ("−", "Zoom out", lambda: self.set_zoom(self.zoom / 1.15)),
-            ("+", "Zoom in", lambda: self.set_zoom(self.zoom * 1.15)),
-            ("↔", "Fit width", self.fit_to_width),
-        ):
-            b = QToolButton(text=text)
+        barw = QWidget()
+        barw.setObjectName("pdfBar")
+        barw.setAttribute(Qt.WA_StyledBackground, True)
+        bar = QHBoxLayout(barw)
+        bar.setContentsMargins(8, 4, 8, 4)
+        bar.setSpacing(2)
+        self.buttons: dict[str, QToolButton] = {}
+
+        def button(name: str, tip: str, fn) -> QToolButton:
+            b = QToolButton()
             b.setToolTip(tip)
+            b.setIconSize(QSize(17, 17))
             b.clicked.connect(fn)
-            bar.addWidget(b)
+            self.buttons[name] = b
+            return b
+
+        bar.addWidget(button("chevron-left", "Previous page", lambda: self.go_to_page(self.current_page() - 1)))
+        bar.addWidget(button("chevron-right", "Next page", lambda: self.go_to_page(self.current_page() + 1)))
+        self.info = QLabel("No PDF yet · compile with Ctrl+Enter")
+        self.info.setAlignment(Qt.AlignCenter)
+        bar.addWidget(self.info, 1)
+        bar.addWidget(button("zoom-out", "Zoom out", lambda: self.set_zoom(self.zoom / 1.15)))
+        bar.addWidget(button("zoom-in", "Zoom in", lambda: self.set_zoom(self.zoom * 1.15)))
+        bar.addWidget(button("fit-width", "Fit width", self.fit_to_width))
+        self._bar = barw
 
         self.container = QWidget()
         self.vbox = QVBoxLayout(self.container)
@@ -202,8 +218,13 @@ class PdfView(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addLayout(bar)
+        lay.addWidget(self._bar)
         lay.addWidget(self.scroll, 1)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.container.setAutoFillBackground(False)
+        if colors:
+            self.apply_colors(colors)
         self._clear_timer = QTimer(self, singleShot=True, interval=2500, timeout=self._clear_highlights)
 
     # ── loading ──
@@ -243,7 +264,7 @@ class PdfView(QWidget):
             p.setParent(None)
         self.pages = []
         self.renderer = None
-        self.info.setText("No PDF yet. Compile with Ctrl+Enter.")
+        self.info.setText("No PDF yet · compile with Ctrl+Enter")
 
     # ── zoom ──
 
@@ -304,6 +325,19 @@ class PdfView(QWidget):
                 p.highlights = []
                 p.update()
 
+    def apply_colors(self, colors) -> None:
+        self.colors = colors
+        self.accent = colors.accent
+        for name, b in self.buttons.items():
+            b.setIcon(icon(name, colors.muted))
+        self.scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+
+    def go_to_page(self, n: int) -> None:
+        if not self.pages:
+            return
+        n = max(1, min(len(self.pages), n))
+        self.scroll.verticalScrollBar().setValue(self.pages[n - 1].y() - 12)
+
     def current_page(self) -> int:
         y = self.scroll.verticalScrollBar().value() + self.scroll.viewport().height() // 3
         for i, p in enumerate(self.pages):
@@ -314,4 +348,4 @@ class PdfView(QWidget):
     def _update_info(self) -> None:
         if not self.renderer:
             return
-        self.info.setText(f"Page {self.current_page()} / {self.renderer.page_count}  ·  {round(self.zoom * 100)}%")
+        self.info.setText(f"{self.current_page()} of {self.renderer.page_count}  ·  {round(self.zoom * 100)}%")

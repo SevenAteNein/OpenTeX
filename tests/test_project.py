@@ -3,6 +3,7 @@ import zipfile
 import pytest
 
 from opentex.core import history
+from opentex.core.latex import mask_latex
 from opentex.core.project import Project, create_project, detect_main_file, list_projects
 from opentex.core.templates import get_template, list_templates
 from opentex.core.zipio import export_zip, import_zip
@@ -14,6 +15,13 @@ def test_templates_load():
     for t in ts:
         assert t.main in t.files and t.engine in ("pdflatex", "xelatex", "lualatex")
         assert "TexIt" not in "".join(v for v in t.files.values() if isinstance(v, str))
+        # the preamble lives in formatting.tex; main.tex loads it after \documentclass
+        assert "formatting.tex" in t.files
+        main = mask_latex(t.files[t.main])  # comments blanked
+        assert main.index("\\documentclass") < main.index("\\input{formatting}") < main.index("\\begin{document}")
+        assert "\\usepackage" not in main.split("\\begin{document}")[0]
+        png = t.preview_bytes()
+        assert png and png.startswith(b"\x89PNG")
 
 
 def test_create_and_list(tmp_path):

@@ -16,6 +16,7 @@
     "#15803d"
   ],
   "files": [
-    "main.tex"
+    "main.tex",
+    "formatting.tex"
   ]
 }

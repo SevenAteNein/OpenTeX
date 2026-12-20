@@ -8,57 +8,10 @@
 %  Engine: pdfLaTeX.
 % =====================================================================
 \documentclass[11pt,twoside,openright]{book}
+\input{formatting}  % packages, layout and macros: formatting.tex
 
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[paperwidth=6in,paperheight=9in,inner=0.85in,outer=0.65in,
-  top=0.8in,bottom=0.9in,headheight=14pt]{geometry}
-\usepackage{xcolor}
-\usepackage{titlesec}
-\usepackage{fancyhdr}
-\usepackage{enumitem}
-\usepackage[hidelinks]{hyperref}
-
-\definecolor{bookaccent}{HTML}{92400E}
 \newcommand{\booktitle}{The Lighthouse Keeper's Almanac}
 \newcommand{\bookauthor}{Eleanor Marsh}
-
-% ---- Headings ----------------------------------------------------------------
-\titleformat{\part}[display]
-  {\normalfont\centering}
-  {\Large\scshape\color{bookaccent}\partname\ \thepart}
-  {1em}
-  {\Huge\itshape}
-\titleformat{\chapter}[display]
-  {\normalfont\centering}
-  {\large\scshape\color{bookaccent}\chaptertitlename\ \thechapter}
-  {0.8em}
-  {\Huge\itshape}
-  [\vspace{0.8em}{\color{bookaccent}\rule{0.25\textwidth}{0.6pt}}]
-\titlespacing*{\chapter}{0pt}{1.5cm}{2cm}
-\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
-
-% ---- Running heads: book title on the left, chapter title on the right --------
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[LE,RO]{\small\thepage}
-\fancyhead[CE]{\small\scshape\booktitle}
-\fancyhead[CO]{\small\scshape\nouppercase{\leftmark}}
-\renewcommand{\headrulewidth}{0pt}
-\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
-\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}}
-
-% An epigraph: \bookepigraph{quotation}{source}
-\newcommand{\bookepigraph}[2]{%
-  \begin{flushright}
-    \begin{minipage}{0.7\textwidth}
-      \raggedleft\itshape #1\par
-      \vspace{0.3em}\upshape\small --- #2
-    \end{minipage}
-  \end{flushright}
-  \vspace{1.5em}}
 
 \begin{document}
 

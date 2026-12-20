@@ -1,4 +1,4 @@
-"""Start screen: local projects, new project from a template, import."""
+"""Start screen (your projects) and the template gallery."""
 
 from __future__ import annotations
 
@@ -6,12 +6,11 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QLinearGradient, QPainter, QPixmap
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
-    QFormLayout,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -21,51 +20,46 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
-    QTextBrowser,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
-)
+)  # fmt: skip
 
 from opentex.core import templates as tpl
 from opentex.core.project import Project, list_projects
 from opentex.core.settings import Settings
 from opentex.core.zipio import export_zip
 
-THUMB = QSize(180, 232)
+from .theme import Colors
+from .widgets import FlowLayout, LogoLabel, TiltCard, icon
+
+CARD = QSize(176, 228)
 
 
-def tile(colors: list[str], letter: str, size: QSize = THUMB) -> QPixmap:
-    pm = QPixmap(size)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    g = QLinearGradient(0, 0, size.width(), size.height())
-    cs = colors or ["#94a3b8", "#475569"]
-    g.setColorAt(0, QColor(cs[0]))
-    g.setColorAt(1, QColor(cs[-1]))
-    p.setBrush(g)
-    p.setPen(Qt.NoPen)
-    p.drawRoundedRect(0, 0, size.width(), size.height(), 12, 12)
-    f = QFont()
-    f.setPointSize(int(size.height() * 0.28))
-    f.setBold(True)
-    p.setFont(f)
-    p.setPen(QColor(255, 255, 255, 220))
-    p.drawText(pm.rect(), Qt.AlignCenter, letter[:1].upper())
-    p.end()
-    return pm
-
-
-def pdf_thumbnail(pdf: Path) -> QPixmap | None:
+def pdf_thumbnail(pdf: Path, box: QSize = CARD) -> QPixmap | None:
+    """First page of a PDF, sized for a card (2x for sharp displays)."""
     try:
         from .pdfview import _Renderer
 
         r = _Renderer(pdf.read_bytes())
         w, h = r.page_size(0)
-        img = r.render(0, min(THUMB.width() / w, THUMB.height() / h) * 2)
-        return QPixmap.fromImage(img).scaled(THUMB, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        img = r.render(0, min(box.width() / w, box.height() / h) * 2)
+        pm = QPixmap.fromImage(img)
+        pm.setDevicePixelRatio(2.0)
+        return pm
     except Exception:  # noqa: BLE001 - missing or broken PDF
         return None
+
+
+def template_pixmap(t: tpl.Template) -> QPixmap | None:
+    data = t.preview_bytes()
+    if not data:
+        return None
+    pm = QPixmap()
+    if not pm.loadFromData(data, "PNG"):
+        return None
+    pm.setDevicePixelRatio(2.0)
+    return pm
 
 
 def ago(ts: float) -> str:
@@ -77,83 +71,165 @@ def ago(ts: float) -> str:
     return "just now"
 
 
-class NewProjectDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("New project")
-        self.resize(900, 560)
-        self.cats = QListWidget()
-        self.cats.setMaximumWidth(170)
-        self.list = QListWidget()
-        self.list.setViewMode(QListWidget.IconMode)
-        self.list.setIconSize(QSize(96, 124))
-        self.list.setGridSize(QSize(140, 176))
-        self.list.setResizeMode(QListWidget.Adjust)
-        self.list.setMovement(QListWidget.Static)
-        self.list.setWordWrap(True)
-        self.info = QTextBrowser()
-        self.info.setMaximumWidth(260)
-        self.name = QLineEdit(placeholderText="Project name")
+def _scroll(inner: QWidget) -> QScrollArea:
+    sa = QScrollArea()
+    sa.setWidget(inner)
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QFrame.NoFrame)
+    sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    return sa
 
-        self.cats.addItem(QListWidgetItem("All templates"))
-        self.cats.item(0).setData(Qt.UserRole, "")
+
+class _Grid(QWidget):
+    """A wrapping grid of cards inside a scroll area."""
+
+    def __init__(self):
+        super().__init__()
+        self.flow = FlowLayout(self, spacing=14)
+        self.flow.setContentsMargins(8, 8, 8, 24)
+        self.cards: list[TiltCard] = []
+
+    def clear(self) -> None:
+        self.flow.clear()
+        self.cards = []
+
+    def add(self, card: TiltCard) -> None:
+        self.flow.addWidget(card)
+        self.cards.append(card)
+
+
+# ───────────────────────────── template gallery ─────────────────────────────
+
+
+class NewProjectDialog(QDialog):
+    """Choose a template: categories on the left, live previews on the right."""
+
+    def __init__(self, colors: Colors, parent=None):
+        super().__init__(parent)
+        self.setObjectName("sheet")
+        self.setWindowTitle("New Project")
+        self.resize(1080, 720)
+        self.colors = colors
+        self.selected: tpl.Template | None = None
+
+        # header
+        logo = LogoLabel(colors.logo, 30)
+        title = QLabel("Choose a template")
+        title.setObjectName("h2")
+        head = QHBoxLayout()
+        head.setContentsMargins(24, 18, 24, 10)
+        head.addWidget(logo)
+        head.addSpacing(16)
+        head.addWidget(title)
+        head.addStretch(1)
+        self.search = QLineEdit(placeholderText="Search templates")
+        self.search.setObjectName("search")
+        self.search.setFixedWidth(260)
+        self.search.addAction(icon("search", colors.muted), QLineEdit.LeadingPosition)
+        self.search.textChanged.connect(self._filter)
+        head.addWidget(self.search)
+
+        # sidebar: categories
+        side = QWidget()
+        side.setObjectName("sidebar")
+        side.setFixedWidth(200)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(10, 12, 10, 12)
+        lab = QLabel("CATEGORIES")
+        lab.setObjectName("sectionTitle")
+        sl.addWidget(lab)
+        self.cats = QListWidget()
+        sl.addWidget(self.cats, 1)
+        it = QListWidgetItem("All templates")
+        it.setData(Qt.UserRole, "")
+        self.cats.addItem(it)
         used = {t.category for t in tpl.list_templates()}
         for c in tpl.categories():
             if c["id"] in used:
                 it = QListWidgetItem(c["label"])
                 it.setData(Qt.UserRole, c["id"])
                 self.cats.addItem(it)
+        self.cats.currentRowChanged.connect(lambda _r: self._filter())
+
+        # grid of previews
+        self.grid = _Grid()
         for t in tpl.list_templates():
-            it = QListWidgetItem(QIcon(tile(t.colors, t.name, QSize(96, 124))), t.name)
-            it.setData(Qt.UserRole, t.id)
-            self.list.addItem(it)
-        self.cats.currentRowChanged.connect(self._filter)
-        self.list.currentItemChanged.connect(self._show)
-        self.list.itemDoubleClicked.connect(lambda _: self.accept())
+            card = TiltCard(template_pixmap(t), t.name, t.engine, colors, CARD)
+            card.template = t
+            card.activated.connect(lambda c=card: self._select(c))
+            self.grid.add(card)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("Create")
-        buttons.button(QDialogButtonBox.Ok).setObjectName("primary")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        right = QVBoxLayout()
-        right.addWidget(self.info, 1)
-        form = QFormLayout()
-        form.addRow("Name", self.name)
-        right.addLayout(form)
-        row = QHBoxLayout()
-        row.addWidget(self.cats)
-        row.addWidget(self.list, 1)
-        row.addLayout(right)
+        # footer: description, name, buttons
+        self.desc = QLabel()
+        self.desc.setObjectName("muted")
+        self.desc.setWordWrap(True)
+        self.name = QLineEdit(placeholderText="Project name")
+        self.name.setFixedWidth(260)
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        self.create = QPushButton("Create")
+        self.create.setObjectName("primary")
+        self.create.setDefault(True)
+        self.create.clicked.connect(self.accept)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(24, 12, 24, 18)
+        foot.addWidget(self.desc, 1)
+        foot.addSpacing(16)
+        foot.addWidget(self.name)
+        foot.addWidget(cancel)
+        foot.addWidget(self.create)
+
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        body.addWidget(side)
+        body.addWidget(_scroll(self.grid), 1)
         lay = QVBoxLayout(self)
-        lay.addLayout(row, 1)
-        lay.addWidget(buttons)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addLayout(head)
+        sep = QFrame()
+        sep.setFixedHeight(1)
+        sep.setStyleSheet(f"background: {colors.border};")
+        lay.addWidget(sep)
+        lay.addLayout(body, 1)
+        sep2 = QFrame()
+        sep2.setFixedHeight(1)
+        sep2.setStyleSheet(f"background: {colors.border};")
+        lay.addWidget(sep2)
+        lay.addLayout(foot)
+
         self.cats.setCurrentRow(0)
-        self.list.setCurrentRow(1 if self.list.count() > 1 else 0)
+        first = next((c for c in self.grid.cards if c.template.id == "article"), self.grid.cards[0])
+        self._select(first)
 
-    def _filter(self, row: int):
-        cat = self.cats.item(row).data(Qt.UserRole) if row >= 0 else ""
-        for i in range(self.list.count()):
-            it = self.list.item(i)
-            t = tpl.get_template(it.data(Qt.UserRole))
-            it.setHidden(bool(cat) and t is not None and t.category != cat)
-
-    def _show(self, it: QListWidgetItem | None):
-        if not it:
+    def _select(self, card: TiltCard) -> None:
+        if self.selected is card.template:  # second click: create
+            self.accept()
             return
-        t = tpl.get_template(it.data(Qt.UserRole))
-        if not t:
-            return
-        files = "".join(f"<li><code>{f}</code></li>" for f in t.files)
-        self.info.setHtml(
-            f"<h3>{t.name}</h3><p>{t.description}</p><p><b>Engine:</b> {t.engine}<br><b>Tags:</b> {', '.join(t.tags)}</p><p><b>Files</b></p><ul>{files}</ul>"
-        )
+        for c in self.grid.cards:
+            c.set_selected(c is card)
+        t = card.template
+        self.selected = t
+        self.desc.setText(f"<b>{t.name}</b> · {t.engine}<br>{t.description}")
         if not self.name.isModified():
             self.name.setText(t.name if t.id != "blank" else "Untitled")
 
+    def _filter(self, *_):
+        row = self.cats.currentRow()
+        cat = self.cats.item(row).data(Qt.UserRole) if row >= 0 else ""
+        q = self.search.text().lower().strip()
+        for c in self.grid.cards:
+            t = c.template
+            hay = f"{t.name} {t.description} {' '.join(t.tags)}".lower()
+            c.setVisible((not cat or t.category == cat) and (not q or q in hay))
+        self.grid.flow.invalidate()
+
     def result_value(self) -> tuple[str, str]:
-        it = self.list.currentItem()
-        return (self.name.text().strip() or "Untitled", it.data(Qt.UserRole) if it else "blank")
+        return (self.name.text().strip() or "Untitled", self.selected.id if self.selected else "blank")
+
+
+# ───────────────────────────── dashboard ─────────────────────────────
 
 
 class Dashboard(QWidget):
@@ -162,61 +238,64 @@ class Dashboard(QWidget):
     import_zip = Signal()
     open_folder = Signal()
 
-    def __init__(self, settings: Settings, parent=None):
+    def __init__(self, settings: Settings, colors: Colors, parent=None):
         super().__init__(parent)
+        self.setObjectName("page")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.settings = settings
-        title = QLabel("OpenTeX")
-        title.setObjectName("h1")
-        sub = QLabel("Your LaTeX projects, on your computer.")
-        sub.setObjectName("muted")
-        self.search = QLineEdit(placeholderText="Search projects…")
+        self.colors = colors
+
+        self.logo = LogoLabel(colors.logo, 40)
+        self.tagline = QLabel("Your LaTeX projects, on your computer.")
+        self.tagline.setObjectName("muted")
+        self.search = QLineEdit(placeholderText="Search projects")
+        self.search.setObjectName("search")
+        self.search.setFixedWidth(240)
         self.search.textChanged.connect(self._filter)
-        self.search.setMaximumWidth(320)
-        bnew = QPushButton("New project")
-        bnew.setObjectName("primary")
-        bnew.clicked.connect(self.new_project)
-        bopen = QPushButton("Open folder…")
-        bopen.clicked.connect(self.open_folder)
-        bzip = QPushButton("Import .zip…")
-        bzip.clicked.connect(self.import_zip)
+        self.b_zip = QPushButton("Import .zip…")
+        self.b_zip.clicked.connect(self.import_zip)
+        self.b_open = QPushButton("Open Folder…")
+        self.b_open.clicked.connect(self.open_folder)
+        self.b_new = QPushButton("New Project")
+        self.b_new.setObjectName("primary")
+        self.b_new.clicked.connect(self.new_project)
+
+        head = QHBoxLayout()
+        brand = QVBoxLayout()
+        brand.setSpacing(4)
+        brand.addWidget(self.logo)
+        brand.addWidget(self.tagline)
+        head.addLayout(brand)
+        head.addStretch(1)
+        for w in (self.search, self.b_zip, self.b_open, self.b_new):
+            head.addWidget(w, 0, Qt.AlignBottom)
+
+        self.section = QLabel("PROJECTS")
+        self.section.setObjectName("sectionTitle")
+        self.grid = _Grid()
+        self.empty = QLabel("No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip.")
+        self.empty.setObjectName("muted")
+        self.empty.setAlignment(Qt.AlignCenter)
         self.where = QLabel()
         self.where.setObjectName("muted")
         self.where.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
-        head = QHBoxLayout()
-        col = QVBoxLayout()
-        col.addWidget(title)
-        col.addWidget(sub)
-        head.addLayout(col)
-        head.addStretch(1)
-        head.addWidget(self.search)
-        head.addWidget(bzip)
-        head.addWidget(bopen)
-        head.addWidget(bnew)
-
-        self.grid = QListWidget()
-        self.grid.setViewMode(QListWidget.IconMode)
-        self.grid.setIconSize(THUMB)
-        self.grid.setGridSize(QSize(THUMB.width() + 40, THUMB.height() + 70))
-        self.grid.setResizeMode(QListWidget.Adjust)
-        self.grid.setMovement(QListWidget.Static)
-        self.grid.setWordWrap(True)
-        self.grid.setSpacing(8)
-        self.grid.itemActivated.connect(lambda it: self.open_project.emit(it.data(Qt.UserRole)))
-        self.grid.itemDoubleClicked.connect(lambda it: self.open_project.emit(it.data(Qt.UserRole)))
-        self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.grid.customContextMenuRequested.connect(self._menu)
-        self.empty = QLabel("No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip.")
-        self.empty.setObjectName("muted")
-        self.empty.setAlignment(Qt.AlignCenter)
-
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 22, 28, 16)
-        lay.setSpacing(14)
+        lay.setContentsMargins(32, 26, 32, 14)
+        lay.setSpacing(12)
         lay.addLayout(head)
-        lay.addWidget(self.grid, 1)
+        lay.addSpacing(10)
+        lay.addWidget(self.section)
+        lay.addWidget(_scroll(self.grid), 1)
         lay.addWidget(self.empty)
         lay.addWidget(self.where)
+        self.refresh()
+
+    def apply_colors(self, colors: Colors) -> None:
+        self.colors = colors
+        self.logo.set_color(colors.logo)
+        for a in self.search.actions():
+            self.search.removeAction(a)
         self.refresh()
 
     def projects(self) -> list[Project]:
@@ -237,39 +316,39 @@ class Dashboard(QWidget):
         return out
 
     def refresh(self):
+        if not self.search.actions():
+            self.search.addAction(icon("search", self.colors.muted), QLineEdit.LeadingPosition)
         self.grid.clear()
         projects = self.projects()
         for p in projects:
             t = tpl.get_template(p.meta.template or "")
-            pm = pdf_thumbnail(p.pdf_path()) if p.pdf_path().is_file() else None
-            icon = QIcon(pm or tile(t.colors if t else [], p.name))
-            it = QListWidgetItem(icon, f"{p.name}\n{p.meta.engine} · {ago(p.meta.updated)}")
-            it.setData(Qt.UserRole, str(p.root))
-            it.setToolTip(str(p.root))
-            self.grid.addItem(it)
+            pm = pdf_thumbnail(p.pdf_path()) if p.pdf_path().is_file() else (template_pixmap(t) if t else None)
+            card = TiltCard(pm, p.name, f"{p.meta.engine} · {ago(p.meta.updated)}", self.colors, CARD)
+            card.root = str(p.root)
+            card.setToolTip(str(p.root))
+            card.activated.connect(lambda r=str(p.root): self.open_project.emit(r))
+            card.context_requested.connect(lambda pos, r=p.root: self._menu(r, pos))
+            self.grid.add(card)
         self.empty.setVisible(not projects)
+        self.section.setVisible(bool(projects))
         self.where.setText(f"Projects folder: {self.settings.projects_dir}")
         self._filter(self.search.text())
 
     def _filter(self, text: str):
         t = text.lower().strip()
-        for i in range(self.grid.count()):
-            it = self.grid.item(i)
-            it.setHidden(bool(t) and t not in it.text().lower())
+        for c in self.grid.cards:
+            c.setVisible(not t or t in c.title.lower())
+        self.grid.flow.invalidate()
 
-    def _menu(self, pos):
-        it = self.grid.itemAt(pos)
-        if not it:
-            return
-        root = Path(it.data(Qt.UserRole))
+    def _menu(self, root: Path, pos):
         m = QMenu(self)
         m.addAction("Open", lambda: self.open_project.emit(str(root)))
         m.addAction("Rename…", lambda: self._rename(root))
         m.addAction("Export .zip…", lambda: self._export(root))
-        m.addAction("Show in file manager", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(root))))
+        m.addAction("Show in File Manager", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(root))))
         m.addSeparator()
-        m.addAction("Move to trash", lambda: self._trash(root))
-        m.exec(self.grid.viewport().mapToGlobal(pos))
+        m.addAction("Move to Trash", lambda: self._trash(root))
+        m.exec(pos)
 
     def _rename(self, root: Path):
         p = Project(root)
@@ -288,10 +367,10 @@ class Dashboard(QWidget):
     def _trash(self, root: Path):
         from PySide6.QtCore import QFile
 
-        if QMessageBox.question(self, "Move to trash", f"Move the project folder “{root.name}” to the trash?") != QMessageBox.Yes:
+        if QMessageBox.question(self, "Move to Trash", f"Move the project folder “{root.name}” to the trash?") != QMessageBox.Yes:
             return
         if not QFile.moveToTrash(str(root)):
-            QMessageBox.warning(self, "Move to trash", "The system trash is not available; the folder was left in place.")
+            QMessageBox.warning(self, "Move to Trash", "The system trash is not available; the folder was left in place.")
         if str(root) in self.settings.recent_projects:
             self.settings.recent_projects.remove(str(root))
             self.settings.save()

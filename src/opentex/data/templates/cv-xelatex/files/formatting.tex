@@ -1,0 +1,77 @@
+% Formatting for main.tex: packages, page layout, colours and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details (title,
+% author, date ...) stay in main.tex.
+
+\usepackage{fontspec}
+\setmainfont{texgyreheros}[
+  Extension      = .otf,
+  UprightFont    = *-regular,
+  BoldFont       = *-bold,
+  ItalicFont     = *-italic,
+  BoldItalicFont = *-bolditalic]
+
+\usepackage[a4paper,left=0.9cm,right=1.3cm,top=1.3cm,bottom=1.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+
+% ---- Colours ---------------------------------------------------------------
+\definecolor{sidebar}{HTML}{1E293B}
+\definecolor{accent}{HTML}{38BDF8}
+\definecolor{accentdark}{HTML}{0369A1}
+\definecolor{ink}{HTML}{1F2937}
+\definecolor{muted}{HTML}{64748B}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% ---- Sidebar background ------------------------------------------------------
+\newlength{\sidebarwidth}
+\setlength{\sidebarwidth}{6.6cm}
+\newlength{\sidebarinner}
+\setlength{\sidebarinner}{5cm}
+\AddToHook{shipout/background}{%
+  \put(0,0){\makebox[0pt][l]{\raisebox{-\paperheight}[0pt][0pt]{%
+    \textcolor{sidebar}{\rule{\sidebarwidth}{\paperheight}}}}}}
+
+% ---- Helpers -------------------------------------------------------------------
+\newcommand{\sidesection}[1]{%
+  \vspace{1.4em}%
+  {\color{accent}\bfseries\small\addfontfeatures{LetterSpace=8}\MakeUppercase{#1}\par}%
+  \vspace{0.35em}%
+  {\color{white!20!sidebar}\rule{\linewidth}{0.6pt}\par}%
+  \vspace{0.6em}}
+\newcommand{\mainsection}[1]{%
+  \vspace{1.3em}%
+  {\large\bfseries\addfontfeatures{LetterSpace=6}\MakeUppercase{#1}\par}%
+  \vspace{0.3em}%
+  {\color{accent}\rule{1.2cm}{2pt}\par}%
+  \vspace{0.7em}}
+\tikzset{icon/.style={baseline=-0.55ex,x=1ex,y=1ex,line width=0.55pt,accent}}
+\newcommand{\iconmail}{\tikz[icon]{%
+  \draw[rounded corners=0.1ex] (-0.8,-0.55) rectangle (0.8,0.55);
+  \draw (-0.8,0.5) -- (0,-0.1) -- (0.8,0.5);}}
+\newcommand{\iconphone}{\tikz[icon]{%
+  \draw[rounded corners=0.2ex] (-0.45,-0.85) rectangle (0.45,0.85);
+  \fill (0,-0.55) circle (0.12);}}
+\newcommand{\iconpin}{\tikz[icon]{%
+  \fill (0,-0.9) -- (-0.52,0.1) arc[start angle=180,end angle=0,radius=0.52] -- cycle;
+  \fill[sidebar] (0,0.12) circle (0.2);}}
+\newcommand{\iconweb}{\tikz[icon]{%
+  \draw (0,0) circle (0.8);
+  \draw (-0.8,0) -- (0.8,0);
+  \draw (0,0) ellipse (0.35 and 0.8);}}
+\newcommand{\sideitem}[2]{\makebox[1.6em][l]{#1}#2\par\vspace{4pt}}
+% \skillbar{name}{level between 0 and 1}
+\newcommand{\skillbar}[2]{%
+  #1\par\vspace{3pt}%
+  \tikz{\fill[white!18!sidebar] (0,0) rectangle (\linewidth,3pt);
+        \fill[accent] (0,0) rectangle (#2\linewidth,3pt);}\par\vspace{6pt}}
+% \entry{role}{organisation}{dates}{details}
+\newcommand{\entry}[4]{%
+  {\bfseries #1}\hfill{\small\color{muted}#3}\par
+  {\color{accentdark}#2}\par\vspace{3pt}
+  {\small #4}\par\vspace{0.9em}}
+\newcommand{\point}[1]{\par\hangindent=1em\hangafter=1\noindent
+  \makebox[1em][l]{\tikz[baseline=-0.55ex]\fill[accent] (0,0) circle (0.18em);}#1}

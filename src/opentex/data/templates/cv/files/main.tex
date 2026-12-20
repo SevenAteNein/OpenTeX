@@ -8,68 +8,7 @@
 %  Engine: pdfLaTeX.
 % =====================================================================
 \documentclass[10pt,a4paper]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\renewcommand*{\familydefault}{\sfdefault}
-\usepackage{microtype}
-\usepackage[a4paper,hmargin=1.7cm,vmargin=1.5cm]{geometry}
-\usepackage{xcolor}
-\usepackage{tikz}
-\usepackage{tabularx}
-\usepackage{titlesec}
-\usepackage[hidelinks]{hyperref}
-
-% ---- Colours ---------------------------------------------------------------
-\definecolor{accent}{HTML}{0D9488}
-\definecolor{ink}{HTML}{1F2937}
-\definecolor{muted}{HTML}{6B7280}
-
-\pagestyle{empty}
-\setlength{\parindent}{0pt}
-
-% ---- Section headings --------------------------------------------------------
-\titleformat{\section}{\large\bfseries\color{accent}}{}{0pt}{\MakeUppercase}
-  [\vspace{-0.5ex}{\color{accent!30}\titlerule[0.8pt]}]
-\titlespacing*{\section}{0pt}{1.2em}{0.7em}
-
-% ---- Icons drawn with TikZ -----------------------------------------------------
-\tikzset{icon/.style={baseline=-0.55ex,x=1ex,y=1ex,line width=0.55pt,accent}}
-\newcommand{\iconmail}{\tikz[icon]{%
-  \draw[rounded corners=0.1ex] (-0.8,-0.55) rectangle (0.8,0.55);
-  \draw (-0.8,0.5) -- (0,-0.1) -- (0.8,0.5);}}
-\newcommand{\iconphone}{\tikz[icon]{%
-  \draw[rounded corners=0.2ex] (-0.45,-0.85) rectangle (0.45,0.85);
-  \fill (0,-0.55) circle (0.12);}}
-\newcommand{\iconpin}{\tikz[icon]{%
-  \fill (0,-0.9) -- (-0.52,0.1) arc[start angle=180,end angle=0,radius=0.52] -- cycle;
-  \fill[white] (0,0.12) circle (0.2);}}
-\newcommand{\iconweb}{\tikz[icon]{%
-  \draw (0,0) circle (0.8);
-  \draw (-0.8,0) -- (0.8,0);
-  \draw (0,0) ellipse (0.35 and 0.8);}}
-\newcommand{\iconcode}{\tikz[icon]{%
-  \draw[line cap=round,line join=round] (-0.3,0.55) -- (-0.85,0) -- (-0.3,-0.55);
-  \draw[line cap=round,line join=round] (0.3,0.55) -- (0.85,0) -- (0.3,-0.55);
-  \draw[line cap=round] (0.15,0.7) -- (-0.15,-0.7);}}
-
-% ---- Entries -----------------------------------------------------------------------
-\newlength{\datecol}
-\setlength{\datecol}{2.4cm}
-% \cventry{dates}{role}{organisation}{location}{details}
-\newcommand{\cventry}[5]{%
-  \begin{tabularx}{\linewidth}{@{}p{\datecol}X@{}}
-    {\small\color{muted}#1} & \textbf{#2}\hfill{\small\color{muted}#4}\\
-                            & {\color{accent}#3}\\[2pt]
-                            & \small #5
-  \end{tabularx}\par\medskip}
-\newcommand{\cvpoint}[1]{\par\noindent\hangindent=1em\hangafter=1
-  \makebox[1em][l]{\tikz[baseline=-0.55ex]\fill[accent] (0,0) circle (0.2em);}#1}
-% Skill level from 1 to 5
-\newcommand{\skilldots}[1]{\tikz[baseline=-0.55ex]{%
-  \foreach \i in {1,...,5} \fill[accent!20] (\i*0.8em,0) circle (0.28em);
-  \foreach \i in {1,...,#1} \fill[accent] (\i*0.8em,0) circle (0.28em);}}
+\input{formatting}  % packages, layout and macros: formatting.tex
 
 \begin{document}
 \color{ink}

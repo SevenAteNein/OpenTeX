@@ -1,4 +1,9 @@
-# OpenTeX
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/text_logo-white.svg">
+    <img src="docs/text_logo.svg" alt="OpenTeX" height="72">
+  </picture>
+</p>
 
 **A local-first LaTeX studio for Linux, macOS and Windows.** Write LaTeX next to a live PDF, compile it with the TeX
 on your own machine, and keep your projects as ordinary folders on your disk. No account, no server, no tracking.
@@ -6,11 +11,32 @@ on your own machine, and keep your projects as ordinary folders on your disk. No
 OpenTeX is a Python port of [TexIt](https://github.com/fernandevdaza/texit) (see [NOTICE.md](NOTICE.md)) and is
 licensed under the [GNU AGPL v3.0 or later](LICENSE).
 
-> **Status: 0.1.0 preview.** The core workflow (templates → edit → compile → PDF with SyncTeX) is complete and tested;
+> **Status: 0.2.0 preview.** The core workflow (templates → edit → compile → PDF with SyncTeX) is complete and tested;
 > see the [roadmap](#roadmap) for what TexIt has that OpenTeX does not have yet.
+
+<p align="center"><img src="docs/screenshots/workspace.png" alt="Editor, PDF and outline" width="100%"></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/templates.png" alt="Template gallery"><p align="center"><sub><b>New project</b> · every template with a preview of its compiled first page</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Projects"><p align="center"><sub><b>Projects</b> · pages tilt towards the pointer</sub></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/community-palette.png" alt="A community palette"><p align="center"><sub><b>Any palette</b> · here Noctalia's community “Everforest”</sub></p></td>
+    <td><img src="docs/screenshots/appearance.png" alt="Appearance settings"><p align="center"><sub><b>Appearance</b> · Desktop, built-in or community colours</sub></p></td>
+  </tr>
+</table>
 
 ## Features
 
+- **A calm, Mac-like interface.** A unified toolbar with a Typeset button and a three-way layout switch (editor,
+  both, PDF), a sidebar for files, outline and issues, a typeset bar with the compile status, and its own icon set.
+  Dark by default.
+- **Your desktop's colours, or any palette.** *Desktop* follows the system's light/dark mode and accent colour, and
+  under [Noctalia](https://github.com/noctalia-dev/noctalia) its live palette (see [Colours](#colours)). Two palettes
+  are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
+- **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
+  pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
 - **Compiles on your machine.** Uses the TeX you already have: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. Build files go to a hidden `.opentex/build` folder, so your sources stay clean.
@@ -103,6 +129,26 @@ opentex doctor                  # show which TeX tools were found
 A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
 bibliography tool and backend; `build/`; `history/`). Delete `.opentex/` and the folder is plain LaTeX again.
 
+## Colours
+
+Settings → Appearance chooses **Dark**, **Light** or **Follow the system**, and where the colours come from:
+
+- **Desktop**: the desktop's own colours. Under Noctalia, its current palette, updated live whenever it changes
+  (wallpaper colours included); elsewhere the system's light/dark mode and accent colour.
+- **OpenTeX** and **Graphite**: the palettes that ship with OpenTeX.
+- **Community palettes**: *Download community palettes* fetches the catalogue from
+  [noctalia-dev/community-palettes](https://github.com/noctalia-dev/community-palettes) once and keeps a copy; it is
+  not bundled with OpenTeX.
+
+To let Noctalia drive OpenTeX's colours, add OpenTeX's template to Noctalia's config (`opentex doctor` prints the
+template's path; the Nix package also installs it as `share/opentex/noctalia-template.json`):
+
+```toml
+[theme.templates.user.opentex]
+input_path  = "/path/to/opentex/data/noctalia/opentex.json"
+output_path = "$XDG_CONFIG_HOME/OpenTeX/desktop-palette.json"
+```
+
 ## Plugins
 
 Put a `.py` file in the `plugins` folder of the config directory (`~/.config/OpenTeX` on Linux,
@@ -127,6 +173,7 @@ The API (`opentex.plugins.PluginAPI`) offers `add_command`, `add_panel`, `add_st
 nix develop                      # or: python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
 pytest                           # core, CLI and a headless GUI test; TeX tests are skipped without TeX
 OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
+python scripts/build_previews.py                # re-render the template previews after changing a template
 python -m opentex                # run from the source tree
 ```
 

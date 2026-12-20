@@ -29,7 +29,7 @@ if sys.platform == "darwin":
         name="OpenTeX.app",
         bundle_identifier="io.github.sevenatenein.OpenTeX",
         info_plist={
-            "CFBundleShortVersionString": "0.1.0",
+            "CFBundleShortVersionString": "0.2.0",
             "NSHighResolutionCapable": True,
             "CFBundleDocumentTypes": [
                 {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSItemContentTypes": ["org.tug.tex"], "CFBundleTypeExtensions": ["tex"]}
