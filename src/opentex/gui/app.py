@@ -466,9 +466,9 @@ class MainWindow(QMainWindow):
         QMessageBox.about(
             self,
             f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3><p>A local-first LaTeX studio for Linux, macOS and Windows.</p>"
-            "<p>Licensed under the GNU Affero General Public License v3.0.<br>"
-            "A Python port of <a href='https://github.com/fernandevdaza/texit'>TexIt</a> by Fernando Daza.</p>",
+            f"<h3>{APP_NAME} {__version__}</h3><p>A local-first, free and open-source LaTeX studio for Linux, macOS and Windows.</p>"
+            "<p>Licensed under the GNU Affero General Public License v3.0 by Anton-August Macklin<br>"
+            "Repository accessible online at <a href='https://github.com/SevenAteNein/OpenTeX'>https://github.com/SevenAteNein/OpenTeX</a></p>",
         )
 
     def closeEvent(self, ev):  # noqa: N802
