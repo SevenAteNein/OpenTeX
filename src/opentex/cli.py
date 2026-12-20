@@ -1,0 +1,192 @@
+"""Command line: `opentex` opens the app; subcommands work without a GUI.
+
+opentex [PATH]                     open the app (optionally a project, .tex or .zip)
+opentex new NAME [-t TEMPLATE]     create a project from a template
+opentex templates                  list templates
+opentex compile [PATH]             compile a project and print the problems
+opentex import FILE.zip            import an archive as a new project
+opentex export [PATH] -o OUT.zip   export a project's sources
+opentex doctor                     show the TeX tools OpenTeX can use
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from opentex import APP_NAME, __version__
+
+_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui")
+
+
+def _projects_dir(arg: str | None) -> Path:
+    if arg:
+        return Path(arg)
+    from opentex.core.settings import Settings
+
+    return Path(Settings.load().projects_dir)
+
+
+def cmd_templates(_a) -> int:
+    from opentex.core.templates import list_templates
+
+    for t in list_templates():
+        print(f"{t.id:<14} {t.engine:<9} {t.name} — {t.description}")
+    return 0
+
+
+def cmd_new(a) -> int:
+    from opentex.core.project import create_project
+
+    p = create_project(_projects_dir(a.dir), a.name, a.template)
+    print(p.root)
+    return 0
+
+
+def cmd_compile(a) -> int:
+    from opentex.core.compiler import compile_project
+    from opentex.core.project import Project
+
+    target = Path(a.path).resolve()
+    project = Project(target.parent if target.is_file() else target)
+    if target.is_file() and target.suffix == ".tex":
+        project.meta.main = target.relative_to(project.root).as_posix()
+    if a.engine:
+        project.meta.engine = a.engine
+    on_output = (lambda line: print(line, file=sys.stderr)) if a.verbose else None
+    res = compile_project(project, backend=a.backend, on_output=on_output)
+    if a.json:
+        print(
+            json.dumps(
+                {
+                    "ok": res.ok,
+                    "backend": res.backend,
+                    "pdf": str(res.pdf) if res.pdf else None,
+                    "duration": round(res.duration, 2),
+                    "message": res.message,
+                    "diagnostics": [{k: v for k, v in d.to_dict().items() if k != "raw"} for d in res.diagnostics],
+                },
+                indent=2,
+                default=str,
+            )
+        )
+    else:
+        for d in res.diagnostics:
+            if d.severity == "badbox" and not a.all:
+                continue
+            loc = f"{d.file}:{d.line}: " if d.file and d.line else (f"{d.file}: " if d.file else "")
+            print(f"{loc}{d.severity}: {d.message}")
+        print(res.message)
+        if res.pdf:
+            print(res.pdf)
+    return 0 if res.ok else 1
+
+
+def cmd_import(a) -> int:
+    from opentex.core.zipio import import_zip
+
+    p = import_zip(a.zip, _projects_dir(a.dir), a.name)
+    print(p.root)
+    return 0
+
+
+def cmd_export(a) -> int:
+    from opentex.core.project import Project
+    from opentex.core.zipio import export_zip
+
+    p = Project(a.path)
+    out = export_zip(p, a.output or f"{p.name}.zip", include_pdf=a.pdf)
+    print(out)
+    return 0
+
+
+def cmd_doctor(_a) -> int:
+    from opentex.core.compiler import find_tools, resolve_backend
+    from opentex.core.paths import config_dir
+
+    print(f"{APP_NAME} {__version__} on Python {sys.version.split()[0]} ({sys.platform})")
+    tools = find_tools()
+    for name, path in tools.items():
+        print(f"  {'✓' if path else '✗'} {name:<10} {path or '-'}")
+    for eng in ("pdflatex", "xelatex", "lualatex"):
+        print(f"  auto backend for {eng}: {resolve_backend('auto', eng) or 'none'}")
+    try:
+        import PySide6
+
+        print(f"  ✓ PySide6 {PySide6.__version__}")
+    except ImportError:
+        print("  ✗ PySide6 (needed for the app; the CLI works without it)")
+    try:
+        from opentex.gui.pdfview import pdf_backend_available
+
+        print(f"  PDF rendering: {pdf_backend_available() or 'unavailable (install PyMuPDF)'}")
+    except ImportError:
+        pass
+    print(f"  config: {config_dir()}")
+    if not (tools["latexmk"] or tools["pdflatex"] or tools["tectonic"]):
+        print(
+            "\nNo TeX found. Install TeX Live (Linux, or `nix profile install nixpkgs#texliveMedium`), MacTeX (macOS),\n"
+            "MiKTeX or TeX Live (Windows), or Tectonic."
+        )
+        return 1
+    return 0
+
+
+def cmd_gui(a) -> int:
+    try:
+        from opentex.gui.app import run
+    except ImportError as e:
+        print(f"The desktop app needs PySide6 ({e}). Install it with: pip install 'opentex[gui]'", file=sys.stderr)
+        return 1
+    return run(open_path=getattr(a, "path", None))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="opentex", description=f"{APP_NAME}: a local-first LaTeX studio.")
+    ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
+    sub = ap.add_subparsers(dest="command")
+    p = sub.add_parser("gui", help="open the app")
+    p.add_argument("path", nargs="?")
+    sub.add_parser("templates", help="list project templates")
+    p = sub.add_parser("new", help="create a project from a template")
+    p.add_argument("name")
+    p.add_argument("-t", "--template", default="article")
+    p.add_argument("-d", "--dir", help="parent folder (default: the projects folder from settings)")
+    p = sub.add_parser("compile", help="compile a project")
+    p.add_argument("path", nargs="?", default=".")
+    p.add_argument("-b", "--backend", choices=("auto", "latexmk", "tectonic", "engine"))
+    p.add_argument("-e", "--engine", choices=("pdflatex", "xelatex", "lualatex"))
+    p.add_argument("-v", "--verbose", action="store_true", help="stream the TeX output")
+    p.add_argument("-a", "--all", action="store_true", help="include bad boxes")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p = sub.add_parser("import", help="import a .zip (e.g. from Overleaf)")
+    p.add_argument("zip")
+    p.add_argument("-n", "--name")
+    p.add_argument("-d", "--dir")
+    p = sub.add_parser("export", help="export a project as .zip")
+    p.add_argument("path", nargs="?", default=".")
+    p.add_argument("-o", "--output")
+    p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
+    sub.add_parser("doctor", help="check the TeX installation")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    # `opentex some/path` opens the app at that path.
+    if argv and not argv[0].startswith("-") and argv[0] not in _COMMANDS:
+        argv = ["gui", *argv]
+    a = build_parser().parse_args(argv)
+    handlers = {
+        "templates": cmd_templates,
+        "new": cmd_new,
+        "compile": cmd_compile,
+        "import": cmd_import,
+        "export": cmd_export,
+        "doctor": cmd_doctor,
+        "gui": cmd_gui,
+        None: cmd_gui,
+    }
+    return handlers[a.command](a)

@@ -1,0 +1,21 @@
+{
+  "id": "articulo-es",
+  "name": "Artículo en español",
+  "description": "Un artículo en español con babel, resumen, ecuaciones, tabla, figura en TikZ y referencias.",
+  "category": "academic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "español",
+    "artículo",
+    "spanish",
+    "babel"
+  ],
+  "colors": [
+    "#dc2626",
+    "#facc15"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

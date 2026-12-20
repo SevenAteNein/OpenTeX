@@ -1,0 +1,21 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+River floods are among the most damaging natural hazards, yet many
+catchments are monitored by only a handful of gauges. This thesis
+investigates whether machine-learning models that exploit the spatial
+structure of a river network can deliver accurate flood forecasts from such
+sparse observations.
+
+We represent rain gauges and river sensors as nodes of a graph whose edges
+follow the flow of water, and combine graph convolutions with recurrent
+neural networks to learn how rainfall propagates downstream. On a dataset of
+twelve years of observations from 48 gauges, the proposed model improves the
+24-hour Nash--Sutcliffe efficiency from 0.71 to 0.80 compared with
+gauge-wise recurrent models and reduces the error in predicted peak flow by a
+third. We further show that the learned representations transfer to
+ungauged sub-catchments with only a modest loss in skill.
+
+\vspace{1em}
+\noindent\textbf{Keywords:} flood forecasting, graph neural networks,
+hydrology, sensor networks, deep learning

@@ -1,0 +1,502 @@
+"""Main window and application entry point."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, QFileSystemWatcher, Qt, QTimer
+from PySide6.QtGui import QAction, QIcon, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDockWidget,
+    QFileDialog,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QSizePolicy,
+    QStackedWidget,
+    QToolBar,
+    QWidget,
+)
+
+from opentex import APP_NAME, __version__
+from opentex.core import history
+from opentex.core.compiler import resolve_backend
+from opentex.core.project import Project, create_project
+from opentex.core.settings import Settings
+from opentex.core.templates import ENGINES
+from opentex.core.zipio import export_zip, import_zip
+from opentex.plugins import Registry, load_plugins
+
+from .ai_panel import AIPanel
+from .dashboard import Dashboard, NewProjectDialog
+from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
+from .theme import apply_theme
+from .workspace import Workspace
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, settings: Settings, app: QApplication):
+        super().__init__()
+        self.app = app
+        self.settings = settings
+        self.colors = apply_theme(app, settings.theme, settings.accent)
+        self.workspace: Workspace | None = None
+        self.setWindowTitle(APP_NAME)
+        self.resize(1440, 900)
+
+        self.stack = QStackedWidget()
+        self.dashboard = Dashboard(settings)
+        self.dashboard.open_project.connect(self.open_project)
+        self.dashboard.new_project.connect(self.new_project)
+        self.dashboard.import_zip.connect(self.import_zip)
+        self.dashboard.open_folder.connect(self.open_folder)
+        self.stack.addWidget(self.dashboard)
+        self.setCentralWidget(self.stack)
+
+        self.watcher = QFileSystemWatcher(self)
+        self.watcher.fileChanged.connect(lambda _p: QTimer.singleShot(200, self._external_change))
+
+        self.registry = load_plugins(Registry(), host=self, disabled=settings.disabled_plugins)
+        self._build_actions()
+        self._build_docks()
+        self._status_words = QLabel()
+        self.statusBar().addPermanentWidget(self._status_words)
+        self._status_timer = QTimer(self, interval=1500, timeout=self._update_status_items)
+        self._status_timer.start()
+        self._sync_ui()
+        if settings.window_geometry:
+            self.restoreGeometry(QByteArray.fromBase64(settings.window_geometry.encode()))
+
+    # ───────────────────────────── actions ─────────────────────────────
+
+    def _act(self, title, fn, shortcut=None, tip=None) -> QAction:
+        a = QAction(title, self)
+        a.triggered.connect(fn)
+        if shortcut:
+            a.setShortcut(QKeySequence(shortcut))
+            a.setShortcutContext(Qt.ApplicationShortcut)
+        if tip:
+            a.setToolTip(tip)
+        self.addAction(a)
+        return a
+
+    def _build_actions(self):
+        A = self._act
+        self.a_new = A("New project…", self.new_project, "Ctrl+Shift+N")
+        self.a_open = A("Open folder…", self.open_folder, "Ctrl+O")
+        self.a_import = A("Import .zip…", self.import_zip)
+        self.a_export = A("Export .zip…", self.export_zip)
+        self.a_close = A("Close project", self.close_project, "Ctrl+Shift+W")
+        self.a_save = A("Save", lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
+        self.a_new_file = A("New file…", lambda: self.ws and self.ws.new_file(), "Ctrl+N")
+        self.a_compile = A("Compile", self.toggle_compile, "Ctrl+Return", "Compile (Ctrl+Enter)")
+        self.a_compile2 = A("Compile (alt)", self.toggle_compile, "Ctrl+Enter")
+        self.a_sync = A("Show position in PDF", lambda: self.ws and self.ws.forward_search(), "Ctrl+Alt+J")
+        self.a_clean = A("Clean build files", self.clean_build)
+        self.a_find = A("Find", lambda: self._find(False), QKeySequence.Find)
+        self.a_replace = A("Find and replace", lambda: self._find(True), "Ctrl+H")
+        self.a_bold = A("Bold", lambda: self._wrap("\\textbf{", "}"), "Ctrl+B")
+        self.a_italic = A("Italic", lambda: self._wrap("\\emph{", "}"), "Ctrl+I")
+        self.a_comment = A("Toggle comment", lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
+        self.a_goto = A("Go to line…", self.go_to_line, "Ctrl+G")
+        self.a_complete = A("Trigger completion", lambda: self.ed and self.ed.show_completions(True))
+        self.a_palette = A("Command palette…", self.command_palette, "Ctrl+Shift+P")
+        self.a_quick = A("Quick open file…", self.quick_open, "Ctrl+P")
+        self.a_version = A("Save version…", self.save_version, "Ctrl+Alt+S")
+        self.a_history = A("Version history…", self.show_history)
+        self.a_proj = A("Project settings…", self.project_settings)
+        self.a_settings = A("Settings…", self.show_settings, QKeySequence.Preferences)
+        self.a_about = A(f"About {APP_NAME}", self.about)
+        self.a_quit = A("Quit", self.close, QKeySequence.Quit)
+        self.a_toggle_pdf = A("Toggle PDF", lambda: self.ws and self.ws.pdf.setVisible(not self.ws.pdf.isVisible()), "Ctrl+Alt+P")
+        self.a_toggle_files = A("Toggle sidebar", lambda: self.ws and self.ws.left.setVisible(not self.ws.left.isVisible()), "Ctrl+Alt+B")
+        self.a_toggle_bottom = A(
+            "Toggle problems", lambda: self.ws and self.ws.bottom.setVisible(not self.ws.bottom.isVisible()), "Ctrl+Alt+M"
+        )
+        self.a_zoom_in = A("Zoom PDF in", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom * 1.15), "Ctrl+=")
+        self.a_zoom_out = A("Zoom PDF out", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
+
+        mb = self.menuBar()
+        m = mb.addMenu("&File")
+        for a in (
+            self.a_new,
+            self.a_open,
+            self.a_import,
+            None,
+            self.a_new_file,
+            self.a_save,
+            None,
+            self.a_export,
+            self.a_close,
+            None,
+            self.a_settings,
+            self.a_quit,
+        ):
+            m.addSeparator() if a is None else m.addAction(a)
+        m = mb.addMenu("&Edit")
+        for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete):
+            m.addSeparator() if a is None else m.addAction(a)
+        m = mb.addMenu("&Project")
+        for a in (self.a_compile, self.a_sync, self.a_clean, None, self.a_version, self.a_history, None, self.a_proj):
+            m.addSeparator() if a is None else m.addAction(a)
+        self.view_menu = mb.addMenu("&View")
+        for a in (
+            self.a_palette,
+            self.a_quick,
+            None,
+            self.a_toggle_files,
+            self.a_toggle_pdf,
+            self.a_toggle_bottom,
+            None,
+            self.a_zoom_in,
+            self.a_zoom_out,
+        ):
+            self.view_menu.addSeparator() if a is None else self.view_menu.addAction(a)
+        self.plugin_menu = mb.addMenu("&Tools")
+        for cmd in self.registry.commands.values():
+            a = self._act(cmd.title, cmd.callback, cmd.shortcut)
+            self.plugin_menu.addAction(a)
+        mb.addMenu("&Help").addAction(self.a_about)
+
+        tb = QToolBar("Main")
+        tb.setMovable(False)
+        tb.setObjectName("main-toolbar")
+        self.addToolBar(tb)
+        self.a_home = QAction("◀ Projects", self)
+        self.a_home.triggered.connect(self.close_project)
+        tb.addAction(self.a_home)
+        tb.addSeparator()
+        self.engine_box = QComboBox()
+        for e in ENGINES:
+            self.engine_box.addItem(e, e)
+        self.engine_box.setToolTip("TeX engine")
+        self.engine_box.activated.connect(self._engine_changed)
+        self.engine_act = tb.addWidget(self.engine_box)
+        tb.addAction(self.a_compile)
+        tb.addAction(self.a_sync)
+        tb.addSeparator()
+        tb.addAction(self.a_history)
+        tb.addAction(self.a_proj)
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(spacer)
+        tb.addAction(self.a_palette)
+        tb.addAction(self.a_settings)
+        self.toolbar = tb
+
+    def _build_docks(self):
+        self.docks: list[QDockWidget] = []
+        areas = {"left": Qt.LeftDockWidgetArea, "right": Qt.RightDockWidgetArea, "bottom": Qt.BottomDockWidgetArea}
+        ai_dock = QDockWidget("AI assistant", self)
+        ai_dock.setObjectName("dock-ai")
+        self.ai_panel = AIPanel(self)
+        ai_dock.setWidget(self.ai_panel)
+        self.addDockWidget(Qt.RightDockWidgetArea, ai_dock)
+        ai_dock.hide()
+        self.docks.append(ai_dock)
+        for panel in self.registry.panels.values():
+            d = QDockWidget(panel.title, self)
+            d.setObjectName(f"dock-{panel.id}")
+            try:
+                d.setWidget(panel.factory(d))
+            except Exception as e:  # noqa: BLE001
+                d.setWidget(QLabel(f"Plugin panel failed: {e}"))
+            self.addDockWidget(areas.get(panel.area, Qt.RightDockWidgetArea), d)
+            d.hide()
+            self.docks.append(d)
+        self.view_menu.addSeparator()
+        for d in self.docks:
+            a = d.toggleViewAction()
+            self.view_menu.addAction(a)
+        self.docks[0].toggleViewAction().setShortcut(QKeySequence("Ctrl+Alt+A"))
+
+    # ───────────────────────────── helpers ─────────────────────────────
+
+    @property
+    def ws(self) -> Workspace | None:
+        return self.workspace
+
+    @property
+    def ed(self):
+        return self.workspace.current_editor() if self.workspace else None
+
+    def _wrap(self, a, b):
+        if self.ed:
+            self.ed.wrap_selection(a, b)
+
+    def _find(self, replace: bool):
+        if self.ws and self.ed:
+            self.ws.findbar.open(self.ed, replace)
+
+    def _sync_ui(self):
+        has = self.workspace is not None
+        for a in (
+            self.a_export,
+            self.a_close,
+            self.a_save,
+            self.a_new_file,
+            self.a_compile,
+            self.a_compile2,
+            self.a_sync,
+            self.a_clean,
+            self.a_version,
+            self.a_history,
+            self.a_proj,
+            self.a_home,
+            self.a_quick,
+            self.a_goto,
+        ):
+            a.setEnabled(has)
+        for a in (self.a_home, self.a_compile, self.a_sync, self.a_history, self.a_proj, self.engine_act):
+            a.setVisible(has)
+        if has:
+            p = self.workspace.project
+            self.engine_box.setCurrentIndex(max(0, self.engine_box.findData(p.effective_engine())))
+            self.a_compile.setText("■ Stop" if self.workspace.compiling else "▶ Compile")
+            dirty = " •" if self.workspace.is_dirty() else ""
+            self.setWindowTitle(f"{p.name}{dirty} — {p.meta.main} — {APP_NAME}")
+        else:
+            self.a_compile.setText("▶ Compile")
+            self.setWindowTitle(APP_NAME)
+
+    def _update_status_items(self):
+        if not self.workspace:
+            self._status_words.setText("")
+            return
+        texts = []
+        for item in self.registry.status_items.values():
+            try:
+                t = item.compute(self.workspace)
+            except Exception:  # noqa: BLE001
+                t = ""
+            if t:
+                texts.append(t)
+        self._status_words.setText("   ".join(texts))
+
+    # ───────────────────────────── projects ─────────────────────────────
+
+    def open_project(self, path: str):
+        try:
+            project = Project(path)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, APP_NAME, f"Cannot open {path}:\n{e}")
+            return
+        self.close_project(go_home=False)
+        project.save_meta()
+        self.workspace = Workspace(project, self.settings, self.colors)
+        self.workspace.status.connect(lambda m: self.statusBar().showMessage(m, 6000))
+        self.workspace.title_changed.connect(self._sync_ui)
+        self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
+        self.workspace.saved.connect(lambda: self.registry.emit("saved", self.workspace))
+        self.stack.addWidget(self.workspace)
+        self.stack.setCurrentWidget(self.workspace)
+        self.settings.add_recent(str(project.root))
+        self.settings.save()
+        self._watch()
+        self._sync_ui()
+        self.registry.emit("project-opened", self.workspace)
+        if resolve_backend(project.meta.backend, project.effective_engine()) is None:
+            self.statusBar().showMessage("No TeX installation found — see Settings → Compiler.", 15000)
+
+    def close_project(self, go_home: bool = True):
+        if not self.workspace:
+            return
+        self.registry.emit("project-closed", self.workspace)
+        self.workspace.shutdown()
+        self.stack.removeWidget(self.workspace)
+        self.workspace.deleteLater()
+        self.workspace = None
+        if self.watcher.files():
+            self.watcher.removePaths(self.watcher.files())
+        if go_home:
+            self.dashboard.refresh()
+            self.stack.setCurrentWidget(self.dashboard)
+        self._sync_ui()
+
+    def _watch(self):
+        if self.watcher.files():
+            self.watcher.removePaths(self.watcher.files())
+        if self.workspace:
+            files = [
+                str(self.workspace.project.root / f) for f in self.workspace.project.files() if f.endswith((".tex", ".bib", ".sty", ".cls"))
+            ]
+            if files:
+                self.watcher.addPaths(files[:500])
+
+    def _external_change(self):
+        if self.workspace:
+            self.workspace.reload_from_disk()
+            self._watch()
+
+    def new_project(self):
+        dlg = NewProjectDialog(self)
+        if dlg.exec():
+            name, template = dlg.result_value()
+            try:
+                p = create_project(self.settings.projects_dir, name, template)
+            except OSError as e:
+                QMessageBox.warning(self, APP_NAME, f"Could not create the project:\n{e}")
+                return
+            self.open_project(str(p.root))
+            QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
+
+    def open_folder(self):
+        d = QFileDialog.getExistingDirectory(self, "Open a folder with LaTeX files", self.settings.projects_dir)
+        if d:
+            self.open_project(d)
+
+    def import_zip(self):
+        f, _ = QFileDialog.getOpenFileName(
+            self, "Import a project archive (e.g. Overleaf → Download → Source)", str(Path.home()), "Zip archives (*.zip)"
+        )
+        if not f:
+            return
+        try:
+            p = import_zip(f, self.settings.projects_dir)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, APP_NAME, f"Could not import {Path(f).name}:\n{e}")
+            return
+        self.open_project(str(p.root))
+
+    def export_zip(self):
+        if not self.workspace:
+            return
+        p = self.workspace.project
+        self.workspace.save_all(compile_after=False)
+        dest, _ = QFileDialog.getSaveFileName(self, "Export project", str(Path.home() / f"{p.name}.zip"), "Zip archives (*.zip)")
+        if dest:
+            export_zip(p, dest)
+            self.statusBar().showMessage(f"Exported to {dest}", 6000)
+
+    def toggle_compile(self):
+        if not self.workspace:
+            return
+        if self.workspace.compiling:
+            self.workspace.stop_compile()
+        else:
+            self.workspace.compile()
+        self._sync_ui()
+
+    def _engine_changed(self, _i):
+        if self.workspace:
+            p = self.workspace.project
+            p.meta.engine = self.engine_box.currentData()
+            p.save_meta()
+            if p.effective_engine() != p.meta.engine:
+                self.statusBar().showMessage(f"The main file's % !TEX program comment selects {p.effective_engine()}.", 8000)
+            self._sync_ui()
+
+    def clean_build(self):
+        if self.workspace:
+            self.workspace.project.clean_build()
+            self.workspace.pdf.clear()
+            self.statusBar().showMessage("Build files removed.", 4000)
+
+    def go_to_line(self):
+        from PySide6.QtWidgets import QInputDialog
+
+        if self.ed:
+            n, ok = QInputDialog.getInt(self, "Go to line", "Line:", self.ed.current_line(), 1, self.ed.blockCount())
+            if ok:
+                self.ed.go_to_line(n)
+
+    def save_version(self):
+        from PySide6.QtWidgets import QInputDialog
+
+        if not self.workspace:
+            return
+        label, ok = QInputDialog.getText(self, "Save version", "Label (optional):")
+        if ok:
+            self.workspace.save_all(compile_after=False)
+            v = history.save_version(self.workspace.project, label)
+            self.statusBar().showMessage(f"Saved version {v.label or v.id}", 5000)
+
+    def show_history(self):
+        if not self.workspace:
+            return
+        dlg = HistoryDialog(self.workspace.project, lambda: self.workspace.save_all(compile_after=False), self)
+        dlg.exec()
+        if dlg.restored:
+            for ed in self.workspace.editors.values():
+                ed.document().setModified(False)
+            self.workspace.reload_from_disk()
+            self.workspace.rebuild_index()
+
+    def project_settings(self):
+        if not self.workspace:
+            return
+        dlg = ProjectSettingsDialog(self.workspace.project, self)
+        if dlg.exec():
+            dlg.apply()
+            self._sync_ui()
+
+    def show_settings(self):
+        dlg = SettingsDialog(self.settings, self.registry.plugins, self)
+        if dlg.exec():
+            dlg.apply()
+            self.colors = apply_theme(self.app, self.settings.theme, self.settings.accent)
+            if self.workspace:
+                self.workspace.apply_settings(self.settings, self.colors)
+            self.dashboard.refresh()
+
+    def command_palette(self):
+        entries = []
+        seen = set()
+        for a in self.actions():
+            if a.isEnabled() and a.text() and a.text() not in seen and "(alt)" not in a.text():
+                seen.add(a.text())
+                entries.append(PaletteEntry(a.text().replace("&", ""), a.shortcut().toString(QKeySequence.NativeText), a.trigger))
+        for d in self.docks:
+            entries.append(PaletteEntry(f"Show panel: {d.windowTitle()}", "", lambda d=d: (d.show(), d.raise_())))
+        CommandPalette(entries, self).exec()
+
+    def quick_open(self):
+        if not self.workspace:
+            return
+        files = self.workspace.project.files()
+        entries = [PaletteEntry(f, "", lambda f=f: self.workspace.open_file(f)) for f in files]
+        dlg = CommandPalette(entries, self)
+        dlg.query.setPlaceholderText("Open a file…")
+        dlg.exec()
+
+    def about(self):
+        QMessageBox.about(
+            self,
+            f"About {APP_NAME}",
+            f"<h3>{APP_NAME} {__version__}</h3><p>A local-first LaTeX studio for Linux, macOS and Windows.</p>"
+            "<p>Licensed under the GNU Affero General Public License v3.0.<br>"
+            "A Python port of <a href='https://github.com/fernandevdaza/texit'>TexIt</a> by Fernando Daza.</p>",
+        )
+
+    def closeEvent(self, ev):  # noqa: N802
+        if self.workspace:
+            self.workspace.shutdown()
+        self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
+        self.settings.save()
+        super().closeEvent(ev)
+
+
+def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
+    argv = sys.argv if argv is None else argv
+    QApplication.setApplicationName(APP_NAME)
+    QApplication.setOrganizationName(APP_NAME)
+    QApplication.setApplicationVersion(__version__)
+    app = QApplication.instance() or QApplication(argv)
+    icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
+    if icon.is_file():
+        app.setWindowIcon(QIcon(str(icon)))
+    settings = Settings.load()
+    win = MainWindow(settings, app)
+    win.show()
+    if open_path:
+        p = Path(open_path)
+        if p.is_file() and p.suffix.lower() == ".zip":
+            QTimer.singleShot(0, lambda: win.open_project(str(import_zip(p, settings.projects_dir).root)))
+        elif p.is_file():
+            QTimer.singleShot(0, lambda: (win.open_project(str(p.parent)), win.workspace and win.workspace.open_file(p.name)))
+        else:
+            QTimer.singleShot(0, lambda: win.open_project(str(p)))
+    return app.exec()

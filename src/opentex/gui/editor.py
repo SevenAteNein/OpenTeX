@@ -1,0 +1,780 @@
+"""LaTeX source editor: highlighting, line numbers, completion, snippets, find/replace."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontDatabase,
+    QKeySequence,
+    QPainter,
+    QShortcut,
+    QStandardItem,
+    QStandardItemModel,
+    QSyntaxHighlighter,
+    QTextCharFormat,
+    QTextCursor,
+    QTextDocument,
+    QTextFormat,
+)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QCompleter,
+    QHBoxLayout,
+    QLineEdit,
+    QPlainTextEdit,
+    QTextEdit,
+    QToolButton,
+    QWidget,
+)
+
+from opentex.core import latex_data
+from opentex.core.latex import VERBATIM_ENVIRONMENTS
+
+from .theme import Colors
+
+# ───────────────────────────── highlighting ─────────────────────────────
+
+_ST_NORMAL, _ST_DISPLAY_MATH, _ST_VERBATIM = 0, 1, 2
+
+
+def _fmt(color: str, bold: bool = False, italic: bool = False) -> QTextCharFormat:
+    f = QTextCharFormat()
+    f.setForeground(QColor(color))
+    if bold:
+        f.setFontWeight(QFont.Bold)
+    if italic:
+        f.setFontItalic(True)
+    return f
+
+
+class LatexHighlighter(QSyntaxHighlighter):
+    RX_CMD = re.compile(r"\\(?:[A-Za-z@]+\*?|.)")
+    RX_ENV = re.compile(r"\\(begin|end)\s*\{([^}]*)\}")
+    RX_INLINE_MATH = re.compile(r"(?<!\\)\$(?:\\.|[^$\\])+?(?<!\\)\$|\\\((?:.*?)\\\)")
+    RX_SECTION = re.compile(r"\\(?:part|chapter|section|subsection|subsubsection|paragraph|frametitle)\*?\s*(?:\[[^\]]*\])?\s*\{[^}]*\}")
+    RX_NUMBER = re.compile(r"(?<![\w\\])-?\d+(?:\.\d+)?(?:pt|em|ex|cm|mm|in|bp|sp|pc|dd|cc|mu)?\b")
+
+    def __init__(self, doc: QTextDocument, colors: Colors):
+        super().__init__(doc)
+        self.set_colors(colors)
+
+    def set_colors(self, c: Colors) -> None:
+        self.f_cmd = _fmt(c.command)
+        self.f_env = _fmt(c.environment, bold=True)
+        self.f_math = _fmt(c.math)
+        self.f_comment = _fmt(c.comment, italic=True)
+        self.f_brace = _fmt(c.brace)
+        self.f_number = _fmt(c.number)
+        self.f_section = _fmt(c.text, bold=True)
+        self.f_verbatim = _fmt(c.argument)
+        self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802
+        prev = self.previousBlockState()
+        start = 0
+        state = _ST_NORMAL
+        if prev == _ST_VERBATIM:
+            m = re.search(r"\\end\{(" + "|".join(re.escape(e) for e in VERBATIM_ENVIRONMENTS) + r")\}", text)
+            if not m:
+                self.setFormat(0, len(text), self.f_verbatim)
+                self.setCurrentBlockState(_ST_VERBATIM)
+                return
+            self.setFormat(0, m.start(), self.f_verbatim)
+            start = m.start()
+        elif prev == _ST_DISPLAY_MATH:
+            m = re.search(
+                r"(?<!\\)\\\]|(?<!\\)\$\$|\\end\{(?:equation|align|gather|multline|eqnarray|displaymath|flalign|alignat)\*?\}", text
+            )
+            if not m:
+                self.setFormat(0, len(text), self.f_math)
+                self.setCurrentBlockState(_ST_DISPLAY_MATH)
+                return
+            self.setFormat(0, m.end(), self.f_math)
+            start = m.end()
+
+        body = text[start:]
+        # Comment position (unescaped %).
+        cpos = len(text)
+        for m in re.finditer(r"(?<!\\)(?:\\\\)*%", body):
+            cpos = start + m.end() - 1
+            break
+        code = text[start:cpos]
+
+        for m in self.RX_NUMBER.finditer(code):
+            self.setFormat(start + m.start(), m.end() - m.start(), self.f_number)
+        for i, ch in enumerate(code):
+            if ch in "{}[]":
+                self.setFormat(start + i, 1, self.f_brace)
+        for m in self.RX_CMD.finditer(code):
+            self.setFormat(start + m.start(), m.end() - m.start(), self.f_cmd)
+        for m in self.RX_SECTION.finditer(code):
+            self.setFormat(start + m.start(), m.end() - m.start(), self.f_section)
+        for m in self.RX_ENV.finditer(code):
+            self.setFormat(start + m.start(2), len(m.group(2)), self.f_env)
+        for m in self.RX_INLINE_MATH.finditer(code):
+            self.setFormat(start + m.start(), m.end() - m.start(), self.f_math)
+
+        # Multi-line constructs opened on this line.
+        mv = re.search(r"\\begin\{(" + "|".join(re.escape(e) for e in VERBATIM_ENVIRONMENTS) + r")\}", code)
+        if mv and "\\end{" + mv.group(1) + "}" not in code[mv.end() :]:
+            self.setFormat(start + mv.end(), cpos - start - mv.end(), self.f_verbatim)
+            state = _ST_VERBATIM
+        else:
+            openers = list(
+                re.finditer(
+                    r"(?<!\\)\\\[|(?<!\\)\$\$|\\begin\{(?:equation|align|gather|multline|eqnarray|displaymath|flalign|alignat)\*?\}", code
+                )
+            )
+            md = openers[-1] if openers else None
+            if md is not None:
+                tail = code[md.end() :]
+                if not re.search(
+                    r"(?<!\\)\\\]|(?<!\\)\$\$|\\end\{(?:equation|align|gather|multline|eqnarray|displaymath|flalign|alignat)\*?\}", tail
+                ):
+                    self.setFormat(start + md.end(), len(tail), self.f_math)
+                    state = _ST_DISPLAY_MATH
+                else:
+                    close = re.search(
+                        r"(?<!\\)\\\]|(?<!\\)\$\$|\\end\{(?:equation|align|gather|multline|eqnarray|displaymath|flalign|alignat)\*?\}", tail
+                    )
+                    self.setFormat(start + md.end(), close.start(), self.f_math)
+        if cpos < len(text):
+            self.setFormat(cpos, len(text) - cpos, self.f_comment)
+        self.setCurrentBlockState(state)
+
+
+# ───────────────────────────── line numbers ─────────────────────────────
+
+
+class _Gutter(QWidget):
+    def __init__(self, editor: "CodeEditor"):
+        super().__init__(editor)
+        self.editor = editor
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(self.editor.gutter_width(), 0)
+
+    def paintEvent(self, ev):  # noqa: N802
+        self.editor.paint_gutter(ev)
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        cur = self.editor.cursorForPosition(ev.position().toPoint() if hasattr(ev, "position") else ev.pos())
+        cur.movePosition(QTextCursor.StartOfBlock)
+        cur.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
+        self.editor.setTextCursor(cur)
+
+
+# ───────────────────────────── editor ─────────────────────────────
+
+_PAIRS = {"{": "}", "[": "]", "(": ")", "$": "$"}
+ROLE_INSERT = Qt.UserRole + 1
+ROLE_KIND = Qt.UserRole + 2
+
+
+class CodeEditor(QPlainTextEdit):
+    """A QPlainTextEdit tuned for LaTeX."""
+
+    cursor_line_changed = Signal(int, int)  # line, column (1-based)
+
+    def __init__(self, colors: Colors, path: Path | None = None, parent=None):
+        super().__init__(parent)
+        self.path = path
+        self.colors = colors
+        self.auto_close = True
+        self.tab_width = 2
+        self.diagnostics: dict[int, tuple[str, str]] = {}  # line → (severity, message)
+        self.context_provider: Callable[[str], list[tuple[str, str]]] | None = None
+        self.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.setFrameShape(QPlainTextEdit.NoFrame)
+        font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        font.setPointSize(13)
+        self.setFont(font)
+        self.highlighter = LatexHighlighter(self.document(), colors)
+        self.gutter = _Gutter(self)
+        self.blockCountChanged.connect(self._update_gutter_width)
+        self.updateRequest.connect(self._update_gutter)
+        self.cursorPositionChanged.connect(self._on_cursor)
+        self._update_gutter_width()
+        self._setup_completer()
+        self._on_cursor()
+
+    # ── appearance ──
+
+    def apply_settings(self, family: str, size: int, wrap: bool, tab_width: int, auto_close: bool) -> None:
+        f = QFont(family) if family else QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        f.setStyleHint(QFont.Monospace)
+        f.setPointSize(size)
+        self.setFont(f)
+        self.setLineWrapMode(QPlainTextEdit.WidgetWidth if wrap else QPlainTextEdit.NoWrap)
+        self.tab_width = tab_width
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * tab_width)
+        self.auto_close = auto_close
+        self._update_gutter_width()
+
+    def set_colors(self, c: Colors) -> None:
+        self.colors = c
+        self.highlighter.set_colors(c)
+        self._on_cursor()
+
+    def gutter_width(self) -> int:
+        digits = max(3, len(str(self.blockCount())))
+        return 14 + self.fontMetrics().horizontalAdvance("9") * digits
+
+    def _update_gutter_width(self, *_):
+        self.setViewportMargins(self.gutter_width(), 0, 0, 0)
+
+    def _update_gutter(self, rect, dy):
+        if dy:
+            self.gutter.scroll(0, dy)
+        else:
+            self.gutter.update(0, rect.y(), self.gutter.width(), rect.height())
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        cr = self.contentsRect()
+        self.gutter.setGeometry(QRect(cr.left(), cr.top(), self.gutter_width(), cr.height()))
+
+    def paint_gutter(self, ev) -> None:
+        p = QPainter(self.gutter)
+        c = self.colors
+        p.fillRect(ev.rect(), QColor(c.surface))
+        block = self.firstVisibleBlock()
+        num = block.blockNumber()
+        top = round(self.blockBoundingGeometry(block).translated(self.contentOffset()).top())
+        bottom = top + round(self.blockBoundingRect(block).height())
+        cur = self.textCursor().blockNumber()
+        fh = self.fontMetrics().height()
+        while block.isValid() and top <= ev.rect().bottom():
+            if block.isVisible() and bottom >= ev.rect().top():
+                diag = self.diagnostics.get(num + 1)
+                if diag:
+                    col = QColor(c.error if diag[0] == "error" else c.warning)
+                    p.setBrush(col)
+                    p.setPen(Qt.NoPen)
+                    p.drawEllipse(3, top + fh // 2 - 3, 6, 6)
+                p.setPen(QColor(c.text if num == cur else c.muted))
+                p.drawText(0, top, self.gutter.width() - 6, fh, Qt.AlignRight, str(num + 1))
+            block = block.next()
+            top = bottom
+            bottom = top + round(self.blockBoundingRect(block).height())
+            num += 1
+
+    def _on_cursor(self) -> None:
+        sels = []
+        cl = QTextEdit.ExtraSelection()
+        cl.format.setBackground(QColor(self.colors.current_line))
+        cl.format.setProperty(QTextFormat.FullWidthSelection, True)
+        cl.cursor = self.textCursor()
+        cl.cursor.clearSelection()
+        sels.append(cl)
+        doc = self.document()
+        for line, (sev, _msg) in self.diagnostics.items():
+            block = doc.findBlockByNumber(line - 1)
+            if not block.isValid():
+                continue
+            s = QTextEdit.ExtraSelection()
+            s.format.setUnderlineStyle(QTextCharFormat.WaveUnderline)
+            s.format.setUnderlineColor(QColor(self.colors.error if sev == "error" else self.colors.warning))
+            cur = QTextCursor(block)
+            text = block.text()
+            lead = len(text) - len(text.lstrip())
+            cur.setPosition(block.position() + lead)
+            cur.setPosition(block.position() + len(text), QTextCursor.KeepAnchor)
+            s.cursor = cur
+            sels.append(s)
+        sels.extend(self._bracket_match())
+        self.setExtraSelections(sels)
+        tc = self.textCursor()
+        self.cursor_line_changed.emit(tc.blockNumber() + 1, tc.positionInBlock() + 1)
+
+    def _bracket_match(self) -> list:
+        doc = self.document()
+        pos = self.textCursor().position()
+        pairs = {"{": ("}", 1), "}": ("{", -1), "[": ("]", 1), "]": ("[", -1)}
+        for p in (pos, pos - 1):
+            ch = doc.characterAt(p)
+            if ch in pairs:
+                other, step = pairs[ch]
+                depth, q = 0, p
+                limit = 20000
+                while 0 <= q < doc.characterCount() and limit:
+                    c2 = doc.characterAt(q)
+                    if c2 == ch:
+                        depth += 1
+                    elif c2 == other:
+                        depth -= 1
+                        if depth == 0:
+                            out = []
+                            for at in (p, q):
+                                s = QTextEdit.ExtraSelection()
+                                s.format.setBackground(QColor(self.colors.border))
+                                cur = QTextCursor(doc)
+                                cur.setPosition(at)
+                                cur.setPosition(at + 1, QTextCursor.KeepAnchor)
+                                s.cursor = cur
+                                out.append(s)
+                            return out
+                    q += step
+                    limit -= 1
+                return []
+        return []
+
+    def set_diagnostics(self, diags: dict[int, tuple[str, str]]) -> None:
+        self.diagnostics = diags
+        self._on_cursor()
+        self.gutter.update()
+
+    def event(self, ev):
+        if ev.type() == ev.Type.ToolTip:
+            cur = self.cursorForPosition(ev.pos() - self.viewport().pos())
+            d = self.diagnostics.get(cur.blockNumber() + 1)
+            word = self._word_at(cur)
+            tip = None
+            if d:
+                tip = d[1]
+            elif word:
+                cmd = latex_data.get_command(word)
+                if cmd and (cmd.detail or cmd.symbol):
+                    tip = f"\\{cmd.name}  {cmd.symbol or ''}\n{cmd.detail or ''}" + (f"\nPackage: {cmd.package}" if cmd.package else "")
+            if tip:
+                from PySide6.QtWidgets import QToolTip
+
+                QToolTip.showText(ev.globalPos(), tip, self)
+            else:
+                from PySide6.QtWidgets import QToolTip
+
+                QToolTip.hideText()
+            return True
+        return super().event(ev)
+
+    @staticmethod
+    def _word_at(cur: QTextCursor) -> str:
+        text = cur.block().text()
+        i = cur.positionInBlock()
+        j = i
+        while i > 0 and (text[i - 1].isalpha() or text[i - 1] == "@"):
+            i -= 1
+        while j < len(text) and text[j].isalpha():
+            j += 1
+        if i > 0 and text[i - 1] == "\\":
+            return text[i:j]
+        return ""
+
+    # ── navigation ──
+
+    def go_to_line(self, line: int, column: int = 1) -> None:
+        block = self.document().findBlockByNumber(max(0, line - 1))
+        cur = QTextCursor(block)
+        cur.movePosition(QTextCursor.Right, n=max(0, min(column - 1, block.length() - 1)))
+        self.setTextCursor(cur)
+        self.centerCursor()
+        self.setFocus()
+
+    def current_line(self) -> int:
+        return self.textCursor().blockNumber() + 1
+
+    # ── editing commands ──
+
+    def wrap_selection(self, before: str, after: str) -> None:
+        cur = self.textCursor()
+        text = cur.selectedText()
+        cur.beginEditBlock()
+        cur.insertText(before + text + after)
+        if not text:
+            cur.movePosition(QTextCursor.Left, n=len(after))
+        cur.endEditBlock()
+        self.setTextCursor(cur)
+
+    def toggle_comment(self) -> None:
+        cur = self.textCursor()
+        doc = self.document()
+        start = doc.findBlock(cur.selectionStart()).blockNumber()
+        end_block = doc.findBlock(cur.selectionEnd())
+        end = end_block.blockNumber()
+        if cur.hasSelection() and cur.selectionEnd() == end_block.position() and end > start:
+            end -= 1
+        blocks = [doc.findBlockByNumber(i) for i in range(start, end + 1)]
+        all_commented = all(b.text().lstrip().startswith("%") or not b.text().strip() for b in blocks)
+        edit = QTextCursor(doc)
+        edit.beginEditBlock()
+        for b in blocks:
+            t = b.text()
+            if all_commented:
+                m = re.match(r"^(\s*)% ?", t)
+                if m:
+                    c = QTextCursor(b)
+                    c.setPosition(b.position() + len(m.group(1)))
+                    c.setPosition(b.position() + m.end(), QTextCursor.KeepAnchor)
+                    c.removeSelectedText()
+            elif t.strip():
+                lead = len(t) - len(t.lstrip())
+                c = QTextCursor(b)
+                c.setPosition(b.position() + lead)
+                c.insertText("% ")
+        edit.endEditBlock()
+
+    def insert_snippet(self, snippet: str, replace_prefix: int = 0) -> None:
+        text, s, e = latex_data.expand_snippet(snippet)
+        cur = self.textCursor()
+        cur.beginEditBlock()
+        if replace_prefix:
+            cur.movePosition(QTextCursor.Left, QTextCursor.KeepAnchor, replace_prefix)
+        indent = re.match(r"\s*", cur.block().text()).group(0)
+        text = text.replace("\n", "\n" + indent)
+        # Placeholder offsets shift by the inserted indentation.
+        s += text[:s].count("\n") * len(indent) if "\n" in text[:s] else 0
+        e = s + (e - s if "\n" not in text[s:e] else len(text[s:e]))
+        pos = cur.selectionStart()
+        cur.insertText(text)
+        cur.endEditBlock()
+        cur.setPosition(pos + s)
+        cur.setPosition(pos + e, QTextCursor.KeepAnchor)
+        self.setTextCursor(cur)
+
+    # ── completion ──
+
+    def _setup_completer(self) -> None:
+        self.cmodel = QStandardItemModel(self)
+        self.completer = QCompleter(self.cmodel, self)
+        self.completer.setWidget(self)
+        self.completer.setCompletionMode(QCompleter.PopupCompletion)
+        self.completer.setCaseSensitivity(Qt.CaseInsensitive)
+        self.completer.setFilterMode(Qt.MatchStartsWith)
+        self.completer.setMaxVisibleItems(12)
+        self.completer.activated.connect(self._insert_completion)
+        self._ckind = ""
+        self._cprefix = ""
+
+    def _context(self) -> tuple[str, str] | None:
+        """(kind, prefix) for the text before the cursor, or None."""
+        cur = self.textCursor()
+        line = cur.block().text()[: cur.positionInBlock()]
+        m = re.search(r"\\(begin|end)\s*\{([^}]*)$", line)
+        if m:
+            return "environment", m.group(2)
+        m = re.search(r"\\(?:[a-zA-Z]*ref|labelcref|nameref)\*?\{(?:[^}]*,)?([^},]*)$", line)
+        if m:
+            return "label", m.group(1)
+        m = re.search(r"\\[a-zA-Z]*cite[a-zA-Z]*\*?(?:\[[^\]]*\])*\{(?:[^}]*,)?\s*([^},]*)$", line)
+        if m:
+            return "citation", m.group(1)
+        m = re.search(r"\\(?:includegraphics|includepdf)\*?(?:\[[^\]]*\])?\{([^}]*)$", line)
+        if m:
+            return "image", m.group(1)
+        m = re.search(r"\\(?:input|include|subfile|includeonly)\{([^}]*)$", line)
+        if m:
+            return "texfile", m.group(1)
+        m = re.search(r"\\(?:addbibresource|bibliography)\{([^}]*)$", line)
+        if m:
+            return "bibfile", m.group(1)
+        m = re.search(r"\\(?:usepackage|RequirePackage)(?:\[[^\]]*\])?\{(?:[^}]*,)?\s*([^},]*)$", line)
+        if m:
+            return "package", m.group(1)
+        m = re.search(r"\\([A-Za-z@]*)$", line)
+        if m:
+            return "command", m.group(1)
+        return None
+
+    def _items_for(self, kind: str) -> list[tuple[str, str, str]]:
+        """(display, insert, detail)."""
+        if kind == "command":
+            items = [(c.name, c.snippet or c.name, (c.symbol + "  " if c.symbol else "") + (c.detail or "")) for c in latex_data.commands()]
+            if self.context_provider:
+                items += [(n, n, d) for n, d in self.context_provider("command")]
+            return items
+        if kind == "environment":
+            items = [(e.name, e.name, e.detail or "") for e in latex_data.environments()]
+            if self.context_provider:
+                items += [(n, n, d) for n, d in self.context_provider("environment")]
+            return items
+        if kind == "package":
+            return [(n, n, d) for n, d in latex_data.packages()]
+        if self.context_provider:
+            return [(n, n, d) for n, d in self.context_provider(kind)]
+        return []
+
+    def show_completions(self, explicit: bool = False) -> None:
+        ctx = self._context()
+        if not ctx:
+            self.completer.popup().hide()
+            return
+        kind, prefix = ctx
+        if kind == "command" and not prefix and not explicit:
+            self.completer.popup().hide()
+            return
+        if kind != self._ckind:
+            self.cmodel.clear()
+            seen = set()
+            for disp, ins, detail in self._items_for(kind):
+                if disp in seen:
+                    continue
+                seen.add(disp)
+                it = QStandardItem(disp if not detail else f"{disp}")
+                it.setData(ins, ROLE_INSERT)
+                it.setData(kind, ROLE_KIND)
+                it.setToolTip(detail)
+                self.cmodel.appendRow(it)
+            self._ckind = kind
+        self._cprefix = prefix
+        self.completer.setCompletionPrefix(prefix)
+        if self.completer.completionCount() == 0 or (
+            self.completer.completionCount() == 1 and self.completer.currentCompletion() == prefix and not explicit
+        ):
+            self.completer.popup().hide()
+            return
+        self.completer.popup().setCurrentIndex(self.completer.completionModel().index(0, 0))
+        rect = self.cursorRect()
+        rect.setWidth(max(280, self.completer.popup().sizeHintForColumn(0) + 30))
+        rect.translate(self.viewportMargins().left(), 0)
+        self.completer.complete(rect)
+
+    def _insert_completion(self, text: str) -> None:
+        idx = self.completer.popup().currentIndex()
+        insert = idx.data(ROLE_INSERT) if idx.isValid() else text
+        kind = self._ckind
+        n = len(self._cprefix)
+        if kind == "command":
+            self.insert_snippet(insert or text, replace_prefix=n)
+        elif kind == "environment":
+            cur = self.textCursor()
+            line = cur.block().text()[: cur.positionInBlock()]
+            is_begin = bool(re.search(r"\\begin\s*\{[^}]*$", line))
+            env = latex_data.environments()
+            info = next((e for e in env if e.name == text), None)
+            # Swallow an already present closing brace.
+            after = cur.block().text()[cur.positionInBlock() :]
+            if after.startswith("}"):
+                cur.deleteChar()
+                self.setTextCursor(cur)
+            if is_begin:
+                body = (info.snippet if info and info.snippet else "${1}") if info else "${1}"
+                args = info.args if info and info.args else ""
+                self.insert_snippet(f"{text}}}{args}\n\t{body}\n\\end{{{text}}}".replace("\t", " " * self.tab_width), replace_prefix=n)
+            else:
+                self.insert_snippet(text + "}", replace_prefix=n)
+        else:
+            cur = self.textCursor()
+            cur.movePosition(QTextCursor.Left, QTextCursor.KeepAnchor, n)
+            cur.insertText(insert)
+            self.setTextCursor(cur)
+        self._ckind = ""
+
+    # ── keys ──
+
+    def keyPressEvent(self, ev):  # noqa: N802
+        popup = self.completer.popup()
+        if popup.isVisible() and ev.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Escape, Qt.Key_Backtab):
+            # QCompleter handles these keys itself (and emits `activated`).
+            ev.ignore()
+            return
+        key, text, mods = ev.key(), ev.text(), ev.modifiers()
+
+        if key == Qt.Key_Space and mods & Qt.ControlModifier:
+            self._ckind = ""
+            self.show_completions(explicit=True)
+            return
+        if key == Qt.Key_Tab and not mods:
+            cur = self.textCursor()
+            if cur.hasSelection():
+                self._indent(True)
+            else:
+                cur.insertText(" " * self.tab_width)
+            return
+        if key == Qt.Key_Backtab:
+            self._indent(False)
+            return
+        if key in (Qt.Key_Return, Qt.Key_Enter) and not mods & (Qt.ControlModifier | Qt.MetaModifier):
+            cur = self.textCursor()
+            line = cur.block().text()
+            indent = re.match(r"\s*", line).group(0)
+            before = line[: cur.positionInBlock()]
+            m = re.search(r"\\begin\{([^}]+)\}(?:\[[^\]]*\]|\{[^}]*\})*\s*$", before)
+            rest_doc = self.toPlainText()[cur.position() :]
+            if m and not cur.hasSelection():
+                env = m.group(1)
+                closes = rest_doc.count(f"\\end{{{env}}}")
+                opens = rest_doc.count(f"\\begin{{{env}}}")
+                cur.beginEditBlock()
+                cur.insertText("\n" + indent + " " * self.tab_width)
+                if closes <= opens:
+                    pos = cur.position()
+                    cur.insertText("\n" + indent + f"\\end{{{env}}}")
+                    cur.setPosition(pos)
+                cur.endEditBlock()
+                self.setTextCursor(cur)
+                return
+            extra = " " * self.tab_width if before.rstrip().endswith("{") else ""
+            cur.insertText("\n" + indent + extra)
+            self.setTextCursor(cur)
+            return
+        if self.auto_close and text in _PAIRS and not mods & Qt.ControlModifier:
+            cur = self.textCursor()
+            prev = cur.block().text()[cur.positionInBlock() - 1 : cur.positionInBlock()]
+            nxt = cur.block().text()[cur.positionInBlock() : cur.positionInBlock() + 1]
+            if text == "$" and nxt == "$":
+                cur.movePosition(QTextCursor.Right)
+                self.setTextCursor(cur)
+                return
+            if prev != "\\" and (not nxt or nxt in " )]}$,.;:\t"):
+                sel = cur.selectedText()
+                cur.insertText(text + sel + _PAIRS[text])
+                cur.movePosition(QTextCursor.Left)
+                self.setTextCursor(cur)
+                self._maybe_complete(text)
+                return
+        if self.auto_close and text in ")]}":
+            cur = self.textCursor()
+            nxt = cur.block().text()[cur.positionInBlock() : cur.positionInBlock() + 1]
+            if nxt == text:
+                cur.movePosition(QTextCursor.Right)
+                self.setTextCursor(cur)
+                return
+        if key == Qt.Key_Backspace and self.auto_close and not self.textCursor().hasSelection():
+            cur = self.textCursor()
+            t = cur.block().text()
+            p = cur.positionInBlock()
+            if 0 < p < len(t) and _PAIRS.get(t[p - 1]) == t[p]:
+                cur.movePosition(QTextCursor.Right)
+                cur.movePosition(QTextCursor.Left, QTextCursor.KeepAnchor, 2)
+                cur.removeSelectedText()
+                return
+        super().keyPressEvent(ev)
+        self._maybe_complete(text)
+
+    def _maybe_complete(self, text: str) -> None:
+        if text and (text.isalnum() or text in "\\{,@:-_/"):
+            if text in "\\{,":
+                self._ckind = ""
+            self.show_completions()
+        elif self.completer.popup().isVisible():
+            self.show_completions()
+
+    def _indent(self, forward: bool) -> None:
+        cur = self.textCursor()
+        doc = self.document()
+        a = doc.findBlock(cur.selectionStart()).blockNumber()
+        b = doc.findBlock(cur.selectionEnd()).blockNumber()
+        edit = QTextCursor(doc)
+        edit.beginEditBlock()
+        for i in range(a, b + 1):
+            blk = doc.findBlockByNumber(i)
+            c = QTextCursor(blk)
+            if forward:
+                c.insertText(" " * self.tab_width)
+            else:
+                t = blk.text()
+                n = min(self.tab_width, len(t) - len(t.lstrip(" ")))
+                c.movePosition(QTextCursor.Right, QTextCursor.KeepAnchor, n)
+                c.removeSelectedText()
+        edit.endEditBlock()
+
+
+# ───────────────────────────── find / replace ─────────────────────────────
+
+
+class FindBar(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.editor: CodeEditor | None = None
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(6, 4, 6, 4)
+        self.find = QLineEdit(placeholderText="Find")
+        self.replace = QLineEdit(placeholderText="Replace")
+        self.case = QCheckBox("Aa")
+        self.case.setToolTip("Match case")
+        self.regex = QCheckBox(".*")
+        self.regex.setToolTip("Regular expression")
+        lay.addWidget(self.find, 2)
+        lay.addWidget(self.replace, 2)
+        lay.addWidget(self.case)
+        lay.addWidget(self.regex)
+        for label, fn in (
+            ("↑", lambda: self.next(back=True)),
+            ("↓", self.next),
+            ("Replace", self.replace_one),
+            ("All", self.replace_all),
+            ("✕", self.hide),
+        ):
+            b = QToolButton(text=label)
+            b.clicked.connect(fn)
+            lay.addWidget(b)
+        self.find.returnPressed.connect(self.next)
+        self.replace.returnPressed.connect(self.replace_one)
+        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.close_bar)
+        self.hide()
+
+    def close_bar(self):
+        self.hide()
+        if self.editor:
+            self.editor.setFocus()
+
+    def open(self, editor: CodeEditor, replace: bool = False) -> None:
+        self.editor = editor
+        sel = editor.textCursor().selectedText()
+        if sel and "\u2029" not in sel:
+            self.find.setText(sel)
+        self.replace.setVisible(True)
+        self.show()
+        (self.replace if replace and self.find.text() else self.find).setFocus()
+        self.find.selectAll()
+
+    def _flags(self, back=False):
+        f = QTextDocument.FindFlag(0)
+        if self.case.isChecked():
+            f |= QTextDocument.FindCaseSensitively
+        if back:
+            f |= QTextDocument.FindBackward
+        return f
+
+    def _pattern(self):
+        if self.regex.isChecked():
+            from PySide6.QtCore import QRegularExpression
+
+            rx = QRegularExpression(self.find.text())
+            if not self.case.isChecked():
+                rx.setPatternOptions(QRegularExpression.CaseInsensitiveOption)
+            return rx
+        return self.find.text()
+
+    def next(self, back: bool = False) -> bool:
+        if not self.editor or not self.find.text():
+            return False
+        if self.editor.find(self._pattern(), self._flags(back)):
+            return True
+        cur = self.editor.textCursor()
+        cur.movePosition(QTextCursor.End if back else QTextCursor.Start)
+        self.editor.setTextCursor(cur)
+        return self.editor.find(self._pattern(), self._flags(back))
+
+    def replace_one(self) -> None:
+        if not self.editor:
+            return
+        cur = self.editor.textCursor()
+        if cur.hasSelection():
+            cur.insertText(self.replace.text())
+        self.next()
+
+    def replace_all(self) -> None:
+        if not self.editor or not self.find.text():
+            return
+        text = self.editor.toPlainText()
+        flags = 0 if self.case.isChecked() else re.I
+        pat = self.find.text() if self.regex.isChecked() else re.escape(self.find.text())
+        try:
+            new, n = re.subn(
+                pat, self.replace.text().replace("\\", "\\\\") if not self.regex.isChecked() else self.replace.text(), text, flags=flags
+            )
+        except re.error:
+            return
+        if n:
+            cur = self.editor.textCursor()
+            cur.beginEditBlock()
+            cur.select(QTextCursor.Document)
+            cur.insertText(new)
+            cur.endEditBlock()

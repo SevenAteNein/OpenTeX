@@ -1,0 +1,42 @@
+\chapter{Methods}
+\label{chap:methods}
+
+\section{Model architecture}
+Our model processes each time step in two stages, shown in
+\cref{fig:architecture}. A graph encoder first mixes information between
+neighbouring gauges; a recurrent layer then models the temporal dynamics at
+each node.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      node distance=0.9cm,
+      block/.style={draw=thesisblue,thick,rounded corners=3pt,fill=thesisblue!8,
+                    minimum height=1cm,minimum width=2.3cm,align=center,font=\small},
+      arrow/.style={-{Stealth[length=2.5mm]},thick}]
+    \node[block] (in) {Rain and\\river gauges};
+    \node[block,right=of in] (gcn) {Graph\\encoder};
+    \node[block,right=of gcn] (lstm) {Temporal\\LSTM};
+    \node[block,right=of lstm] (out) {Discharge\\forecast};
+    \draw[arrow] (in) -- (gcn);
+    \draw[arrow] (gcn) -- (lstm);
+    \draw[arrow] (lstm) -- (out);
+  \end{tikzpicture}
+  \caption{Overview of the proposed forecasting model.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Graph encoder}
+For node $i$ with upstream neighbours $\mathcal{N}(i)$, the hidden state of
+layer $\ell+1$ is
+\begin{equation}
+  h_i^{(\ell+1)} = \sigma\Bigl( W^{(\ell)} \sum_{j\in\mathcal{N}(i)\cup\{i\}}
+      \frac{h_j^{(\ell)}}{\sqrt{d_i d_j}} \Bigr),
+  \label{eq:gcn}
+\end{equation}
+where $d_i$ is the degree of node $i$ and $\sigma$ a non-linearity.
+
+\section{Training}
+The model minimises the mean squared error of the forecast discharge,
+normalised per gauge. We train on 2010--2018, validate on 2019 and 2020, and
+test on 2021 and 2022.

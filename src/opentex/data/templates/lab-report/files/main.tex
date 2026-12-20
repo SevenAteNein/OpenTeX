@@ -1,0 +1,153 @@
+% =====================================================================
+%  OpenTeX -- Lab report
+% ---------------------------------------------------------------------
+%  An experiment write-up with siunitx for numbers and units, a
+%  booktabs table with decimal-aligned S columns, a pgfplots graph
+%  whose data are written inline, and an uncertainty analysis.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\sisetup{per-mode=symbol,uncertainty-mode=separate}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+\definecolor{labblue}{HTML}{0E7490}
+\definecolor{laborange}{HTML}{EA580C}
+
+\title{\textbf{Measuring the Gravitational Acceleration\\with a Simple Pendulum}}
+\author{Physics 101 -- Laboratory 2\\[0.3em]
+  \small Chen Wei \and \small Amara Diallo \and \small Lukas Berg}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Aim}
+To determine the local gravitational acceleration $g$ from the period of a
+simple pendulum of varying length, and to estimate the uncertainty of the
+result.
+
+\section{Theory}
+For small amplitudes, a pendulum of length $L$ oscillates with period
+\begin{equation}
+  T = 2\pi\sqrt{\frac{L}{g}}
+  \qquad\Longrightarrow\qquad
+  T^2 = \frac{4\pi^2}{g}\,L .
+  \label{eq:period}
+\end{equation}
+A plot of $T^2$ against $L$ is therefore a straight line through the origin
+with slope $m = 4\pi^2/g$.
+
+\section{Method}
+A steel bob of mass \qty{52.3}{\gram} was suspended from a rigid clamp by a
+light string. For seven lengths between \qty{0.20}{\metre} and
+\qty{0.80}{\metre} we released the bob from an angle below \ang{10} and timed
+20 complete oscillations with a stopwatch. The length was measured with a
+metre rule to within \qty{1}{\milli\metre}, and the reaction-time uncertainty of
+each timing was estimated as \qty{0.2}{\second}.
+
+\section{Results}
+The measurements are listed in \cref{tab:data} and plotted in
+\cref{fig:fit}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Measured lengths and timings. The period is the time for
+    20 oscillations divided by 20, so $\sigma_T = \qty{0.010}{\second}$.}
+  \label{tab:data}
+  \begin{tabular}{@{}S[table-format=1.3]S[table-format=2.2]S[table-format=1.3]
+                  S[table-format=1.3]S[table-format=1.3]@{}}
+    \toprule
+    {$L$ (\unit{\metre})} & {$t_{20}$ (\unit{\second})} & {$T$ (\unit{\second})}
+      & {$T^2$ (\unit{\second\squared})} & {$\sigma_{T^2}$ (\unit{\second\squared})} \\
+    \midrule
+    0.200 & 18.04 & 0.902 & 0.814 & 0.018 \\
+    0.300 & 21.90 & 1.095 & 1.199 & 0.022 \\
+    0.400 & 25.42 & 1.271 & 1.615 & 0.025 \\
+    0.500 & 28.30 & 1.415 & 2.002 & 0.028 \\
+    0.600 & 31.14 & 1.557 & 2.424 & 0.031 \\
+    0.700 & 33.52 & 1.676 & 2.809 & 0.034 \\
+    0.800 & 35.94 & 1.797 & 3.229 & 0.036 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.8\linewidth, height=6.5cm,
+        xlabel={Length $L$ (\unit{\metre})},
+        ylabel={$T^2$ (\unit{\second\squared})},
+        xmin=0.1, xmax=0.9, ymin=0, ymax=3.6,
+        grid=major, grid style={gray!20},
+        legend pos=north west, legend cell align=left]
+      \addplot[only marks, mark=*, mark size=1.8pt, color=labblue,
+               error bars/.cd, y dir=both, y explicit]
+        table[x=L, y=T2, y error=dT2] {
+          L      T2     dT2
+          0.200  0.814  0.018
+          0.300  1.199  0.022
+          0.400  1.615  0.025
+          0.500  2.002  0.028
+          0.600  2.424  0.031
+          0.700  2.809  0.034
+          0.800  3.229  0.036
+        };
+      \addlegendentry{Measurements}
+      \addplot[laborange, thick, domain=0.15:0.85, samples=2] {4.027*x - 0.0003};
+      \addlegendentry{Least-squares fit}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Square of the period against pendulum length, with the
+    least-squares straight line.}
+  \label{fig:fit}
+\end{figure}
+
+\section{Analysis}
+A least-squares fit to the data gives a slope
+$m = \qty{4.027 \pm 0.019}{\second\squared\per\metre}$ and an intercept
+compatible with zero, as predicted by \cref{eq:period}. Solving for $g$,
+\begin{equation}
+  g = \frac{4\pi^2}{m} = \qty{9.80}{\metre\per\second\squared}.
+\end{equation}
+Since $g$ depends only on $m$, its relative uncertainty equals that of the
+slope:
+\begin{equation}
+  \frac{\sigma_g}{g} = \frac{\sigma_m}{m} = \frac{0.019}{4.027} \approx \num{0.47}\,\%,
+  \qquad
+  \sigma_g \approx \qty{0.05}{\metre\per\second\squared}.
+\end{equation}
+Our final result is therefore
+\begin{equation}
+  g = \qty{9.80 \pm 0.05}{\metre\per\second\squared},
+\end{equation}
+which agrees with the accepted local value of
+\qty{9.81}{\metre\per\second\squared} well within one standard uncertainty.
+
+\section{Discussion}
+The dominant source of uncertainty is human reaction time when starting and
+stopping the stopwatch; timing 20 oscillations instead of one reduces its
+effect twenty-fold. Systematic effects include the finite size of the bob,
+which slightly increases the effective length, and air resistance, which
+damps the motion but changes the period only negligibly at small amplitudes.
+
+\section{Conclusion}
+The simple pendulum yields $g = \qty{9.80 \pm 0.05}{\metre\per\second\squared}$,
+consistent with the accepted value. Using a light gate instead of a
+stopwatch would reduce the uncertainty further.
+
+\end{document}

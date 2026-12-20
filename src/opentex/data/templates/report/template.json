@@ -1,0 +1,22 @@
+{
+  "id": "report",
+  "name": "Technical report",
+  "description": "A report with a title page, chapters, styled headings, running headers and a natbib bibliography processed by BibTeX.",
+  "category": "basic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "report",
+    "chapters",
+    "natbib",
+    "bibtex"
+  ],
+  "colors": [
+    "#2dd4bf",
+    "#0f766e"
+  ],
+  "files": [
+    "main.tex",
+    "references.bib"
+  ]
+}

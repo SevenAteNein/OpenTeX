@@ -1,0 +1,21 @@
+{
+  "id": "cv",
+  "name": "Modern CV",
+  "description": "A one-page CV with a clean header, TikZ-drawn contact icons, timeline entries and skill ratings.",
+  "category": "cv",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "cv",
+    "resume",
+    "one-page",
+    "tikz"
+  ],
+  "colors": [
+    "#2dd4bf",
+    "#065f46"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

@@ -1,0 +1,176 @@
+% =====================================================================
+%  OpenTeX -- Lecture notes with coloured theorem boxes
+% ---------------------------------------------------------------------
+%  Definitions, theorems, lemmas, corollaries and examples are
+%  tcolorbox theorems that break across pages. Use them as
+%    \begin{theorem}{Optional title}{label} ... \end{theorem}
+%  and refer to them with \ref{thm:label} (prefixes: def, thm, lem,
+%  cor, ex). Starred versions such as theorem* are unnumbered.
+%  Proofs use the amsthm proof environment.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage[skins,breakable,theorems]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% ---- Colours ---------------------------------------------------------------
+\definecolor{thmblue}{HTML}{1D4ED8}
+\definecolor{defgreen}{HTML}{047857}
+\definecolor{exorange}{HTML}{C2410C}
+
+% ---- Theorem boxes ------------------------------------------------------------
+\tcbset{
+  notebox/.style={
+    enhanced, breakable,
+    colback=#1!4, colframe=#1, coltitle=#1!85!black,
+    boxrule=0pt, leftrule=2.5pt, arc=0pt, outer arc=0pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    fonttitle=\bfseries,
+    separator sign none,
+    description delimiters parenthesis,
+    attach title to upper={.\ },
+    before skip=12pt, after skip=12pt}}
+
+\newtcbtheorem[number within=section]{definition}{Definition}{notebox=defgreen}{def}
+\newtcbtheorem[use counter from=definition]{theorem}{Theorem}{notebox=thmblue}{thm}
+\newtcbtheorem[use counter from=definition]{lemma}{Lemma}{notebox=thmblue}{lem}
+\newtcbtheorem[use counter from=definition]{corollary}{Corollary}{notebox=thmblue}{cor}
+\newtcbtheorem[use counter from=definition]{example}{Example}{notebox=exorange}{ex}
+
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+% ---- Header -------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Linear Algebra II}}
+\fancyhead[R]{\small Lecture 7: Eigenvalues and Diagonalisation}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- Shortcuts -------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\diag}{diag}
+
+\begin{document}
+
+\begin{tcolorbox}[enhanced, colback=thmblue, colframe=thmblue, coltext=white,
+    arc=4pt, boxrule=0pt, left=14pt, right=14pt, top=12pt, bottom=12pt]
+  {\small\scshape Linear Algebra II \hfill Lecture 7 \quad\textbullet\quad 7 October 2026}\par
+  \medskip
+  {\LARGE\bfseries Eigenvalues and Diagonalisation\par}
+  \medskip
+  {\small Lecturer: Dr.~Noor Haddad \hfill Notes by: Your Name}
+\end{tcolorbox}
+
+\section{Eigenvalues and eigenvectors}
+
+\begin{definition}{Eigenpair}{eigenpair}
+  Let $A \in \R^{n\times n}$. A scalar $\lambda$ is an \emph{eigenvalue} of
+  $A$ if there is a non-zero vector $v \in \R^n$ such that
+  \[ A v = \lambda v . \]
+  The vector $v$ is called an \emph{eigenvector} for $\lambda$.
+\end{definition}
+
+Geometrically, an eigenvector is a direction that $A$ only stretches (or
+flips), without rotating it.
+
+\begin{center}
+  \begin{tikzpicture}[scale=0.55,>={Stealth[length=2.5mm]}]
+    \draw[->,gray] (-0.5,0) -- (6,0) node[right] {$x_1$};
+    \draw[->,gray] (0,-4.5) -- (0,6) node[above] {$x_2$};
+    \draw[->,thick,dashed,thmblue!50] (0,0) -- (5,5) node[right] {$Av = 5v$};
+    \draw[->,very thick,thmblue] (0,0) -- (1,1) node[above left] {$v$};
+    \draw[->,thick,dashed,exorange!50] (0,0) -- (2,-4) node[right] {$Aw = 2w$};
+    \draw[->,very thick,exorange] (0,0) -- (1,-2) node[left] {$w$};
+  \end{tikzpicture}
+\end{center}
+
+\begin{example}{A $2\times 2$ matrix}{twobytwo}
+  For $A = \begin{pmatrix} 4 & 1 \\ 2 & 3 \end{pmatrix}$ we have
+  $A\begin{pmatrix}1\\1\end{pmatrix} = 5\begin{pmatrix}1\\1\end{pmatrix}$ and
+  $A\begin{pmatrix}1\\-2\end{pmatrix} = 2\begin{pmatrix}1\\-2\end{pmatrix}$,
+  so $5$ and $2$ are eigenvalues of $A$.
+\end{example}
+
+\section{The characteristic polynomial}
+
+\begin{definition}{Characteristic polynomial}{charpoly}
+  The \emph{characteristic polynomial} of $A \in \R^{n\times n}$ is
+  $p_A(\lambda) = \det(A - \lambda I)$, a polynomial of degree $n$.
+\end{definition}
+
+\begin{lemma}{}{roots}
+  $\lambda$ is an eigenvalue of $A$ if and only if $p_A(\lambda) = 0$.
+\end{lemma}
+\begin{proof}
+  $Av = \lambda v$ for some $v \ne 0$ if and only if $(A - \lambda I)v = 0$
+  has a non-trivial solution, that is, if and only if $A - \lambda I$ is
+  singular, which happens exactly when $\det(A - \lambda I) = 0$.
+\end{proof}
+
+For the matrix of Example~\ref{ex:twobytwo},
+$p_A(\lambda) = \lambda^2 - 7\lambda + 10 = (\lambda - 5)(\lambda - 2)$,
+confirming the eigenvalues found there.
+
+\section{Diagonalisation}
+
+\begin{theorem}{Distinct eigenvalues}{distinct}
+  Eigenvectors $v_1, \dots, v_k$ belonging to pairwise distinct eigenvalues
+  $\lambda_1, \dots, \lambda_k$ are linearly independent.
+\end{theorem}
+\begin{proof}
+  By induction on $k$; the case $k = 1$ holds since $v_1 \ne 0$. Suppose
+  $\sum_{i=1}^{k} c_i v_i = 0$. Applying $A - \lambda_k I$ gives
+  $\sum_{i=1}^{k-1} c_i(\lambda_i - \lambda_k)v_i = 0$. By the induction
+  hypothesis $c_i(\lambda_i - \lambda_k) = 0$, hence $c_i = 0$ for $i < k$
+  because the eigenvalues are distinct. Then $c_k v_k = 0$ forces $c_k = 0$.
+\end{proof}
+
+\begin{corollary}{}{diagonalisable}
+  If $A \in \R^{n\times n}$ has $n$ distinct eigenvalues, then
+  $A = PDP^{-1}$ where the columns of $P$ are eigenvectors and
+  $D = \diag(\lambda_1, \dots, \lambda_n)$.
+\end{corollary}
+
+\begin{example}{Matrix powers}{powers}
+  Diagonalisation makes powers cheap: $A^k = PD^kP^{-1}$. For the matrix of
+  Example~\ref{ex:twobytwo},
+  \[
+    P = \begin{pmatrix} 1 & 1 \\ 1 & -2 \end{pmatrix}, \quad
+    D = \begin{pmatrix} 5 & 0 \\ 0 & 2 \end{pmatrix}, \quad
+    P^{-1} = \frac{1}{3}\begin{pmatrix} 2 & 1 \\ 1 & -1 \end{pmatrix}.
+  \]
+\end{example}
+
+\begin{theorem*}{Spectral theorem}{}
+  Every real symmetric matrix is diagonalisable by an orthogonal matrix:
+  $A = QDQ^\top$ with $Q^\top Q = I$.
+\end{theorem*}
+
+\begin{remark}
+  Theorem~\ref{thm:distinct} gives a sufficient condition only: the identity
+  matrix has a single eigenvalue but is already diagonal.
+\end{remark}
+
+\section{Exercises}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item Find the eigenvalues and eigenvectors of
+        $\begin{pmatrix} 0 & 1 \\ -2 & 3 \end{pmatrix}$.
+  \item Show that $A$ and $A^\top$ have the same characteristic polynomial.
+  \item Prove that a matrix is invertible if and only if $0$ is not an eigenvalue.
+\end{enumerate}
+
+\end{document}

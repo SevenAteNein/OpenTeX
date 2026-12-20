@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenTeX
+GenericName=LaTeX editor
+Comment=Write and compile LaTeX on your own machine
+Exec=opentex %f
+Icon=opentex
+Terminal=false
+Categories=Office;Publishing;TextEditor;Qt;
+MimeType=text/x-tex;application/x-tex;
+StartupWMClass=OpenTeX

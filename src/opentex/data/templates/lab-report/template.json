@@ -1,0 +1,21 @@
+{
+  "id": "lab-report",
+  "name": "Lab report",
+  "description": "A laboratory report with siunitx units, a decimal-aligned data table, a pgfplots graph with error bars and an uncertainty analysis.",
+  "category": "academic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "lab",
+    "science",
+    "siunitx",
+    "pgfplots"
+  ],
+  "colors": [
+    "#22d3ee",
+    "#0e7490"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

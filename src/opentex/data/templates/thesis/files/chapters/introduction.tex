@@ -1,0 +1,34 @@
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Motivation}
+Floods affect more people worldwide than any other natural hazard. Reliable
+forecasts a day ahead give communities time to protect property and, above
+all, lives. Conceptual and physically based hydrological models have long
+been the backbone of operational forecasting \citep{beven2012}, but they
+require careful calibration and dense observations that many regions lack.
+
+Data-driven models have recently matched or exceeded these models on
+large-sample benchmarks \citep{kratzert2019}. Most of them, however, treat
+each gauge in isolation and ignore the fact that water flows along a known
+network of rivers.
+
+\section{Research questions}
+This thesis addresses the following questions:
+\begin{enumerate}[label=\textbf{RQ\arabic*},leftmargin=*]
+  \item Does explicitly modelling the river network improve flood forecasts
+        from sparse sensors?
+  \item How far ahead can such models forecast peak flows reliably?
+  \item Can a model trained on gauged sub-catchments forecast ungauged ones?
+\end{enumerate}
+
+\section{Contributions}
+We introduce a graph-based recurrent model for flood forecasting, a
+benchmark dataset of twelve years of observations from 48 gauges, and an
+evaluation protocol for ungauged locations.
+
+\section{Thesis outline}
+\Cref{chap:background} reviews hydrological modelling and deep learning for
+time series. \Cref{chap:methods} presents the proposed model, which is
+evaluated in \cref{chap:results}. \Cref{chap:conclusion} concludes and
+outlines future work.

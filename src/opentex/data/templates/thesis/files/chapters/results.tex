@@ -1,0 +1,27 @@
+\chapter{Results}
+\label{chap:results}
+
+\section{Forecast skill}
+\Cref{tab:skill} compares the proposed model with two baselines on the test
+period. The graph model improves both the overall efficiency, measured with
+\eqref{eq:nse}, and the accuracy of predicted flood peaks.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Median forecast skill over all 48 gauges in the test period.}
+  \label{tab:skill}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Model             & NSE (6\,h) & NSE (24\,h) & Peak error (\%) \\
+    \midrule
+    Persistence       & 0.82 & 0.41 & 38.5 \\
+    LSTM per gauge    & 0.90 & 0.71 & 19.2 \\
+    Graph LSTM (ours) & \textbf{0.93} & \textbf{0.80} & \textbf{12.7} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Ungauged locations}
+When a gauge is removed from training, the graph model still reaches a
+median 24-hour NSE of 0.74 at that location, close to the 0.71 achieved by
+a recurrent model trained \emph{with} the data of that gauge.

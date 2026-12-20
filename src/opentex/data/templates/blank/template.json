@@ -1,0 +1,20 @@
+{
+  "id": "blank",
+  "name": "Blank document",
+  "description": "A minimal article to start from scratch.",
+  "category": "basic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "minimal",
+    "article",
+    "starter"
+  ],
+  "colors": [
+    "#94a3b8",
+    "#475569"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

@@ -1,0 +1,162 @@
+% =====================================================================
+%  OpenTeX -- Homework / problem set
+% ---------------------------------------------------------------------
+%  Put each exercise in a problem environment and its answer in a
+%  solution environment (it ends with a QED square). Set the course,
+%  the assignment and your name in the macros below.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% ---- Assignment details -------------------------------------------------
+\newcommand{\course}{MATH 2410: Calculus and Linear Algebra}
+\newcommand{\assignment}{Problem Set 3}
+\newcommand{\student}{Sam Taylor}
+\newcommand{\duedate}{October 14, 2026}
+
+\definecolor{hwaccent}{HTML}{15803D}
+
+% ---- Header and footer ------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\course}
+\fancyhead[R]{\small\student}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- Problems and solutions ---------------------------------------------------
+\theoremstyle{definition}
+\newtheorem{problem}{Problem}
+\newenvironment{solution}{\begin{proof}[Solution]}{\end{proof}}
+
+% ---- Shortcuts -------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+
+% ---- Code listings -----------------------------------------------------------------
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{hwaccent}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{orange!70!black},
+  numbers=left, numberstyle=\tiny\color{gray},
+  frame=single, rulecolor=\color{gray!40},
+  xleftmargin=2em, framexleftmargin=1.5em,
+  columns=fullflexible, keepspaces=true}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries \assignment\par}
+  \vspace{0.4em}
+  {\course\par}
+  \vspace{0.3em}
+  {\small \student \quad\textbullet\quad Due \duedate\par}
+\end{center}
+{\color{hwaccent}\hrule height 0.8pt}
+\vspace{1em}
+
+% -------------------------------------------------------------------------
+\begin{problem}
+  Evaluate $\displaystyle\int_0^1 x e^{x}\,\mathrm{d}x$.
+\end{problem}
+\begin{solution}
+  Integrating by parts with $u = x$ and $\mathrm{d}v = e^x\,\mathrm{d}x$,
+  \begin{align*}
+    \int_0^1 x e^{x}\,\mathrm{d}x
+      &= \Bigl[x e^{x}\Bigr]_0^1 - \int_0^1 e^{x}\,\mathrm{d}x \\
+      &= e - (e - 1) = 1. \qedhere
+  \end{align*}
+\end{solution}
+
+% -------------------------------------------------------------------------
+\begin{problem}
+  Prove that for every $n \in \N$,
+  \[ \sum_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}. \]
+\end{problem}
+\begin{solution}
+  We use induction on $n$. For $n = 1$ both sides equal $1$. Assume the
+  identity holds for some $n \ge 1$. Then
+  \begin{align*}
+    \sum_{k=1}^{n+1} k^2
+      &= \frac{n(n+1)(2n+1)}{6} + (n+1)^2
+       = \frac{(n+1)\bigl(2n^2 + 7n + 6\bigr)}{6} \\
+      &= \frac{(n+1)(n+2)(2n+3)}{6},
+  \end{align*}
+  which is the claim for $n+1$. By induction the identity holds for all
+  $n \in \N$.
+\end{solution}
+
+% -------------------------------------------------------------------------
+\begin{problem}
+  Let $A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix}$.
+  \begin{enumerate}[label=(\alph*)]
+    \item Find the eigenvalues of $A$.
+    \item Find an eigenvector for each eigenvalue.
+    \item Compute $A^{10}$.
+  \end{enumerate}
+\end{problem}
+\begin{solution}
+  \begin{enumerate}[label=(\alph*)]
+    \item The characteristic polynomial is
+          $\det(A - \lambda I) = (2-\lambda)^2 - 1 = (\lambda - 1)(\lambda - 3)$,
+          so the eigenvalues are $\lambda_1 = 1$ and $\lambda_2 = 3$.
+    \item Solving $(A - \lambda I)v = 0$ gives $v_1 = (1,-1)^\top$ for
+          $\lambda_1 = 1$ and $v_2 = (1,1)^\top$ for $\lambda_2 = 3$.
+    \item Diagonalising $A = PDP^{-1}$ with $P = (v_1\; v_2)$ yields
+          \[
+            A^{n} = \frac{1}{2}\begin{pmatrix} 3^n + 1 & 3^n - 1 \\ 3^n - 1 & 3^n + 1 \end{pmatrix},
+            \qquad
+            A^{10} = \begin{pmatrix} 29525 & 29524 \\ 29524 & 29525 \end{pmatrix}. \qedhere
+          \]
+  \end{enumerate}
+\end{solution}
+
+% -------------------------------------------------------------------------
+\begin{problem}
+  Two fair dice are rolled. What is the probability that their sum is $7$,
+  given that at least one die shows a $3$?
+\end{problem}
+\begin{solution}
+  Of the $36$ equally likely outcomes, $11$ contain at least one $3$. Among
+  them only $(3,4)$ and $(4,3)$ have sum $7$. Hence
+  \[ P(\text{sum} = 7 \mid \text{at least one } 3) = \frac{2}{11}. \qedhere \]
+\end{solution}
+
+% -------------------------------------------------------------------------
+\begin{problem}
+  Write a program that approximates $\sqrt{2}$ with Newton's method and
+  state how many iterations are needed for an error below $10^{-12}$.
+\end{problem}
+\begin{solution}
+  Newton's method for $f(x) = x^2 - 2$ gives
+  $x_{k+1} = \tfrac{1}{2}\bigl(x_k + 2/x_k\bigr)$:
+\begin{lstlisting}
+def newton_sqrt2(x=1.0, tol=1e-12):
+    steps = 0
+    while abs(x * x - 2) > tol:
+        x = 0.5 * (x + 2 / x)   # Newton update
+        steps += 1
+    return x, steps
+
+print(newton_sqrt2())  # (1.414213562373095, 5)
+\end{lstlisting}
+  Starting from $x_0 = 1$, five iterations suffice because the number of
+  correct digits roughly doubles at each step.
+\end{solution}
+
+\end{document}

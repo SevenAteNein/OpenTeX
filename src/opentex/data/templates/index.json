@@ -1,0 +1,53 @@
+{
+  "order": [
+    "blank",
+    "article",
+    "report",
+    "thesis",
+    "beamer",
+    "poster",
+    "cv",
+    "cv-xelatex",
+    "cover-letter",
+    "book",
+    "homework",
+    "lab-report",
+    "ieee",
+    "math-notes",
+    "articulo-es"
+  ],
+  "categories": [
+    {
+      "id": "basic",
+      "label": "Basic"
+    },
+    {
+      "id": "academic",
+      "label": "Academic"
+    },
+    {
+      "id": "presentation",
+      "label": "Presentations"
+    },
+    {
+      "id": "poster",
+      "label": "Posters"
+    },
+    {
+      "id": "cv",
+      "label": "CV & Résumé"
+    },
+    {
+      "id": "letter",
+      "label": "Letters"
+    },
+    {
+      "id": "book",
+      "label": "Books & Theses"
+    },
+    {
+      "id": "other",
+      "label": "Other"
+    }
+  ]
+}

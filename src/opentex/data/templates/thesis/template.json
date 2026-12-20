@@ -1,0 +1,31 @@
+{
+  "id": "thesis",
+  "name": "Thesis",
+  "description": "A multi-file thesis with front matter, one file per chapter, an appendix and a BibTeX bibliography.",
+  "category": "book",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "thesis",
+    "dissertation",
+    "multi-file",
+    "bibtex"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#7c3aed"
+  ],
+  "files": [
+    "main.tex",
+    "frontmatter/titlepage.tex",
+    "frontmatter/abstract.tex",
+    "frontmatter/acknowledgements.tex",
+    "chapters/introduction.tex",
+    "chapters/background.tex",
+    "chapters/methods.tex",
+    "chapters/results.tex",
+    "chapters/conclusion.tex",
+    "chapters/appendix.tex",
+    "references.bib"
+  ]
+}

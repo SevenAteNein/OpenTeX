@@ -1,0 +1,21 @@
+{
+  "id": "cv-xelatex",
+  "name": "Résumé with sidebar (XeLaTeX)",
+  "description": "A two-column résumé with a dark sidebar and skill bars, typeset with XeLaTeX and the TeX Gyre Heros font.",
+  "category": "cv",
+  "engine": "xelatex",
+  "main": "main.tex",
+  "tags": [
+    "resume",
+    "cv",
+    "xelatex",
+    "fontspec"
+  ],
+  "colors": [
+    "#1e293b",
+    "#38bdf8"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

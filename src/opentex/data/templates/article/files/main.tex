@@ -1,0 +1,163 @@
+% =====================================================================
+%  OpenTeX -- Article
+% ---------------------------------------------------------------------
+%  A general-purpose article showing the essentials:
+%    - title block and abstract       - amsmath equations
+%    - a figure drawn with TikZ       - a booktabs table
+%    - cross-references (cleveref)    - biblatex bibliography
+%  References live in references.bib and are processed by biber
+%  (pdfLaTeX -> biber -> pdfLaTeX); OpenTeX runs the whole chain for you.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+% ---- Fonts and encoding ----------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ---- Layout ------------------------------------------------------------
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[font=small,labelfont=bf]{caption}
+
+% ---- Mathematics -------------------------------------------------------
+\usepackage{amsmath,amssymb,mathtools}
+
+% ---- Figures and tables ------------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% ---- Bibliography ------------------------------------------------------
+\usepackage{csquotes}
+\usepackage[backend=biber,style=authoryear,maxcitenames=2,uniquelist=false]{biblatex}
+\addbibresource{references.bib}
+
+% ---- Links and cross-references (load these last) ----------------------
+\definecolor{linkblue}{HTML}{1D4ED8}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\title{\textbf{How Ideas Spread in Small Networks}\\[0.4em]
+  \large A simple model with surprising behaviour}
+\author{Ada Lovelace\thanks{Department of Computing, University of Somewhere.
+    \href{mailto:ada@example.org}{\texttt{ada@example.org}}}
+  \and Alan Turing}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  We study a minimal model of how an idea propagates through a small social
+  network. Each person adopts the idea with a probability that grows with the
+  number of neighbours who already hold it, and slowly loses interest over
+  time. Despite its simplicity, the model reproduces the sharp tipping points
+  observed in empirical studies of technology adoption. We derive a closed-form
+  threshold for global spread, compare it with simulations on three classic
+  random-graph families and discuss what it implies for seeding strategies.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Why do some ideas sweep through a community while others quietly fade away?
+Classic diffusion studies describe adoption as an S-shaped curve
+\parencite{rogers2003}, while network science explains how the structure of
+social ties shapes that curve \parencite{watts1998,barabasi1999}. In this
+article we combine both perspectives in a model that is small enough to
+analyse by hand.
+
+Our contributions are threefold: we introduce the model in \cref{sec:model},
+derive its spreading threshold in \cref{eq:threshold}, and compare the
+prediction with simulations in \cref{sec:results}.
+
+\section{Model}
+\label{sec:model}
+Consider an undirected graph $G=(V,E)$ with $n=\lvert V\rvert$ nodes. At time
+$t$ each node $i$ is either \emph{unaware} ($x_i(t)=0$) or an \emph{adopter}
+($x_i(t)=1$). An unaware node with $k_i(t)$ adopting neighbours becomes an
+adopter with probability
+\begin{equation}
+  p_i(t) = 1 - (1-\beta)^{k_i(t)}, \qquad 0 < \beta < 1,
+  \label{eq:adoption}
+\end{equation}
+where $\beta$ measures how persuasive a single contact is. Adopters lose
+interest at rate $\gamma$; this is the network analogue of the classic SIS
+epidemic model \parencite{kermack1927}. Writing $\rho(t)$ for the fraction of
+adopters and $\langle k\rangle$ for the mean degree, a mean-field
+approximation gives
+\begin{align}
+  \frac{\mathrm{d}\rho}{\mathrm{d}t} &= \beta\langle k\rangle\,\rho\,(1-\rho) - \gamma\rho,
+  \label{eq:meanfield}\\
+  \rho^{\ast} &= 1 - \frac{\gamma}{\beta\langle k\rangle}. \notag
+\end{align}
+The idea therefore persists in the long run only if
+\begin{equation}
+  R_0 \coloneqq \frac{\beta\langle k\rangle}{\gamma} > 1 .
+  \label{eq:threshold}
+\end{equation}
+\Cref{fig:model} illustrates the mechanism on a toy network.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      node distance=1.5cm,
+      person/.style={circle,draw=#1!70!black,fill=#1!25,minimum size=8mm,thick},
+      person/.default=gray,
+      link/.style={thick,gray!60},
+      flow/.style={-{Stealth[length=3mm]},very thick,orange!80!black}]
+    \node[person=orange] (a) {1};
+    \node[person=orange,right=of a] (b) {2};
+    \node[person,above right=0.8cm and 1.3cm of b] (c) {3};
+    \node[person,below right=0.8cm and 1.3cm of b] (d) {4};
+    \node[person,right=3.4cm of b] (e) {5};
+    \draw[link] (a) -- (b) (b) -- (c) (b) -- (d) (c) -- (d) (c) -- (e) (d) -- (e);
+    \draw[flow] (b) to[bend left=30] node[above left,font=\small] {$\beta$} (c);
+    \draw[flow] (b) to[bend right=30] node[below left,font=\small] {$\beta$} (d);
+  \end{tikzpicture}
+  \caption{Adopters (orange) try to convince each unaware neighbour (grey)
+    with probability $\beta$, as in \cref{eq:adoption}.}
+  \label{fig:model}
+\end{figure}
+
+\section{Results}
+\label{sec:results}
+We simulated the model on three random-graph families with $n=1000$ nodes,
+recovery rate $\gamma=0.2$ and $\beta$ tuned so that $R_0=1.5$.
+\Cref{tab:results} compares the simulated final adoption with the mean-field
+prediction $\rho^\ast = 1 - 1/R_0$.
+
+\begin{table}[t]
+  \centering
+  \caption{Final adoption for three network models ($R_0=1.5$, 200 runs each).}
+  \label{tab:results}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Network         & $\langle k\rangle$ & $\rho^\ast$ (theory) & $\rho^\ast$ (simulated) \\
+    \midrule
+    Erdős--Rényi    & 6.0 & 0.333 & $0.327 \pm 0.012$ \\
+    Watts--Strogatz & 6.0 & 0.333 & $0.301 \pm 0.018$ \\
+    Barabási--Albert & 5.9 & 0.333 & $0.362 \pm 0.021$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Discussion}
+The mean-field threshold is accurate for homogeneous graphs but
+underestimates adoption in scale-free networks, where highly connected hubs
+act as super-spreaders \parencite{barabasi1999}. Clustered networks, on the
+other hand, slow the spread because many contacts are redundant
+\parencite{watts1998}; experiments suggest that reinforcement from several
+contacts can partly compensate for this \parencite{centola2010}.
+
+\section{Conclusion}
+A two-parameter model captures the essential tipping-point behaviour of idea
+diffusion. Extending the analysis to heterogeneous persuasiveness and to
+time-varying networks is a natural next step.
+
+\printbibliography
+
+\end{document}

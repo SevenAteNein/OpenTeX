@@ -1,0 +1,20 @@
+{
+  "id": "cover-letter",
+  "name": "Cover letter",
+  "description": "A one-page cover letter with a letterhead that matches the Modern CV template.",
+  "category": "letter",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "letter",
+    "job",
+    "application"
+  ],
+  "colors": [
+    "#fb7185",
+    "#be123c"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

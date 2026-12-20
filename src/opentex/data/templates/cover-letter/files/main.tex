@@ -1,0 +1,95 @@
+% =====================================================================
+%  OpenTeX -- Cover letter
+% ---------------------------------------------------------------------
+%  A clean one-page letter that pairs with the Modern CV template.
+%  Fill in the sender, recipient and position macros below, then write
+%  the body of the letter.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\renewcommand*{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.3cm,top=1.8cm]{geometry}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{BE123C}
+\definecolor{ink}{HTML}{1F2937}
+\definecolor{muted}{HTML}{6B7280}
+\pagestyle{empty}
+
+% ---- Sender ----------------------------------------------------------------
+\newcommand{\sendername}{Alex Rivera}
+\newcommand{\sendertitle}{Senior Software Engineer}
+\newcommand{\senderemail}{alex.rivera@example.com}
+\newcommand{\senderphone}{+1 (555) 012-3456}
+\newcommand{\senderlocation}{Portland, OR}
+
+% ---- Recipient and position ---------------------------------------------------
+\newcommand{\recipientname}{Dr.~Morgan Chen}
+\newcommand{\recipienttitle}{Head of Engineering}
+\newcommand{\recipientcompany}{Northwind Analytics}
+\newcommand{\recipientaddress}{410 Market Street\\San Francisco, CA 94111}
+\newcommand{\jobtitle}{Staff Engineer, Data Platform}
+
+\begin{document}
+\color{ink}
+
+% ---- Letterhead -----------------------------------------------------------------
+{\fontsize{24}{28}\selectfont\bfseries \sendername\par}
+\vspace{2pt}
+{\large\color{accent}\sendertitle\par}
+\vspace{4pt}
+{\small\color{muted}\senderemail\quad\textbar\quad\senderphone\quad\textbar\quad\senderlocation\par}
+\vspace{2pt}
+{\color{accent}\rule{\linewidth}{1pt}\par}
+\vspace{1.5em}
+
+% ---- Date and recipient ------------------------------------------------------------
+\today
+
+\begin{tabular}{@{}l@{}}
+  \textbf{\recipientname} \\
+  \recipienttitle \\
+  \recipientcompany \\
+  \recipientaddress
+\end{tabular}
+
+\vspace{0.5em}
+\textbf{Application for the position of \jobtitle}
+
+Dear \recipientname,
+
+I am writing to apply for the \jobtitle{} position at \recipientcompany. For
+the past eight years I have built data platforms that teams rely on every day,
+and the opportunity to shape the next generation of your analytics stack is
+exactly the kind of challenge I am looking for.
+
+At Lumen Health I lead a team of five engineers responsible for a real-time
+analytics platform that processes two billion events per day. By redesigning
+our query layer around pre-aggregated tables we cut dashboard load times by
+70\,\%, and the design reviews and on-call handbook I introduced have since
+been adopted by four other teams.
+
+What draws me to \recipientcompany{} is your commitment to making data
+accessible to people who are not specialists. I would bring deep experience
+with distributed systems together with a genuine enthusiasm for clear, honest
+data visualisation. I would welcome the chance to discuss how I could
+contribute to your team.
+
+Thank you for your time and consideration.
+
+Kind regards,
+
+\vspace{2.5em}
+\textbf{\sendername}
+
+\vfill
+{\small\color{muted}Enclosures: curriculum vitae, portfolio}
+
+\end{document}

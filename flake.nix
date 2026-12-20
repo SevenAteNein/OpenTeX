@@ -1,0 +1,61 @@
+{
+  description = "OpenTeX: a local-first LaTeX studio";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+      forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forAll (pkgs: rec {
+        # Uses the TeX installation already on your PATH.
+        opentex = pkgs.callPackage ./nix/package.nix { };
+        # Ships with TeX Live (medium scheme: latexmk, biber, xetex, luatex, common packages).
+        opentex-full = pkgs.callPackage ./nix/package.nix {
+          tex = pkgs.texliveMedium.withPackages (ps: with ps; [ latexmk biber biblatex ]);
+        };
+        default = opentex;
+      });
+
+      apps = forAll (pkgs: {
+        default = {
+          type = "app";
+          program = "${self.packages.${pkgs.system}.opentex}/bin/opentex";
+        };
+      });
+
+      overlays.default = final: _prev: {
+        opentex = final.callPackage ./nix/package.nix { };
+      };
+
+      devShells = forAll (pkgs: {
+        default = pkgs.mkShell {
+          packages = [
+            (pkgs.python3.withPackages (
+              ps: with ps; [
+                pyside6
+                pymupdf
+                keyring
+                pytest
+                hatchling
+              ]
+            ))
+            pkgs.ruff
+            pkgs.texliveMedium
+          ];
+          shellHook = ''
+            export PYTHONPATH="$PWD/src''${PYTHONPATH:+:$PYTHONPATH}"
+          '';
+        };
+      });
+
+      formatter = forAll (pkgs: pkgs.nixfmt);
+    };
+}

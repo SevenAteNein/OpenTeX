@@ -1,0 +1,228 @@
+% =====================================================================
+%  OpenTeX -- Technical report
+% ---------------------------------------------------------------------
+%  The report class with a title page, table of contents, chapters,
+%  custom headings (titlesec), running headers (fancyhdr) and a natbib
+%  bibliography processed by BibTeX (references.bib, style plainnat).
+%  Cite with \citet{key} (textual) or \citep{key} (parenthetical).
+%  Engine: pdfLaTeX + BibTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[round,authoryear]{natbib}
+
+\definecolor{accent}{HTML}{0F766E}
+\usepackage[colorlinks=true,linkcolor=accent,citecolor=accent,urlcolor=accent]{hyperref}
+\usepackage[capitalise]{cleveref}
+
+% ---- Headings ------------------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\color{accent}}
+  {\large\MakeUppercase{\chaptertitlename}~\thechapter}
+  {0.4em}
+  {\Huge\bfseries\color{black}}
+  [\vspace{0.4em}{\color{accent}\titlerule[1pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{2em}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\sffamily}{\color{accent}\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\sffamily}{\color{accent}\thesubsection}{0.8em}{}
+
+% ---- Running headers -------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\nouppercase{\leftmark}}
+\fancyhead[R]{\small\sffamily Data Centre Energy Review}
+\fancyfoot[C]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\sffamily\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+\begin{document}
+
+% ---- Title page --------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  {\color{accent}\rule{\linewidth}{2pt}\par}
+  \vspace{1em}
+  {\sffamily\small TECHNICAL REPORT TR-2026-07\par}
+  \vspace{4cm}
+  {\sffamily\Huge\bfseries Reducing the Energy Footprint\\[0.3em]
+    of the Campus Data Centre\par}
+  \vspace{1.2em}
+  {\Large Findings, options and recommendations\par}
+  \vfill
+  {\large Jordan Lee \quad\textbullet\quad Priya Natarajan \quad\textbullet\quad Samuel Okafor\par}
+  \vspace{0.6em}
+  {Facilities and Research Computing Office, Example University\par}
+  \vspace{2em}
+  {\today\par}
+  \vspace{1.5em}
+  {\color{accent}\rule{\linewidth}{2pt}\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\chapter*{Executive Summary}
+\addcontentsline{toc}{chapter}{Executive Summary}
+The campus data centre consumed 3.2\,GWh of electricity last year, the
+equivalent of roughly 900 households. Only 58\,\% of that energy reached the
+servers; the rest was spent on cooling and power conversion. This report
+reviews the current installation, compares it with industry practice and
+evaluates three upgrade options. We recommend starting with server
+consolidation, which pays for itself in about sixteen months, followed by
+hot-aisle containment.
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% ---------------------------------------------------------------------------
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Background}
+Data centres account for roughly one percent of global electricity use, and
+efficiency gains have so far offset most of the growth in demand for
+computing \citep{masanet2020}. Our own facility, commissioned in 2009, has not
+benefited from these gains: its cooling plant and power distribution reflect
+the design practice of more than a decade ago.
+
+\section{Scope and objectives}
+This review was commissioned by the University Sustainability Board with
+three objectives:
+\begin{enumerate}[label=\textbf{O\arabic*.},leftmargin=*]
+  \item quantify where the energy used by the data centre goes;
+  \item benchmark the facility against comparable installations;
+  \item recommend cost-effective measures to reduce consumption by at least 20\,\%.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\chapter{Current State}
+\label{chap:current}
+
+\section{Energy consumption}
+The standard indicator of data centre efficiency is the \emph{power usage
+effectiveness} \citep{greengrid2012},
+\begin{equation}
+  \mathrm{PUE} = \frac{E_{\text{facility}}}{E_{\text{IT}}},
+  \label{eq:pue}
+\end{equation}
+the ratio between the total energy drawn by the facility and the energy
+delivered to IT equipment. A perfect facility would reach $\mathrm{PUE}=1$.
+\Cref{tab:energy} and \cref{fig:energy} break down last year's consumption;
+using \eqref{eq:pue} we obtain $\mathrm{PUE} = 3173/1840 \approx 1.72$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Annual energy consumption by subsystem.}
+  \label{tab:energy}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Subsystem                 & Energy (MWh) & Share (\%) \\
+    \midrule
+    IT equipment              & 1\,840 & 58.0 \\
+    Cooling                   &    980 & 30.9 \\
+    Power distribution losses &    245 &  7.7 \\
+    Lighting and other        &    108 &  3.4 \\
+    \midrule
+    Total                     & 3\,173 & 100.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=0.14cm,y=0.8cm]
+    \foreach \share/\name [count=\i] in {58.0/IT equipment,30.9/Cooling,7.7/Power distribution,3.4/Lighting and other} {
+      \fill[accent!80] (0,-\i) rectangle (\share,-\i+0.6);
+      \node[anchor=east,font=\small] at (-1,-\i+0.3) {\name};
+      \node[anchor=west,font=\small] at (\share+1,-\i+0.3) {\share\,\%};
+    }
+    \draw[gray] (0,-4.3) -- (0,0.2);
+  \end{tikzpicture}
+  \caption{Share of the annual energy consumption per subsystem.}
+  \label{fig:energy}
+\end{figure}
+
+\section{Comparison with peers}
+Hyperscale operators report PUE values close to 1.1 \citep{barroso2018},
+while typical enterprise facilities of our size range between 1.5 and 2.0
+\citep{shehabi2016}. Our facility therefore sits in the less efficient half
+of its peer group, mainly because of its cooling overhead.
+
+% ---------------------------------------------------------------------------
+\chapter{Options}
+\label{chap:options}
+We evaluated three measures, assuming an electricity price of
+\$0.20 per kWh. \Cref{tab:options} summarises the estimates.
+
+\section{Option A: Hot-aisle containment}
+Physically separating hot exhaust air from cold intake air lets the cooling
+plant run at higher set points with the same server inlet temperatures.
+
+\section{Option B: Free cooling}
+A dry-cooler loop would use outside air instead of chillers for about seven
+months a year. It offers the largest savings but also requires the largest
+investment.
+
+\section{Option C: Server consolidation}
+Utilisation measurements show that 40\,\% of the physical servers run below
+10\,\% load. Virtualising and decommissioning them reduces both IT and
+cooling energy.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Estimated cost, savings and simple payback of each option.}
+  \label{tab:options}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Option                   & Cost (k\$) & Savings (MWh/yr) & Payback (yr) \\
+    \midrule
+    A: Hot-aisle containment & 120 & 210 & 2.9 \\
+    B: Free cooling          & 450 & 520 & 4.3 \\
+    C: Server consolidation  &  80 & 310 & 1.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\chapter{Recommendations}
+\label{chap:recommendations}
+We recommend implementing the options in order of payback:
+\begin{description}[style=nextline,leftmargin=2.2cm]
+  \item[2026 Q4] Server consolidation (option C), which also frees rack
+    space for the next phase.
+  \item[2027 Q2] Hot-aisle containment (option A).
+  \item[2028] Re-evaluate free cooling (option B) when the chillers reach the
+    end of their service life.
+\end{description}
+Together, options A and C would cut annual consumption by about 520\,MWh,
+or 16\,\%, and bring the PUE down to roughly 1.55.
+
+\appendix
+\chapter{Measurement Methodology}
+\label{app:method}
+Energy figures were taken from the building management system at 15-minute
+resolution between January and December. IT load was measured at the
+outputs of the uninterruptible power supplies; cooling energy was measured
+at the chiller and computer-room air-handler feeds.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

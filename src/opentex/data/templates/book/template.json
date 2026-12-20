@@ -1,0 +1,21 @@
+{
+  "id": "book",
+  "name": "Book",
+  "description": "A trade-paperback book with front matter, parts and chapters, elegant chapter headings and back matter.",
+  "category": "book",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "book",
+    "novel",
+    "parts",
+    "chapters"
+  ],
+  "colors": [
+    "#d97706",
+    "#78350f"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

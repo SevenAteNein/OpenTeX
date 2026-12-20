@@ -1,0 +1,166 @@
+% =====================================================================
+%  OpenTeX -- Academic poster (tikzposter, A0 portrait)
+% ---------------------------------------------------------------------
+%  Content is organised in \block{Title}{Body} boxes placed inside
+%    \begin{columns} \column{0.5} ... \column{0.5} ... \end{columns}
+%  Colours come from the OpenTeX colour style defined below. For a
+%  landscape poster, replace "portrait" with "landscape".
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[25pt,a0paper,portrait,margin=0mm,innermargin=15mm,
+  blockverticalspace=15mm,colspace=15mm,subcolspace=8mm]{tikzposter}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning}
+
+% ---- Colour style ---------------------------------------------------------
+\definecolorstyle{OpenTeX}{
+  \definecolor{colorOne}{HTML}{0F172A}
+  \definecolor{colorTwo}{HTML}{0284C7}
+  \definecolor{colorThree}{HTML}{F59E0B}
+}{
+  % Background
+  \colorlet{backgroundcolor}{colorOne!3}
+  \colorlet{framecolor}{colorOne}
+  % Title
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{colorOne}
+  % Blocks
+  \colorlet{blocktitlebgcolor}{colorTwo}
+  \colorlet{blocktitlefgcolor}{white}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{colorOne}
+  % Inner blocks
+  \colorlet{innerblocktitlebgcolor}{colorThree}
+  \colorlet{innerblocktitlefgcolor}{white}
+  \colorlet{innerblockbodybgcolor}{colorThree!12}
+  \colorlet{innerblockbodyfgcolor}{colorOne}
+  % Notes
+  \colorlet{notefgcolor}{colorOne}
+  \colorlet{notebgcolor}{colorThree!25}
+  \colorlet{noteframecolor}{colorThree}
+}
+\usetheme{Default}
+\usecolorstyle{OpenTeX}
+
+% ---- Title -------------------------------------------------------------------
+% tikzposter sets the title in a single line; the \parbox lets it wrap.
+\title{\parbox{\linewidth}{\centering Low-Cost Sensors Reveal Street-Level Air Pollution Hotspots}}
+\author{Lena Fischer\textsuperscript{1}, Kwame Mensah\textsuperscript{2}, Sofia Rossi\textsuperscript{1}}
+\institute{\textsuperscript{1}Institute for Environmental Data Science, Example University
+  \qquad \textsuperscript{2}City Environmental Agency}
+
+\begin{document}
+\maketitle
+
+\begin{columns}
+  % ---------------------------------------------------------------------------
+  \column{0.5}
+
+  \block{Motivation}{
+    Fine particulate matter (PM$_{2.5}$) is the environmental risk factor
+    with the largest health burden worldwide. Reference monitoring stations
+    are accurate but expensive, so most cities operate only a handful of
+    them, and pollution at street level remains largely invisible.
+
+    \vspace{1em}
+    \innerblock{Research question}{
+      Can a dense network of 120 low-cost sensors match a reference station
+      to within 15\,\% after calibration, and reveal hotspots that the
+      official network misses?
+    }
+  }
+
+  \block{Method}{
+    \begin{tikzfigure}[Processing pipeline from raw readings to hotspot maps.]
+      \begin{tikzpicture}[
+          node distance=2.2cm,
+          stage/.style={draw=colorOne,very thick,rounded corners=8pt,fill=colorTwo!10,
+                        minimum width=8cm,minimum height=3.2cm,align=center},
+          flow/.style={-{Stealth[length=8mm]},line width=3pt,colorTwo}]
+        \node[stage] (raw) {Raw sensor\\readings};
+        \node[stage,right=of raw] (cal) {Calibration\\model};
+        \node[stage,right=of cal] (map) {Hotspot\\map};
+        \draw[flow] (raw) -- (cal);
+        \draw[flow] (cal) -- (map);
+      \end{tikzpicture}
+    \end{tikzfigure}
+
+    \vspace{1em}
+    \begin{itemize}
+      \item 120 optical particle counters mounted on lamp posts for 12 months
+      \item Two sensors co-located with the reference station for calibration
+      \item Humidity and temperature correction with the linear model
+    \end{itemize}
+    \[
+      \hat{c} = \alpha + \beta_1\, c_{\text{raw}} + \beta_2\, \mathrm{RH} + \beta_3\, T
+    \]
+  }
+
+  % ---------------------------------------------------------------------------
+  \column{0.5}
+
+  \block{Results}{
+    \begin{tikzfigure}[Calibrated sensor readings closely follow the reference station.]
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=32cm, height=19cm,
+            xlabel={Reference PM$_{2.5}$ ($\mu$g/m$^3$)},
+            ylabel={Sensor PM$_{2.5}$ ($\mu$g/m$^3$)},
+            xmin=0, xmax=60, ymin=0, ymax=60,
+            grid=major, grid style={gray!25},
+            legend pos=north west, legend cell align=left]
+          \addplot[only marks, mark=*, mark size=6pt, colorTwo, fill opacity=0.7]
+            coordinates {(4,5.2) (7,6.1) (9,10.4) (12,11.3) (15,16.2) (18,17.1)
+                         (21,22.8) (24,23.5) (28,26.9) (31,32.6) (35,34.1)
+                         (38,39.7) (42,40.2) (46,47.9) (51,49.8) (55,56.4)};
+          \addlegendentry{Hourly means}
+          \addplot[colorThree, line width=4pt, domain=0:60, samples=2] {0.99*x + 0.6};
+          \addlegendentry{Linear fit}
+          \addplot[gray, dashed, line width=2pt, domain=0:60, samples=2] {x};
+          \addlegendentry{$y = x$}
+        \end{axis}
+      \end{tikzpicture}
+    \end{tikzfigure}
+
+    \vspace{1em}
+    \centering
+    \begin{tabular}{@{}lcc@{}}
+      \toprule
+      Metric               & Raw   & Calibrated \\
+      \midrule
+      $R^2$                & 0.71  & 0.94 \\
+      Mean abs.\ error     & 9.8   & 2.1 \\
+      Relative error (\%)  & 41    & 9 \\
+      \bottomrule
+    \end{tabular}
+  }
+
+  \block{Conclusions}{
+    \begin{itemize}
+      \item Calibrated low-cost sensors agree with the reference to within 9\,\%.
+      \item Seven hotspots near bus depots and junctions were not covered by
+            the official network.
+      \item A network of 120 sensors costs less than one reference station.
+    \end{itemize}
+  }
+
+  \block{References}{
+    \small
+    [1] World Health Organization. \emph{WHO Global Air Quality Guidelines}.
+    Geneva, 2021.
+
+    \smallskip
+    [2] Karagulian, F.\ et al. Review of the performance of low-cost sensors for
+    air quality monitoring. \emph{Atmosphere} 10(9), 506, 2019.
+  }
+
+\end{columns}
+
+\end{document}

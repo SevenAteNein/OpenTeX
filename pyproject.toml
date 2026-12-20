@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opentex"
+version = "0.1.0"
+description = "A local-first LaTeX studio for Linux, macOS and Windows"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "SevenAteNein" }]
+keywords = ["latex", "tex", "editor", "synctex", "overleaf", "pdf"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: X11 Applications :: Qt",
+  "Intended Audience :: Science/Research",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Editors",
+  "Topic :: Text Processing :: Markup :: LaTeX",
+]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.5", "PyMuPDF>=1.23"]
+keyring = ["keyring>=24"]
+all = ["opentex[gui,keyring]"]
+dev = ["opentex[all]", "pytest>=7", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/SevenAteNein/OpenTeX"
+Issues = "https://github.com/SevenAteNein/OpenTeX/issues"
+
+[project.scripts]
+opentex = "opentex.cli:main"
+
+[project.gui-scripts]
+opentex-gui = "opentex.gui.app:run"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/opentex"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "packaging", "README.md", "LICENSE", "NOTICE.md", "flake.nix", "nix"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["E501", "E731", "E741", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["opentex", "conftest"]

@@ -1,0 +1,32 @@
+{
+  "id": "ieee",
+  "name": "IEEE conference paper",
+  "description": "A two-column paper using the official IEEEtran class with a pgfplots chart, a table and an IEEE-style BibTeX bibliography.",
+  "category": "academic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "ieee",
+    "conference",
+    "two-column",
+    "bibtex"
+  ],
+  "assets": [
+    {
+      "path": "IEEEtran.cls",
+      "url": "templates/ieee/IEEEtran.cls"
+    },
+    {
+      "path": "IEEEtran.bst",
+      "url": "templates/ieee/IEEEtran.bst"
+    }
+  ],
+  "colors": [
+    "#00629b",
+    "#002855"
+  ],
+  "files": [
+    "main.tex",
+    "references.bib"
+  ]
+}

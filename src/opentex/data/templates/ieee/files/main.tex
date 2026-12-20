@@ -1,0 +1,163 @@
+% =====================================================================
+%  OpenTeX -- IEEE conference paper (IEEEtran)
+% ---------------------------------------------------------------------
+%  Two-column IEEE layout from the official IEEEtran class. References
+%  are processed by BibTeX with the IEEEtran style (IEEEtran.bst ships
+%  with TeX Live) from references.bib. Replace "conference" with
+%  "journal" in the class options for the journal layout.
+%  Engine: pdfLaTeX + BibTeX.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Energy-Aware Scheduling for Deep Learning\\Inference on Battery-Powered Edge Devices}
+
+\author{
+  \IEEEauthorblockN{Ana Souza}
+  \IEEEauthorblockA{\textit{Department of Electrical Engineering}\\
+    \textit{Example University}\\
+    Lisbon, Portugal\\
+    ana.souza@example.edu}
+  \and
+  \IEEEauthorblockN{Wei Zhang}
+  \IEEEauthorblockA{\textit{Embedded Systems Laboratory}\\
+    \textit{Example Institute of Technology}\\
+    Shenzhen, China\\
+    wei.zhang@example.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Running neural networks directly on battery-powered devices avoids network
+latency and protects privacy, but quickly drains the battery. We present a
+lightweight scheduler that selects the processor frequency for each
+inference request so as to minimise energy while meeting a latency deadline.
+On three representative models, the scheduler reduces energy per inference
+by 32--34\,\% compared with a race-to-idle policy, while keeping the
+deadline-miss rate below 0.5\,\%.
+\end{abstract}
+
+\begin{IEEEkeywords}
+edge computing, deep learning inference, dynamic voltage and frequency
+scaling, energy efficiency, real-time scheduling
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{D}{eep} neural networks are increasingly deployed on mobile
+and embedded devices \cite{lane2016deepx}, where they enable applications
+from keyword spotting to visual inspection. Edge computing keeps data close
+to where it is produced \cite{shi2016edge}, but energy becomes the scarcest
+resource. Model compression reduces the cost of each inference
+\cite{han2016deep}; in this paper we instead ask \emph{how} to execute a
+given model as efficiently as possible.
+
+\section{Related Work}
+Partitioning computation between device and cloud can reduce latency and
+energy \cite{kang2017neurosurgeon}, but it requires connectivity. Dynamic
+voltage and frequency scaling (DVFS) trades execution time for power and is
+available on almost every modern system-on-chip.
+
+\section{System Model}
+Let a request $j$ arrive at time $a_j$ with deadline $d_j$. Executing it at
+frequency $f$ takes $t_j(f) = c_j / f$ seconds, where $c_j$ is the number of
+cycles, and draws power $P(f) = P_{\text{static}} + \kappa f^3$. The energy of
+the request is
+\begin{equation}
+  E_j(f) = P(f)\, t_j(f) = \frac{P_{\text{static}}\, c_j}{f} + \kappa\, c_j f^2 .
+  \label{eq:energy}
+\end{equation}
+We choose the frequency that minimises \eqref{eq:energy} subject to the
+deadline,
+\begin{equation}
+  f_j^{\star} = \arg\min_{f \in \mathcal{F}} E_j(f)
+  \quad \text{s.t.} \quad a_j + t_j(f) \le d_j ,
+  \label{eq:problem}
+\end{equation}
+where $\mathcal{F}$ is the set of available frequencies. Problem
+\eqref{eq:problem} is convex in $f$ \cite{boyd2004convex}; its unconstrained
+optimum is $f = \bigl(P_{\text{static}}/(2\kappa)\bigr)^{1/3}$.
+
+\section{Proposed Scheduler}
+At every arrival the scheduler (i) estimates $c_j$ from a per-layer cost
+model, (ii) evaluates \eqref{eq:energy} for each frequency in $\mathcal{F}$
+that meets the deadline, and (iii) selects the cheapest. The decision takes
+less than 20\,$\mu$s on the target processor.
+
+\section{Evaluation}
+We evaluated the scheduler on a development board with an eight-core ARM
+processor and 14 frequency levels. Fig.~\ref{fig:energy} shows the energy per
+inference and Table~\ref{tab:latency} the latency statistics for a deadline of
+50\,ms.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=\columnwidth, height=4.8cm,
+        ybar, bar width=7pt,
+        symbolic x coords={MobileNetV2,ResNet-18,BERT-tiny},
+        xtick=data, ymin=0, ymax=110,
+        enlarge x limits=0.25,
+        ylabel={Energy per inference (mJ)},
+        legend style={at={(0.5,1.03)},anchor=south,legend columns=-1,draw=none,font=\footnotesize},
+        tick label style={font=\footnotesize},
+        label style={font=\footnotesize}]
+      \addplot[fill=blue!55!black, draw=none]
+        coordinates {(MobileNetV2,41.2) (ResNet-18,96.5) (BERT-tiny,63.8)};
+      \addplot[fill=orange!85!black, draw=none]
+        coordinates {(MobileNetV2,33.0) (ResNet-18,79.1) (BERT-tiny,52.4)};
+      \addplot[fill=teal!70!black, draw=none]
+        coordinates {(MobileNetV2,27.4) (ResNet-18,64.9) (BERT-tiny,43.1)};
+      \legend{Race-to-idle, Static DVFS, Ours}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Average energy per inference (lower is better).}
+  \label{fig:energy}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Latency and deadline-miss rate for a 50\,ms deadline}
+  \label{tab:latency}
+  \centering
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Scheduler    & Mean (ms) & P99 (ms) & Misses (\%) \\
+    \midrule
+    Race-to-idle & 18.2 & 31.5 & 0.0 \\
+    Static DVFS  & 29.7 & 58.3 & 4.1 \\
+    Ours         & 24.6 & 46.9 & 0.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Race-to-idle has the lowest latency but wastes energy at the highest
+frequency. A static frequency saves energy but misses many deadlines when
+requests arrive in bursts. Our scheduler adapts to each request and achieves
+the lowest energy with almost no missed deadlines.
+
+\section{Conclusion}
+A simple per-request frequency selection based on an analytical energy model
+saves about one third of the energy of on-device inference without
+sacrificing responsiveness. Future work will extend the model to
+heterogeneous processors that include neural accelerators.
+
+\section*{Acknowledgment}
+The authors thank the anonymous reviewers for their helpful comments.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

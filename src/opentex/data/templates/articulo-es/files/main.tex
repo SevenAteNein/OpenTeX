@@ -1,0 +1,148 @@
+% =====================================================================
+%  OpenTeX -- Artículo en español
+% ---------------------------------------------------------------------
+%  Plantilla de artículo con babel en español: títulos traducidos
+%  (Resumen, Figura, Tabla, Referencias), separación silábica correcta
+%  y comillas latinas con \enquote{...}. La opción es-tabla escribe
+%  «Tabla» en lugar de «Cuadro». Las referencias están al final, en el
+%  entorno thebibliography.
+%  Motor: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{csquotes}
+
+\definecolor{acento}{HTML}{B91C1C}
+\usepackage[colorlinks=true,linkcolor=acento,citecolor=acento,urlcolor=acento]{hyperref}
+
+\title{\textbf{Energía solar en comunidades rurales:\\
+  costes y beneficios de las microrredes}}
+\author{Lucía Fernández Ortega\thanks{Departamento de Ingeniería Energética,
+    Universidad de Ejemplo. Correo: \texttt{lucia.fernandez@example.org}}
+  \and Javier Morales Ruiz}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  Cientos de millones de personas seguirán sin acceso a la electricidad en
+  2030 si se mantienen las tendencias actuales \cite{sdg7}. En este artículo
+  comparamos el coste nivelado de la energía de cuatro alternativas para
+  electrificar comunidades rurales aisladas: la extensión de la red, los
+  generadores diésel y dos configuraciones de microrred solar fotovoltaica.
+  Los resultados muestran que las microrredes solares con almacenamiento ya
+  son competitivas frente al diésel en todos los escenarios analizados.
+
+  \medskip
+  \noindent\textbf{Palabras clave:} energía solar, microrredes,
+  electrificación rural, coste nivelado de la energía.
+\end{abstract}
+
+\section{Introducción}
+El acceso a una electricidad fiable transforma la vida de una comunidad:
+permite conservar alimentos y vacunas, estudiar por la noche y crear
+pequeños negocios. Sin embargo, llevar la red eléctrica a pueblos remotos es
+caro, y los generadores diésel dependen de un combustible cuyo precio y
+suministro son inciertos.
+
+La caída del precio de los módulos fotovoltaicos en la última década
+\cite{irena2023} ha cambiado este panorama y ha impulsado lo que se conoce
+como \enquote{electrificación descentralizada}: sistemas locales que generan
+y distribuyen la energía cerca de donde se consume.
+
+\section{Metodología}
+\subsection{Coste nivelado de la energía}
+Comparamos las alternativas mediante el coste nivelado de la energía
+(LCOE, por sus siglas en inglés), que reparte todos los costes del proyecto
+entre la energía que produce a lo largo de su vida útil:
+\begin{equation}
+  \mathrm{LCOE} = \frac{\displaystyle\sum_{t=0}^{N} \frac{I_t + M_t + F_t}{(1+r)^t}}
+                       {\displaystyle\sum_{t=0}^{N} \frac{E_t}{(1+r)^t}},
+  \label{eq:lcoe}
+\end{equation}
+donde $I_t$, $M_t$ y $F_t$ son la inversión, el mantenimiento y el
+combustible en el año $t$, $E_t$ es la energía suministrada y $r$ la tasa de
+descuento.
+
+\subsection{Supuestos}
+La tabla~\ref{tab:supuestos} recoge los principales parámetros del modelo,
+basados en datos de mercado de 2023 \cite{irena2023}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Supuestos del modelo.}
+  \label{tab:supuestos}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Parámetro                         & Valor \\
+    \midrule
+    Tasa de descuento, $r$            & 8\,\% \\
+    Vida útil del proyecto, $N$       & 20 años \\
+    Irradiación media                 & 5,2 kWh/m$^2$/día \\
+    Coste de los módulos              & 0,35 USD/W \\
+    Precio del diésel                 & 1,10 USD/L \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Resultados}
+La figura~\ref{fig:lcoe} muestra el LCOE de cada alternativa calculado con
+la ecuación~\eqref{eq:lcoe}. La microrred solar con baterías resulta la
+opción más económica entre las que garantizan suministro las 24 horas.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=30cm,y=0.9cm]
+    \fill[acento!35] (0,0) rectangle (0.11,0.6);
+    \fill[acento!60] (0,-1) rectangle (0.19,-0.4);
+    \fill[gray!50]   (0,-2) rectangle (0.21,-1.4);
+    \fill[gray!80]   (0,-3) rectangle (0.38,-2.4);
+    \node[anchor=east,font=\small] at (-0.005,0.3)  {Solar sin baterías};
+    \node[anchor=east,font=\small] at (-0.005,-0.7) {Solar con baterías};
+    \node[anchor=east,font=\small] at (-0.005,-1.7) {Extensión de la red};
+    \node[anchor=east,font=\small] at (-0.005,-2.7) {Generador diésel};
+    \node[anchor=west,font=\small] at (0.115,0.3)  {0,11};
+    \node[anchor=west,font=\small] at (0.195,-0.7) {0,19};
+    \node[anchor=west,font=\small] at (0.215,-1.7) {0,21};
+    \node[anchor=west,font=\small] at (0.385,-2.7) {0,38};
+    \draw[gray] (0,-3.2) -- (0,0.8);
+  \end{tikzpicture}
+  \caption{Coste nivelado de la energía (USD/kWh) de cada alternativa.}
+  \label{fig:lcoe}
+\end{figure}
+
+\section{Discusión}
+La extensión de la red solo es competitiva a menos de unos 10~km de la línea
+existente. La opción solar sin baterías es la más barata, pero solo
+suministra energía durante el día, lo que limita su utilidad para hogares y
+centros de salud. Los resultados son sensibles al precio del diésel: con
+1,50 USD/L, el LCOE del generador supera los 0,50 USD/kWh.
+
+\section{Conclusiones}
+Las microrredes solares con almacenamiento ofrecen hoy la forma más barata
+de llevar electricidad fiable a comunidades rurales aisladas. Las políticas
+públicas deberían centrarse en facilitar su financiación inicial, que es la
+principal barrera para su despliegue.
+
+\begin{thebibliography}{9}
+  \bibitem{sdg7} IEA, IRENA, UNSD, Banco Mundial y OMS.
+    \emph{Tracking SDG 7: The Energy Progress Report}. Banco Mundial,
+    Washington D.\,C., 2023.
+  \bibitem{irena2023} IRENA. \emph{Renewable Power Generation Costs in 2022}.
+    Agencia Internacional de Energías Renovables, Abu Dabi, 2023.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,22 @@
+\chapter{Supplementary Material}
+\label{app:supplementary}
+
+\section{Hyperparameters}
+\Cref{tab:hyper} lists the hyperparameters selected on the validation set.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Hyperparameters of the graph LSTM.}
+  \label{tab:hyper}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Parameter            & Value \\
+    \midrule
+    Graph layers         & 2 \\
+    Hidden size          & 128 \\
+    Input window         & 72 hours \\
+    Optimiser            & Adam, learning rate $10^{-3}$ \\
+    Batch size           & 64 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

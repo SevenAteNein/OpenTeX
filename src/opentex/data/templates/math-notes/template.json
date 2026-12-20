@@ -1,0 +1,21 @@
+{
+  "id": "math-notes",
+  "name": "Math lecture notes",
+  "description": "Lecture notes with colour-coded tcolorbox definitions, theorems and examples, proofs and a TikZ illustration.",
+  "category": "academic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "math",
+    "lecture-notes",
+    "tcolorbox",
+    "theorems"
+  ],
+  "colors": [
+    "#a855f7",
+    "#ec4899"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

@@ -1,0 +1,33 @@
+\chapter{Background}
+\label{chap:background}
+
+\section{Hydrological modelling}
+Rainfall--runoff models describe how precipitation over a catchment turns
+into river discharge. Forecast skill is usually measured with the
+Nash--Sutcliffe efficiency \citep{nash1970},
+\begin{equation}
+  \mathrm{NSE} = 1 - \frac{\sum_{t} \bigl(Q_t^{\text{obs}} - Q_t^{\text{sim}}\bigr)^2}
+                         {\sum_{t} \bigl(Q_t^{\text{obs}} - \overline{Q}^{\text{obs}}\bigr)^2},
+  \label{eq:nse}
+\end{equation}
+where $Q_t$ is the discharge at time $t$. An NSE of one indicates a perfect
+forecast, while zero means the forecast is no better than the mean.
+
+\section{Recurrent neural networks}
+Long short-term memory (LSTM) networks \citep{hochreiter1997} maintain a cell
+state $c_t$ that is updated through gates,
+\begin{align}
+  f_t &= \sigma(W_f x_t + U_f h_{t-1} + b_f), \\
+  c_t &= f_t \odot c_{t-1} + i_t \odot \tanh(W_c x_t + U_c h_{t-1} + b_c),
+\end{align}
+which lets them learn long-range dependencies such as snow melt or soil
+moisture memory.
+
+\section{Learning on graphs}
+\begin{definition}[River graph]
+  A \emph{river graph} is a directed acyclic graph $G=(V,E)$ whose nodes are
+  measurement locations and where $(u,v)\in E$ if water flows from $u$ to
+  $v$ without passing another node.
+\end{definition}
+Graph convolutional networks \citep{kipf2017} aggregate information from the
+neighbours of each node and are a natural fit for such structures.

@@ -1,0 +1,25 @@
+# Notice
+
+OpenTeX is a Python port of **TexIt** by Fernando Daza
+(<https://github.com/fernandevdaza/texit>), version 0.1.0, which is licensed
+under the GNU Affero General Public License, version 3 or later.
+
+The following parts of OpenTeX are derived from TexIt:
+
+| OpenTeX | TexIt source |
+|---|---|
+| `src/opentex/data/templates/` (the 15 project templates) | `packages/core/src/templates.ts` |
+| `src/opentex/data/latex_data.json` (commands, environments, packages, symbols) | `packages/core/src/latex-data.ts` |
+| `src/opentex/core/logparser.py` | `packages/core/src/logparser.ts` |
+| `src/opentex/core/synctex.py` | `packages/core/src/synctex.ts` |
+| `mask_latex` and `parse_magic_comments` in `src/opentex/core/latex.py` | `packages/core/src/latex.ts` |
+
+Everything else (the Qt desktop app, project model, compiler backends,
+history, plugin system, AI client, CLI and Nix packaging) was written for
+OpenTeX. TexIt's name and branding were replaced throughout.
+
+OpenTeX as a whole is distributed under the same license, the GNU Affero
+General Public License v3.0 or later; see `LICENSE`.
+
+Copyright (C) 2026 Fernando Daza (TexIt)
+Copyright (C) 2026 SevenAteNein (OpenTeX)

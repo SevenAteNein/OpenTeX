@@ -1,0 +1,22 @@
+{
+  "id": "article",
+  "name": "Article",
+  "description": "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references and a biblatex bibliography.",
+  "category": "academic",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "article",
+    "paper",
+    "biblatex",
+    "tikz"
+  ],
+  "colors": [
+    "#0ea5e9",
+    "#6366f1"
+  ],
+  "files": [
+    "main.tex",
+    "references.bib"
+  ]
+}

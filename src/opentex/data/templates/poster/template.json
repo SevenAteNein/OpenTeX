@@ -1,0 +1,21 @@
+{
+  "id": "poster",
+  "name": "Academic poster",
+  "description": "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram and a pgfplots chart.",
+  "category": "poster",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "poster",
+    "tikzposter",
+    "conference",
+    "a0"
+  ],
+  "colors": [
+    "#0284c7",
+    "#f59e0b"
+  ],
+  "files": [
+    "main.tex"
+  ]
+}

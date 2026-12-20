@@ -1,0 +1,260 @@
+% =====================================================================
+%  OpenTeX -- Beamer presentation (clean, metropolis-inspired look)
+% ---------------------------------------------------------------------
+%  Built only from beamer's own templates and colours: no extra theme
+%  packages or fonts are required. Change the palette below to re-brand
+%  the whole deck. Every frame is a slide; overlays such as \pause,
+%  \only<2>{...} or \item<3-> reveal content step by step.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% ---- Palette ------------------------------------------------------------
+\definecolor{brandDark}{HTML}{23373B}
+\definecolor{brandAccent}{HTML}{EB811B}
+\definecolor{brandLight}{HTML}{FAFAFA}
+\definecolor{brandGreen}{HTML}{14B03D}
+
+% ---- Colours --------------------------------------------------------------
+\setbeamercolor{normal text}{fg=brandDark,bg=brandLight}
+\setbeamercolor{background canvas}{bg=brandLight}
+\setbeamercolor{structure}{fg=brandDark}
+\setbeamercolor{alerted text}{fg=brandAccent}
+\setbeamercolor{example text}{fg=brandGreen!80!black}
+\setbeamercolor{frametitle}{fg=brandLight,bg=brandDark}
+\setbeamercolor{title}{fg=brandDark}
+\setbeamercolor{subtitle}{fg=brandDark!75}
+\setbeamercolor{item}{fg=brandAccent}
+\setbeamercolor{block title}{fg=brandDark,bg=brandDark!12}
+\setbeamercolor{block body}{fg=brandDark,bg=brandDark!4}
+\setbeamercolor{block title alerted}{fg=brandLight,bg=brandAccent}
+\setbeamercolor{block body alerted}{fg=brandDark,bg=brandAccent!8}
+\setbeamercolor{block title example}{fg=brandLight,bg=brandGreen!80!black}
+\setbeamercolor{block body example}{fg=brandDark,bg=brandGreen!7}
+\setbeamercolor{page number in head/foot}{fg=brandDark!60}
+
+% ---- Fonts and inner elements -------------------------------------------------
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{section title}{size=\Large,series=\bfseries}
+\setbeamerfont{block title}{series=\bfseries}
+\setbeamerfont{page number in head/foot}{size=\scriptsize}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[triangle]
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{section in toc}[sections numbered]
+
+% ---- Progress bar: \progressbar[width] ------------------------------------------
+\makeatletter
+\newlength{\opentex@progress}
+\newcommand{\progressbar}[1][\paperwidth]{%
+  \pgfmathsetlength{\opentex@progress}{#1*min(1,\insertframenumber/\inserttotalframenumber)}%
+  \begin{tikzpicture}
+    \fill[brandAccent!25] (0,0) rectangle (#1,0.4ex);
+    \fill[brandAccent] (0,0) rectangle (\opentex@progress,0.4ex);
+  \end{tikzpicture}%
+}
+\makeatother
+
+% ---- Templates ---------------------------------------------------------------------
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=3.2ex,dp=1.6ex,leftskip=1.2em,rightskip=1.2em]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+  \nointerlineskip
+  \hbox to \paperwidth{\progressbar\hss}%
+}
+
+\setbeamertemplate{title page}{%
+  \vfill
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vspace{0.4em}
+  {\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}
+  \vspace{0.8em}
+  \progressbar[\textwidth]\par
+  \vspace{0.8em}
+  {\usebeamerfont{author}\insertauthor\par}
+  \vspace{0.3em}
+  {\usebeamerfont{institute}\color{brandDark!70}\insertinstitute\par}
+  \vspace{0.3em}
+  {\usebeamerfont{date}\color{brandDark!70}\insertdate\par}
+  \vfill
+}
+
+\setbeamertemplate{footline}{%
+  \hfill
+  \usebeamercolor[fg]{page number in head/foot}%
+  \usebeamerfont{page number in head/foot}%
+  \insertframenumber\,/\,\inserttotalframenumber\kern1.2em\vskip8pt
+}
+
+\AtBeginSection[]{%
+  \begin{frame}[plain,noframenumbering]
+    \vfill
+    {\usebeamerfont{section title}\usebeamercolor[fg]{structure}\insertsectionhead\par}
+    \vspace{0.6em}
+    \progressbar[\textwidth]
+    \vfill
+  \end{frame}
+}
+
+% Overlay-aware TikZ styles: \node[onslide=<2>{fill=red}] ...
+\tikzset{onslide/.code args={<#1>#2}{\only<#1>{\pgfkeysalso{#2}}}}
+
+% ---- Title information ---------------------------------------------------------------
+\title{Writing Beautiful Papers Together}
+\subtitle{A short tour of what beamer can do}
+\author{Grace Hopper}
+\institute{OpenTeX Workshop, Example University}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% =====================================================================
+\section{Getting started}
+
+\begin{frame}{Why make slides in \LaTeX?}
+  \begin{itemize}
+    \item<1-> Consistent typography and \alert{beautiful mathematics}
+    \item<2-> Plain-text sources that work with version control
+    \item<3-> Reuse equations, figures and references from your paper
+  \end{itemize}
+  \vspace{1.5em}
+  \uncover<4->{%
+    \begin{center}
+      \Large $\displaystyle \int_{-\infty}^{\infty} e^{-x^2}\,\mathrm{d}x = \sqrt{\pi}$
+    \end{center}}
+\end{frame}
+
+\begin{frame}{Blocks highlight key messages}
+  \begin{block}{Definition}
+    A \emph{prime number} is a natural number greater than one whose only
+    divisors are one and itself.
+  \end{block}
+  \begin{alertblock}{Watch out}
+    One is \alert{not} a prime number.
+  \end{alertblock}
+  \begin{exampleblock}{Example}
+    $2, 3, 5, 7, 11, 13, 17, \dots$
+  \end{exampleblock}
+\end{frame}
+
+% =====================================================================
+\section{Figures and layout}
+
+\begin{frame}{Columns and TikZ diagrams}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      Split a slide into columns to place text next to a figure.
+      \medskip
+      \begin{enumerate}
+        \item<alert@1> Write the source
+        \item<alert@2> Compile it
+        \item<alert@3> Review the PDF
+      \end{enumerate}
+      \medskip
+      Each step lights up on its own overlay.
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[
+          node distance=0.9cm,
+          stage/.style={rounded corners=3pt,draw=brandDark,thick,fill=brandDark!6,
+                       minimum width=3cm,minimum height=8mm,font=\small},
+          active/.style={fill=brandAccent,draw=brandAccent,text=white},
+          arrow/.style={-{Stealth[length=2.5mm]},thick,brandDark!70}]
+        \node[stage,onslide=<1>{active}] (src) {Source file};
+        \node[stage,below=of src,onslide=<2>{active}] (tex) {\LaTeX{} engine};
+        \node[stage,below=of tex,onslide=<3>{active}] (pdf) {PDF preview};
+        \draw[arrow] (src) -- (tex);
+        \draw[arrow] (tex) -- (pdf);
+        \draw[arrow] (pdf.east) -- ++(0.7,0) |- node[pos=0.25,right,font=\scriptsize] {edit} (src.east);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Building up a chart}
+  \centering
+  \begin{tikzpicture}[x=1.6cm,y=0.5cm]
+    \draw[brandDark!40] (0.3,0) -- (4.7,0);
+    \foreach \h/\lab [count=\i] in {3/Q1,5/Q2,4/Q3,7/Q4} {
+      \visible<\i->{%
+        \fill[brandAccent!85] (\i-0.3,0) rectangle (\i+0.3,\h);
+        \node[above,font=\small] at (\i,\h) {\h};
+      }
+      \node[below,font=\small] at (\i,0) {\lab};
+    }
+  \end{tikzpicture}
+
+  \medskip
+  \only<4>{\alert{Q4 was our best quarter so far!}}
+\end{frame}
+
+% =====================================================================
+\section{Results}
+
+\begin{frame}{Equations and tables}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      The normal distribution:
+      \[
+        f(x) = \frac{1}{\sigma\sqrt{2\pi}}
+               \exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)
+      \]
+      Inline mathematics such as $e^{i\pi}+1=0$ works too.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        Method   & Time (s)    & Accuracy \\
+        \midrule
+        Baseline & 12.4        & 81.2\,\% \\
+        Ours     & \alert{3.1} & \alert{88.7\,\%} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Conclusion}
+
+\begin{frame}{Summary}
+  \begin{itemize}[<+->]
+    \item Beamer gives you a complete slide toolkit in plain text.
+    \item This look uses only built-in templates and a few colours.
+    \item Edit the palette in the preamble to match your brand.
+  \end{itemize}
+\end{frame}
+
+{
+\setbeamercolor{background canvas}{bg=brandDark}
+\begin{frame}[plain,noframenumbering]
+  \centering
+  {\color{brandLight}\Huge\bfseries Questions?\par}
+  \vspace{1em}
+  {\color{brandAccent}\large grace.hopper@example.org\par}
+\end{frame}
+}
+
+\end{document}

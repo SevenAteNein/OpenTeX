@@ -1,0 +1,161 @@
+# OpenTeX
+
+**A local-first LaTeX studio for Linux, macOS and Windows.** Write LaTeX next to a live PDF, compile it with the TeX
+on your own machine, and keep your projects as ordinary folders on your disk. No account, no server, no tracking.
+
+OpenTeX is a Python port of [TexIt](https://github.com/fernandevdaza/texit) (see [NOTICE.md](NOTICE.md)) and is
+licensed under the [GNU AGPL v3.0 or later](LICENSE).
+
+> **Status: 0.1.0 preview.** The core workflow (templates → edit → compile → PDF with SyncTeX) is complete and tested;
+> see the [roadmap](#roadmap) for what TexIt has that OpenTeX does not have yet.
+
+## Features
+
+- **Compiles on your machine.** Uses the TeX you already have: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
+  pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
+  comments are honoured. Build files go to a hidden `.opentex/build` folder, so your sources stay clean.
+- **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
+  `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
+  keys, images and files in your project. Hover a command for its description; find and replace with regular expressions.
+- **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
+  back to the source. Recompiles keep your scroll position.
+- **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
+  panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
+- **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
+  projects from **15 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
+  report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
+- **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
+- **Optional AI assistant.** Ask about the open file, explain a selection or get help with compile errors, using a
+  local model through Ollama, any OpenAI-compatible endpoint, or Anthropic. Nothing is sent until you ask.
+- **Plugins.** A small Python API for commands, panels, status-bar items, templates and events. Built-in: word count and
+  a symbol palette.
+- **Command palette** (<kbd>Ctrl+Shift+P</kbd>), quick open (<kbd>Ctrl+P</kbd>), light and dark themes, accent colors.
+- **A command line** that works without the GUI: `opentex new`, `compile`, `import`, `export`, `doctor`.
+
+On macOS, <kbd>Ctrl</kbd> in the shortcuts above is <kbd>⌘</kbd>.
+
+## Install
+
+OpenTeX needs **Python 3.10+** and a **TeX distribution**:
+
+| System | TeX |
+|---|---|
+| NixOS / Nix | `nix run github:SevenAteNein/OpenTeX#opentex-full` brings its own TeX Live |
+| Linux | `sudo apt install texlive-latex-extra latexmk biber` (or your distribution's TeX Live) |
+| macOS | [MacTeX](https://tug.org/mactex/) or `brew install --cask mactex-no-gui` |
+| Windows | [MiKTeX](https://miktex.org/) or [TeX Live](https://tug.org/texlive/) (MiKTeX's latexmk needs Perl; OpenTeX falls back to running the engine directly) |
+| any | [Tectonic](https://tectonic-typesetting.github.io/) works too |
+
+### Nix
+
+```bash
+nix run github:SevenAteNein/OpenTeX               # uses the TeX on your PATH
+nix run github:SevenAteNein/OpenTeX#opentex-full  # with TeX Live (medium scheme)
+```
+
+In a flake-based NixOS or home-manager configuration:
+
+```nix
+inputs.opentex.url = "github:SevenAteNein/OpenTeX";
+# …
+environment.systemPackages = [ inputs.opentex.packages.${pkgs.system}.opentex-full ];
+```
+
+`nix develop` gives a shell with Python, PySide6, PyMuPDF, pytest and TeX Live.
+
+### pip (any OS)
+
+```bash
+pipx install "opentex[all] @ git+https://github.com/SevenAteNein/OpenTeX"
+opentex
+```
+
+### Prebuilt apps
+
+The [Desktop builds](.github/workflows/release.yml) workflow produces self-contained apps with PyInstaller for
+Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). They do not include TeX. The apps are not signed:
+on macOS right-click → Open the first time; on Windows choose *More info → Run anyway*.
+
+## Use
+
+```bash
+opentex                         # open the app
+opentex ~/Papers/thesis         # open a project folder (or a .tex or .zip file)
+opentex new "My paper" -t ieee  # create a project from a template
+opentex templates               # list templates
+opentex compile ~/Papers/thesis # compile and print problems (add --json for tools)
+opentex import overleaf.zip     # import an Overleaf "Download → Source" archive
+opentex doctor                  # show which TeX tools were found
+```
+
+| Action | Shortcut |
+|---|---|
+| Compile / stop | <kbd>Ctrl+Enter</kbd> |
+| Save (compiles if *Compile after saving* is on) | <kbd>Ctrl+S</kbd> |
+| Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click |
+| Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
+| Bold · italic · comment | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+/</kbd> |
+| Find · replace · go to line | <kbd>Ctrl+F</kbd> · <kbd>Ctrl+H</kbd> · <kbd>Ctrl+G</kbd> |
+| Completion | <kbd>Ctrl+Space</kbd> (also opens by itself after `\`, `{` and `,`) |
+| Save version | <kbd>Ctrl+Alt+S</kbd> |
+| AI assistant panel | <kbd>Ctrl+Alt+A</kbd> |
+
+A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
+bibliography tool and backend; `build/`; `history/`). Delete `.opentex/` and the folder is plain LaTeX again.
+
+## Plugins
+
+Put a `.py` file in the `plugins` folder of the config directory (`~/.config/OpenTeX` on Linux,
+`~/Library/Application Support/OpenTeX` on macOS, `%APPDATA%\OpenTeX` on Windows), or ship a package with an
+`opentex.plugins` entry point:
+
+```python
+PLUGIN = {"id": "hello", "name": "Hello", "description": "Inserts a greeting."}
+
+def activate(api):
+    api.add_command("hello.insert", "Insert greeting", lambda: api.insert_text("Hello, ${1:world}!"), "Ctrl+Alt+H")
+    api.on("compiled", lambda ws, result: api.show_message(result.message))
+```
+
+The API (`opentex.plugins.PluginAPI`) offers `add_command`, `add_panel`, `add_status_item`, `add_template`, `on`
+(events `project-opened`, `project-closed`, `saved`, `compiled`) and editor helpers (`insert_text`, `selected_text`,
+`current_text`, `show_message`). Plugins run with the app's permissions: install only plugins you trust.
+
+## Develop
+
+```bash
+nix develop                      # or: python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+pytest                           # core, CLI and a headless GUI test; TeX tests are skipped without TeX
+OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
+python -m opentex                # run from the source tree
+```
+
+```
+src/opentex/
+├── core/        no Qt: project model, templates, LaTeX analysis, log parser, SyncTeX, compiler, zip, history, settings
+├── gui/         PySide6 app: dashboard, workspace, editor, PDF view, dialogs, AI panel
+├── plugins/     plugin API and built-in plugins
+├── ai/          chat clients (standard library only)
+├── data/        templates, LaTeX catalog, icon
+└── cli.py       the `opentex` command
+```
+
+PDF pages are rendered with [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL), or with Qt's QtPdf where PyMuPDF is
+not installed.
+
+## Roadmap
+
+TexIt features that are not in this preview yet:
+
+- Real-time peer-to-peer collaboration (Yjs over WebRTC, end-to-end encrypted), comments and chat.
+- The in-app TeX Live (WebAssembly) and the self-hostable compile server.
+- AI agent mode with project tools and reviewable diffs, inline edits and ghost-text completion; MCP client and server;
+  subscription CLIs (Codex, Claude Code, Gemini).
+- More built-in plugins (table generator, BibTeX lookup by DOI / arXiv / ISBN, snippets manager, lorem ipsum, zen mode),
+  KaTeX math preview on hover, Vim and Emacs keymaps, Spanish interface.
+
+## License
+
+OpenTeX is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

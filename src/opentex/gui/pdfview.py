@@ -1,0 +1,289 @@
+"""PDF viewer: continuous pages, zoom, SyncTeX highlights and double-click inverse search.
+
+Pages are rendered lazily by PyMuPDF (preferred) or Qt's QtPdf (fallback when
+PyMuPDF is missing). The document is loaded from memory, so the compiler can
+overwrite the file on Windows, and reloading keeps the scroll position.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+
+class _Renderer:
+    """Minimal interface over PyMuPDF / QtPdf."""
+
+    def __init__(self, data: bytes):
+        self.kind = ""
+        self._doc = None
+        try:
+            import pymupdf  # type: ignore
+
+            self._doc = pymupdf.open(stream=data, filetype="pdf")
+            self.kind = "pymupdf"
+            self._sizes = [(p.rect.width, p.rect.height) for p in self._doc]
+            return
+        except ImportError:
+            pass
+        from PySide6.QtCore import QBuffer, QByteArray
+        from PySide6.QtPdf import QPdfDocument
+
+        self._bytes = QByteArray(data)
+        self._buf = QBuffer(self._bytes)
+        self._buf.open(QBuffer.ReadOnly)
+        self._doc = QPdfDocument()
+        self._doc.load(self._buf)
+        self.kind = "qtpdf"
+        self._sizes = [(self._doc.pagePointSize(i).width(), self._doc.pagePointSize(i).height()) for i in range(self._doc.pageCount())]
+
+    @property
+    def page_count(self) -> int:
+        return len(self._sizes)
+
+    def page_size(self, i: int) -> tuple[float, float]:
+        return self._sizes[i]
+
+    def render(self, i: int, scale: float) -> QImage:
+        if self.kind == "pymupdf":
+            import pymupdf  # type: ignore
+
+            pix = self._doc[i].get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888)
+            return img.copy()
+        w, h = self._sizes[i]
+        return self._doc.render(i, QSize(int(w * scale), int(h * scale)))
+
+    def text(self) -> str:
+        if self.kind == "pymupdf":
+            return "\n".join(p.get_text() for p in self._doc)
+        return ""
+
+
+def pdf_backend_available() -> str | None:
+    try:
+        import pymupdf  # noqa: F401  # type: ignore
+
+        return "pymupdf"
+    except ImportError:
+        pass
+    try:
+        from PySide6 import QtPdf  # noqa: F401
+
+        return "qtpdf"
+    except ImportError:
+        return None
+
+
+class _Page(QWidget):
+    double_clicked = Signal(int, float, float)  # page (1-based), x, y in PDF points
+
+    def __init__(self, view: "PdfView", index: int):
+        super().__init__()
+        self.view = view
+        self.index = index
+        self._img: QImage | None = None
+        self._img_scale = 0.0
+        self.highlights: list[QRectF] = []
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        w, h = self.view.renderer.page_size(self.index)
+        s = self.view.zoom * self.view.base_scale
+        return QSize(int(w * s), int(h * s))
+
+    def invalidate(self) -> None:
+        self._img = None
+        self.setFixedSize(self.sizeHint())
+        self.update()
+
+    def paintEvent(self, ev):  # noqa: N802
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("white"))
+        scale = self.view.zoom * self.view.base_scale
+        dpr = self.devicePixelRatioF()
+        if self._img is None or abs(self._img_scale - scale * dpr) > 1e-6:
+            self._img = self.view.renderer.render(self.index, scale * dpr)
+            self._img.setDevicePixelRatio(dpr)
+            self._img_scale = scale * dpr
+        p.drawImage(0, 0, self._img)
+        if self.highlights:
+            col = QColor(self.view.accent)
+            col.setAlpha(70)
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            for r in self.highlights:
+                p.drawRoundedRect(QRectF(r.x() * scale - 2, r.y() * scale - 2, r.width() * scale + 4, r.height() * scale + 4), 3, 3)
+
+    def mouseDoubleClickEvent(self, ev):  # noqa: N802
+        scale = self.view.zoom * self.view.base_scale
+        pos = ev.position() if hasattr(ev, "position") else QPointF(ev.pos())
+        self.double_clicked.emit(self.index + 1, pos.x() / scale, pos.y() / scale)
+
+
+class PdfView(QWidget):
+    inverse_search = Signal(int, float, float)
+
+    def __init__(self, parent=None, accent: str = "#7c3aed"):
+        super().__init__(parent)
+        self.accent = accent
+        self.renderer: _Renderer | None = None
+        self.zoom = 1.0
+        self.base_scale = 1.0  # points → logical pixels (screen dpi / 72)
+        self.fit_width = True
+        self.pages: list[_Page] = []
+        self.path: Path | None = None
+
+        bar = QHBoxLayout()
+        bar.setContentsMargins(6, 4, 6, 4)
+        self.info = QLabel("No PDF yet. Compile with Ctrl+Enter.")
+        self.info.setObjectName("muted")
+        bar.addWidget(self.info, 1)
+        for text, tip, fn in (
+            ("−", "Zoom out", lambda: self.set_zoom(self.zoom / 1.15)),
+            ("+", "Zoom in", lambda: self.set_zoom(self.zoom * 1.15)),
+            ("↔", "Fit width", self.fit_to_width),
+        ):
+            b = QToolButton(text=text)
+            b.setToolTip(tip)
+            b.clicked.connect(fn)
+            bar.addWidget(b)
+
+        self.container = QWidget()
+        self.vbox = QVBoxLayout(self.container)
+        self.vbox.setSpacing(12)
+        self.vbox.setContentsMargins(12, 12, 12, 12)
+        self.vbox.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.container)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setAlignment(Qt.AlignHCenter)
+        self.scroll.verticalScrollBar().valueChanged.connect(self._update_info)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addLayout(bar)
+        lay.addWidget(self.scroll, 1)
+        self._clear_timer = QTimer(self, singleShot=True, interval=2500, timeout=self._clear_highlights)
+
+    # ── loading ──
+
+    def load(self, path: Path) -> bool:
+        try:
+            data = Path(path).read_bytes()
+            renderer = _Renderer(data)
+        except Exception as e:  # noqa: BLE001 - any broken/partial PDF
+            self.info.setText(f"Could not open PDF: {e}")
+            return False
+        if renderer.page_count == 0:
+            return False
+        vbar = self.scroll.verticalScrollBar()
+        frac = vbar.value() / max(1, vbar.maximum()) if self.renderer else 0.0
+        self.renderer = renderer
+        self.path = Path(path)
+        self.base_scale = self.logicalDpiX() / 72.0
+        for p in self.pages:
+            p.setParent(None)
+            p.deleteLater()
+        self.pages = []
+        for i in range(renderer.page_count):
+            pg = _Page(self, i)
+            pg.double_clicked.connect(self.inverse_search)
+            pg.setFixedSize(pg.sizeHint())
+            self.vbox.addWidget(pg, 0, Qt.AlignHCenter)
+            self.pages.append(pg)
+        if self.fit_width:
+            QTimer.singleShot(0, self.fit_to_width)
+        QTimer.singleShot(30, lambda: vbar.setValue(int(frac * vbar.maximum())))
+        self._update_info()
+        return True
+
+    def clear(self) -> None:
+        for p in self.pages:
+            p.setParent(None)
+        self.pages = []
+        self.renderer = None
+        self.info.setText("No PDF yet. Compile with Ctrl+Enter.")
+
+    # ── zoom ──
+
+    def set_zoom(self, z: float, keep_fit: bool = False) -> None:
+        if not self.renderer:
+            return
+        self.fit_width = keep_fit
+        vbar = self.scroll.verticalScrollBar()
+        frac = vbar.value() / max(1, vbar.maximum())
+        self.zoom = max(0.2, min(6.0, z))
+        for p in self.pages:
+            p.invalidate()
+        QTimer.singleShot(0, lambda: vbar.setValue(int(frac * vbar.maximum())))
+        self._update_info()
+
+    def fit_to_width(self) -> None:
+        if not self.renderer:
+            return
+        w = max(self.renderer.page_size(i)[0] for i in range(self.renderer.page_count))
+        avail = self.scroll.viewport().width() - 24 - self.scroll.verticalScrollBar().sizeHint().width()
+        self.set_zoom(avail / (w * self.base_scale), keep_fit=True)
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        if self.fit_width and self.renderer:
+            QTimer.singleShot(0, self.fit_to_width)
+
+    def wheelEvent(self, ev):  # noqa: N802
+        if ev.modifiers() & Qt.ControlModifier:
+            self.set_zoom(self.zoom * (1.1 if ev.angleDelta().y() > 0 else 1 / 1.1))
+            ev.accept()
+            return
+        super().wheelEvent(ev)
+
+    # ── SyncTeX ──
+
+    def show_boxes(self, boxes) -> None:
+        """Scroll to and flash SyncTeX boxes (objects with page, x, y, width, height)."""
+        if not boxes or not self.pages:
+            return
+        self._clear_highlights()
+        for b in boxes:
+            if 1 <= b.page <= len(self.pages):
+                self.pages[b.page - 1].highlights.append(QRectF(b.x, b.y, max(b.width, 4), max(b.height, 6)))
+        first = boxes[0]
+        if 1 <= first.page <= len(self.pages):
+            pg = self.pages[first.page - 1]
+            scale = self.zoom * self.base_scale
+            y = pg.y() + int(first.y * scale) - self.scroll.viewport().height() // 3
+            self.scroll.verticalScrollBar().setValue(max(0, y))
+        for p in self.pages:
+            p.update()
+        self._clear_timer.start()
+
+    def _clear_highlights(self) -> None:
+        for p in self.pages:
+            if p.highlights:
+                p.highlights = []
+                p.update()
+
+    def current_page(self) -> int:
+        y = self.scroll.verticalScrollBar().value() + self.scroll.viewport().height() // 3
+        for i, p in enumerate(self.pages):
+            if p.y() + p.height() >= y:
+                return i + 1
+        return len(self.pages)
+
+    def _update_info(self) -> None:
+        if not self.renderer:
+            return
+        self.info.setText(f"Page {self.current_page()} / {self.renderer.page_count}  ·  {round(self.zoom * 100)}%")

@@ -1,0 +1,59 @@
+name: Desktop builds
+
+# Builds self-contained apps with PyInstaller. They do not bundle TeX:
+# install TeX Live / MacTeX / MiKTeX (with latexmk) or Tectonic separately.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x86_64 }
+          - { os: macos-14, name: macos-arm64 }
+          - { os: macos-13, name: macos-x86_64 }
+          - { os: windows-latest, name: windows-x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install ".[all]" pyinstaller
+      - name: Build
+        run: pyinstaller --noconfirm packaging/opentex.spec
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf OpenTeX-${{ matrix.name }}.tar.gz OpenTeX
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/OpenTeX.app OpenTeX-${{ matrix.name }}.zip
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/OpenTeX -DestinationPath OpenTeX-${{ matrix.name }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTeX-${{ matrix.name }}
+          path: OpenTeX-${{ matrix.name }}.*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --generate-notes OpenTeX-*
