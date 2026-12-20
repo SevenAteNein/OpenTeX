@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-**A free and open-source local-first (to-be collaborative) LaTeX studio for Linux, BSD, macOS and Windows.** Write in LaTeX right beside a live-compiled PDF preview using the version of TeX
+**A free and open-source local LaTeX studio for Linux, BSD, macOS and Windows.** Write in LaTeX right beside a live-compiled PDF preview using the version of TeX
 you prefer, on your machine. Your projects are kept as ordinary folders on your disk. No account, no server, no telemetry.
 
 **OpenTeX** began long ago as a port of [TexIt](https://github.com/fernandevdaza/texit) to Python — a language I was far more comfortable and familiar with using for on-device app design than JavaScript at the time. (see [NOTICE.md](NOTICE.md)) Beyond its now-alien codebase, OpenTex has since diverged in scope, appearance, data structure, and philosophy. It is nevertheless still
