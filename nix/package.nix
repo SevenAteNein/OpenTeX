@@ -39,10 +39,10 @@ python3Packages.buildPythonApplication {
 
   # Let wrapQtAppsHook's flags reach the Python wrapper instead of wrapping twice.
   dontWrapQtApps = true;
-  makeWrapperArgs = [
-    "\${qtWrapperArgs[@]}"
-  ]
-  ++ lib.optionals (tex != null) [
+  preFixup = ''
+    makeWrapperArgs+=("''${qtWrapperArgs[@]}")
+  '';
+  makeWrapperArgs = lib.optionals (tex != null) [
     "--prefix"
     "PATH"
     ":"

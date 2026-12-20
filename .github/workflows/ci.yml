@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            latexmk biber texlive-latex-recommended texlive-latex-extra texlive-bibtex-extra \
+            latexmk biber lmodern texlive-latex-recommended texlive-latex-extra texlive-bibtex-extra \
             texlive-fonts-recommended texlive-science texlive-pictures \
             libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - name: Install OpenTeX
