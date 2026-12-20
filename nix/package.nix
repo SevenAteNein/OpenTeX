@@ -8,6 +8,9 @@
   makeDesktopItem,
   # TeX put on OpenTeX's PATH. `null` uses whatever TeX the user has installed.
   tex ? null,
+  # PDF rendering. On Linux nixpkgs' PySide6 includes QtPdf, so PyMuPDF (whose
+  # nixpkgs build pulls in tesseract with every OCR language) is not needed.
+  withPyMuPDF ? !stdenv.hostPlatform.isLinux,
 }:
 
 python3Packages.buildPythonApplication {
@@ -19,11 +22,13 @@ python3Packages.buildPythonApplication {
 
   build-system = [ python3Packages.hatchling ];
 
-  dependencies = with python3Packages; [
-    pyside6
-    pymupdf
-    keyring
-  ];
+  dependencies =
+    with python3Packages;
+    [
+      pyside6
+      keyring
+    ]
+    ++ lib.optionals withPyMuPDF [ pymupdf ];
 
   nativeBuildInputs = [
     qt6.wrapQtAppsHook
@@ -34,8 +39,12 @@ python3Packages.buildPythonApplication {
   buildInputs = [ qt6.qtbase ] ++ lib.optionals stdenv.hostPlatform.isLinux [ qt6.qtwayland ];
 
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];
-  # GUI tests need a display; the core tests run headless.
+  # The window test needs more of a desktop than the build sandbox has; the core
+  # tests and the PDF rendering test run headless.
   disabledTestPaths = [ "tests/test_gui.py" ];
+  preCheck = ''
+    export QT_QPA_PLATFORM=offscreen HOME=$TMPDIR
+  '';
 
   # Let wrapQtAppsHook's flags reach the Python wrapper instead of wrapping twice.
   dontWrapQtApps = true;
@@ -75,7 +84,11 @@ python3Packages.buildPythonApplication {
     install -Dm644 src/opentex/data/icon.svg $out/share/icons/hicolor/scalable/apps/opentex.svg
   '';
 
-  pythonImportsCheck = [ "opentex.core.compiler" ];
+  pythonImportsCheck = [
+    "opentex.core.compiler"
+    "opentex.gui.app"
+  ]
+  ++ lib.optionals (!withPyMuPDF) [ "PySide6.QtPdf" ];
 
   meta = {
     description = "Local-first LaTeX studio for Linux, macOS and Windows";

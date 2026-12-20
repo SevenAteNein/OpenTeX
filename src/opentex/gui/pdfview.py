@@ -7,6 +7,7 @@ overwrite the file on Windows, and reloading keeps the scroll position.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
@@ -23,30 +24,50 @@ from PySide6.QtWidgets import (
 
 
 class _Renderer:
-    """Minimal interface over PyMuPDF / QtPdf."""
+    """Minimal interface over PyMuPDF / QtPdf.
 
-    def __init__(self, data: bytes):
+    PyMuPDF is preferred; QtPdf is used where PyMuPDF is missing (Nix on Linux
+    ships PySide6 with QtPdf instead). OPENTEX_PDF_BACKEND=qtpdf|pymupdf forces one.
+    """
+
+    def __init__(self, data: bytes, prefer: str | None = None):
         self.kind = ""
         self._doc = None
-        try:
-            import pymupdf  # type: ignore
+        order = [prefer or os.environ.get("OPENTEX_PDF_BACKEND") or "pymupdf", "pymupdf", "qtpdf"]
+        errors = []
+        for kind in dict.fromkeys(order):
+            try:
+                getattr(self, "_open_" + kind)(data)
+                self.kind = kind
+                return
+            except ImportError as e:
+                errors.append(f"{kind}: {e}")
+        raise ImportError("No PDF renderer available (install PyMuPDF): " + "; ".join(errors))
 
-            self._doc = pymupdf.open(stream=data, filetype="pdf")
-            self.kind = "pymupdf"
-            self._sizes = [(p.rect.width, p.rect.height) for p in self._doc]
-            return
-        except ImportError:
-            pass
-        from PySide6.QtCore import QBuffer, QByteArray
+    def _open_pymupdf(self, data: bytes) -> None:
+        import pymupdf  # type: ignore
+
+        self._doc = pymupdf.open(stream=data, filetype="pdf")
+        self._sizes = [(p.rect.width, p.rect.height) for p in self._doc]
+
+    def _open_qtpdf(self, data: bytes) -> None:
+        from PySide6.QtCore import QBuffer, QByteArray, QEventLoop, QTimer
         from PySide6.QtPdf import QPdfDocument
 
         self._bytes = QByteArray(data)
         self._buf = QBuffer(self._bytes)
         self._buf.open(QBuffer.ReadOnly)
-        self._doc = QPdfDocument()
-        self._doc.load(self._buf)
-        self.kind = "qtpdf"
-        self._sizes = [(self._doc.pagePointSize(i).width(), self._doc.pagePointSize(i).height()) for i in range(self._doc.pageCount())]
+        doc = QPdfDocument()
+        doc.load(self._buf)
+        if doc.status() == QPdfDocument.Status.Loading:
+            loop = QEventLoop()
+            doc.statusChanged.connect(lambda st: loop.quit() if st != QPdfDocument.Status.Loading else None)
+            QTimer.singleShot(10000, loop.quit)
+            loop.exec()
+        if doc.status() != QPdfDocument.Status.Ready:
+            raise RuntimeError(f"QtPdf could not open the PDF ({doc.error()})")
+        self._doc = doc
+        self._sizes = [(doc.pagePointSize(i).width(), doc.pagePointSize(i).height()) for i in range(doc.pageCount())]
 
     @property
     def page_count(self) -> int:

@@ -27,7 +27,7 @@
       apps = forAll (pkgs: {
         default = {
           type = "app";
-          program = "${self.packages.${pkgs.system}.opentex}/bin/opentex";
+          program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.opentex}/bin/opentex";
         };
       });
 
