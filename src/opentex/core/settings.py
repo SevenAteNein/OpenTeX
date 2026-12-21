@@ -28,6 +28,7 @@ class Settings:
     auto_save_ms: int = 1500  # save this long after the last keystroke (0 = off)
     backend: str = "auto"  # default backend for projects that say "auto"
     pdf_zoom: float = 1.0
+    scroll_link: bool = False  # the PDF and the source scroll together
     ai_provider: str = "openai-compatible"  # openai-compatible | anthropic
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"

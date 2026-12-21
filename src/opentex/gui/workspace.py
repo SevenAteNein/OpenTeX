@@ -163,6 +163,7 @@ class Workspace(QWidget):
         # ── right: PDF ──
         self.pdf = PdfView(colors=colors)
         self.pdf.inverse_search.connect(self.inverse_search)
+        self.pdf.scrolled.connect(self._pdf_scrolled)
 
         # ── bottom: log panel (hidden until asked for) and the typeset bar ──
         self.output = QPlainTextEdit(readOnly=True)
@@ -231,6 +232,12 @@ class Workspace(QWidget):
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
         self._analysis_timer = QTimer(self, singleShot=True, interval=500, timeout=self._refresh_analysis)
+        # Linked scrolling: which side is being followed, and short debounce timers.
+        self.scroll_link = bool(getattr(settings, "scroll_link", False))
+        self._follower: str | None = None  # "pdf" or "editor" while it is being scrolled for the other side
+        self._follow_reset = QTimer(self, singleShot=True, interval=180, timeout=self._end_follow)
+        self._editor_sync = QTimer(self, singleShot=True, interval=30, timeout=self._sync_pdf_to_editor)
+        self._pdf_sync = QTimer(self, singleShot=True, interval=30, timeout=self._sync_editor_to_pdf)
 
         self.open_file(project.meta.main)
         self.rebuild_index()
@@ -270,6 +277,7 @@ class Workspace(QWidget):
             ed.textChanged.connect(self._on_text_changed)
             ed.cursor_line_changed.connect(lambda l, c: self.status.emit(f"Ln {l}, Col {c}"))
             ed.context_provider = self._complete
+            ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self._editor_scrolled(e))
             self.editors[rel] = ed
             i = self.tabs.addTab(ed, Path(rel).name)
             close = QToolButton()
@@ -550,6 +558,12 @@ class Workspace(QWidget):
         self.compiled.emit(res)
 
     def _load_pdf(self, pdf: Path, syn: Path | None):
+        if self.scroll_link:
+            # The reload restores the PDF's scroll position: keep the editor where it is,
+            # then line the new PDF up with it.
+            self._follower = "editor"
+            self._follow_reset.start(400)
+            QTimer.singleShot(150, self._sync_pdf_to_editor)
         self.pdf.load(pdf)
         self._syncdata = None
         if syn and syn.is_file():
@@ -636,6 +650,70 @@ class Workspace(QWidget):
         ed.set_diagnostics(marks)
 
     # ───────────────────────────── SyncTeX ─────────────────────────────
+
+    # ── linked scrolling: the PDF follows the source and the source follows the PDF ──
+
+    LINK_FRACTION = 0.4  # the reading line both sides keep aligned, from the top of each pane
+
+    def set_scroll_link(self, on: bool) -> bool:
+        """Turn linked scrolling on or off. Returns whether it is on."""
+        self.scroll_link = on
+        if on:
+            if not self._syncdata:
+                self.flash("Linked scrolling starts after the first typeset.")
+            self._sync_pdf_to_editor()
+        return on
+
+    def _editor_scrolled(self, ed: CodeEditor) -> None:
+        if self.scroll_link and ed is self.current_editor() and self._follower != "editor":
+            self._editor_sync.start()
+
+    def _pdf_scrolled(self) -> None:
+        if self.scroll_link and self._follower != "pdf":
+            self._pdf_sync.start()
+
+    def _follow(self, who: str) -> None:
+        self._follower = who
+        self._follow_reset.start()
+
+    def _end_follow(self) -> None:
+        self._follower = None
+
+    def _sync_pdf_to_editor(self) -> None:
+        """Scroll the PDF to the source line at the editor's reading line."""
+        ed = self.current_editor()
+        if not ed or not ed.path or not self._syncdata or self.pdf.isHidden():
+            return
+        line = ed.line_at_fraction(self.LINK_FRACTION)
+        boxes = synctex.forward(self._syncdata, self.rel(ed.path), line)
+        if not boxes:
+            return
+        here = self.pdf.point_at(self.LINK_FRACTION)
+        # A line can appear on several pages (headers, repeated material): stay nearest the current page.
+        b = min(boxes, key=lambda b: abs(b.page - here[0]) if here else 0)
+        self._follow("pdf")
+        self.pdf.scroll_to_point(b.page, b.y + b.height / 2, self.LINK_FRACTION)
+
+    def _sync_editor_to_pdf(self) -> None:
+        """Scroll the source to what the PDF shows at its reading line."""
+        if not self._syncdata or self.center.isHidden():
+            return
+        pt = self.pdf.point_at(self.LINK_FRACTION)
+        if not pt:
+            return
+        hit = synctex.inverse(self._syncdata, *pt)
+        if not hit:
+            return
+        rel = resolve_project_path(hit[0], self.project.files())
+        if not rel:
+            return
+        self._follow("editor")
+        ed = self.current_editor()
+        if not ed or not ed.path or self.rel(ed.path) != rel:
+            ed = self.open_file(rel)  # the PDF scrolled into another file (\input, \include)
+            self._follow("editor")
+        if ed:
+            ed.scroll_line_to_fraction(hit[1], self.LINK_FRACTION)
 
     def forward_search(self):
         ed = self.current_editor()

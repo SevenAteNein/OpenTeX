@@ -102,3 +102,55 @@ def test_layout_modes_and_theme_switch(tmp_path):
     assert not w.colors.dark and w.colors.name == "Graphite"
     w.close_project()
     w.close()
+
+
+@pytest.mark.skipif(not HAS_TEX, reason="needs TeX for SyncTeX data")
+def test_linked_scrolling_follows_both_ways(tmp_path):
+    from opentex.core import synctex
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    s = Settings(projects_dir=str(tmp_path))
+    p = create_project(tmp_path, "Linked", "article")
+    w = MainWindow(s, app)
+    w.resize(1400, 800)
+    w.show()
+    w.open_project(str(p.root))
+    ws = w.workspace
+    ws.compile()
+    for _ in range(600):
+        if not ws.compiling:
+            break
+        _wait(200)
+    _wait(500)
+    assert ws._syncdata is not None and ws.pdf.renderer.page_count >= 2
+    ed = ws.current_editor()
+    w.a_link.trigger()  # the toolbar button
+    assert ws.scroll_link and s.scroll_link
+    frac = ws.LINK_FRACTION
+
+    # Editor → PDF: put a line from the second page at the reading line.
+    second = next(b.line for b in ws._syncdata.pages[2] if b.kind == "hbox" and b.line > 20)
+    ed.scroll_line_to_fraction(second, frac)
+    _wait(400)
+    assert ws.pdf.point_at(frac)[0] == 2, "the PDF should have followed to page 2"
+
+    # PDF → editor: scroll the PDF back to the top of page 1.
+    ws.pdf.scroll_to_point(1, 120, frac)
+    _wait(400)
+    line = ed.line_at_fraction(frac)
+    assert line < second, "the source should have followed back up"
+    hit = synctex.inverse(ws._syncdata, *ws.pdf.point_at(frac))
+    assert abs(hit[1] - line) <= 3
+
+    # Nothing keeps moving once the user stops.
+    before = (ws.pdf.scroll.verticalScrollBar().value(), ed.verticalScrollBar().value())
+    _wait(600)
+    assert (ws.pdf.scroll.verticalScrollBar().value(), ed.verticalScrollBar().value()) == before
+
+    w.a_link.trigger()
+    assert not ws.scroll_link
+    w.close_project()
+    w.close()

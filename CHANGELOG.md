@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Linked scrolling: the link button in the toolbar (or Project → Link PDF and source scrolling,
+  <kbd>Ctrl+Alt+L</kbd>) makes the PDF follow the source as you scroll, and the source follow the PDF, through
+  SyncTeX. Scrolling the PDF into an `\input` or `\include`d file opens that file. The setting is remembered; after a
+  typeset the PDF lines up with the editor again.
+
 ## 0.2.1
 
 - New app icon and text logo.

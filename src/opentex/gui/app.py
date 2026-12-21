@@ -100,6 +100,9 @@ class MainWindow(QMainWindow):
         self.a_compile = A("Compile", self.toggle_compile, "Ctrl+Return", "Compile (Ctrl+Enter)")
         self.a_compile2 = A("Compile (alt)", self.toggle_compile, "Ctrl+Enter")
         self.a_sync = A("Show position in PDF", lambda: self.ws and self.ws.forward_search(), "Ctrl+Alt+J")
+        self.a_link = A("Link PDF and source scrolling", self._toggle_link, "Ctrl+Alt+L")
+        self.a_link.setCheckable(True)
+        self.a_link.setChecked(self.settings.scroll_link)
         self.a_clean = A("Clean build files", self.clean_build)
         self.a_find = A("Find", lambda: self._find(False), QKeySequence.Find)
         self.a_replace = A("Find and replace", lambda: self._find(True), "Ctrl+H")
@@ -145,7 +148,7 @@ class MainWindow(QMainWindow):
         for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Project")
-        for a in (self.a_compile, self.a_sync, self.a_clean, None, self.a_version, self.a_history, None, self.a_proj):
+        for a in (self.a_compile, self.a_sync, self.a_link, self.a_clean, None, self.a_version, self.a_history, None, self.a_proj):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = mb.addMenu("&View")
         for a in (
@@ -229,7 +232,7 @@ class MainWindow(QMainWindow):
         self.typeset_btn.setMenu(self.engine_menu)
         self.typeset_act = tb.addWidget(self.typeset_btn)
         self.engine_act = self.typeset_act
-        for a in (self.a_sync, self.a_history, self.a_proj):
+        for a in (self.a_sync, self.a_link, self.a_history, self.a_proj):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
         self.a_ai = self.docks_ai_action = QAction("AI assistant", self)
@@ -239,6 +242,7 @@ class MainWindow(QMainWindow):
         tb.addAction(self.a_palette)
         tb.addAction(self.a_settings)
         self.a_sync.setToolTip("Show the cursor's position in the PDF (Ctrl+Alt+J)")
+        self.a_link.setToolTip("Link scrolling: the PDF follows the source, and the source the PDF (Ctrl+Alt+L)")
         self.a_history.setToolTip("Version history")
         self.a_proj.setToolTip("Project settings")
         self.a_palette.setToolTip("Command palette (Ctrl+Shift+P)")
@@ -251,6 +255,10 @@ class MainWindow(QMainWindow):
                         (self.a_history, "clock"), (self.a_proj, "sliders"), (self.a_ai, "sparkles"),
                         (self.a_palette, "command"), (self.a_settings, "gear")):  # fmt: skip
             a.setIcon(icon(name, c.text))
+        link = QIcon()
+        link.addPixmap(icon("link", c.text).pixmap(18, 18), QIcon.Normal, QIcon.Off)
+        link.addPixmap(icon("link", c.accent).pixmap(18, 18), QIcon.Normal, QIcon.On)
+        self.a_link.setIcon(link)
         self.layout_ctl.set_colors(c.muted, c.text)
         compiling = bool(self.workspace and self.workspace.compiling)
         self.typeset_btn.setIcon(icon("stop" if compiling else "play", c.on_accent, 14))
@@ -351,6 +359,7 @@ class MainWindow(QMainWindow):
             self.a_compile,
             self.a_compile2,
             self.a_sync,
+            self.a_link,
             self.a_clean,
             self.a_version,
             self.a_history,
@@ -491,6 +500,14 @@ class MainWindow(QMainWindow):
         else:
             self.workspace.compile()
         self._sync_ui()
+
+    def _toggle_link(self, *_):
+        on = self.a_link.isChecked()
+        self.settings.scroll_link = on
+        self.settings.save()
+        if self.workspace:
+            self.workspace.set_scroll_link(on)
+        self.flash("Scrolling linked: the PDF follows the source." if on else "Scrolling unlinked.", 3000)
 
     def _engine_changed(self, engine: str):
         if self.workspace:

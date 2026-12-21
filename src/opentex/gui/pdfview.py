@@ -164,6 +164,7 @@ class _Page(QWidget):
 
 class PdfView(QWidget):
     inverse_search = Signal(int, float, float)
+    scrolled = Signal()  # the vertical scroll position changed
 
     def __init__(self, parent=None, colors=None, accent: str = "#7c3aed"):
         super().__init__(parent)
@@ -214,6 +215,7 @@ class PdfView(QWidget):
         self.scroll.setWidgetResizable(True)
         self.scroll.setAlignment(Qt.AlignHCenter)
         self.scroll.verticalScrollBar().valueChanged.connect(self._update_info)
+        self.scroll.verticalScrollBar().valueChanged.connect(lambda _v: self.scrolled.emit())
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -331,6 +333,30 @@ class PdfView(QWidget):
         for name, b in self.buttons.items():
             b.setIcon(icon(name, colors.muted))
         self.scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+
+    # ── positions in PDF points, for linked scrolling ──
+
+    def point_at(self, fraction: float) -> tuple[int, float, float] | None:
+        """(page, x, y) in PDF points at `fraction` of the viewport's height, mid-page."""
+        if not self.pages:
+            return None
+        y = self.scroll.verticalScrollBar().value() + self.scroll.viewport().height() * fraction
+        scale = self.zoom * self.base_scale
+        best = min(range(len(self.pages)), key=lambda i: 0 if self.pages[i].y() <= y < self.pages[i].y() + self.pages[i].height()
+                   else min(abs(y - self.pages[i].y()), abs(y - self.pages[i].y() - self.pages[i].height())))  # fmt: skip
+        pg = self.pages[best]
+        py = max(0.0, min(pg.height(), y - pg.y())) / scale
+        return best + 1, pg.width() / 2 / scale, py
+
+    def scroll_to_point(self, page: int, y: float, fraction: float) -> None:
+        """Scroll so that `y` (PDF points) on `page` sits at `fraction` of the viewport's height."""
+        if not (1 <= page <= len(self.pages)):
+            return
+        pg = self.pages[page - 1]
+        scale = self.zoom * self.base_scale
+        value = pg.y() + y * scale - self.scroll.viewport().height() * fraction
+        bar = self.scroll.verticalScrollBar()
+        bar.setValue(int(max(bar.minimum(), min(bar.maximum(), value))))
 
     def go_to_page(self, n: int) -> None:
         if not self.pages:

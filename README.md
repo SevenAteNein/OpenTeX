@@ -44,7 +44,9 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
   keys, images and files in your project. Hover a command for its description; find and replace with regular expressions.
 - **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
-  back to the source. Recompiles keep your scroll position.
+  back to the source. Recompiles keep your scroll position. Turn on
+  **linked scrolling** (the link button, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
+  source follows the PDF.
 - **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
@@ -120,6 +122,7 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Compile / stop | <kbd>Ctrl+Enter</kbd> |
 | Save (compiles if *Compile after saving* is on) | <kbd>Ctrl+S</kbd> |
 | Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click |
+| Link PDF and source scrolling (on / off) | <kbd>Ctrl+Alt+L</kbd> |
 | Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
 | Bold · italic · comment | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+/</kbd> |
 | Find · replace · go to line | <kbd>Ctrl+F</kbd> · <kbd>Ctrl+H</kbd> · <kbd>Ctrl+G</kbd> |
@@ -225,7 +228,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
     or line.
 - **PDF viewer**
   - Page layouts: single page, continuous, two pages with a cover page, and a thumbnail grid.
-  - Single-click sync between editor and PDF, and a sync lock.
+  - Single-click sync between editor and PDF.
   - Detaching the PDF into its own window, e.g. for a second monitor, and a slideshow mode for Beamer talks.
   - Printing the PDF or the source.
 - **Projects and files**

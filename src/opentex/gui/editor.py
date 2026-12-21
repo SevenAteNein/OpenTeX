@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -375,6 +375,24 @@ class CodeEditor(QPlainTextEdit):
         self.setTextCursor(cur)
         self.centerCursor()
         self.setFocus()
+
+    def line_at_fraction(self, fraction: float) -> int:
+        """The (1-based) line shown at `fraction` of the viewport's height."""
+        cur = self.cursorForPosition(QPoint(4, int(self.viewport().height() * fraction)))
+        return cur.blockNumber() + 1
+
+    def scroll_line_to_fraction(self, line: int, fraction: float) -> None:
+        """Scroll so that `line` sits at `fraction` of the viewport's height."""
+        block = self.document().findBlockByNumber(max(0, line - 1))
+        if not block.isValid():
+            return
+        # The scroll bar counts visual lines, so wrapped lines count too.
+        first = block.firstLineNumber()
+        if first < 0:
+            first = block.blockNumber()
+        visible = self.viewport().height() / max(1, self.fontMetrics().lineSpacing())
+        bar = self.verticalScrollBar()
+        bar.setValue(int(max(bar.minimum(), min(bar.maximum(), first - visible * fraction))))
 
     def current_line(self) -> int:
         return self.textCursor().blockNumber() + 1
