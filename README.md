@@ -96,6 +96,9 @@ inputs.opentex.url = "github:SevenAteNein/OpenTeX";
 environment.systemPackages = [ inputs.opentex.packages.${pkgs.system}.opentex-full ];
 ```
 
+TeXmacs, Typst, Pandoc and Qt come from nixpkgs. A [weekly job](.github/workflows/update.yml) moves them to their newest
+versions if OpenTeX builds and passes its tests with them. Add `inputs.nixpkgs.follows = "nixpkgs"` to use your own instead.
+
 `nix develop` gives a shell with Python, PySide6, PyMuPDF, pytest and TeX Live.
 
 ### pip (any OS)
@@ -272,6 +275,8 @@ not installed.
 
 - **0.8.0** — linked scrolling between a Typst source and its PDF.
 - **0.9.0** — comments in TeXmacs documents.
+- **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it and sets it up for OpenTeX, for
+  pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,
   colours, metadata and bibliography styles; the macro editor; the symbols and context buttons of its toolbars;
   its *File*, *View* and *Help* menus where OpenTeX has nothing of the kind.

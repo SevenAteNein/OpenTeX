@@ -1,0 +1,71 @@
+# Once a week: newer versions of what the Nix package is made of (TeXmacs, Typst,
+# Pandoc, Qt …), published only if OpenTeX builds and passes its tests with them.
+name: Weekly update
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: weekly-update
+
+jobs:
+  lock:
+    name: Look for newer versions
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - id: update
+        run: |
+          nix flake update
+          if git diff --quiet flake.lock; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: flake.lock
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: lock
+    if: needs.lock.outputs.changed == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lock
+      - uses: cachix/install-nix-action@v31
+      - run: nix build .#opentex -L
+      - run: ./result/bin/opentex doctor | grep "✓ texmacs"
+      # Typst, Pandoc and GNU TeXmacs for real, on a virtual screen.
+      - name: Other document formats
+        if: runner.os == 'Linux'
+        run: >
+          nix shell --inputs-from . nixpkgs#typst nixpkgs#pandoc nixpkgs#texmacs nixpkgs#xvfb-run -c
+          xvfb-run -a nix develop -c pytest -q -rs tests/test_formats.py
+
+  publish:
+    name: Publish
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lock
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Weekly update of the Nix package's parts" flake.lock
+          git push
