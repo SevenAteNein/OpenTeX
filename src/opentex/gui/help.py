@@ -30,7 +30,9 @@ of commands. <b>TeX distribution</b> picks the program that does the work:</p>
 programmed in Lua.</li>
 <li><b>Tectonic</b>: a modern build of XeTeX that downloads the packages a document needs.</li>
 </ul>
-<p>OpenTeX does not contain TeX. Install <a href="https://tug.org/texlive/">TeX Live</a>,
+<p>If there is no TeX on your computer, OpenTeX sets one up: <a href="https://yihui.org/tinytex/">TinyTeX</a>, a small TeX Live
+that fetches further packages when a document needs them. For all of them at once, install
+<a href="https://tug.org/texlive/">TeX Live</a>,
 <a href="https://tug.org/mactex/">MacTeX</a>, <a href="https://miktex.org/">MiKTeX</a> or
 <a href="https://tectonic-typesetting.github.io/">Tectonic</a>.</p>
 <p>To learn LaTeX: <a href="https://www.learnlatex.org/">learnlatex.org</a>.</p>

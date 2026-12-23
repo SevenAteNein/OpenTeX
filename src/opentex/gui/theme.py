@@ -341,6 +341,10 @@ def stylesheet(c: Colors) -> str:
     QDockWidget {{ color: {c.text}; }}
     QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; }}
     QLabel#muted {{ color: {c.muted}; }}
+    QFrame#texNotice {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; }}
+    QFrame#texNotice QLabel {{ background: transparent; }}
+    QFrame#texNotice QProgressBar {{ background: {c.hover}; border: none; border-radius: 3px; }}
+    QFrame#texNotice QProgressBar::chunk {{ background: {c.accent}; border-radius: 3px; }}
     QFrame#noteCard {{ background: {c.hover}; border: 1px solid {c.border}; border-radius: 8px; }}
     QFrame#noteCard QLabel {{ background: transparent; }}
     QToolButton#noteAction {{ color: {c.accent}; border: none; background: transparent; padding: 1px 5px; font-size: 12px; }}

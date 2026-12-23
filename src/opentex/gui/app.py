@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QToolBar,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -45,6 +46,7 @@ from .help import COWORKING, TOPICS, HelpDialog
 from .popover import ProjectPopover
 from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
+from .texsetup import TexNotice, has_tex
 from .theme import apply_theme, mono_family, set_fonts
 from .widgets import FadeLine, icon
 from .workspace import Workspace
@@ -144,7 +146,16 @@ class MainWindow(QMainWindow):
             m = self.dashboard.layout().contentsMargins()
             self.dashboard.layout().setContentsMargins(m.left(), m.top() + native.ROW - 16, m.right(), m.bottom())
         self.stack.addWidget(self.dashboard)
-        self.setCentralWidget(self.stack)
+        self.tex = TexNotice()
+        self.tex.ready.connect(self._tex_ready)
+        self.tex.dismissed.connect(self._tex_dismissed)
+        middle = QWidget()
+        column = QVBoxLayout(middle)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.stack, 1)
+        column.addWidget(self.tex)
+        self.setCentralWidget(middle)
 
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(lambda _p: QTimer.singleShot(200, self._external_change))
@@ -544,6 +555,7 @@ class MainWindow(QMainWindow):
         self.workspace.collab_panel.join.connect(self.join)
         self.workspace.collab_panel.leave.connect(self.stop_collab)
         self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
+        self.workspace.compiled.connect(lambda r: self.offer_tex(True) if any(d.code == "no-tex" for d in r.diagnostics) else None)
         self.workspace.saved.connect(lambda: self.registry.emit("saved", self.workspace))
         self.stack.addWidget(self.workspace)
         motion.change(self, lambda: (self.stack.setCurrentWidget(self.workspace), self._sync_ui()))
@@ -554,7 +566,20 @@ class MainWindow(QMainWindow):
         self._update_status_items()
         self.registry.emit("project-opened", self.workspace)
         if resolve_backend(project.meta.backend, project.effective_engine()) is None:
-            self.flash("No TeX installation found — see Settings → Compiler.", 15000)
+            self.offer_tex()
+
+    def offer_tex(self, asked: bool = False) -> None:
+        """To whoever has none. `asked`: they want to compile, or pressed the button."""
+        if (asked or not self.settings.tex_declined) and not has_tex():
+            self.tex.offer()
+
+    def _tex_ready(self) -> None:
+        if self.workspace and not self.workspace.compiling:
+            self.workspace.compile()
+
+    def _tex_dismissed(self) -> None:
+        self.settings.tex_declined = True
+        self.settings.save()
 
     def close_project(self, go_home: bool = True):
         if not self.workspace:
@@ -912,6 +937,7 @@ class MainWindow(QMainWindow):
             super().mouseDoubleClickEvent(ev)
 
     def closeEvent(self, ev):  # noqa: N802
+        self.tex.shutdown()
         if self.workspace:
             self.workspace.shutdown()
         self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
@@ -940,6 +966,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     win = MainWindow(settings, app)
     win.show()
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
+    QTimer.singleShot(300, win.offer_tex)
     if open_path:
         p = Path(open_path)
         if p.is_file() and p.suffix.lower() == ".zip":

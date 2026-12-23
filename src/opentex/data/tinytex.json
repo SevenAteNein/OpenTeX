@@ -1,0 +1,25 @@
+{
+  "version": "v2026.12.04",
+  "assets": {
+    "darwin": {
+      "name": "TinyTeX-1-darwin-v2026.12.04.tar.xz",
+      "size": 67276728,
+      "sha256": "e2e921e6f5af4a49ff326c7082f82657228dda3fe6294187ee0177b88824b268"
+    },
+    "linux-x86_64": {
+      "name": "TinyTeX-1-linux-x86_64-v2026.12.04.tar.xz",
+      "size": 54004140,
+      "sha256": "13d4d59352f1a16c93bc982ac5c6d23f4b6b8f3c9b3f6399d7a75f28c0ead03f"
+    },
+    "linux-arm64": {
+      "name": "TinyTeX-1-linux-arm64-v2026.12.04.tar.xz",
+      "size": 52873548,
+      "sha256": "ab5174fd70b58286c20861129026f9de0943fdc04705b6db9d18018e4e7e313a"
+    },
+    "windows": {
+      "name": "TinyTeX-1-windows-v2026.12.04.exe",
+      "size": 73775585,
+      "sha256": "2b2293bfbdf03557b5a680f32a6aaee7f35ec9653a776c4e215522b83155e8c0"
+    }
+  }
+}

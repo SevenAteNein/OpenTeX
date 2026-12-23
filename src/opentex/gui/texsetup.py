@@ -1,0 +1,141 @@
+"""For whoever has no TeX yet: a line at the foot of the window that sets up TinyTeX."""
+
+from __future__ import annotations
+
+import threading
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton
+
+from opentex.core import tinytex
+from opentex.core.compiler import resolve_backend
+
+
+def has_tex() -> bool:
+    return resolve_backend("auto", "pdflatex") is not None
+
+
+class TexNotice(QFrame):
+    ready = Signal()
+    dismissed = Signal()
+    _said = Signal(str, float)
+    _done = Signal(str)  # why it failed, or nothing
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("texNotice")
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.text = QLabel()
+        self.text.setWordWrap(True)
+        self.text.setOpenExternalLinks(True)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedSize(180, 6)
+        self.go = QPushButton("Set Up TeX")
+        self.go.setObjectName("primary")
+        self.go.clicked.connect(self.start)
+        self.no = QPushButton("Not Now")
+        self.no.clicked.connect(self._dismiss)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(18, 9, 18, 9)
+        row.setSpacing(12)
+        row.addWidget(self.text, 1)
+        for w in (self.bar, self.no, self.go):
+            row.addWidget(w, 0, Qt.AlignVCenter)
+        self._said.connect(self._say, Qt.QueuedConnection)
+        self._done.connect(self._finish, Qt.QueuedConnection)
+        self.hide()
+
+    @property
+    def working(self) -> bool:
+        return self._thread is not None
+
+    def offer(self, why: str = "") -> None:
+        """Ask, or begin at once if this app came with a TeX."""
+        if self.working:
+            return
+        if tinytex.bundle() and not why:
+            self.start()
+            return
+        a = tinytex.asset()
+        can = bool(a or tinytex.bundle())
+        if why:
+            said = why
+        elif can:
+            said = (
+                "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>"
+                f"It can set up TinyTeX for you: a download of {a['size'] >> 20} MB, only for your user account."
+            )
+        else:
+            said = (
+                "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>"
+                'How to install it: <a href="https://github.com/SevenAteNein/OpenTeX#install">the README</a>.'
+            )
+        self.text.setText(said)
+        self.go.setText("Try Again" if why else "Set Up TeX")
+        self.go.setVisible(can)
+        self.no.setText("Not Now")
+        self.no.show()
+        self.bar.hide()
+        self.show()
+
+    def start(self) -> None:
+        if self.working:
+            return
+        self._stop.clear()
+        self.go.hide()
+        self.no.setText("Cancel")
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.text.setText("Setting up TeX…")
+        self.show()
+        self._thread = threading.Thread(target=self._work, daemon=True)
+        self._thread.start()
+
+    def _work(self) -> None:
+        why = ""
+        try:
+            tinytex.install(self._said.emit, self._stop.is_set)
+        except tinytex.TinyTexError as e:
+            why = str(e)
+        except Exception as e:  # noqa: BLE001
+            why = f"TeX could not be set up: {e}"
+        try:
+            self._done.emit(why)
+        except RuntimeError:  # the window is gone
+            pass
+
+    def _say(self, what: str, how_far: float) -> None:
+        if not self.working or self._stop.is_set():
+            return
+        self.text.setText(what + "…")
+        self.bar.setRange(0, 0 if how_far < 0 else 1000)
+        if how_far >= 0:
+            self.bar.setValue(round(how_far * 1000))
+
+    def _finish(self, why: str) -> None:
+        self._thread = None
+        if self._stop.is_set():
+            self.offer(" ".join(("TeX was not set up.", "OpenTeX needs it to make PDFs.")))
+        elif why:
+            self.offer(why)
+        else:
+            self.bar.hide()
+            self.no.hide()
+            self.text.setText("<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves.")
+            QTimer.singleShot(7000, self.hide)
+            self.ready.emit()
+
+    def _dismiss(self) -> None:
+        if self.working:
+            self._stop.set()
+            self.text.setText("Stopping…")
+        else:
+            self.hide()
+            self.dismissed.emit()
+
+    def shutdown(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(5)

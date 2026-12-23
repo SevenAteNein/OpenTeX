@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.6
+
+- OpenTeX brings a TeX to those who have none: TinyTeX, a small TeX Live. The prebuilt apps contain it and set it up on
+  their first start; everywhere else it is one click, or `opentex install-tex`. It needs no administrator. A TeX that is
+  installed already comes first.
+- With TinyTeX, packages and fonts that a document needs are fetched from CTAN by themselves (*Settings → Compiler*).
+- The README has the commands to install OpenTeX on each system, tried on fresh Linux, FreeBSD and Windows machines.
+- Fixed: `opentex doctor` stopped with an error in some Windows consoles.
+- Fixed: on a Mac, the app from `nix run` stayed in *Applications* beside the one from nix-darwin, at its old version.
+
 ## 0.7.5
 
 - The project's name and path in the title row are a little smaller, and in the middle of it.

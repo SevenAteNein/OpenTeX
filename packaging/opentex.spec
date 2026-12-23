@@ -9,13 +9,15 @@ root = Path(SPECPATH).parent  # noqa: F821 - defined by PyInstaller
 src = root / "src"
 # Made by packaging/make_icons.py (the release workflow runs it first).
 icons = root / "packaging" / "build"
+# Made by packaging/make_tinytex.py: a TeX for those who have none.
+tinytex = root / "packaging" / "build" / "tinytex.tar.xz"
 icon = str(icons / ("icon.icns" if sys.platform == "darwin" else "icon.ico"))
 
 a = Analysis(  # noqa: F821
     [str(root / "packaging" / "launch.py")],
     pathex=[str(src)],
     binaries=collect_dynamic_libs("iroh") if find_spec("iroh") else [],
-    datas=[(str(src / "opentex" / "data"), "opentex/data")],
+    datas=[(str(src / "opentex" / "data"), "opentex/data")] + ([(str(tinytex), ".")] if tinytex.is_file() else []),
     hiddenimports=["opentex.plugins.builtin.wordcount", "opentex.plugins.builtin.symbols", "pymupdf"] + (["iroh", "iroh.iroh_ffi"] if find_spec("iroh") else []),
     excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.Qt3DCore", "PySide6.QtQuick", "PySide6.QtQml"],
 )
@@ -38,7 +40,7 @@ if sys.platform == "darwin":
         bundle_identifier="io.github.sevenatenein.OpenTeX",
         icon=icon,
         info_plist={
-            "CFBundleShortVersionString": "0.7.5",
+            "CFBundleShortVersionString": "0.7.6",
             "NSHighResolutionCapable": True,
             "CFBundleDocumentTypes": [
                 {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSItemContentTypes": ["org.tug.tex"], "CFBundleTypeExtensions": ["tex"]}

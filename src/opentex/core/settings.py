@@ -30,6 +30,8 @@ class Settings:
     auto_compile: bool = True  # compile after saving
     auto_save_ms: int = 1500  # save this long after the last keystroke (0 = off)
     backend: str = "auto"  # default backend for projects that say "auto"
+    tex_declined: bool = False  # no TeX, and no wish to be asked at every start
+    fetch_packages: bool = True  # with TinyTeX: get missing LaTeX packages from CTAN
     pdf_zoom: float = 1.0
     scroll_link: bool = False  # the PDF and the source scroll together
     ai_provider: str = "openai-compatible"  # openai-compatible | anthropic

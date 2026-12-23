@@ -1,7 +1,7 @@
 name: Desktop builds
 
-# Builds self-contained apps with PyInstaller. They do not bundle TeX:
-# install TeX Live / MacTeX / MiKTeX (with latexmk) or Tectonic separately.
+# Builds self-contained apps with PyInstaller. They carry TinyTeX, a small TeX Live,
+# which they unpack on their first start if there is no TeX.
 on:
   push:
     tags: ["v*"]
@@ -19,22 +19,41 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, name: linux-x86_64 }
-          - { os: macos-14, name: macos-arm64 }
-          - { os: macos-13, name: macos-x86_64 }
+          - { os: macos-15, name: macos-arm64 }
+          - { os: macos-15-intel, name: macos-x86_64 }
           - { os: windows-latest, name: windows-x64 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Qt's libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
       - name: Install
         run: python -m pip install ".[all]" pyinstaller
       - name: Icons
         run: python packaging/make_icons.py
         env:
           QT_QPA_PLATFORM: offscreen
+      - name: TinyTeX
+        run: python packaging/make_tinytex.py
       - name: Build
         run: pyinstaller --noconfirm packaging/opentex.spec
+      # As on a computer without TeX, and without fetching anything.
+      - name: Try it
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in macOS) app=dist/OpenTeX.app/Contents/MacOS/OpenTeX;; Windows) app=dist/OpenTeX/OpenTeX.exe;; *) app=dist/OpenTeX/OpenTeX;; esac
+          "$app" install-tex
+          for t in article thesis poster cv-xelatex ieee math-notes articulo-es; do
+            "$app" new "$t" -t "$t" -d "$RUNNER_TEMP"
+            "$app" compile --offline "$RUNNER_TEMP/$t"
+            test -s "$RUNNER_TEMP/$t/.tmp/main.pdf"; echo "RESULT $t ok"
+          done
+          "$app" new fetch -t blank -d "$RUNNER_TEMP"
+          cp packaging/fetch.tex "$RUNNER_TEMP/fetch/main.tex"
+          "$app" compile "$RUNNER_TEMP/fetch"; echo "RESULT fetch ok"
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar -C dist -czf OpenTeX-${{ matrix.name }}.tar.gz OpenTeX

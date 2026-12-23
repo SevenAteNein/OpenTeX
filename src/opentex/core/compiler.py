@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import tinytex
 from .background import without_dock_icon
 from .logparser import Diagnostic, parse_latex_log
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project
@@ -76,6 +77,9 @@ def _extra_bin_dirs() -> list[str]:
             str(home / ".cargo/bin"),
         ]
         dirs += sorted(glob.glob("/usr/local/texlive/*/bin/*"), reverse=True)
+    own = tinytex.bin_dir()
+    if own:
+        dirs.append(str(own))  # last: a TeX that somebody installed on purpose comes first
     return [d for d in dirs if d and os.path.isdir(d)]
 
 
@@ -83,7 +87,7 @@ def tool_env(base: dict | None = None) -> dict:
     """The environment for TeX and the like: PATH, and where their installers put them.
 
     OPENTEX_ONLY_PATH leaves it at PATH, for builds that must not see what else is installed."""
-    env = dict(os.environ if base is None else base)
+    env = tinytex.outside_env() if base is None else dict(base)
     if os.environ.get("OPENTEX_ONLY_PATH"):
         return env
     path = env.get("PATH", "")
@@ -117,6 +121,10 @@ def find_tools() -> dict[str, str | None]:
     return {t: which(t) for t in TOOLS}
 
 
+def _has_perl(latexmk: str | None) -> bool:
+    return bool(latexmk) and (Path(latexmk).parents[2] / "tlpkg" / "tlperl").is_dir()
+
+
 def resolve_backend(requested: str, engine: str) -> str | None:
     """Pick a backend that is installed. None if nothing usable is found."""
     if requested == "latexmk" and which("latexmk") and which(engine):
@@ -126,8 +134,8 @@ def resolve_backend(requested: str, engine: str) -> str | None:
     if requested == "engine" and which(engine):
         return "engine"
     # "auto", or the requested backend is missing: take the best one installed.
-    # MiKTeX's latexmk is a Perl script; without Perl run the engine directly.
-    if which("latexmk") and which(engine) and (sys.platform != "win32" or which("perl")):
+    # MiKTeX's latexmk is a Perl script; without Perl run the engine directly. TeX Live brings its own.
+    if which("latexmk") and which(engine) and (sys.platform != "win32" or which("perl") or _has_perl(which("latexmk"))):
         return "latexmk"
     if which(engine):
         return "engine"
@@ -169,6 +177,7 @@ class Compiler:
         on_output: Callable[[str], None] | None = None,
         timeout: float = 600,
         permits: set[str] | None = None,
+        packages: bool | None = None,
     ):
         self.project = project
         self.engine = engine or project.effective_engine()
@@ -183,6 +192,9 @@ class Compiler:
         self._proc: subprocess.Popen | None = None
         self._cancel = threading.Event()
         self._output: list[str] = []
+        self.packages = Settings.load().fetch_packages if packages is None else packages
+        self._again = False
+        self._last_run = 0
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -304,11 +316,40 @@ class Compiler:
                 (build / parent).mkdir(parents=True, exist_ok=True)
         return build
 
+    def _fetch_missing(self, build: Path, asked: set[str]) -> bool:
+        """With TinyTeX: get the packages this run did not find. True if there is reason to run again."""
+        if not self.packages or self._cancel.is_set() or not tinytex.is_ours(which(PLAIN[self.engine] if self.plain else self.engine)):
+            return False
+        log = self._read(build / f"{Path(self.project.meta.main).stem}.log")
+        wanted = tinytex.missing(log + "\n" + "\n".join(self._output[self._last_run :]))
+        if wanted and not asked:
+            texts = (self.project.read_text(f) for f in self.project.files() if f.endswith((*SOURCE_SUFFIXES, ".sty", ".cls")))
+            wanted += tinytex.absent("\n".join(texts))
+        wanted = [w for w in dict.fromkeys(wanted) if w not in asked]
+        if not wanted:
+            return False
+        asked.update(wanted)
+        try:
+            packages = [p for p in tinytex.search(wanted, self._emit, self._cancel.is_set) if "=" + p not in asked]
+            if not packages:
+                return False
+            asked.update("=" + p for p in packages)
+            tinytex.add(packages, self._emit, self._cancel.is_set)
+        except tinytex.TinyTexError as e:
+            if not self._cancel.is_set():
+                self._emit(str(e))
+                why = "Is there an internet connection?" if tinytex.can_fetch() else "Install wget: TeX's package manager needs it."
+                self._notes.append(Diagnostic("warning", f"A LaTeX package is missing and could not be fetched. {why}", code="no-package"))
+            return False
+        return True
+
     def _latexmk(self, build: Path) -> None:
         flag = {"pdflatex": "-pdf", "xelatex": "-xelatex", "lualatex": "-lualatex"}.get(self.engine, "-pdf")
         args = ["latexmk", flag, "-f", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", f"-outdir={build}"]
         if self.project.meta.bib_tool == "none":
             args.append("-bibtex-")
+        if self._again:
+            args.append("-g")  # there is a new package: it cannot know
         if "shell" in self.permits:
             args.append("-shell-escape")
         args.append(self._source)
@@ -432,8 +473,8 @@ class Compiler:
             backend = resolve_backend(self.requested, self.engine)
         if backend is None:
             msg = (
-                "No TeX installation found. Install TeX Live, MacTeX or MiKTeX (with latexmk), or Tectonic, "
-                "then compile again. Run `opentex doctor` to see what OpenTeX looks for."
+                "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), "
+                "or install TeX Live, MacTeX, MiKTeX or Tectonic."
             )
             return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-tex")])
         build = self._prepare_build_dir()
@@ -442,7 +483,13 @@ class Compiler:
         before = set(self.project.files())
         self._scripts("pre", build, pdf)
         self._knit(build)
-        getattr(self, "_" + backend)(build)
+        asked: set[str] = set()
+        while True:
+            self._last_run = len(self._output)
+            getattr(self, "_" + backend)(build)
+            if len(asked) > 200 or not self._fetch_missing(build, asked):
+                break
+            self._again = True
         new = set(self.project.files()) - before
         self.project.record_generated({f for f in new if not f.endswith((*SOURCE_SUFFIXES, ".bib", ".sty", ".cls"))})
 

@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.ai import client as ai
-from opentex.core import history
+from opentex.core import history, tinytex
 from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.project import BIB_TOOLS, Project
@@ -41,6 +41,7 @@ from opentex.core.templates import ENGINES
 
 from .motion import SmoothTabs
 from .net import relay_host
+from .texsetup import has_tex
 from .theme import display_family, mono_family
 
 
@@ -172,6 +173,13 @@ class SettingsDialog(QDialog):
         f.addRow(self.autocompile)
         self.backend = _combo(BACKENDS, settings.backend)
         f.addRow("Default backend", self.backend)
+        self.fetch = QCheckBox("With TinyTeX, fetch missing LaTeX packages from CTAN", checked=settings.fetch_packages)
+        f.addRow(self.fetch)
+        if parent and hasattr(parent, "offer_tex") and not has_tex() and tinytex.available():
+            setup = QPushButton("Set Up TeX")
+            setup.setToolTip("TinyTeX: a small TeX Live, only for your user account")
+            setup.clicked.connect(lambda: (self.accept(), parent.tex.start()))
+            f.addRow("No TeX was found", setup)
         tools = find_tools()
         lines = "\n".join(f"{'✓' if p else '✗'}  {t:<10} {p or 'not found'}" for t, p in tools.items())
         info = QPlainTextEdit(lines, readOnly=True)
@@ -318,6 +326,7 @@ class SettingsDialog(QDialog):
         s.auto_close_brackets = self.autoclose.isChecked()
         s.auto_save_ms = self.autosave.value()
         s.auto_compile = self.autocompile.isChecked()
+        s.fetch_packages = self.fetch.isChecked()
         s.backend = self.backend.currentData()
         s.collab_name = self.collab_name.text().strip()
         relay = self.relay.text().strip()

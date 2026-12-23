@@ -39,7 +39,8 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
 - **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
   pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
-- **Compiles on your machine.** Uses the TeX you already have: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
+- **Compiles on your machine.** Uses the TeX you already have, or sets up a small one and gets the packages your
+  document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. Plain TeX and R chunks (knitr) work too. Build files go to a hidden `.tmp`
   folder, so your sources stay clean, or beside them if you prefer.
@@ -69,54 +70,135 @@ On macOS, <kbd>Ctrl</kbd> in the shortcuts above is <kbd>⌘</kbd>.
 
 ## Install
 
-OpenTeX needs **Python 3.10+** and a **TeX distribution**:
+[Nix](#nix) · [Ubuntu, Debian](#ubuntu-and-debian) · [Fedora, RHEL](#fedora-and-rhel) · [Arch](#arch) ·
+[FreeBSD](#freebsd) · [macOS](#macos-without-nix) · [Windows](#windows) · [Prebuilt apps](#prebuilt-apps)
 
-| System | TeX |
-|---|---|
-| NixOS / Nix | `nix run github:SevenAteNein/OpenTeX#opentex-full` brings its own TeX Live |
-| Linux | `sudo apt install texlive-latex-extra latexmk biber` (or your distribution's TeX Live) |
-| macOS | [MacTeX](https://tug.org/mactex/) or `brew install --cask mactex-no-gui` |
-| Windows | [MiKTeX](https://miktex.org/) or [TeX Live](https://tug.org/texlive/) (MiKTeX's latexmk needs Perl; OpenTeX falls back to running the engine directly) |
-| Typst | [Typst](https://typst.app/open-source), and [Pandoc](https://pandoc.org/) to translate (the Nix package has both) |
-| TeXmacs | [GNU TeXmacs](https://www.texmacs.org/) 2.1 (the Nix package has it) |
-| any | [Tectonic](https://tectonic-typesetting.github.io/) works too |
+**No TeX yet?** OpenTeX sets one up for you at the first start, or with `opentex install-tex`:
+[TinyTeX](https://yihui.org/tinytex/), a small TeX Live, only for your user account. LaTeX packages that a document needs
+in addition are fetched by themselves. If you have TeX Live, MacTeX, MiKTeX or
+[Tectonic](https://tectonic-typesetting.github.io/) already, OpenTeX uses that. (On NixOS and FreeBSD, where TinyTeX does
+not run, the commands below bring a TeX Live.)
+
+Optional, for [other formats](#other-formats): [Typst](https://typst.app/open-source), [Pandoc](https://pandoc.org/) and
+[GNU TeXmacs](https://www.texmacs.org/). The Nix package has all three.
 
 ### Nix
 
+Try it, on Linux or a Mac:
+
 ```bash
-nix run github:SevenAteNein/OpenTeX               # uses the TeX on your PATH
 nix run github:SevenAteNein/OpenTeX#opentex-full  # with TeX Live (medium scheme)
+nix run github:SevenAteNein/OpenTeX               # uses the TeX on your PATH
 ```
 
-On a Mac, the first start also puts OpenTeX into *Applications*. That app starts the version that ran last, so
+If Nix says that `nix-command` or `flakes` is disabled, add `--extra-experimental-features "nix-command flakes"` after
+`nix`. On a Mac, the first start also puts OpenTeX into *Applications*. That app starts the version that ran last, so
 `nix run --refresh github:SevenAteNein/OpenTeX` updates it.
 
-In a flake-based NixOS, nix-darwin or home-manager configuration (on a Mac, OpenTeX.app is then linked into
-*Applications/Nix Apps* or *Home Manager Apps*):
+**NixOS, nix-darwin and home-manager**, in your `flake.nix`:
 
 ```nix
 inputs.opentex.url = "github:SevenAteNein/OpenTeX";
-# …
-environment.systemPackages = [ inputs.opentex.packages.${pkgs.system}.opentex-full ];
 ```
 
-TeXmacs, Typst, Pandoc and Qt come from nixpkgs. A [weekly job](.github/workflows/update.yml) moves them to their newest
-versions if OpenTeX builds and passes its tests with them. Add `inputs.nixpkgs.follows = "nixpkgs"` to use your own instead.
+and in a module that gets `inputs` (through `specialArgs`, or `extraSpecialArgs` in home-manager):
 
-`nix develop` gives a shell with Python, PySide6, PyMuPDF, pytest and TeX Live.
+```nix
+environment.systemPackages = [ inputs.opentex.packages.${pkgs.system}.opentex-full ];  # NixOS, nix-darwin
+home.packages = [ inputs.opentex.packages.${pkgs.system}.opentex-full ];               # home-manager
+```
 
-### pip (any OS)
+Then update and rebuild:
 
 ```bash
-pipx install "opentex[all] @ git+https://github.com/SevenAteNein/OpenTeX"
-opentex
+nix flake update opentex
+sudo nixos-rebuild switch --flake .   # NixOS
+sudo darwin-rebuild switch --flake .  # nix-darwin
+home-manager switch --flake .         # home-manager
 ```
+
+On a Mac, OpenTeX.app is then in *Applications/Nix Apps* (nix-darwin) or *Home Manager Apps*.
+
+TeXmacs, Typst, Pandoc and Qt come from nixpkgs. A [weekly job](.github/workflows/update.yml) moves them to their newest
+versions if OpenTeX builds and passes its tests with them. Add `inputs.opentex.inputs.nixpkgs.follows = "nixpkgs"` to use
+your own instead.
+
+### Ubuntu and Debian
+
+Ubuntu 24.04 or Debian 13, and newer:
+
+```bash
+sudo apt install pipx perl wget libegl1 libfontconfig1 libglib2.0-0 libdbus-1-3 libgssapi-krb5-2 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
+pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+pipx ensurepath
+```
+
+### Fedora and RHEL
+
+On RHEL and its relatives (10 or newer), run `sudo dnf install epel-release` first.
+
+```bash
+sudo dnf install pipx perl wget fontconfig dbus-libs xcb-util-cursor xcb-util-keysyms xcb-util-wm mesa-libGL mesa-libEGL libxkbcommon-x11
+pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+pipx ensurepath
+```
+
+### Arch
+
+```bash
+sudo pacman -S --needed python-pipx perl wget fontconfig glib2 dbus xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11
+pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+pipx ensurepath
+```
+
+### FreeBSD
+
+Qt and TeX come from the packages here:
+
+```bash
+sudo pkg install py312-pipx py312-pyside6 py312-pymupdf latex-biber texlive-full
+pipx install --system-site-packages "opentex @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+pipx ensurepath
+```
+
+### macOS without Nix
+
+With [Homebrew](https://brew.sh/):
+
+```bash
+brew install pipx
+pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+pipx ensurepath
+```
+
+### Windows
+
+In PowerShell or the Terminal. Open a new window after the first command, and after the last:
+
+```powershell
+winget install -e --id Python.Python.3.13
+```
+
+```powershell
+py -3.13 -m pip install --user pipx
+py -3.13 -m pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
+py -3.13 -m pipx ensurepath
+```
+
+`opentex-gui` starts it without a console window.
+
+### After installing with pipx
+
+Open a new terminal and start it with `opentex`. On Linux and BSD, that also adds OpenTeX to the app menu; on a Mac, to
+*Applications*. `pipx upgrade opentex` updates it (`py -3.13 -m pipx upgrade opentex` on Windows), and `opentex doctor`
+shows what it found.
 
 ### Prebuilt apps
 
-The [Desktop builds](.github/workflows/release.yml) workflow produces self-contained apps with PyInstaller for
-Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). They do not include TeX. The apps are not signed:
-on macOS right-click → Open the first time; on Windows choose *More info → Run anyway*.
+The [Desktop builds](.github/workflows/release.yml) workflow makes apps that need nothing else, not even Python, for
+Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). TinyTeX is in them, with the packages of all templates,
+so the first document compiles without a download. The apps are not signed: on macOS right-click → Open the first time; on
+Windows choose *More info → Run anyway*.
 
 ## Use
 
@@ -128,6 +210,7 @@ opentex templates               # list templates
 opentex compile ~/Papers/thesis # compile and print problems (add --json for tools)
 opentex import overleaf.zip     # import an Overleaf "Download → Source" archive
 opentex doctor                  # show which TeX tools were found
+opentex install-tex             # set up TinyTeX, for those without a TeX
 opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, BSD; pip installs)
 ```
 
@@ -256,6 +339,7 @@ The API (`opentex.plugins.PluginAPI`) offers `add_command`, `add_panel`, `add_st
 nix develop                      # or: python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
 pytest                           # core, CLI and a headless GUI test; TeX tests are skipped without TeX
 OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
+python packaging/make_tinytex.py                # TinyTeX with the templates' packages, for the prebuilt apps
 python scripts/build_previews.py                # re-render the template previews after changing a template
 python -m opentex                # run from the source tree
 ```
@@ -292,8 +376,8 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
 - **Typesetting**
   - Live typesetting as you type, with its own fast engine, and a smart typeset that skips steps whose inputs
     did not change (bibliography, index); auto-typeset on a timer; force a full typeset.
-  - A bundled TeX installation with a bundle manager that downloads LaTeX packages on demand, plus a TeX
-    distribution health check and a picker for a custom distribution path.
+  - A manager for the installed LaTeX packages, a TeX distribution health check, and a picker for a custom
+    distribution path.
   - Typesetting in the cloud, for machines without TeX.
   - Build scripts (`.tpbuild`), per project or global, for custom tool chains, with examples such as Word, ePub and
     minted.
