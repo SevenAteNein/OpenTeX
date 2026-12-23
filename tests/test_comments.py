@@ -24,8 +24,8 @@ def test_saved_and_private_apart(tmp_path):
     c, mine = _add(cs, "one two three", "two"), _add(cs, "one two three", "three", private=True)
     assert cs.apply(cs.reply(c.id, "Grace", "Because 𝔸.")) and cs.apply(cs.resolve(c.id, True))
     cs.save()
-    assert mine.id not in (p.meta_dir / SHARED).read_text() and mine.id in (p.meta_dir / PRIVATE).read_text()
-    assert PRIVATE in (p.meta_dir / ".gitignore").read_text().splitlines()
+    assert mine.id not in (p.meta_dir / SHARED).read_text(encoding="utf-8") and mine.id in (p.meta_dir / PRIVATE).read_text(encoding="utf-8")
+    assert PRIVATE in (p.meta_dir / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert not [f for f in p.files() if "comment" in f]
     again = Comments(p)
     assert again.all == cs.all and again.all[c.id].replies[0].text == "Because 𝔸."
@@ -42,7 +42,7 @@ def test_unreadable_file_is_kept(tmp_path):
     cs = Comments(p)
     _add(cs, "abc", "b")
     cs.save()
-    assert [f.read_text() for f in p.meta_dir.glob("comments-unreadable-*")] == ["<<<<<<< HEAD\n["]
+    assert [f.read_text(encoding="utf-8") for f in p.meta_dir.glob("comments-unreadable-*")] == ["<<<<<<< HEAD\n["]
 
 
 def test_passages_are_found_again(tmp_path):

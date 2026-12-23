@@ -36,7 +36,7 @@ jobs:
       - name: Doctor
         run: opentex doctor || true
       - name: Test
-        run: pytest -q
+        run: pytest -q -rs
 
   nix:
     name: Nix build
