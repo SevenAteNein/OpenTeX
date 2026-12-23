@@ -38,7 +38,7 @@ if sys.platform == "darwin":
         bundle_identifier="io.github.sevenatenein.OpenTeX",
         icon=icon,
         info_plist={
-            "CFBundleShortVersionString": "0.7.4",
+            "CFBundleShortVersionString": "0.7.5",
             "NSHighResolutionCapable": True,
             "CFBundleDocumentTypes": [
                 {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSItemContentTypes": ["org.tug.tex"], "CFBundleTypeExtensions": ["tex"]}

@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QToolBar,
     QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -65,6 +64,52 @@ class TitleBar(QToolBar):
             size = self.menu.sizeHint()
             self.menu.setGeometry(6, (self.height() - size.height()) // 2, size.width(), size.height())
             self.menu.raise_()  # the row's own spacers would take its clicks
+
+
+class TitleText(QWidget):
+    """The project and where it is, in the middle of the row. That is the middle of what one sees of the
+    letters: the space a font has above and below them is not the same, and differs from font to font."""
+
+    def __init__(self, title: QLabel, subtitle: QLabel, side: int):
+        super().__init__()
+        self.title, self.subtitle, self.side = title, subtitle, side
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        for label in (title, subtitle):
+            label.setParent(self)
+            label.setAlignment(Qt.AlignCenter)
+
+    def _heights(self) -> tuple[int, int]:
+        return self.title.sizeHint().height(), 0 if self.subtitle.isHidden() else self.subtitle.sizeHint().height()
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(2 * self.side + 1, sum(self._heights()))  # not its width: a long path must not widen the window
+
+    minimumSizeHint = sizeHint  # noqa: N815
+
+    def place(self) -> None:
+        big, small = self._heights()
+        row = self.parentWidget().height() - 1  # without the line below
+        a, b = self.title.fontMetrics(), self.subtitle.fontMetrics()
+        top = a.ascent() - a.capHeight()
+        bottom = big + b.ascent() if small else a.ascent()
+        y = round((row - (bottom - top)) / 2 - top) - self.y()
+        wide = max(0, self.width() - 2 * self.side)
+        self.title.setGeometry(self.side, y, wide, big)
+        self.subtitle.setGeometry(self.side, y + big, wide, small)
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self.place()
+
+    def moveEvent(self, ev):  # noqa: N802
+        super().moveEvent(ev)
+        self.place()
+
+    def event(self, ev) -> bool:
+        if ev.type() == QEvent.LayoutRequest:  # another text or font
+            self.updateGeometry()
+            self.place()
+        return super().event(ev)
 
 
 class MainWindow(QMainWindow):
@@ -278,28 +323,19 @@ class MainWindow(QMainWindow):
         bar.setMovable(False)
         bar.setContextMenuPolicy(Qt.PreventContextMenu)
         self.titlebar = bar
-        title = QWidget()
-        title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        tl = QVBoxLayout(title)
         side = native.BUTTONS.get(self.joined, 0)
         if self.joined == native.WINDOWS:
             self.menus.setParent(bar)
             bar.menu = self.menus
             side = max(side, self.menus.sizeHint().width() + 12)
-        tl.setContentsMargins(side, 1, side, 2)
         bar.setProperty("joined", bool(self.joined))
-        tl.setSpacing(0)
         self.title_label = QLabel(APP_NAME)
         self.title_label.setObjectName("windowTitle")
         self.subtitle_label = QLabel()
         self.subtitle_label.setObjectName("windowSubtitle")
         self.subtitle_label.setTextFormat(Qt.RichText)
-        self.subtitle_label.setMinimumWidth(1)  # a long path must not widen the window
         self.title_line = FadeLine()
-        for w in (self.title_label, self.subtitle_label):
-            w.setAlignment(Qt.AlignCenter)
-            tl.addWidget(w)
-        bar.addWidget(title)
+        bar.addWidget(TitleText(self.title_label, self.subtitle_label, side))
         bar.line = self.title_line
         self.title_line.setParent(bar)
 
@@ -457,6 +493,7 @@ class MainWindow(QMainWindow):
             self.subtitle_label.setText("")
             self.setWindowTitle(APP_NAME)
         self.subtitle_label.setVisible(has)
+        self.titlebar.setMinimumHeight(native.ROW if has else 0)
         self._place_buttons()
         self.apply_icons()
 

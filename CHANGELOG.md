@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- The project's name and path in the title row are a little smaller, and in the middle of it.
+
 ## 0.7.4
 
 - On macOS and Windows, the system's own title bar is gone: the window's buttons are in OpenTeX's title row, on

@@ -99,3 +99,11 @@ def test_native_calls_do_no_harm(window):
     native.name_app("OpenTeX")
     native.name_in_dock("OpenTeX")  # offscreen: nothing
     assert native.reduced_motion() is False and not window.joined
+
+
+def test_title_and_path_are_in_the_middle_of_their_row(window):
+    a, b, row = window.title_label, window.subtitle_label, window.titlebar
+    QTest.qWait(50)
+    above = a.mapTo(row, QPoint()).y() + a.fontMetrics().ascent() - a.fontMetrics().capHeight()
+    below = row.height() - 1 - (b.mapTo(row, QPoint()).y() + b.fontMetrics().ascent())
+    assert abs(above - below) <= 1.5

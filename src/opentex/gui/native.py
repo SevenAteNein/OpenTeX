@@ -16,7 +16,7 @@ from PySide6.QtGui import QGuiApplication
 
 MAC, WINDOWS = "cocoa", "windows"
 BUTTONS = {MAC: 90, WINDOWS: 144}  # the width that the window's buttons need
-ROW = 54  # the height of the title row, where OpenTeX shows none of its own
+ROW = 50  # the height of the title row, where OpenTeX shows none of its own
 TITLE_HIDDEN = 1  # NSWindowTitleHidden
 SPACING, LEFT = 23, 19  # of the three buttons on macOS
 

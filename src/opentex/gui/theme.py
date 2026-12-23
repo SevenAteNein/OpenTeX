@@ -242,8 +242,8 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
     QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
-    QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 17px; color: {c.text}; }}
-    QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 15px; color: {c.muted}; }}
+    QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 13px; color: {c.muted}; }}
 
     /* segmented control */
     QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; qproperty-pill: {c.card if not c.dark else c.pressed}; }}
