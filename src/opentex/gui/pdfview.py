@@ -164,15 +164,21 @@ class _Page(QWidget):
         self.setFixedSize(self.sizeHint())
         self.update()
 
+    def prepare(self) -> bool:
+        """Render the page if that is still to be done."""
+        scale = self.view.zoom * self.view.base_scale * self.devicePixelRatioF()
+        if self._img is not None and abs(self._img_scale - scale) <= 1e-6:
+            return False
+        self._img = self.view.renderer.render(self.index, scale)
+        self._img.setDevicePixelRatio(self.devicePixelRatioF())
+        self._img_scale = scale
+        return True
+
     def paintEvent(self, ev):  # noqa: N802
         p = QPainter(self)
         p.fillRect(self.rect(), QColor("white"))
         scale = self.view.zoom * self.view.base_scale
-        dpr = self.devicePixelRatioF()
-        if self._img is None or abs(self._img_scale - scale * dpr) > 1e-6:
-            self._img = self.view.renderer.render(self.index, scale * dpr)
-            self._img.setDevicePixelRatio(dpr)
-            self._img_scale = scale * dpr
+        self.prepare()
         p.drawImage(0, 0, self._img)
         if self.highlights:
             col = QColor(self.view.accent)
@@ -191,6 +197,7 @@ class _Page(QWidget):
 class PdfView(QWidget):
     inverse_search = Signal(int, float, float)
     scrolled = Signal()  # the vertical scroll position changed
+    resettled = Signal()  # the pages have another size, or there are new ones
 
     def __init__(self, parent=None, colors=None, accent: str = "#7c3aed"):
         super().__init__(parent)
@@ -204,6 +211,10 @@ class PdfView(QWidget):
         self.fit_width = True
         self.pages: list[_Page] = []
         self.path: Path | None = None
+        self.settling = False
+        self._settled = QTimer(self, singleShot=True, interval=60, timeout=self._resettle)
+        # The next pages are rendered while nothing moves, so that scrolling to them does not stall.
+        self._ahead = QTimer(self, singleShot=True, interval=90, timeout=self._render_ahead)
 
         barw = QWidget()
         barw.setObjectName("pdfBar")
@@ -247,7 +258,7 @@ class PdfView(QWidget):
         self.scroll.setWidgetResizable(True)
         self.scroll.setAlignment(Qt.AlignHCenter)
         self.scroll.verticalScrollBar().valueChanged.connect(self._update_info)
-        self.scroll.verticalScrollBar().valueChanged.connect(lambda _v: self.scrolled.emit())
+        self.scroll.verticalScrollBar().valueChanged.connect(lambda _v: (self._ahead.start(), self.scrolled.emit()))
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -285,6 +296,7 @@ class PdfView(QWidget):
             p.setParent(None)
             p.deleteLater()
         self.pages = []
+        self._unsettle()
         for i in range(renderer.page_count):
             pg = _Page(self, i)
             pg.double_clicked.connect(self.inverse_search)
@@ -296,6 +308,25 @@ class PdfView(QWidget):
         QTimer.singleShot(30, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
         return True
+
+    def _unsettle(self) -> None:
+        """Until the pages have their new places, a change of the scroll position is not the user's."""
+        self.settling = True
+        self._settled.start()
+
+    def _resettle(self) -> None:
+        self.settling = False
+        self._ahead.start()
+        self.resettled.emit()
+
+    def _render_ahead(self) -> None:
+        if not self.pages or not self.isVisible():
+            return
+        now = self.current_page() - 1
+        for i in (now, now + 1, now - 1, now + 2):
+            if 0 <= i < len(self.pages) and self.pages[i].prepare():
+                self._ahead.start(15)  # one at a time, or the window would not answer
+                return
 
     def clear(self) -> None:
         for p in self.pages:
@@ -310,6 +341,7 @@ class PdfView(QWidget):
         if not self.renderer:
             return
         self.fit_width = keep_fit
+        self._unsettle()
         vbar = self.scroll.verticalScrollBar()
         frac = vbar.value() / max(1, vbar.maximum())
         self.zoom = max(0.2, min(6.0, z))
@@ -383,6 +415,11 @@ class PdfView(QWidget):
         pg = self.pages[best]
         py = max(0.0, min(pg.height(), y - pg.y())) / scale
         return best + 1, pg.width() / 2 / scale, py
+
+    def pixel(self, page: int, y: float) -> float:
+        """Where `y` (PDF points) on `page` is from the top of all pages, in pixels."""
+        pg = self.pages[max(1, min(len(self.pages), page)) - 1]
+        return pg.y() + y * self.zoom * self.base_scale
 
     def scroll_to_point(self, page: int, y: float, fraction: float) -> None:
         """Scroll so that `y` (PDF points) on `page` sits at `fraction` of the viewport's height."""

@@ -28,7 +28,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.7.3";
+  version = "0.7.4";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -70,7 +70,12 @@ python3Packages.buildPythonApplication {
   preFixup = ''
     makeWrapperArgs+=("''${qtWrapperArgs[@]}")
   '';
-  makeWrapperArgs = lib.optionals (tex != null) [
+  makeWrapperArgs = [
+    "--set"
+    "OPENTEX_COMMAND"
+    "${placeholder "out"}/bin/opentex"
+  ]
+  ++ lib.optionals (tex != null) [
     "--prefix"
     "PATH"
     ":"
@@ -118,6 +123,13 @@ python3Packages.buildPythonApplication {
     install -Dm644 src/opentex/data/icon.svg $out/share/icons/hicolor/scalable/apps/opentex.svg
     # Noctalia user template: lets OpenTeX's Desktop theme follow Noctalia's palette.
     install -Dm644 src/opentex/data/noctalia/opentex.json $out/share/opentex/noctalia-template.json
+  ''
+  # nix-darwin and home-manager link what is in Applications into the Mac's.
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    PYTHONPATH=src ${python3Packages.python.interpreter} -c "
+    from pathlib import Path
+    from opentex.core.macapp import NAME, write_bundle
+    write_bundle(Path('$out/Applications') / NAME, ['$out/bin/opentex'])"
   '';
 
   pythonImportsCheck = [

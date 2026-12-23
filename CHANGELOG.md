@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.4
+
+- On macOS and Windows, the system's own title bar is gone: the window's buttons are in OpenTeX's title row, on
+  Windows together with the menus (with Qt 6.9 or newer). 0.7.2 had put macOS' bar over that row instead.
+- On macOS, OpenTeX puts an app into *Applications* on its first start when it was started as a command (`nix run`,
+  pip, pipx), and keeps it at the version that ran last. The Nix package has an app of its own, which nix-darwin and
+  home-manager link. `OPENTEX_NO_DESKTOP_ENTRY=1` turns this off, `opentex install-desktop-entry` does it by hand.
+- Linked scrolling is smooth: the other side glides along while you scroll, where it used to jump once you stopped.
+- *Compile!* and the messages in the sidebar are a little smaller, the chain link is no longer cut off, and the line
+  between source and PDF no longer shows behind the layout buttons.
+
 ## 0.7.3
 
 - The Nix package brings GNU TeXmacs, so TeXmacs documents need no installation of their own. A TeXmacs on your PATH

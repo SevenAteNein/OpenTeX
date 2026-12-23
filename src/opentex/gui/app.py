@@ -7,13 +7,14 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QFontDatabase, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QCursor, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMenuBar,
     QMessageBox,
     QSizePolicy,
     QStackedWidget,
@@ -27,6 +28,7 @@ from opentex import APP_NAME, __version__
 from opentex.core import history
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
+from opentex.core.macapp import ensure_app
 from opentex.core.palettes import desktop_palette_path
 from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, unique_dir
 from opentex.core.settings import Settings
@@ -35,7 +37,7 @@ from opentex.core.translate import start_empty
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
-from . import mac, motion
+from . import motion, native
 from .ai_panel import AIPanel
 from .collab import Guest, Host, shareable
 from .dashboard import Dashboard, NewProjectDialog
@@ -53,20 +55,25 @@ class TitleBar(QToolBar):
     """Its line is on its very edge, where a toolbar's own layout would leave a gap below."""
 
     line: QWidget | None = None
+    menu: QMenuBar | None = None
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         if self.line:
-            side = 4 + self.widgetForAction(self.actions()[0]).layout().contentsMargins().left()
-            self.line.setGeometry(side, self.height() - 1, self.width() - 2 * side, 1)
+            self.line.setGeometry(94, self.height() - 1, self.width() - 188, 1)
+        if self.menu:  # Windows: beside the window's buttons, there is one row for all of it
+            size = self.menu.sizeHint()
+            self.menu.setGeometry(6, (self.height() - size.height()) // 2, size.width(), size.height())
+            self.menu.raise_()  # the row's own spacers would take its clicks
 
 
 class MainWindow(QMainWindow):
-    joined = False  # macOS: the window's buttons are within the title row
+    _shown = False
+    joined = ""  # "cocoa" or "windows": the window's buttons are within the title row
 
     def __init__(self, settings: Settings, app: QApplication):
         super().__init__()
-        self.joined = mac.extend(self)
+        self.joined = native.extend(self)
         self.app = app
         self.settings = settings
         if settings.version < 4:
@@ -75,7 +82,7 @@ class MainWindow(QMainWindow):
                 settings.editor_font = ""
             settings.version = 4
         set_fonts(settings.display_font, settings.editor_font)
-        self.colors = apply_theme(app, settings.theme_source, settings.appearance)
+        self.colors = self._apply_theme()
         self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
         motion.enabled = settings.animations
@@ -88,9 +95,9 @@ class MainWindow(QMainWindow):
         self.dashboard.new_project.connect(self.new_project)
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
-        if self.joined:  # room for the window's buttons
+        if self.joined == native.MAC:  # room for the window's buttons
             m = self.dashboard.layout().contentsMargins()
-            self.dashboard.layout().setContentsMargins(m.left(), m.top() + mac.ROW - 16, m.right(), m.bottom())
+            self.dashboard.layout().setContentsMargins(m.left(), m.top() + native.ROW - 16, m.right(), m.bottom())
         self.stack.addWidget(self.dashboard)
         self.setCentralWidget(self.stack)
 
@@ -163,7 +170,7 @@ class MainWindow(QMainWindow):
         self.a_zoom_in = A("Zoom PDF in", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom * 1.15), "Ctrl+=")
         self.a_zoom_out = A("Zoom PDF out", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
 
-        mb = self.menuBar()
+        mb = self.menus = QMenuBar() if self.joined == native.WINDOWS else self.menuBar()
         m = mb.addMenu("&File")
         for a in (
             self.a_new,
@@ -274,9 +281,13 @@ class MainWindow(QMainWindow):
         title = QWidget()
         title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tl = QVBoxLayout(title)
-        side = mac.LIGHTS if self.joined else 0
+        side = native.BUTTONS.get(self.joined, 0)
+        if self.joined == native.WINDOWS:
+            self.menus.setParent(bar)
+            bar.menu = self.menus
+            side = max(side, self.menus.sizeHint().width() + 12)
         tl.setContentsMargins(side, 1, side, 2)
-        bar.setProperty("joined", self.joined)
+        bar.setProperty("joined", bool(self.joined))
         tl.setSpacing(0)
         self.title_label = QLabel(APP_NAME)
         self.title_label.setObjectName("windowTitle")
@@ -345,9 +356,19 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(text, ms)
             QTimer.singleShot(ms + 50, lambda: self.workspace is None and not self.statusBar().currentMessage() and self.statusBar().hide())
 
+    def _apply_theme(self):
+        s = self.settings
+        follows = s.theme_source == "desktop" or s.appearance == "system"
+        if follows:
+            native.match_buttons(self.app, None)  # first: the theme asks the system what it is
+        colors = apply_theme(self.app, s.theme_source, s.appearance)
+        if not follows:
+            native.match_buttons(self.app, colors.dark)
+        return colors
+
     def reapply_theme(self) -> None:
         set_fonts(self.settings.display_font, self.settings.editor_font)
-        self.colors = apply_theme(self.app, self.settings.theme_source, self.settings.appearance)
+        self.colors = self._apply_theme()
         self.dashboard.apply_colors(self.colors)
         if self.workspace:
             self.workspace.apply_settings(self.settings, self.colors)
@@ -423,8 +444,8 @@ class MainWindow(QMainWindow):
         page = has and self.workspace.tabs.currentWidget()
         self.tm_bar.set_page(page if isinstance(page, TexmacsPage) else None)
         self.toolbar.setVisible(has)
-        self.titlebar.setVisible(has)
-        self.menuBar().setVisible(True)
+        self.titlebar.setVisible(has or self.joined == native.WINDOWS)
+        self.menus.setVisible(True)
         if has:
             p = self.workspace.project
             dirty = " — Edited" if self.workspace.is_dirty() else ""
@@ -432,7 +453,11 @@ class MainWindow(QMainWindow):
             self.subtitle_label.setText(self._subtitle())
             self.setWindowTitle(f"{p.name}{dirty} — {APP_NAME}")
         else:
+            self.title_label.setText(APP_NAME)
+            self.subtitle_label.setText("")
             self.setWindowTitle(APP_NAME)
+        self.subtitle_label.setVisible(has)
+        self._place_buttons()
         self.apply_icons()
 
     def _subtitle(self) -> str:
@@ -804,21 +829,38 @@ class MainWindow(QMainWindow):
             "Repository accessible online at <a href='https://github.com/SevenAteNein/OpenTeX'>https://github.com/SevenAteNein/OpenTeX</a></p>",
         )
 
-    # On macOS the title row is part of the window: it moves with it, and the buttons sit in its middle.
+    # The title row is the window's own: it moves with it, and the system's buttons sit in it.
+
+    def _place_buttons(self) -> None:
+        if self.joined == native.MAC:
+            row = self.titlebar.height() if self.workspace else native.ROW
+            native.place_buttons(self, row)
 
     def showEvent(self, ev):  # noqa: N802
         super().showEvent(ev)
-        if self.joined and not ev.spontaneous():
-            mac.centre_buttons(self)
+        if self.joined == native.WINDOWS and not self._shown:
+            self._shown = True
+            native.only_buttons(self)
+        self._place_buttons()
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self._place_buttons()
 
     def changeEvent(self, ev):  # noqa: N802
         super().changeEvent(ev)
-        if self.joined and ev.type() == QEvent.WindowStateChange:
-            mac.centre_buttons(self)
+        if self.joined and ev.type() in (QEvent.WindowStateChange, QEvent.ActivationChange, QEvent.WindowTitleChange):
+            QTimer.singleShot(0, self._place_buttons)
+
+    def nativeEvent(self, kind, message):  # noqa: N802
+        if self.joined == native.WINDOWS and native.asks_what_is_here(message):
+            if self.menus.isVisible() and self.menus.rect().contains(self.menus.mapFromGlobal(QCursor.pos())):
+                return True, 1  # HTCLIENT: the menus are ours to click; the rest of the row moves the window
+        return super().nativeEvent(kind, message)
 
     def _in_title_row(self, ev) -> bool:
-        high = self.titlebar.height() if self.workspace else mac.ROW
-        return self.joined and ev.button() == Qt.LeftButton and ev.position().y() < high
+        high = self.titlebar.height() if self.titlebar.isVisible() else native.ROW
+        return bool(self.joined) and ev.button() == Qt.LeftButton and ev.position().y() < high
 
     def mousePressEvent(self, ev):  # noqa: N802
         if self._in_title_row(ev):
@@ -851,7 +893,8 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     QApplication.setApplicationVersion(__version__)
     QGuiApplication.setDesktopFileName(DESKTOP_ID)
     ensure_desktop_entry()
-    mac.name_app(APP_NAME)
+    ensure_app()
+    native.name_app(APP_NAME)
     app = QApplication.instance() or QApplication(argv)
     icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
     if icon.is_file():
@@ -859,7 +902,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     settings = Settings.load()
     win = MainWindow(settings, app)
     win.show()
-    QTimer.singleShot(0, lambda: mac.name_in_dock(APP_NAME))
+    QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
     if open_path:
         p = Path(open_path)
         if p.is_file() and p.suffix.lower() == ".zip":

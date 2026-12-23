@@ -7,7 +7,7 @@ opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex export [PATH] -o OUT.zip   export a project's sources
 opentex doctor                     show the TeX tools OpenTeX can use
-opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD)
+opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)
 """
 
 from __future__ import annotations
@@ -142,8 +142,9 @@ def cmd_doctor(_a) -> int:
 
 def cmd_install_desktop_entry(_a) -> int:
     from opentex.core.desktop import install_desktop_entry
+    from opentex.core.macapp import install_app
 
-    print(install_desktop_entry(force=True))
+    print(install_app() if sys.platform == "darwin" else install_desktop_entry(force=True))
     return 0
 
 
@@ -183,7 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
     sub.add_parser("doctor", help="check the TeX installation")
-    sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD)")
+    sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)")
     return ap
 
 

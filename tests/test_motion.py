@@ -93,9 +93,9 @@ def test_compile_button_is_centred_and_keeps_its_width(window, again):
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS")
-def test_mac_calls_do_no_harm(window):
-    from opentex.gui import mac
+def test_native_calls_do_no_harm(window):
+    from opentex.gui import native
 
-    mac.name_app("OpenTeX")
-    mac.name_in_dock("OpenTeX")  # offscreen: nothing
-    assert mac.reduced_motion() is False and window.joined is False
+    native.name_app("OpenTeX")
+    native.name_in_dock("OpenTeX")  # offscreen: nothing
+    assert native.reduced_motion() is False and not window.joined

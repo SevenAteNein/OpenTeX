@@ -88,7 +88,11 @@ nix run github:SevenAteNein/OpenTeX               # uses the TeX on your PATH
 nix run github:SevenAteNein/OpenTeX#opentex-full  # with TeX Live (medium scheme)
 ```
 
-In a flake-based NixOS or home-manager configuration:
+On a Mac, the first start also puts OpenTeX into *Applications*. That app starts the version that ran last, so
+`nix run --refresh github:SevenAteNein/OpenTeX` updates it.
+
+In a flake-based NixOS, nix-darwin or home-manager configuration (on a Mac, OpenTeX.app is then linked into
+*Applications/Nix Apps* or *Home Manager Apps*):
 
 ```nix
 inputs.opentex.url = "github:SevenAteNein/OpenTeX";

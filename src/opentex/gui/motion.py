@@ -9,14 +9,14 @@ from PySide6.QtCore import Property, QEasingCurve, QPoint, QRect, QRectF, Qt, QV
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPixmap
 from PySide6.QtWidgets import QStackedWidget, QTabBar, QTabWidget, QWidget
 
-from . import mac
+from . import native
 
 PAGE, PILL, POPOVER = 150, 170, 110  # milliseconds
 enabled = True  # the setting
 
 
 def on() -> bool:
-    return enabled and not mac.reduced_motion()
+    return enabled and not native.reduced_motion()
 
 
 class _Veil(QWidget):

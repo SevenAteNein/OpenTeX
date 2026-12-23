@@ -80,7 +80,7 @@ class Segmented(QFrame):
 
     changed = Signal(int)
 
-    WIDE = {"people": QSize(28, 21), "layout-linked": QSize(19, 19)}
+    WIDE = {"people": QSize(28, 21), "layout-linked": QSize(21, 21)}
 
     def __init__(self, items: list[tuple[str, str]], parent=None, bare: bool = False):  # (icon name, tooltip)
         super().__init__(parent)

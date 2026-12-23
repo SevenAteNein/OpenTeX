@@ -240,7 +240,7 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
     QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
-    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 17px; padding: 5px 12px; border-radius: 8px; margin-right: 8px; }}
+    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 17px; color: {c.text}; }}
     QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 15px; color: {c.muted}; }}
@@ -280,6 +280,7 @@ def stylesheet(c: Colors) -> str:
 
     /* sidebar and lists */
     QWidget#sidebar, QWidget#sidebar QTreeView, QWidget#sidebar QTreeWidget, QWidget#sidebar QListWidget {{ background: {c.sidebar}; border: none; }}
+    QWidget#sidebar QLabel#muted, QWidget#sidebar QTextBrowser {{ font-size: 12px; }}
     QWidget#sidebarTabs {{ background: {c.sidebar}; border-bottom: 1px solid {c.border}; }}
     QTreeView, QTreeWidget, QListWidget, QListView {{ background: {c.bg}; border: none; color: {c.text}; }}
     QTreeView::item, QTreeWidget::item, QListWidget::item {{ padding: 3px 4px; border-radius: 6px; }}
@@ -333,6 +334,7 @@ def stylesheet(c: Colors) -> str:
     QMenu::item:selected {{ background: {c.accent}; color: {c.on_accent}; }}
     QMenu::separator {{ height: 1px; background: {c.border}; margin: 4px 6px; }}
     QMenuBar {{ background: {c.bg}; color: {c.text}; font-family: '{display}'; }}
+    QToolBar#titlebar QMenuBar {{ background: transparent; }}
     QMenuBar::item {{ background: transparent; padding: 3px 7px; }}
     QMenuBar::item:selected {{ background: {c.hover}; border-radius: 5px; }}
     QStatusBar {{ background: {c.toolbar}; color: {c.muted}; border-top: 1px solid {c.border}; }}

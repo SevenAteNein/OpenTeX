@@ -592,6 +592,21 @@ class CodeEditor(QPlainTextEdit):
         cur = self.cursorForPosition(QPoint(4, int(self.viewport().height() * fraction)))
         return cur.blockNumber() + 1
 
+    def position_at_fraction(self, fraction: float) -> float:
+        """The same, 0-based and with how far into the line it is."""
+        y = self.viewport().height() * fraction
+        block = self.cursorForPosition(QPoint(4, int(y))).block()
+        r = self.blockBoundingGeometry(block).translated(self.contentOffset())
+        return block.blockNumber() + max(0.0, min(1.0, (y - r.top()) / max(1.0, r.height())))
+
+    def scroll_value_for(self, position: float, fraction: float) -> float:
+        """Where the scroll bar has to be for `position` to be at `fraction` of the viewport's height."""
+        block = self.document().findBlockByNumber(max(0, min(self.blockCount() - 1, int(position))))
+        lines = max(1, block.lineCount())
+        first = block.firstLineNumber() if block.firstLineNumber() >= 0 else block.blockNumber()
+        visible = self.viewport().height() / max(1, self.fontMetrics().lineSpacing())
+        return first + (position - block.blockNumber()) * lines - visible * fraction
+
     def scroll_line_to_fraction(self, line: int, fraction: float) -> None:
         """Scroll so that `line` sits at `fraction` of the viewport's height."""
         block = self.document().findBlockByNumber(max(0, line - 1))
