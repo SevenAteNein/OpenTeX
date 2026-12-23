@@ -338,7 +338,8 @@ class Compiler:
         except tinytex.TinyTexError as e:
             if not self._cancel.is_set():
                 self._emit(str(e))
-                self._notes.append(Diagnostic("warning", "A LaTeX package is missing and could not be fetched. Is there an internet connection?", code="no-package"))
+                why = "Is there an internet connection?" if tinytex.can_fetch() else "Install wget: TeX's package manager needs it."
+                self._notes.append(Diagnostic("warning", f"A LaTeX package is missing and could not be fetched. {why}", code="no-package"))
             return False
         return True
 

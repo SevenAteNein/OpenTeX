@@ -108,3 +108,24 @@ def test_the_notice(small, tmp_path, monkeypatch):
             break
     assert tinytex.installed() and "ready" in w.tex.text.text(), w.tex.text.text()
     w.close()
+
+
+def test_tlmgr_first_updates_itself(monkeypatch, tmp_path):
+    """And says on Windows that all went well when it did nothing."""
+    there = tmp_path / "tlpkg" / "tlpobj"
+    there.mkdir(parents=True)
+    asked = []
+
+    def tlmgr(args, *_):
+        asked.append(args[0])
+        if "update" not in asked:
+            return "tlmgr itself needs to be updated.\nTerminating"
+        if "pgf" in args:
+            (there / "pgf.tlpobj").write_text("")
+        return ""
+
+    monkeypatch.setattr(tinytex, "_tlmgr", tlmgr)
+    tinytex.add(["pgf"], at=tmp_path)
+    assert asked == ["install", "update", "install"]
+    with pytest.raises(tinytex.TinyTexError, match="Not installed: nosuch"):
+        tinytex.add(["pgf", "nosuch"], at=tmp_path)

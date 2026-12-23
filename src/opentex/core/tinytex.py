@@ -255,11 +255,12 @@ def _manage(args: list[str], at: Path | None, say: Callable[[str], None], cancel
             raise
         except TinyTexError as e:
             text = str(e)
-            if "tlmgr itself needs to be updated" in text:
-                _tlmgr([*repository, "update", "--self"], at, say, cancelled)
-                continue
-            if "is older than remote" not in text:
+            if not re.search("tlmgr itself needs to be updated|is older than remote", text):
                 raise
+        # Not only after an error: on Windows, tlmgr says that all went well.
+        if "tlmgr itself needs to be updated" in text:
+            _tlmgr([*repository, "update", "--self"], at, say, cancelled)
+            continue
         if "is older than remote" not in text:
             return text
         # Each spring CTAN moves on to a new TeX Live. For last year's, its final state is kept in the archive.
@@ -275,6 +276,11 @@ def _nothing(_line: str) -> None:
     pass
 
 
+def can_fetch() -> bool:
+    """tlmgr brings its own way to download on Windows and macOS (curl); on Linux it takes the system's."""
+    return not sys.platform.startswith("linux") or any(map(shutil.which, ("wget", "curl")))
+
+
 def add(
     packages: Iterable[str],
     say: Callable[[str], None] = _nothing,
@@ -283,7 +289,10 @@ def add(
 ) -> None:
     names = [p for p in packages if re.fullmatch(r"[\w.+-]+", p) and not p.startswith("-")]
     if names:
-        _manage(["install", *names], at, say, cancelled)
+        text = _manage(["install", *names], at, say, cancelled)
+        there = (at or root()) / "tlpkg" / "tlpobj"
+        if lacking := [p for p in names if not (there / f"{p}.tlpobj").is_file()]:
+            raise TinyTexError(f"Not installed: {', '.join(lacking)}\n{text.strip()[-1200:]}")
 
 
 # What TeX says when a file is not there. The name is what is searched for on CTAN.

@@ -174,7 +174,10 @@ def cmd_gui(a) -> int:
     try:
         from opentex.gui.app import run
     except ImportError as e:
-        print(f"The desktop app needs PySide6 ({e}). Install it with: pip install 'opentex[gui]'", file=sys.stderr)
+        if ".so" in str(e):  # PySide6 is there, a library of the system is not
+            print(f"The desktop app needs a system library: {e}\nSee https://github.com/SevenAteNein/OpenTeX#install", file=sys.stderr)
+        else:
+            print(f"The desktop app needs PySide6 ({e}). Install it with: pip install 'opentex[gui]'", file=sys.stderr)
         return 1
     return run(open_path=getattr(a, "path", None))
 
