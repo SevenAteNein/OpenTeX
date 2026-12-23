@@ -45,6 +45,7 @@ from .pdfview import PdfView
 from .theme import Colors
 from .widgets import Segmented, icon
 
+ALL_CLEAR = "The most recent compilation harboured no complications. Isn't that wonderful?"
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
 
@@ -125,7 +126,16 @@ class Workspace(QWidget):
 
         # ── left: sidebar with an icon tab strip ──
         self.side_stack = QStackedWidget()
-        for w in (self.tree, self.outline, self.problems):
+        # With nothing to report, a note in the middle of the column replaces the report.
+        self.all_clear = QLabel(ALL_CLEAR)
+        self.all_clear.setObjectName("muted")
+        self.all_clear.setAlignment(Qt.AlignCenter)
+        self.all_clear.setWordWrap(True)
+        self.all_clear.setContentsMargins(18, 18, 18, 18)
+        self.issues = QStackedWidget()
+        self.issues.addWidget(self.problems)
+        self.issues.addWidget(self.all_clear)
+        for w in (self.tree, self.outline, self.issues):
             self.side_stack.addWidget(w)
         self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues")])
         self.side_tabs.changed.connect(self.side_stack.setCurrentIndex)
@@ -592,9 +602,9 @@ class Workspace(QWidget):
                 + (f"<br><span class='loc'>{html.escape(loc)}</span>" if loc else "")
                 + "</p>"
             )
-        if len(parts) == 1:
-            parts.append(f"<p style='color:{c.muted}'>No problems.</p>")
         self.problems.setHtml("".join(parts))
+        clear = res.ok and not res.diagnostics
+        self.issues.setCurrentWidget(self.all_clear if clear else self.problems)
         self._update_counts(len(res.errors), len(res.warnings))
 
     def _problem_link(self, url) -> None:

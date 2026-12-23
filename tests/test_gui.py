@@ -47,6 +47,8 @@ def test_open_edit_compile(tmp_path):
             _wait(200)
         assert ws.last_result is not None and ws.last_result.pdf
         assert ws.pdf.renderer is not None and ws.pdf.renderer.page_count >= 1
+        clear = ws.last_result.ok and not ws.last_result.diagnostics
+        assert (ws.issues.currentWidget() is ws.all_clear) == clear
     w.close_project()
     w.close()
 

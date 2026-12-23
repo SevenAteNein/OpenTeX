@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- After a compile without errors, warnings or bad boxes, the Issues column says so in its middle.
+- `scripts/interface_svg.py` draws the workspace as an editable, layered SVG mockup.
+
 ## 0.3.0
 
 - Linked scrolling: the link button in the toolbar (or Project → Link PDF and source scrolling,
