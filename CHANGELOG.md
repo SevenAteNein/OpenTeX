@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — TeXmacs in the toolbar
+
+- TeXmacs' buttons and menus moved from a bar of their own into the toolbar, in the middle of the space left of
+  *Compile!*. In a narrow window its menus become one, and the buttons make way.
+- **Fonts**: the toolbar shows the font, style and size at the caret. A click opens a chooser with all the fonts TeXmacs
+  knows, for the selection, for what is typed next, or for the whole document. *Format → Font* and *Document → Font*
+  open it, too.
+- Fixed: **undo** in TeXmacs documents took back everything since the document was opened, at once. It now goes one step
+  at a time, and redo likewise.
+- Fixed: until a TeXmacs document was saved for the first time, the caret and clicks could be off from the page shown.
+- Fixed: keys pressed right after one another could act on a selection that was already gone.
+- Search, replace and spell checking in TeXmacs' menus did nothing without a word. They now say that they need TeXmacs
+  itself.
+
 ## 0.6.0 — Typst and GNU TeXmacs
 
 - **Typst** as a document format: highlighting, outline, errors with file and line. The popover's TeX distribution folds

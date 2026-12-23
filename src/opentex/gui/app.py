@@ -41,6 +41,7 @@ from .dashboard import Dashboard, NewProjectDialog
 from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
 from .help import COWORKING, TOPICS, HelpDialog
 from .popover import ProjectPopover
+from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .theme import apply_theme, mono_family, set_fonts
 from .widgets import FadeLine, icon
@@ -214,7 +215,11 @@ class MainWindow(QMainWindow):
             w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
             return w
 
-        tb.addWidget(spacer())
+        self.space_act = tb.addWidget(spacer())
+        self.tm_bar = TexmacsBar(self.colors)
+        self.tm_act = tb.addWidget(self.tm_bar)
+        self.tm_act.setVisible(False)
+        self.tm_bar.shown.connect(lambda on: (self.tm_act.setVisible(on), self.space_act.setVisible(not on)))
         self.typeset_btn = QToolButton()
         self.typeset_btn.setObjectName("typeset")
         self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -270,6 +275,7 @@ class MainWindow(QMainWindow):
                         (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_ai, "sparkles"),
                         (self.a_palette, "command"), (self.a_settings, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
+        self.tm_bar.colours = c
         self.title_line.colour = c.muted
         self.title_line.update()
         compiling = bool(self.workspace and self.workspace.compiling)
@@ -366,6 +372,8 @@ class MainWindow(QMainWindow):
     def _find(self, replace: bool):
         if self.ws and self.ed:
             self.ws.findbar.open(self.ed, replace)
+        elif self.ws and isinstance(self.ws.tabs.currentWidget(), TexmacsPage):
+            self.flash("Searching in TeXmacs documents is not possible here yet.")
 
     def _sync_ui(self):
         has = self.workspace is not None
@@ -388,6 +396,8 @@ class MainWindow(QMainWindow):
             self.a_goto,
         ):
             a.setEnabled(has)
+        page = has and self.workspace.tabs.currentWidget()
+        self.tm_bar.set_page(page if isinstance(page, TexmacsPage) else None)
         self.toolbar.setVisible(has)
         self.titlebar.setVisible(has)
         self.menuBar().setVisible(True)

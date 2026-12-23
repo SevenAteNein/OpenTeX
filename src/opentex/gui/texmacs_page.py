@@ -22,14 +22,12 @@ from PySide6.QtNetwork import QHostAddress, QTcpServer
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QFileDialog,
-    QHBoxLayout,
     QInputDialog,
     QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
     QStackedLayout,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -557,6 +555,8 @@ class TexmacsPage(QWidget):
     exported = Signal(str)
     began = Signal()
     stopped = Signal()
+    bar_changed = Signal()  # the toolbar has something else to show
+    font_wanted = Signal(bool)  # for the whole document?
 
     MENUS = ("Insert", "Focus", "Format", "Document", "Edit", "Go", "Tools")
 
@@ -568,54 +568,18 @@ class TexmacsPage(QWidget):
         self.stamp: tuple = ()  # the file, as this page last read or wrote it
         self.modified = False
         self._edits = 0  # TeXmacs does not say reliably whether there is something to save
+        self.font = ("", "", "")  # family, style and size at the caret
         self.setObjectName("page")
         self.setAttribute(Qt.WA_StyledBackground, True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        self.bar = QWidget()
-        row = QHBoxLayout(self.bar)
-        row.setContentsMargins(10, 4, 10, 4)
-        row.setSpacing(2)
-        lay.addWidget(self.bar)
         self.body = QStackedLayout()
         lay.addLayout(self.body, 1)
-        self._quick(row)
         self.body.addWidget(self._message_page())
         self.engine: Engine | None = None
         self.canvas: Canvas | None = None
         self.start()
-
-    def _quick(self, row: QHBoxLayout) -> None:
-        def button(text: str, tip: str, *command, style: str = "") -> None:
-            b = QToolButton()
-            b.setText(text)
-            b.setToolTip(tip)
-            b.setAccessibleName(tip)
-            b.setFocusPolicy(Qt.NoFocus)
-            b.setStyleSheet(style)
-            b.clicked.connect(lambda: self.act(*command))
-            row.addWidget(b)
-
-        button("B", "Bold", "with", "bold", style="font-weight: bold;")
-        button("I", "Italic", "with", "italic", style="font-style: italic;")
-        button("§", "Section", "section", "section")
-        button("•", "List", "list", "itemize")
-        button("1.", "Numbered list", "list", "enumerate")
-        button("∑", "Formula within the text ($)", "key", "$")
-        row.addSpacing(10)
-        for name in self.MENUS:
-            b = QToolButton()
-            b.setText(name)
-            b.setPopupMode(QToolButton.InstantPopup)
-            b.setStyleSheet("QToolButton::menu-indicator { image: none; }")
-            b.setFocusPolicy(Qt.NoFocus)
-            m = QMenu(b)
-            m.aboutToShow.connect(lambda m=m, name=name: self._fill_top(m, name))
-            b.setMenu(m)
-            row.addWidget(b)
-        row.addStretch(1)
-        button("↻", "Update references, contents and bibliography", "update")
 
     def _message_page(self) -> QWidget:
         w = QWidget()
@@ -645,7 +609,6 @@ class TexmacsPage(QWidget):
         self.title.setText("Starting GNU TeXmacs…")
         self.note.setText("The first time, this can take a while: it looks at all your fonts.")
         self.button.hide()
-        self.bar.hide()
         self.body.setCurrentIndex(0)
         if self.canvas:
             self.body.removeWidget(self.canvas)
@@ -661,6 +624,7 @@ class TexmacsPage(QWidget):
         self.engine.said.connect(self._heard)
         self.engine.ended.connect(self._ended)
         QTimer.singleShot(0, self.engine.start)
+        self.bar_changed.emit()
 
     def _typed(self) -> None:
         self._edits += 1
@@ -672,15 +636,15 @@ class TexmacsPage(QWidget):
         self.note.setText("What was saved last is in the file." if self.modified else "")
         self.modified = False
         self.button.show()
-        self.bar.hide()
         self.body.setCurrentIndex(0)
+        self.bar_changed.emit()
         self.stopped.emit()
 
     def _heard(self, m: list) -> None:
         kind = m[0]
         if kind == "hello":
-            self.bar.show()
             self.body.setCurrentWidget(self.canvas)
+            self.bar_changed.emit()
             if self.isVisible():
                 self.canvas.setFocus()
             if self.fresh:
@@ -691,6 +655,11 @@ class TexmacsPage(QWidget):
             self.canvas.on_state(m)
         elif kind == "pages":
             self.canvas.on_pages(*m[1:5])
+        elif kind == "font":
+            self.font = tuple(m[1:4])
+            self.bar_changed.emit()
+        elif kind == "choose-font":
+            QTimer.singleShot(0, lambda: self.font_wanted.emit(m[1]))
         elif kind == "copied" and m[1]:
             QGuiApplication.clipboard().setText(m[1])
         elif kind == "saved":
@@ -745,14 +714,19 @@ class TexmacsPage(QWidget):
         if name:
             self.act("answer", name)
 
-    # ── TeXmacs' menus ──
+    # ── TeXmacs' fonts and menus ──
+
+    def ask_fonts(self) -> list | None:
+        """Here, in the whole document, and all there are with their styles."""
+        self.engine.send("fonts")
+        return self.engine.wait("fonts", 10000)
 
     def _entries(self, n: int) -> list:
         self.engine.send("menu", n)
         m = self.engine.wait("menu", 1500)
         return m[2] if m and m[1] == n else []
 
-    def _fill_top(self, menu: QMenu, name: str) -> None:
+    def fill_top(self, menu: QMenu, name: str) -> None:
         menu.clear()
         top = next((e for e in self._entries(0) if e[0] == "sub" and e[1] == name), None) if self.live else None
         if top:

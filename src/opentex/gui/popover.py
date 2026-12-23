@@ -54,22 +54,61 @@ class CrossBox(QAbstractButton):
             p.drawLine(QPointF(18, 8), QPointF(8, 18))
 
 
-class ProjectPopover(QWidget):
+class Popover(QWidget):
+    """A small window that points at the button it belongs to."""
+
+    ARROW = 13
+    EDGE = 2.5
+
+    def __init__(self, colours: Colors, parent=None):
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setObjectName("popover")
+        self.c = colours
+        self._tip = 0.0
+
+    def show_below(self, button: QWidget) -> None:
+        self.adjustSize()
+        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
+        area = button.screen().availableGeometry()
+        win = button.window().frameGeometry()
+        right = min(area.right(), win.right()) - 8
+        x = max(area.left() + 8, min(tip.x() - self.width() // 2, right - self.width()))
+        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
+        self.move(x, tip.y())
+        self.show()
+
+    def paintEvent(self, _ev):  # noqa: N802
+        e, a, r = self.EDGE / 2, self.ARROW, 10
+        w, h, t = self.width() - e, self.height() - e, self._tip
+        path = QPainterPath(QPointF(e + r, a))
+        for x, y in ((t - a, a), (t, e + 1), (t + a, a), (w - r, a)):
+            path.lineTo(x, y)
+        path.quadTo(w, a, w, a + r)
+        path.lineTo(w, h - r)
+        path.quadTo(w, h, w - r, h)
+        path.lineTo(e + r, h)
+        path.quadTo(e, h, e, h - r)
+        path.lineTo(e, a + r)
+        path.quadTo(e, a, e + r, a)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(self.c.toolbar))
+        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(path)
+
+
+class ProjectPopover(Popover):
     """Changes apply at once; `changed` follows each. Another kind of document needs a translation, which
     `format_wanted` asks for."""
 
     changed = Signal()
     format_wanted = Signal(str)
-    ARROW = 13
-    EDGE = 2.5
 
     def __init__(self, project: Project, settings: Settings, colours: Colors, sharing: bool = False, parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setObjectName("popover")
-        self.p, self.s, self.c = project, settings, colours
-        self._tip = 0.0
+        super().__init__(colours, parent)
+        self.p, self.s = project, settings
         m = project.meta
         c = colours
         self.setStyleSheet(
@@ -260,33 +299,3 @@ class ProjectPopover(QWidget):
     def _open_scripts(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(scripts_dir(create=True))))
         self.close()
-
-    def show_below(self, button: QWidget) -> None:
-        self.adjustSize()
-        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
-        area = button.screen().availableGeometry()
-        win = button.window().frameGeometry()
-        right = min(area.right(), win.right()) - 8
-        x = max(area.left() + 8, min(tip.x() - self.width() // 2, right - self.width()))
-        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
-        self.move(x, tip.y())
-        self.show()
-
-    def paintEvent(self, _ev):  # noqa: N802
-        e, a, r = self.EDGE / 2, self.ARROW, 10
-        w, h, t = self.width() - e, self.height() - e, self._tip
-        path = QPainterPath(QPointF(e + r, a))
-        for x, y in ((t - a, a), (t, e + 1), (t + a, a), (w - r, a)):
-            path.lineTo(x, y)
-        path.quadTo(w, a, w, a + r)
-        path.lineTo(w, h - r)
-        path.quadTo(w, h, w - r, h)
-        path.lineTo(e + r, h)
-        path.quadTo(e, h, e, h - r)
-        path.lineTo(e, a + r)
-        path.quadTo(e, a, e + r, a)
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(self.c.toolbar))
-        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(path)

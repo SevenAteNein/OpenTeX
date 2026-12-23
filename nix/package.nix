@@ -19,7 +19,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.6.0";
+  version = "0.7.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;

@@ -134,6 +134,17 @@ def until(cond, seconds=8):
     return cond()
 
 
+def choose(page, *names):
+    """An entry of TeXmacs' own menus."""
+    n = 0
+    for name in names:
+        page.engine.send("menu", n)
+        entries = page.engine.wait("menu", 5000)[2]
+        n = next((e[3] for e in entries if e[0] in ("sub", "item") and e[1] == name), None)
+        assert n, (name, [e[1] for e in entries if len(e) > 1])
+    page.act("run", n)
+
+
 def test_window(tmp_path, monkeypatch, copying):
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -282,7 +293,10 @@ def test_writing_in_texmacs(tmp_path):
     assert until(lambda: 0 in canvas.pages, 20) and ws.layout_ctl.isHidden() and ws.pdf.isHidden()
     assert not page.modified  # opening it changes nothing
 
-    QTest.keyClick(canvas, Qt.Key_End)
+    # Clicks land where the page is shown, also before the first save.
+    QTest.mouseClick(canvas.viewport(), Qt.LeftButton, pos=canvas._place(400, 90).toPoint())
+    assert until(lambda: 125 < canvas.caret[0] < 150), canvas.caret
+    assert 88 < canvas.caret[1] < 97, canvas.caret
     typed = QInputMethodEvent()
     typed.setCommitString(" Größe ")
     QApplication.sendEvent(canvas, typed)
@@ -298,7 +312,7 @@ def test_writing_in_texmacs(tmp_path):
     # TeXmacs' own menus, and undo. The menu is another one within a formula.
     QTest.keyClick(canvas, Qt.Key_Home)
     menu = QMenu()
-    page._fill_top(menu, "Insert")
+    page.fill_top(menu, "Insert")
     names = {a.text(): a for a in menu.actions()}
     assert "Section" in names, list(names)
     sub = names["Section"].menu()
@@ -307,9 +321,29 @@ def test_writing_in_texmacs(tmp_path):
     QTest.keyClicks(canvas, "New")
     ws.save_all(wait=True)
     assert until(lambda: b"<section|New>" in doc.read_bytes() or ws.save_all(wait=True), 10), doc.read_bytes()
-    for _ in range(12):
+
+    def body():
+        ws.save_all(wait=True)
+        return doc.read_bytes().split(b"<\\body>")[1].split(b"</body>")[0].strip()
+
+    # One step at a time, across the saves; redo is the way back.
+    states = [body()]
+    for _ in range(2):
         canvas.do("undo")
-    assert until(lambda: ws.save_all(wait=True) or b"section" not in doc.read_bytes(), 10), doc.read_bytes()
+        states.append(body())
+    assert b"<section|New>" in states[0] and b"<section|>" in states[1], states
+    assert b"section" not in states[2] and b"First words. Gr\xf6\xffe <math|a/b>" in states[2], states
+    for before in (states[1], states[0]):
+        canvas.do("redo")
+        assert body() == before, states
+    canvas.do("undo")
+    canvas.do("undo")
+    assert body() == states[2]
+
+    # Another page format from TeXmacs' menu is saved; how the page is shown here is not.
+    choose(page, "Focus", "A4", "Letter")
+    raw = body() and doc.read_bytes()
+    assert b"page-type|letter" in raw and b"page-medium" not in raw and b"page-border" not in raw, raw
 
     # The clipboard, and what others write into the file.
     canvas.do("all")
@@ -329,4 +363,116 @@ def test_writing_in_texmacs(tmp_path):
     w.close_project()
     assert process.poll() is not None
     assert b"Other words." in doc.read_bytes()
+    w.close()
+
+
+@texmacs
+def test_texmacs_toolbar_and_fonts(tmp_path):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+    from opentex.gui.texmacs_bar import FontPopover
+
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "Tm"
+    root.mkdir()
+    doc = root / "main.tm"
+    doc.write_text("<TeXmacs|2.1.5>\n\n<style|generic>\n\n<\\body>\n  First words.\n</body>\n", encoding="ascii")
+    (root / "notes.tex").write_text("Notes\n", encoding="ascii")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0), app)
+    w.resize(1500, 900)
+    w.show()
+    w.open_project(str(root))
+    ws, bar = w.workspace, w.tm_bar
+    page = ws.texmacs_pages()[0]
+    assert bar.isHidden()  # nothing to press before TeXmacs answers
+    assert until(lambda: page.live, 60), page.title.text()
+    assert until(lambda: bar.isVisible() and page.font[0], 20) and page.font[1:] == ("Regular", "10")
+
+    # In the middle of the free space, left of Compile, and never pushing it out.
+    def left(x):
+        return x.mapTo(w, QPoint(0, 0)).x()
+
+    assert bar.menus.isVisible() and bar.one.isHidden()
+    middle = (left(bar.quick) + left(bar.menus) + bar.menus.width()) / 2
+    assert abs(middle - (left(bar) + bar.width() / 2)) < 12 and left(bar) + bar.width() <= left(w.typeset_btn)
+    for width in (1000, 800, 640):
+        w.resize(width, 700)
+        assert until(lambda: bar.one.isVisible() and bar.menus.isHidden())
+        assert w.typeset_btn.isVisible() and left(w.typeset_btn) + w.typeset_btn.width() <= w.width(), w.width()
+    w.resize(1500, 900)
+    assert until(lambda: bar.menus.isVisible())
+
+    # It belongs to the page: another file has no use for it.
+    ws.open_file("notes.tex")
+    assert until(lambda: bar.isHidden())
+    ws.open_file("main.tm")
+    assert until(lambda: bar.isVisible())
+
+    def popover():
+        assert until(lambda: w.findChild(FontPopover), 20)
+        return w.findChild(FontPopover)
+
+    def gone():
+        return until(lambda: w.findChild(FontPopover) is None)
+
+    # The selection gets another font, in one step that undo takes back.
+    page.canvas.do("all")
+    assert until(lambda: page.canvas.selected)
+    bar.font_button.click()
+    pop = popover()
+    assert pop.chosen() == page.font and pop.part.isChecked() and not page.modified
+    other = next(f for f in ("TeX Gyre Pagella", "TeX Gyre Termes", "Stix") if f in pop.styles and f != page.font[0])
+    pop.search.setText(other.lower())
+    assert pop.chosen()[0] == other
+    pop.size_box.setCurrentText("14")
+    pop.use()
+    assert gone() and until(lambda: page.font[::2] == (other, "14"), 20), page.font
+    ws.save_all(wait=True)
+    raw = doc.read_text(encoding="latin-1")
+    assert "First words." in raw and "font-base-size|14" in raw and "font|" in raw, raw
+    page.canvas.do("undo")
+    ws.save_all(wait=True)
+    raw = doc.read_text(encoding="latin-1")
+    assert "First words." in raw and "font" not in raw, raw
+
+    # What is typed next, without a selection. Keys right after each other still count one by one.
+    QTest.keyClick(page.canvas, Qt.Key_Left)
+    QTest.keyClick(page.canvas, Qt.Key_End)
+    assert until(lambda: not page.canvas.selected)
+    bar.font_button.click()
+    pop = popover()
+    pop.size_box.setCurrentText("20")
+    pop.use()
+    assert gone() and until(lambda: page.font[2] == "20", 20)
+    QTest.keyClicks(page.canvas, "Big")
+    ws.save_all(wait=True)
+    raw = doc.read_text(encoding="latin-1")
+    assert "First words.<with|font-base-size|20|Big>" in raw, raw
+
+    # The whole document, from TeXmacs' own menu entry.
+    choose(page, "Document", "Font")
+    pop = popover()
+    assert pop.all.isChecked() and pop.chosen()[2] == "10"
+    pop.size_box.setCurrentText("12")
+    pop.use()
+    assert gone()
+    ws.save_all(wait=True)
+    raw = doc.read_text(encoding="latin-1")
+    assert "<associate|font-base-size|12>" in raw, raw
+
+    # What needs a window says so.
+    said = []
+    page.failed.connect(said.append)
+    choose(page, "Edit", "Search")
+    assert until(lambda: said) and "window" in said[0]
+
+    page.engine._process.kill()
+    assert until(lambda: bar.isHidden())
+    w.close_project()
     w.close()

@@ -59,7 +59,7 @@
     (lambda ()
       (let* ((state (opentex-state)) (text (opentex-json state)))
         (if (not (string=? text opentex-last))
-            (begin (set! opentex-last text) (apply opentex-send state)))))
+            (begin (set! opentex-last text) (apply opentex-send state) (opentex-tell-font)))))
     (lambda err (if (not (string=? opentex-last "?"))
                     (begin (set! opentex-last "?") (opentex-send 'error 'state (object->string err)))))))
 
@@ -114,6 +114,43 @@
 
 (define (opentex-recall n) (list-ref opentex-commands (- (length opentex-commands) n)))
 
+;; ── fonts: what TeXmacs' own chooser does, without its window ──
+
+(use-modules (fonts font-new-widgets) (generic search-widgets) (generic spell-widgets))
+
+(define opentex-font-here (list get-env make-multi-with #f))
+(define opentex-font-all (list get-init init-multi #t))
+(define opentex-font-last #f)
+
+(define (opentex-font specs)
+  (selector-clean specs)
+  (map (lambda (x) (if (string? x) x ""))
+       (list (selector-get specs :family) (selector-get specs :style) (selector-get specs :size))))
+
+(define (opentex-tell-font)
+  (let ((now (map get-env '("font" "font-family" "font-series" "font-shape" "font-base-size"))))
+    (if (not (equal? now opentex-font-last))
+        (begin
+          (set! opentex-font-last now)
+          (opentex-try #f (lambda () (apply opentex-send 'font (opentex-font opentex-font-here))))))))
+
+(define (opentex-set-font specs family style size)
+  (selector-clean specs)
+  (selector-set* specs :family family)
+  (selector-set* specs :style style)
+  (selector-set* specs :size size)
+  (let ((changes (selector-get-changes specs (car specs))))
+    (selector-clean specs)
+    (if (nnull? changes) ((cadr specs) changes))))
+
+(tm-define (open-font-selector) (opentex-send 'choose-font #f))
+(tm-define (open-document-font-selector) (opentex-send 'choose-font #t))
+
+;; These need a toolbar or a window. Without one they would do nothing, and say nothing.
+(tm-define (interactive-search) (opentex-no-window))
+(tm-define (interactive-replace) (opentex-no-window))
+(tm-define (interactive-spell) (opentex-no-window))
+
 ;; ── questions that TeXmacs would ask in a window ──
 
 (define (opentex-spec a)
@@ -133,11 +170,19 @@
 (define opentex-page-was '())
 
 (define (opentex-show-pages)
+  ;; What is as we set it stays noted as it was before.
   (set! opentex-page-was
-        (map (lambda (x) (cons (car x) (and (init-has? (car x)) (get-init (car x))))) opentex-page-set))
+        (map (lambda (x)
+               (let ((was (assoc (car x) opentex-page-was)))
+                 (if (and was (== (get-init (car x)) (cdr x))) was
+                     (cons (car x) (and (init-has? (car x)) (get-init (car x)))))))
+             opentex-page-set))
   (let ((clean (not (buffer-modified? (current-buffer)))))
     (for-each (lambda (x) (init-env (car x) (cdr x))) opentex-page-set)
     (if clean (buffer-pretend-saved (current-buffer)))))
+
+(define (opentex-pages-shown?)
+  (null? (filter (lambda (x) (!= (get-init (car x)) (cdr x))) opentex-page-set)))
 
 (define (opentex-restore-page)
   (for-each (lambda (x) (if (cdr x) (init-env (car x) (cdr x)) (init-default (car x)))) opentex-page-was))
@@ -157,9 +202,18 @@
 
 ;; ── commands ──
 
+;; All others are edits, or may be. Each is one step for undo, which TeXmacs only
+;; knows if it hears where a step begins and ends, as it does with its own menus.
+(define opentex-readers '(pages menu fonts export save copy quit))
+
+(define (opentex-carefully c)
+  (catch #t
+    (lambda () (opentex-do c))
+    (lambda err (opentex-send 'error (car c) (object->string err)))))
+
 (define (opentex-do c)
   (case (car c)
-    ((key) (for-each (lambda (k) (archive-state) (key-press (opentex-cork k))) (cdr c)))
+    ((key) (for-each (lambda (k) (key-press (opentex-cork k))) (cdr c)))
     ((mouse) (mouse-any (cadr c) (caddr c) (cadddr c) (list-ref c 4) (+ 0.0 (texmacs-time)) '()))
     ((pages) (print-pages-to-file (list-ref c 3) (number->string (cadr c)) (number->string (caddr c)))
              (opentex-send 'pages (cadr c) (caddr c) (list-ref c 3) (list-ref c 4)))
@@ -170,7 +224,7 @@
        (opentex-show-pages)
        (opentex-send 'saved (cadr c) (not failed))))
     ((reload) (revert-buffer-revert))
-    ((undo) (archive-state) (undo 0))
+    ((undo) (undo 0))
     ((redo) (redo 0))
     ;; Without a selection, these two end TeXmacs.
     ((cut) (if (selection-active-any?) (begin (opentex-copied) (clipboard-cut "primary"))))
@@ -178,14 +232,19 @@
     ((paste) (clipboard-paste "primary"))
     ((insert) (opentex-insert (cadr c)))
     ((all) (select-all))
-    ((section) (archive-state) (make-section (string->symbol (cadr c))))
-    ((list) (archive-state) (make-tmlist (string->symbol (cadr c))))
-    ((with) (archive-state) (toggle-bold-italic (cadr c)))
+    ((section) (make-section (string->symbol (cadr c))))
+    ((list) (make-tmlist (string->symbol (cadr c))))
+    ((with) (toggle-bold-italic (cadr c)))
+    ((fonts)
+     (opentex-send 'fonts (opentex-font opentex-font-here) (opentex-font opentex-font-all)
+                   (map (lambda (f) (cons f (font-database-styles f))) (font-database-families))))
+    ((font)
+     (apply opentex-set-font (if (string=? (cadr c) "all") opentex-font-all opentex-font-here) (cddr c)))
     ((menu)
      (let ((n (cadr c)))
        (if (= n 0) (set! opentex-commands '()))
        (opentex-send 'menu n (opentex-items (if (= n 0) (list '(link texmacs-menu)) (opentex-recall n)) #t))))
-    ((run) (archive-state) ((opentex-recall (cadr c))))
+    ((run) ((opentex-recall (cadr c))))
     ((answer) (let ((fun opentex-question))
                 (set! opentex-question #f)
                 (if fun (apply fun (map opentex-cork (cdr c))))))
@@ -196,7 +255,6 @@
   (if (string=? what "bold") (toggle-bold) (toggle-italic)))
 
 (define (opentex-insert s)
-  (archive-state)
   (insert (opentex-cork s)))
 
 ;; The selection as plain text, for other programs.
@@ -212,21 +270,43 @@
                ((char-whitespace? c) (read-char opentex-socket) (opentex-waiting?))
                (else #t)))))
 
+;; Between two commands TeXmacs has to catch up: a key means something else once the
+;; caret has moved or a selection has gone. Only plain typing is taken in one go.
+(define opentex-held #f)
+
+(define (opentex-typing? c)
+  (and (eq? (car c) 'key) (= (length c) 2)
+       (or (= (string-length (cadr c)) 1)
+           (> (char->integer (string-ref (cadr c) 0)) 127))))
+
+(define (opentex-next)
+  (cond (opentex-held (let ((c opentex-held)) (set! opentex-held #f) c))
+        ((opentex-waiting?) (read opentex-socket))
+        (else #f)))
+
+(define (opentex-round last n)
+  (let ((c (and (< n 200) (opentex-ours?) (opentex-next))))
+    (cond ((not c) #f)
+          ((eof-object? c) (quit-TeXmacs))
+          ((and last (not (and (opentex-typing? last) (opentex-typing? c)))) (set! opentex-held c))
+          ((memq (car c) opentex-readers) (opentex-carefully c) (opentex-round last (+ n 1)))
+          (else
+            (menu-before-action)
+            (opentex-carefully c)
+            (menu-after-action)
+            (set! opentex-stamp (+ opentex-stamp 1))
+            (opentex-round c (+ n 1))))))
+
 (define (opentex-step)
   (if (= opentex-rest 0) (opentex-stay))
+  ;; What is set while a document is still being opened gets lost, and a menu entry
+  ;; can change it. With another layout, the caret would not be where it is shown.
+  (if (and (= opentex-rest 0) (not (opentex-pages-shown?)))
+      (begin (opentex-show-pages) (set! opentex-rest 3)))
   (if (> opentex-rest 0)
       (set! opentex-rest (- opentex-rest 1))
       (begin
-        (let loop ((n 0))
-          (if (and (< n 200) (opentex-ours?) (opentex-waiting?))
-              (let ((c (read opentex-socket)))
-                (if (eof-object? c) (quit-TeXmacs))
-                (catch #t
-                  (lambda () (opentex-do c))
-                  (lambda err (opentex-send 'error (car c) (object->string err))))
-                (if (not (memq (car c) '(pages menu export save copy)))
-                    (set! opentex-stamp (+ opentex-stamp 1)))
-                (loop (+ n 1)))))
+        (opentex-round #f 0)
         (if (opentex-ours?) (opentex-tell-state))))
   8)
 
@@ -244,7 +324,6 @@
   (set! alt-window-show opentex-no-window)
   (set! opentex-url (system->url opentex-file))
   (if (not (opentex-ours?)) (load-buffer opentex-url))
-  (opentex-show-pages)
   (opentex-send 'hello (texmacs-version))
   (exec-delayed-pause opentex-step))
 

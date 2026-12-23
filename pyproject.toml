@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opentex"
-version = "0.6.0"
+version = "0.7.0"
 description = "A local-first LaTeX studio for Linux, macOS and Windows"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

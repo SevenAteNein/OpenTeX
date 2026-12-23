@@ -152,10 +152,12 @@ again.
 The original is never changed. The translation is a file beside it (`main.typ`, `main.tm`, or `main-from-typst.tex` if
 that name is taken), and becomes the main document. Read it through before you rely on it.
 
-A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs your TeXmacs, unmodified,
-without a window and shows its page, caret and menus; they talk over a local connection that needs a secret made
-for each start. Dialogs that TeXmacs has only as windows, such as the font chooser, need TeXmacs itself. Comments, linked
-scrolling and writing together need a text source, so they do not work there. SyncTeX is for TeX documents only.
+A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs your TeXmacs,
+unmodified, without a window and shows its page, caret and menus; they talk over a local connection that needs a
+secret made for each start. Its buttons, fonts and menus are in the toolbar. What TeXmacs has only as a window or a
+toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
+pages, tables and macros. Comments, linked scrolling and writing together need a text source, so they do not work
+there. SyncTeX is for TeX documents only.
 
 <p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
 
@@ -266,6 +268,14 @@ not installed.
 
 ## Roadmap
 
+### Next
+
+- **0.8.0** — linked scrolling between a Typst source and its PDF.
+- **0.9.0** — comments in TeXmacs documents.
+- **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,
+  colours, metadata and bibliography styles; the macro editor; the symbols and context buttons of its toolbars;
+  its *File*, *View* and *Help* menus where OpenTeX has nothing of the kind.
+
 ### From Texifier
 
 Texifier features that OpenTeX does not have yet (Texifier Connect aside):
@@ -311,6 +321,44 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - Scripting (AppleScript on macOS); for OpenTeX this could be D-Bus on Linux.
   - A built-in help centre and a guided tour; interface translations (Catalan, German, Italian, Japanese,
     Portuguese, Russian, Chinese).
+
+### From LyX
+
+Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can do that OpenTeX cannot yet.
+
+- **Writing LaTeX without seeing it**
+  - A visual editor for LaTeX documents, in which the structure shows and the code does not, with plain LaTeX anywhere
+    it is wanted. (On TeXmacs pages this works already; there it is not LaTeX.)
+  - Formulas entered by mouse or by LaTeX commands and drawn as you type; matrices, equation arrays, theorems,
+    algorithms and your own math macros the same way.
+  - Tables edited in place: merged and multi-row cells, borders, long tables, column types.
+  - Images cropped, rotated and scaled by hand; subfigures and wrapped or rotated floats, with shared settings.
+  - Formulas passed to a computer algebra system (Maxima, Octave, Maple, Mathematica) and back.
+- **Structure**
+  - Modules that add to any document class: endnotes, linguistic glosses, theorem styles, LilyPond music, noweb.
+  - Named character styles, and custom ones, that mean something rather than look like something.
+  - Moving and nesting whole sections from the outline.
+  - Child documents with a master, compiled alone or together.
+  - Dialogs for labels, references, citations, index and nomenclature entries, and hyperlinks.
+- **Revising**
+  - Change tracking with authors, to accept or reject one by one, and to show in the PDF.
+  - Comparing two documents into one with tracked changes.
+  - Branches: several versions of a text in one document, switched on and off per output.
+  - Notes in the text that can also be printed, or greyed out.
+  - Version control from the menu: Git, Subversion, RCS.
+- **Languages**
+  - Several languages and scripts in one document, each with its own hyphenation, quotation marks and spelling;
+    right-to-left writing (Arabic, Hebrew) and CJK in the editor.
+  - A thesaurus.
+- **Formats**
+  - Export to DocBook, EPUB, HTML, OpenDocument, Word, RTF and plain text, and import from them, with converters you
+    can set up yourself. PDF bookmarks and document information from a dialog.
+  - Previews for more image formats: EPS, XFig, Dia.
+  - Opening and saving LyX' own `.lyx` files.
+- **Interface**
+  - Every command bound to any key, with ready-made sets of key bindings, and toolbars to arrange.
+  - A document settings dialog instead of a preamble: class, fonts, margins, language, numbering, bibliography, PDF.
+  - Any part of a document previewed in place, without compiling all of it.
 
 ### From TexIt
 
