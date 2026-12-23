@@ -7,11 +7,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ubuntu, image: "ubuntu:24.04", prep: "apt-get update && apt-get install -y sudo xvfb xauth", cmd: "sudo apt-get install -y pipx libxcb-cursor0 latexmk biber texlive-latex-extra texlive-bibtex-extra texlive-science texlive-xetex" }
-          - { name: debian, image: "debian:13", prep: "apt-get update && apt-get install -y sudo xvfb xauth", cmd: "sudo apt-get install -y pipx libxcb-cursor0 latexmk biber texlive-latex-extra texlive-bibtex-extra texlive-science texlive-xetex" }
-          - { name: fedora, image: "fedora:latest", prep: "dnf install -y sudo xorg-x11-server-Xvfb xorg-x11-xauth", cmd: "sudo dnf install -y pipx xcb-util-cursor latexmk biber texlive-scheme-medium" }
-          - { name: rhel10, image: "almalinux:10", prep: "dnf install -y sudo", cmd: "sudo dnf install -y epel-release && sudo crb enable && sudo dnf install -y pipx xcb-util-cursor latexmk biber texlive-scheme-medium" }
-          - { name: arch, image: "archlinux:latest", prep: "pacman -Syu --noconfirm sudo xorg-server-xvfb xorg-xauth", cmd: "sudo pacman -S --needed --noconfirm python-pipx xcb-util-cursor biber texlive-basic texlive-latexextra texlive-fontsrecommended texlive-binextra texlive-bibtexextra texlive-mathscience texlive-xetex" }
+          - { name: ubuntu, image: "ubuntu:24.04", prep: "apt-get update && apt-get install -y sudo xvfb xauth", cmd: "sudo apt-get install -y pipx libegl1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 latexmk biber texlive-latex-extra texlive-bibtex-extra texlive-science texlive-publishers texlive-xetex texlive-lang-spanish" }
+          - { name: debian, image: "debian:13", prep: "apt-get update && apt-get install -y sudo xvfb xauth", cmd: "sudo apt-get install -y pipx libegl1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0 latexmk biber texlive-latex-extra texlive-bibtex-extra texlive-science texlive-publishers texlive-xetex texlive-lang-spanish" }
+          - { name: fedora, image: "fedora:latest", prep: "dnf install -y sudo xorg-x11-server-Xvfb xorg-x11-xauth", cmd: "sudo dnf install -y pipx xcb-util-cursor latexmk biber texlive-scheme-medium texlive-ieeetran texlive-tikzposter texlive-tikzfill" }
+          - { name: rhel10, image: "almalinux:10", prep: "dnf install -y sudo xorg-x11-server-Xvfb xwayland-run; true", cmd: "sudo dnf install -y epel-release && sudo crb enable; dnf -q repoquery 'texlive*' latexmk biber pipx xcb-util-cursor tectonic xwayland-run 'xorg-x11-server*' --qf '%{name} ' | tr '\\n' ' '; sudo dnf install -y --skip-broken --skip-unavailable pipx xcb-util-cursor mesa-libEGL libxkbcommon-x11 latexmk biber texlive 'texlive-collection-*'" }
+          - { name: arch, image: "archlinux:latest", prep: "pacman -Syu --noconfirm sudo xorg-server-xvfb xorg-xauth", cmd: "sudo pacman -S --needed --noconfirm python-pipx xcb-util-cursor biber texlive-basic texlive-latexextra texlive-fontsrecommended texlive-binextra texlive-bibtexextra texlive-mathscience texlive-publishers texlive-xetex texlive-langspanish libxkbcommon-x11" }
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -34,8 +34,11 @@ jobs:
         with:
           usesh: true
           run: |
-            freebsd-version; pkg update -q
-            for p in pyside6 pymupdf pipx texlive latexmk biber; do echo "RESULT $p: $(pkg search -q -i $p | tr '\n' ' ')"; done
+            pkg install -y py312-pipx py312-pyside6 py312-pymupdf latex-biber texlive-full xorg-vfbserver xauth >pkg.log 2>&1; tail -5 pkg.log; pkg which $(which latexmk pdflatex)
+            pw useradd tester -m; install -m 755 tools/install_check.sh /usr/local/bin/
+            su - tester -c 'pipx install --system-site-packages "opentex @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip" && pipx ensurepath'
+            sed -i '' 's/^xvfb-run.*/(Xvfb :9 \& sleep 2; DISPLAY=:9 timeout 20 opentex \/tmp\/t\/article >gui.log 2>\&1; echo "RESULT window exit $?"; tail -5 gui.log; pkill Xvfb)/' /usr/local/bin/install_check.sh
+            su - tester -c /usr/local/bin/install_check.sh
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -44,10 +47,12 @@ jobs:
           winget install -e --id Python.Python.3.13 --accept-source-agreements --accept-package-agreements
           winget install -e --id MiKTeX.MiKTeX --accept-source-agreements --accept-package-agreements
       - run: |
+          & "$env:LOCALAPPDATA\Programs\MiKTeX\miktex\bin\x64\initexmf.exe" --set-config-value=[MPM]AutoInstall=1; "RESULT initexmf $LASTEXITCODE"
+          Get-Command initexmf -ErrorAction SilentlyContinue | Select-Object Source
           py -3.13 -m pip install --user pipx
           py -3.13 -m pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
           py -3.13 -m pipx ensurepath
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
           opentex --version; opentex doctor
-          opentex new article -t article -d $env:TEMP; opentex compile "$env:TEMP\article"; "RESULT compile exit $LASTEXITCODE"
+          opentex new article -t article -d $env:TEMP; $j = Start-Process opentex -ArgumentList 'compile',"$env:TEMP\article" -NoNewWindow -PassThru; if (-not $j.WaitForExit(600000)) { "RESULT compile hangs"; Get-Process | Where-Object MainWindowTitle | Select-Object Name,MainWindowTitle; $j.Kill() }; "RESULT compile exit $($j.ExitCode)"
           $p = Start-Process opentex-gui -PassThru; Start-Sleep 15; "RESULT window still open: $(-not $p.HasExited)"
