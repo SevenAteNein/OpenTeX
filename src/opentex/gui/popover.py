@@ -21,6 +21,7 @@ from opentex.core.scripts import scripts_dir, scripts_supported
 from opentex.core.settings import Settings
 from opentex.core.translate import FAMILY
 
+from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import FadeLine
 
@@ -77,6 +78,7 @@ class Popover(QWidget):
         x = max(area.left() + 8, min(tip.x() - self.width() // 2, right - self.width()))
         self._tip = min(max(tip.x() - x, 30), self.width() - 30)
         self.move(x, tip.y())
+        fade_in(self)
         self.show()
 
     def paintEvent(self, _ev):  # noqa: N802

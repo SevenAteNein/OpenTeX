@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.2
+
+- Changing tabs, views and layouts is animated, briefly: the highlight slides, and pages lead over into each other.
+  *Settings → Appearance → Motion* turns it off, and so does *Reduce motion* on macOS.
+- On macOS, the window's close, minimise and zoom buttons are part of OpenTeX's title row (with Qt 6.9 or newer), and
+  the Dock shows OpenTeX's name instead of Python's.
+- *Compile!* is narrower, without its icon, and in the middle of its row.
+- The file tree no longer tints the branch beside the chosen file.
+
 ## 0.7.1
 
 - Fixed: with Nix on a Mac that has MacTeX, OpenTeX did not build. Its tests used that TeX without the Perl it needs.

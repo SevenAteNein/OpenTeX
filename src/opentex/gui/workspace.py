@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QEvent, QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtCore import QDir, QEvent, QModelIndex, QObject, QRect, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont
 
 try:
@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QTabBar,
-    QTabWidget,
     QTextBrowser,
     QToolButton,
     QTreeWidget,
@@ -46,10 +45,12 @@ from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text
 from opentex.core.settings import Settings
 from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
 
+from . import motion
 from .collab import Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .filetree import FileTree, Fork, GeneratedFiles
+from .motion import SmoothTabs
 from .notes_panel import NotesPanel
 from .pdfview import PdfView
 from .texmacs_page import TexmacsPage
@@ -243,7 +244,7 @@ class Workspace(QWidget):
         for w in (self.files_page, self.outline, self.issues, self.collab_panel, self.notes_panel):
             self.side_stack.addWidget(w)
         self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues"), ("people", "Co-working"), ("bubble", "Comments and chat")])
-        self.side_tabs.changed.connect(self.side_stack.setCurrentIndex)
+        self.side_tabs.changed.connect(self._side_page)
         self.side_stack.currentChanged.connect(lambda i: i == NOTES and self.side_tabs.set_news(NOTES, None))
         strip = QWidget()
         strip.setObjectName("sidebarTabs")
@@ -264,7 +265,8 @@ class Workspace(QWidget):
         self.left.setMinimumWidth(240)
 
         # ── center: editors ──
-        self.tabs = QTabWidget()
+        self.tabs = SmoothTabs((7, 7, 0, 7))
+        self.tabs.tabBar().around = lambda do: motion.change(self.hsplit, do, self._pages)
         self.tabs.setObjectName("editorTabs")
         self.tabs.setDocumentMode(True)
         self.tabs.setMovable(True)
@@ -302,7 +304,7 @@ class Workspace(QWidget):
         mono = QFont(mono_family())
         self.output.setFont(mono)
         self.rawlog.setFont(mono)
-        self.bottom = QTabWidget()
+        self.bottom = SmoothTabs()
         self.bottom.setDocumentMode(True)
         self.bottom.addTab(self.output, "Output")
         self.bottom.addTab(self.rawlog, "Raw log")
@@ -981,7 +983,7 @@ class Workspace(QWidget):
         """0 = source only, 1 = source and PDF, 2 = the same with linked scrolling, 3 = PDF only."""
         self.layout_ctl.set_index(mode)
         self._layout = mode
-        self._show_panes()
+        motion.change(self.hsplit, self._show_panes, self._pages)
         if mode in (1, 2):
             self.set_scroll_link(mode == 2)
         self._place_timer.start()
@@ -991,6 +993,21 @@ class Workspace(QWidget):
         if ev.type() in (QEvent.Resize, QEvent.Move, QEvent.Show, QEvent.Hide):
             self._place_timer.start()
         return super().eventFilter(obj, ev)
+
+    def _pages(self) -> QRect:
+        """The editor and the PDF, without the rows above them."""
+        return motion.below(self.hsplit, STRIP + 1, 0 if self.left.isHidden() else self.left.width() + 1)
+
+    def _side_page(self, i: int) -> None:
+        step = (i > self.side_stack.currentIndex()) - (i < self.side_stack.currentIndex())
+        motion.change(self.side_stack, lambda: self.side_stack.setCurrentIndex(i), shift=22 * step, ground=self.colors.sidebar)
+
+    def toggle_sidebar(self) -> None:
+        def do():
+            self.left.setVisible(self.left.isHidden())
+            self._place_switch()
+
+        motion.change(self, do)
 
     def _place_switch(self) -> None:
         """Centre the layout switch on the divider; at the pane's outer end if there is only one pane."""

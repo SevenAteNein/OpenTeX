@@ -6,10 +6,12 @@ from __future__ import annotations
 from functools import lru_cache
 from importlib import resources
 
-from PySide6.QtCore import QByteArray, QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import Property, QByteArray, QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QWidget
+
+from .motion import Pill
 
 DATA = resources.files("opentex") / "data"
 
@@ -102,6 +104,26 @@ class Segmented(QFrame):
             self.buttons.append(b)
         self.buttons[0].setChecked(True)
         self.group.idClicked.connect(self.changed)
+        self._pill, self._colour = Pill(self), QColor()
+        self.group.idToggled.connect(lambda i, on: on and self._pill.go(self.buttons[i].geometry().adjusted(1, 1, -1, -1)))
+
+    def _get(self) -> QColor:
+        return self._colour
+
+    def _set(self, c: QColor) -> None:
+        self._colour = c
+        self.update()
+
+    pill = Property(QColor, _get, _set)  # the style sheet gives it
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self.layout().activate()
+        self._pill.go(self.buttons[self.index()].geometry().adjusted(1, 1, -1, -1), slide=False)
+
+    def paintEvent(self, ev):  # noqa: N802
+        super().paintEvent(ev)
+        self._pill.paint(self._colour, 6)
 
     def set_colors(self, normal: str, active: str) -> None:
         for (name, _), b in zip(self.items, self.buttons, strict=True):

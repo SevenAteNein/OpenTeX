@@ -24,6 +24,7 @@ class Settings:
     editor_font_size: int = 13
     tab_width: int = 2
     word_wrap: bool = True
+    animations: bool = True
     show_line_numbers: bool = True
     auto_close_brackets: bool = True
     auto_compile: bool = True  # compile after saving

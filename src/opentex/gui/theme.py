@@ -235,24 +235,25 @@ def stylesheet(c: Colors) -> str:
 
     /* unified toolbar */
     QToolBar#titlebar {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; padding: 0; spacing: 0; }}
+    QToolBar#titlebar[joined="true"] {{ border-top: none; }}
     QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 7px 14px; spacing: 7px; }}
     QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
     QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
-    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 17px; padding: 5px 15px 5px 12px; border-radius: 8px; margin-right: 8px; }}
+    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 17px; padding: 5px 12px; border-radius: 8px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 17px; color: {c.text}; }}
     QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 15px; color: {c.muted}; }}
 
     /* segmented control */
-    QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; }}
-    QFrame#segmentedBare {{ background: {c.bg}; border: none; }}
+    QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; qproperty-pill: {c.card if not c.dark else c.pressed}; }}
+    QFrame#segmentedBare {{ background: {c.bg}; border: none; qproperty-pill: {c.pressed}; }}
     QFrame#segmentedBare QToolButton {{ border: none; border-radius: 6px; padding: 4px 10px; margin: 0 1px; }}
     QFrame#segmentedBare QToolButton:hover {{ background: {c.hover}; }}
-    QFrame#segmentedBare QToolButton:checked {{ background: {c.pressed}; }}
+    QFrame#segmentedBare QToolButton:checked {{ background: transparent; }}
     QFrame#segmented QToolButton {{ border: none; border-radius: 6px; padding: 3px 9px; margin: 1px; color: {c.muted}; }}
     QFrame#segmented QToolButton:hover {{ color: {c.text}; }}
-    QFrame#segmented QToolButton:checked {{ background: {c.card if not c.dark else c.pressed}; color: {c.text}; }}
+    QFrame#segmented QToolButton:checked {{ background: transparent; color: {c.text}; }}
 
     /* buttons */
     QPushButton {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 8px; padding: 6px 14px; }}
@@ -285,6 +286,7 @@ def stylesheet(c: Colors) -> str:
     QTreeView::item:hover, QTreeWidget::item:hover, QListWidget::item:hover {{ background: {c.hover}; }}
     QTreeView::item:selected, QTreeWidget::item:selected, QListWidget::item:selected {{ background: {c.accent_soft}; color: {c.text}; }}
     QHeaderView::section {{ background: {c.bg}; color: {c.muted}; border: none; border-bottom: 1px solid {c.border}; padding: 4px 6px; }}
+    QTreeView#fileTree {{ selection-background-color: transparent; show-decoration-selected: 0; }}
     QTreeView#fileTree::item {{ padding: 3px 2px; border-radius: 0; }}
     QTreeView#fileTree::item:hover, QTreeView#fileTree::item:selected {{ background: transparent; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
@@ -297,6 +299,8 @@ def stylesheet(c: Colors) -> str:
     QTabBar#editorTabBar::tab {{ height: 20px; margin: 7px 0 7px 7px; }}
     QWidget#stripFill {{ background: {c.bg}; border-bottom: 1px solid {c.border}; }}
     QTabBar::tab:selected {{ background: {c.surface2}; color: {c.text}; }}
+    QTabBar[smooth="true"] {{ qproperty-pill: {c.surface2}; }}
+    QTabBar[smooth="true"]::tab:selected {{ background: transparent; }}
     QTabBar::tab:hover:!selected {{ background: {c.hover}; }}
     QTabWidget::pane {{ border: none; }}
     QToolButton#tabClose {{ padding: 1px; border-radius: 4px; }}

@@ -1,0 +1,101 @@
+"""The animations are only decoration: what they lead to is there at once, and nothing stays behind."""
+
+import os
+import sys
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+
+@pytest.fixture
+def window(tmp_path):
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui import motion
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False), app)
+    w.resize(1300, 800)
+    w.show()
+    w.open_project(str(create_project(tmp_path, "Demo", "article").root))
+    yield w
+    motion.enabled = True
+    w.close_project()
+    w.close()
+
+
+def _until(done):
+    for _ in range(100):
+        if done():
+            return
+        QTest.qWait(30)
+
+
+def _veils(w):
+    from opentex.gui.motion import _Veil
+
+    return w.findChildren(_Veil)
+
+
+def test_tabs_change_at_once_and_veils_go(window):
+    ws = window.workspace
+    for i in (1, 3, 2):  # faster than any animation
+        QTest.mouseClick(ws.side_tabs.buttons[i], Qt.LeftButton)
+        assert ws.side_stack.currentIndex() == i
+    ws.open_file("formatting.tex")
+    bar = ws.tabs.tabBar()
+    QTest.mouseClick(bar, Qt.LeftButton, pos=bar.tabRect(0).center() - QPoint(10, 0))
+    assert ws.tabs.currentIndex() == 0
+    hidden = ws.left.isHidden()
+    window.a_toggle_files.trigger()
+    assert ws.left.isHidden() != hidden
+    window.a_toggle_files.trigger()
+    _until(lambda: not _veils(window))
+    assert not _veils(window)
+    chosen = ws.side_tabs.buttons[2].geometry()
+    _until(lambda: chosen.contains(ws.side_tabs._pill.rect.toRect()))
+    assert chosen.contains(ws.side_tabs._pill.rect.toRect())
+
+
+def test_motion_can_be_turned_off(window):
+    from opentex.gui import motion
+
+    _until(lambda: not _veils(window))
+    motion.enabled = False
+    ws = window.workspace
+    QTest.mouseClick(ws.side_tabs.buttons[1], Qt.LeftButton)
+    assert ws.side_stack.currentIndex() == 1 and not _veils(window)
+    assert ws.side_tabs.buttons[1].geometry().contains(ws.side_tabs._pill.rect.toRect())
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_compile_button_is_centred_and_keeps_its_width(window, again):
+    b = window.typeset_btn
+    if again:
+        window.reapply_theme()
+    QTest.qWait(50)
+    line = window.title_line.mapTo(window, QPoint(0, window.title_line.height())).y()
+    top = b.mapTo(window, QPoint(0, 0)).y()
+    edge = window.toolbar.mapTo(window, QPoint(0, window.toolbar.height())).y()
+    assert abs((top - line) - (edge - top - b.height())) <= 1
+    assert b.icon().isNull() or b.toolButtonStyle() == Qt.ToolButtonTextOnly
+    width = b.width()
+    b.setText("Stop")
+    QApplication.processEvents()
+    assert b.width() == width
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS")
+def test_mac_calls_do_no_harm(window):
+    from opentex.gui import mac
+
+    mac.name_app("OpenTeX")
+    mac.name_in_dock("OpenTeX")  # offscreen: nothing
+    assert mac.reduced_motion() is False and window.joined is False

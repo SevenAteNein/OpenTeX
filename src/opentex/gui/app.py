@@ -6,7 +6,7 @@ import html
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QFileSystemWatcher, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -35,6 +35,7 @@ from opentex.core.translate import start_empty
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
+from . import mac, motion
 from .ai_panel import AIPanel
 from .collab import Guest, Host, shareable
 from .dashboard import Dashboard, NewProjectDialog
@@ -48,9 +49,24 @@ from .widgets import FadeLine, icon
 from .workspace import Workspace
 
 
+class TitleBar(QToolBar):
+    """Its line is on its very edge, where a toolbar's own layout would leave a gap below."""
+
+    line: QWidget | None = None
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        if self.line:
+            side = 4 + self.widgetForAction(self.actions()[0]).layout().contentsMargins().left()
+            self.line.setGeometry(side, self.height() - 1, self.width() - 2 * side, 1)
+
+
 class MainWindow(QMainWindow):
+    joined = False  # macOS: the window's buttons are within the title row
+
     def __init__(self, settings: Settings, app: QApplication):
         super().__init__()
+        self.joined = mac.extend(self)
         self.app = app
         self.settings = settings
         if settings.version < 4:
@@ -62,6 +78,7 @@ class MainWindow(QMainWindow):
         self.colors = apply_theme(app, settings.theme_source, settings.appearance)
         self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
+        motion.enabled = settings.animations
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
 
@@ -71,6 +88,9 @@ class MainWindow(QMainWindow):
         self.dashboard.new_project.connect(self.new_project)
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
+        if self.joined:  # room for the window's buttons
+            m = self.dashboard.layout().contentsMargins()
+            self.dashboard.layout().setContentsMargins(m.left(), m.top() + mac.ROW - 16, m.right(), m.bottom())
         self.stack.addWidget(self.dashboard)
         self.setCentralWidget(self.stack)
 
@@ -136,7 +156,7 @@ class MainWindow(QMainWindow):
         self.a_about = A(f"About {APP_NAME}", self.about)
         self.a_quit = A("Quit", self.close, QKeySequence.Quit)
         self.a_toggle_pdf = A("Toggle PDF", lambda: self.ws and self.ws.pdf.setVisible(not self.ws.pdf.isVisible()), "Ctrl+Alt+P")
-        self.a_toggle_files = A("Toggle sidebar", lambda: self.ws and self.ws.left.setVisible(not self.ws.left.isVisible()), "Ctrl+Alt+B")
+        self.a_toggle_files = A("Toggle sidebar", lambda: self.ws and self.ws.toggle_sidebar(), "Ctrl+Alt+B")
         self.a_toggle_bottom = A(
             "Toggle problems", lambda: self.ws and self.ws.bottom.setVisible(not self.ws.bottom.isVisible()), "Ctrl+Alt+M"
         )
@@ -198,9 +218,10 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         tb.setFloatable(False)
         tb.setIconSize(QSize(18, 18))
+        tb.setMinimumHeight(46)
         tb.setContextMenuPolicy(Qt.PreventContextMenu)
         self.addToolBar(tb)
-        self.setUnifiedTitleAndToolBarOnMac(True)
+        self.setUnifiedTitleAndToolBarOnMac(not self.joined)
         self.toolbar = tb
         self._build_titlebar()
         self.a_home = QAction("All Projects", self)
@@ -222,7 +243,7 @@ class MainWindow(QMainWindow):
         self.tm_bar.shown.connect(lambda on: (self.tm_act.setVisible(on), self.space_act.setVisible(not on)))
         self.typeset_btn = QToolButton()
         self.typeset_btn.setObjectName("typeset")
-        self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.typeset_btn.clicked.connect(self.toggle_compile)
         self.typeset_btn.setToolTip("Compile (Ctrl+Enter)")
         self.typeset_act = tb.addWidget(self.typeset_btn)
@@ -244,7 +265,7 @@ class MainWindow(QMainWindow):
 
     def _build_titlebar(self):
         """The row above the toolbar: the project, where it is, and who is here."""
-        self.insertToolBar(self.toolbar, bar := QToolBar("Title"))
+        self.insertToolBar(self.toolbar, bar := TitleBar("Title"))
         self.insertToolBarBreak(self.toolbar)
         bar.setObjectName("titlebar")
         bar.setMovable(False)
@@ -253,7 +274,9 @@ class MainWindow(QMainWindow):
         title = QWidget()
         title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tl = QVBoxLayout(title)
-        tl.setContentsMargins(0, 3, 0, 0)
+        side = mac.LIGHTS if self.joined else 0
+        tl.setContentsMargins(side, 1, side, 2)
+        bar.setProperty("joined", self.joined)
         tl.setSpacing(0)
         self.title_label = QLabel(APP_NAME)
         self.title_label.setObjectName("windowTitle")
@@ -265,9 +288,9 @@ class MainWindow(QMainWindow):
         for w in (self.title_label, self.subtitle_label):
             w.setAlignment(Qt.AlignCenter)
             tl.addWidget(w)
-        tl.addSpacing(4)
-        tl.addWidget(self.title_line)
         bar.addWidget(title)
+        bar.line = self.title_line
+        self.title_line.setParent(bar)
 
     def apply_icons(self):
         c = self.colors
@@ -279,7 +302,8 @@ class MainWindow(QMainWindow):
         self.title_line.colour = c.muted
         self.title_line.update()
         compiling = bool(self.workspace and self.workspace.compiling)
-        self.typeset_btn.setIcon(icon("stop" if compiling else "play", c.on_accent, 14))
+        self.typeset_btn.setText("Compile!")
+        self.typeset_btn.setFixedWidth(self.typeset_btn.sizeHint().width())  # "Stop" must not move what is beside it
         self.typeset_btn.setText("Stop" if compiling else "Compile!")
 
     def _build_docks(self):
@@ -460,7 +484,7 @@ class MainWindow(QMainWindow):
         self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
         self.workspace.saved.connect(lambda: self.registry.emit("saved", self.workspace))
         self.stack.addWidget(self.workspace)
-        self.stack.setCurrentWidget(self.workspace)
+        motion.change(self, lambda: (self.stack.setCurrentWidget(self.workspace), self._sync_ui()))
         self.settings.add_recent(str(project.root))
         self.settings.save()
         self._watch()
@@ -475,15 +499,22 @@ class MainWindow(QMainWindow):
             return
         self.registry.emit("project-closed", self.workspace)
         self.workspace.shutdown()
-        self.stack.removeWidget(self.workspace)
-        self.workspace.deleteLater()
-        self.workspace = None
-        if self.watcher.files():
-            self.watcher.removePaths(self.watcher.files())
+
+        def leave():
+            self.stack.removeWidget(self.workspace)
+            self.workspace.deleteLater()
+            self.workspace = None
+            if self.watcher.files():
+                self.watcher.removePaths(self.watcher.files())
+            if go_home:
+                self.dashboard.refresh()
+                self.stack.setCurrentWidget(self.dashboard)
+            self._sync_ui()
+
         if go_home:
-            self.dashboard.refresh()
-            self.stack.setCurrentWidget(self.dashboard)
-        self._sync_ui()
+            motion.change(self, leave)
+        else:
+            leave()
 
     def _watch(self):
         if self.watcher.files():
@@ -733,6 +764,7 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self.settings, self.registry.plugins, self)
         if dlg.exec():
             dlg.apply()
+            motion.enabled = self.settings.animations
             self.reapply_theme()
             if self.workspace:
                 self.workspace.apply_settings(self.settings, self.colors)
@@ -772,6 +804,34 @@ class MainWindow(QMainWindow):
             "Repository accessible online at <a href='https://github.com/SevenAteNein/OpenTeX'>https://github.com/SevenAteNein/OpenTeX</a></p>",
         )
 
+    # On macOS the title row is part of the window: it moves with it, and the buttons sit in its middle.
+
+    def showEvent(self, ev):  # noqa: N802
+        super().showEvent(ev)
+        if self.joined and not ev.spontaneous():
+            mac.centre_buttons(self)
+
+    def changeEvent(self, ev):  # noqa: N802
+        super().changeEvent(ev)
+        if self.joined and ev.type() == QEvent.WindowStateChange:
+            mac.centre_buttons(self)
+
+    def _in_title_row(self, ev) -> bool:
+        high = self.titlebar.height() if self.workspace else mac.ROW
+        return self.joined and ev.button() == Qt.LeftButton and ev.position().y() < high
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        if self._in_title_row(ev):
+            self.windowHandle().startSystemMove()
+        else:
+            super().mousePressEvent(ev)
+
+    def mouseDoubleClickEvent(self, ev):  # noqa: N802
+        if self._in_title_row(ev):
+            self.showNormal() if self.isMaximized() else self.showMaximized()
+        else:
+            super().mouseDoubleClickEvent(ev)
+
     def closeEvent(self, ev):  # noqa: N802
         if self.workspace:
             self.workspace.shutdown()
@@ -791,6 +851,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     QApplication.setApplicationVersion(__version__)
     QGuiApplication.setDesktopFileName(DESKTOP_ID)
     ensure_desktop_entry()
+    mac.name_app(APP_NAME)
     app = QApplication.instance() or QApplication(argv)
     icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
     if icon.is_file():
@@ -798,6 +859,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     settings = Settings.load()
     win = MainWindow(settings, app)
     win.show()
+    QTimer.singleShot(0, lambda: mac.name_in_dock(APP_NAME))
     if open_path:
         p = Path(open_path)
         if p.is_file() and p.suffix.lower() == ".zip":

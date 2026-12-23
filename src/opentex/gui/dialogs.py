@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -40,6 +39,7 @@ from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
+from .motion import SmoothTabs
 from .net import relay_host
 from .theme import display_family, mono_family
 
@@ -81,7 +81,7 @@ class SettingsDialog(QDialog):
         self.setWindowTitle("Settings")
         self.resize(560, 480)
         self.s = settings
-        tabs = QTabWidget()
+        tabs = SmoothTabs()
         tabs.setObjectName("prefs")
         tabs.setDocumentMode(True)
 
@@ -106,6 +106,8 @@ class SettingsDialog(QDialog):
             self.appearance.setItemText(i, label)
         self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
         f2.addRow("Appearance", self.appearance)
+        self.animations = QCheckBox("Animate changes between tabs and views", checked=settings.animations)
+        f2.addRow("Motion", self.animations)
         self.auto_display = QCheckBox("ABC Arizona Flare if it is installed, else the system's", checked=not settings.display_font)
         self.display = QFontComboBox()
         self.display.setCurrentFont(QFont(display_family()))
@@ -304,6 +306,7 @@ class SettingsDialog(QDialog):
         s = self.s
         s.projects_dir = self.projects_dir.text().strip() or s.projects_dir
         s.appearance = self.appearance.currentData()
+        s.animations = self.animations.isChecked()
         it = self.palettes.currentItem()
         if it is not None:
             s.theme_source = it.data(Qt.UserRole)
