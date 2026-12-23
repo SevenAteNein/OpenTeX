@@ -207,6 +207,28 @@ def test_window(tmp_path, monkeypatch, copying):
     w.close()
 
 
+def test_nothing_starts_after_closing(tmp_path):
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=50), app)
+    w.open_project(str(create_project(tmp_path, "P", "blank").root))
+    ws = w.workspace
+    ws.current_editor().insertPlainText("% typed")
+    assert ws._save_timer.isActive()
+    w.close_project()
+    assert not any(t.isActive() for t in ws.findChildren(QTimer))
+    ws.compile()
+    assert ws._thread is None
+    assert "% typed" in (tmp_path / "P" / "main.tex").read_text(encoding="utf-8")
+    w.close()
+
+
 def test_no_tool_is_said(tmp_path, monkeypatch):
     from opentex.core import compiler
 

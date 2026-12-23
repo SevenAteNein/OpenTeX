@@ -155,6 +155,7 @@ class Workspace(QWidget):
         self.translation: _Translation | None = None  # while one runs
         self._main_stamp: tuple = ()  # of the main document when it was last compiled
         self._began = 0.0
+        self._over = False  # closed: nothing may start any more
         self._layout = 1
         self._totals: dict[str, tuple] = {}  # file → (stamp, lines, words)
 
@@ -798,6 +799,8 @@ class Workspace(QWidget):
         return self._thread is not None
 
     def compile(self):
+        if self._over:
+            return
         if self.compiling:
             self._pending_compile = True
             return
@@ -1437,6 +1440,10 @@ class Workspace(QWidget):
             self.session.leave()
             self.set_session(None)
         self.save_all(compile_after=False)
+        self._over = True
+        self._pending_compile = False
+        for timer in self.findChildren(QTimer):  # an autosave that is still due would compile
+            timer.stop()
         for w in self.texmacs_pages():
             w.shutdown()
         if self._worker:

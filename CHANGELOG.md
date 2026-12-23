@@ -10,6 +10,7 @@
   translation was not edited needs no translation.
 - **Help** has pages on TeX and LaTeX, GNU TeXmacs, Typst, and troubleshooting co-working.
 - In the popover, the document format now comes first.
+- Fixed: closing a project right after typing could crash OpenTeX.
 - The Nix package brings Typst and Pandoc (`withTypst = false` leaves them out). TeXmacs is not included.
 
 ## 0.5.0 — co-working from anywhere, comments and chat
