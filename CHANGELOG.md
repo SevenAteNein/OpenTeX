@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Fixed: with Nix on a Mac that has MacTeX, OpenTeX did not build. Its tests used that TeX without the Perl it needs.
+
 ## 0.7.0 — TeXmacs in the toolbar
 
 - TeXmacs' buttons and menus moved from a bar of their own into the toolbar, in the middle of the space left of

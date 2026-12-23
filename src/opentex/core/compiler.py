@@ -79,7 +79,12 @@ def _extra_bin_dirs() -> list[str]:
 
 
 def tool_env(base: dict | None = None) -> dict:
+    """The environment for TeX and the like: PATH, and where their installers put them.
+
+    OPENTEX_ONLY_PATH leaves it at PATH, for builds that must not see what else is installed."""
     env = dict(os.environ if base is None else base)
+    if os.environ.get("OPENTEX_ONLY_PATH"):
+        return env
     path = env.get("PATH", "")
     parts = path.split(os.pathsep) if path else []
     for d in _extra_bin_dirs():
@@ -91,7 +96,7 @@ def tool_env(base: dict | None = None) -> dict:
 
 def which(tool: str) -> str | None:
     found = shutil.which(tool, path=tool_env()["PATH"])
-    if tool == "texmacs" and not found:  # its installers leave the PATH alone
+    if tool == "texmacs" and not found and not os.environ.get("OPENTEX_ONLY_PATH"):  # its installers leave the PATH alone
         apps = [Path("/Applications"), Path.home() / "Applications"] if sys.platform == "darwin" else []
         places = [a / "TeXmacs.app/Contents/MacOS/TeXmacs" for a in apps]
         if sys.platform == "win32":

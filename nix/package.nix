@@ -19,7 +19,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.7.0";
+  version = "0.7.1";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -50,8 +50,10 @@ python3Packages.buildPythonApplication {
     "tests/test_gui.py"
     "tests/test_notes_gui.py"
   ];
+  # macOS builds are usually not sandboxed: a TeX of the host would be found, but
+  # not the Perl it needs.
   preCheck = ''
-    export QT_QPA_PLATFORM=offscreen HOME=$TMPDIR
+    export QT_QPA_PLATFORM=offscreen HOME=$TMPDIR OPENTEX_ONLY_PATH=1
   '';
 
   # Let wrapQtAppsHook's flags reach the Python wrapper instead of wrapping twice.

@@ -147,3 +147,17 @@ def test_old_build_folder_moves(tmp_path):
     (p.root / ".opentex" / "build").mkdir()
     (p.root / ".opentex" / "build" / "main.pdf").write_bytes(b"%PDF")
     assert Project(p.root).pdf_path().read_bytes() == b"%PDF"
+
+
+def test_only_path(tmp_path, monkeypatch):
+    import os
+
+    from opentex.core import compiler
+
+    monkeypatch.delenv("OPENTEX_ONLY_PATH", raising=False)  # set in the Nix build
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(compiler, "_extra_bin_dirs", lambda: ["/elsewhere"])
+    assert compiler.tool_env()["PATH"].split(os.pathsep) == [str(tmp_path), "/elsewhere"]
+    monkeypatch.setenv("OPENTEX_ONLY_PATH", "1")
+    assert compiler.tool_env()["PATH"] == str(tmp_path)
+    assert compiler.which("latexmk") is None and compiler.which("texmacs") is None
