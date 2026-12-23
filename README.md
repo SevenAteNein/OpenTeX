@@ -138,7 +138,7 @@ pipx ensurepath
 On RHEL and its relatives (10 or newer), run `sudo dnf install epel-release` first.
 
 ```bash
-sudo dnf install pipx perl wget fontconfig dbus-libs xcb-util-cursor xcb-util-keysyms xcb-util-wm mesa-libEGL libxkbcommon-x11
+sudo dnf install pipx perl wget fontconfig dbus-libs xcb-util-cursor xcb-util-keysyms xcb-util-wm mesa-libGL mesa-libEGL libxkbcommon-x11
 pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
 pipx ensurepath
 ```
