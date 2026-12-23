@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- The Nix package brings GNU TeXmacs, so TeXmacs documents need no installation of their own. A TeXmacs on your PATH
+  still comes first; `opentex.override { withTexmacs = false; }` leaves it out.
+- On macOS, the TeXmacs that OpenTeX runs in the background no longer shows in the Dock.
+
 ## 0.7.2
 
 - Changing tabs, views and layouts is animated, briefly: the highlight slides, and pages lead over into each other.

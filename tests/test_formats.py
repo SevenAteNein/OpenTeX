@@ -65,7 +65,7 @@ def test_nothing_is_overwritten(tmp_path, copying):
 def test_failure_leaves_nothing(tmp_path, monkeypatch):
     p = create_project(tmp_path, "P", "blank")
     before = sorted(f.name for f in p.root.iterdir())
-    monkeypatch.setattr(tr, "which", lambda _t: None)
+    monkeypatch.setattr(tr, "program", lambda _t: None)
     with pytest.raises(tr.TranslateError, match="pandoc.org"):
         tr.translate(p, "typst")
     with pytest.raises(tr.TranslateError, match="texmacs.org"):
@@ -157,7 +157,7 @@ def test_window(tmp_path, monkeypatch, copying):
     from opentex.gui.popover import ProjectPopover
     from opentex.gui.texmacs_page import TexmacsPage
 
-    monkeypatch.setattr(texmacs_page, "which", lambda _t: None)  # test_writing_in_texmacs has the real one
+    monkeypatch.setattr(texmacs_page, "program", lambda _t: None)  # test_writing_in_texmacs has the real one
     app = QApplication.instance() or QApplication([])
     w = MainWindow(Settings(projects_dir=str(tmp_path)), app)
     p = create_project(tmp_path, "P", "blank")

@@ -6,20 +6,29 @@
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
+  callPackage,
   # TeX put on OpenTeX's PATH. `null` uses whatever TeX the user has installed.
   tex ? null,
   # Typst, and Pandoc to translate between it and LaTeX. An own installation wins.
   withTypst ? true,
   typst,
   pandoc,
+  # GNU TeXmacs, run in the background for TeXmacs documents. An own installation wins.
+  withTexmacs ? true,
+  texmacs,
   # PDF rendering. On Linux nixpkgs' PySide6 includes QtPdf, so PyMuPDF (whose
   # nixpkgs build pulls in tesseract with every OCR language) is not needed.
   withPyMuPDF ? !stdenv.hostPlatform.isLinux,
 }:
 
+let
+  # On macOS it would show in the Dock.
+  quietTexmacs =
+    if stdenv.hostPlatform.isDarwin then callPackage ./texmacs-darwin.nix { inherit texmacs; } else texmacs;
+in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.7.2";
+  version = "0.7.3";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -31,7 +40,7 @@ python3Packages.buildPythonApplication {
     [
       pyside6
       keyring
-      (callPackage ./iroh.nix { })
+      (python3Packages.callPackage ./iroh.nix { })
     ]
     ++ lib.optionals withPyMuPDF [ pymupdf ];
 
@@ -75,6 +84,12 @@ python3Packages.buildPythonApplication {
       typst
       pandoc
     ])
+  ]
+  ++ lib.optionals withTexmacs [
+    "--suffix"
+    "PATH"
+    ":"
+    "${quietTexmacs}/bin"
   ];
 
   desktopItems = lib.optionals stdenv.hostPlatform.isLinux [

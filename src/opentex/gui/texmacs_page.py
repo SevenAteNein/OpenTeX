@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core.compiler import tool_env, which
+from opentex.core.compiler import program, tool_env
 
 from .pdfview import _Renderer
 
@@ -98,7 +98,7 @@ class Engine(QObject):
         self._late = QTimer(self, singleShot=True, interval=60000, timeout=lambda: self._end("TeXmacs did not answer."))
 
     def start(self) -> None:
-        exe = which("texmacs")
+        exe = program("texmacs")
         if not exe:
             self._end("GNU TeXmacs was not found. It is free: www.texmacs.org")
             return

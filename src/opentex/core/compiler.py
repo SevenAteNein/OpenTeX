@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from .background import without_dock_icon
 from .logparser import Diagnostic, parse_latex_log
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project
 from .scripts import find_scripts, scripts_supported
@@ -104,6 +105,12 @@ def which(tool: str) -> str | None:
             places = [Path(r) / sub / "bin/texmacs.exe" for r in sorted(roots) for sub in ("TeXmacs", "Programs/TeXmacs")]
         found = next((str(p) for p in places if p.is_file()), None)
     return found
+
+
+def program(tool: str) -> str | None:
+    """What to start for a tool: TeXmacs in the background."""
+    found = which(tool)
+    return without_dock_icon(found) if found and tool == "texmacs" else found
 
 
 def find_tools() -> dict[str, str | None]:
@@ -196,7 +203,7 @@ class Compiler:
     def _run(self, args: list[str], cwd: Path, env: dict | None = None) -> int:
         if self._cancel.is_set():
             return -1
-        exe = which(args[0]) or args[0]
+        exe = program(args[0]) or args[0]
         self._emit("$ " + " ".join([Path(exe).name] + args[1:]))
         kwargs: dict = {}
         if sys.platform == "win32":

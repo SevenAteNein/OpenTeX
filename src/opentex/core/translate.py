@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 
-from .compiler import tool_env, which
+from .compiler import program, tool_env
 from .project import SOURCE_SUFFIXES, Project
 
 FAMILY = {"latex": "tex", "plain": "tex", "typst": "typst", "texmacs": "texmacs"}
@@ -67,13 +67,13 @@ def counterpart(project: Project, family: str) -> str | None:
 
 def _run(args: list[str], cwd: Path) -> str:
     """Run a program and return what it said."""
-    exe = which(args[0])
+    exe = program(args[0])
     if not exe:
         name, site = {"pandoc": ("Pandoc", "pandoc.org"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[args[0]]
         raise TranslateError(f"{name} does the translation, and it was not found on this computer. It is free: {site}")
     env = tool_env()
     if args[0] == "texmacs":
-        env["QT_QPA_PLATFORM"] = "offscreen"  # no window, no icon in the dock
+        env["QT_QPA_PLATFORM"] = "offscreen"  # no window
     kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
     try:
         done = subprocess.run(

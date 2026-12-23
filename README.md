@@ -78,7 +78,7 @@ OpenTeX needs **Python 3.10+** and a **TeX distribution**:
 | macOS | [MacTeX](https://tug.org/mactex/) or `brew install --cask mactex-no-gui` |
 | Windows | [MiKTeX](https://miktex.org/) or [TeX Live](https://tug.org/texlive/) (MiKTeX's latexmk needs Perl; OpenTeX falls back to running the engine directly) |
 | Typst | [Typst](https://typst.app/open-source), and [Pandoc](https://pandoc.org/) to translate (the Nix package has both) |
-| TeXmacs | [GNU TeXmacs](https://www.texmacs.org/) 2.1 (`pkgs.texmacs` in nixpkgs) |
+| TeXmacs | [GNU TeXmacs](https://www.texmacs.org/) 2.1 (the Nix package has it) |
 | any | [Tectonic](https://tectonic-typesetting.github.io/) works too |
 
 ### Nix
@@ -152,8 +152,8 @@ again.
 The original is never changed. The translation is a file beside it (`main.typ`, `main.tm`, or `main-from-typst.tex` if
 that name is taken), and becomes the main document. Read it through before you rely on it.
 
-A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs your TeXmacs,
-unmodified, without a window and shows its page, caret and menus; they talk over a local connection that needs a
+A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs TeXmacs,
+unmodified, in the background and shows its page, caret and menus; they talk over a local connection that needs a
 secret made for each start. Its buttons, fonts and menus are in the toolbar. What TeXmacs has only as a window or a
 toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
 pages, tables and macros. Comments, linked scrolling and writing together need a text source, so they do not work
