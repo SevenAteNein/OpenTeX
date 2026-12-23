@@ -21,9 +21,10 @@ from .templates import ENGINES, Template, get_template, write_template
 META_DIR = ".opentex"
 META_FILE = "project.json"
 TMP_DIR = ".tmp"
-FORMATS = ("latex", "plain")
+FORMATS = ("latex", "plain", "typst", "texmacs")
 TEXT_EXTENSIONS = {
     "tex",
+    "typ",
     "Rnw",
     "Rtex",
     "ltx",
@@ -84,8 +85,9 @@ class ProjectMeta:
     engine: str = "pdflatex"
     bib_tool: str = "auto"
     backend: str = "auto"  # auto | latexmk | tectonic | engine
-    format: str = "latex"  # latex | plain
+    format: str = "latex"  # latex | plain | typst | texmacs
     hide_temp: bool = True  # build files in .tmp rather than beside the sources
+    translations: list[dict] = field(default_factory=list)  # between formats (core/translate.py)
     tags: list[str] = field(default_factory=list)
     template: str | None = None
     created: float = field(default_factory=time.time)
@@ -149,6 +151,7 @@ class Project:
         if main:
             meta.main = main
             meta.engine = detect_engine(self.root / main) or meta.engine
+            meta.format = {".typ": "typst", ".tm": "texmacs"}.get(Path(main).suffix, "latex")
         return meta
 
     def save_meta(self) -> None:
@@ -271,7 +274,14 @@ def detect_main_file(root: Path) -> str | None:
         if _DOCCLASS.search(head):
             score = (0 if p.name.lower() in ("main.tex", "paper.tex", "thesis.tex", "document.tex") else 1, len(rel.parts), rel.as_posix())
             cands.append((score, rel.as_posix()))
-    return min(cands)[1] if cands else None
+    if cands:
+        return min(cands)[1]
+    for suffix in (".typ", ".tm"):  # no LaTeX: a Typst or TeXmacs project
+        rels = [p.relative_to(root) for p in root.rglob("*" + suffix)]
+        rels = [r for r in rels if not any(part in IGNORED_DIRS for part in r.parts)]
+        if rels:
+            return min(rels, key=lambda r: (len(r.parts), r.stem.lower() != "main", r.as_posix())).as_posix()
+    return None
 
 
 def detect_engine(main: Path) -> str | None:
@@ -317,7 +327,7 @@ def create_project(parent: str | Path, name: str, template: str | Template = "bl
 def is_project_dir(p: Path) -> bool:
     if (p / META_DIR / META_FILE).is_file():
         return True
-    return any(p.glob("*.tex"))
+    return any(any(p.glob(pattern)) for pattern in ("*.tex", "*.typ", "*.tm"))
 
 
 def list_projects(parent: str | Path) -> list[Project]:

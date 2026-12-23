@@ -31,14 +31,17 @@ from opentex.core.palettes import desktop_palette_path
 from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, unique_dir
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
+from opentex.core.translate import start_empty
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
 from .ai_panel import AIPanel
-from .collab import Guest, Host
+from .collab import Guest, Host, shareable
 from .dashboard import Dashboard, NewProjectDialog
 from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
+from .help import COWORKING, TOPICS, HelpDialog
 from .popover import ProjectPopover
+from .texmacs_page import TexmacsPage
 from .theme import apply_theme, mono_family, set_fonts
 from .widgets import FadeLine, icon
 from .workspace import Workspace
@@ -180,7 +183,11 @@ class MainWindow(QMainWindow):
         for cmd in self.registry.commands.values():
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
-        mb.addMenu("&Help").addAction(self.a_about)
+        m = mb.addMenu("&Help")
+        for topic in TOPICS:
+            m.addAction(self._act(topic, lambda topic=topic: self.show_help(topic)))
+        m.addSeparator()
+        m.addAction(self.a_about)
 
         self._build_toolbar()
 
@@ -348,7 +355,12 @@ class MainWindow(QMainWindow):
         return self.workspace.current_editor() if self.workspace else None
 
     def _wrap(self, a, b):
-        if self.ed:
+        page = self.ws and self.ws.tabs.currentWidget()
+        if isinstance(page, TexmacsPage):
+            page.act("with", "bold" if "bf" in a else "italic")
+        elif self.ed:
+            if self.ed.typst:
+                a, b = {"\\textbf{": ("*", "*"), "\\emph{": ("_", "_")}.get(a, (a, b))
             self.ed.wrap_selection(a, b)
 
     def _find(self, replace: bool):
@@ -430,6 +442,8 @@ class MainWindow(QMainWindow):
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
         self.workspace.layout_changed.connect(self._layout_changed)
+        self.workspace.not_translated.connect(self._not_translated)
+        self.workspace.compiled.connect(lambda _r: self._watch())  # new files, too
         self.workspace.collab_panel.share.connect(self.share)
         self.workspace.collab_panel.join.connect(self.join)
         self.workspace.collab_panel.leave.connect(self.stop_collab)
@@ -466,7 +480,7 @@ class MainWindow(QMainWindow):
             self.watcher.removePaths(self.watcher.files())
         if self.workspace:
             files = [
-                str(self.workspace.project.root / f) for f in self.workspace.project.files() if f.endswith((".tex", ".bib", ".sty", ".cls"))
+                str(self.workspace.project.root / f) for f in self.workspace.project.files() if f.endswith((".tex", ".typ", ".tm", ".bib", ".sty", ".cls"))
             ]
             if files:
                 self.watcher.addPaths(files[:500])
@@ -474,6 +488,7 @@ class MainWindow(QMainWindow):
     def _external_change(self):
         if self.workspace:
             self.workspace.reload_from_disk()
+            self.workspace.follow_texmacs()
             self._watch()
 
     def new_project(self):
@@ -542,7 +557,32 @@ class MainWindow(QMainWindow):
             pop = ProjectPopover(self.workspace.project, self.settings, self.colors, self.workspace.session is not None, self)
             pop.changed.connect(self.workspace.refresh_generated)
             pop.changed.connect(self._sync_ui)
+            pop.format_wanted.connect(self.change_format)
+            pop.format.setEnabled(self.workspace.translation is None)
             pop.show_below(self.toolbar.widgetForAction(self.a_options) or self.toolbar)
+
+    def change_format(self, fmt: str):
+        ws = self.workspace
+        if not ws or ws.translation:
+            return
+        if "texmacs" in (fmt, ws.project.meta.format):
+            text = (
+                "Changing between another TeX format and TeXmacs (or vice versa) will require a short parsing and translation run. "
+                "The output may nevertheless come out differently than expected. Are you ready to proceed?"
+            )
+            if QMessageBox.question(self, "Document format", text) != QMessageBox.Yes:
+                return
+        ws.change_format(fmt)
+
+    def _not_translated(self, fmt: str, why: str):
+        ws = self.workspace
+        for pop in self.findChildren(ProjectPopover):  # it shows the format that did not come about
+            pop.close()
+        text = f"{ws.project.meta.main} could not be translated, and nothing was changed.\n\n{why}"
+        if fmt != "typst":
+            QMessageBox.warning(self, "Document format", text)
+        elif QMessageBox.question(self, "Document format", text + "\n\nStart an empty Typst document beside it instead?") == QMessageBox.Yes:
+            ws.take_up(start_empty(ws.project))
 
     # ───────────────────────────── co-working ─────────────────────────────
 
@@ -571,7 +611,7 @@ class MainWindow(QMainWindow):
 
     def _hosting_failed(self, why: str):
         self.stop_collab()
-        QMessageBox.warning(self, "Co-working", f"Could not start sharing. {why}")
+        QMessageBox.warning(self, "Co-working", f"Could not start sharing. {why}\n\nHelp → {COWORKING} may know more.")
 
     def join_dialog(self):
         from PySide6.QtWidgets import QInputDialog
@@ -601,8 +641,9 @@ class MainWindow(QMainWindow):
             m = project.meta
             m.name = str(info.get("project") or m.name)[:120]
             guest.settle(project)
-            if info.get("main") in guest.texts:
-                m.main = info["main"]
+            main = info.get("main")
+            if main in guest.texts or (shareable(main) and (root / main).is_file()):
+                m.main = main
             for key, field, allowed in (("engine", "engine", ENGINES), ("format", "format", FORMATS), ("bib", "bib_tool", BIB_TOOLS)):
                 if info.get(key) in allowed:
                     setattr(m, field, info[key])
@@ -625,7 +666,7 @@ class MainWindow(QMainWindow):
             self._sync_ui()
             self.flash(f"Co-working ended. {why} Your copy of the project stays.", 12000)
         else:
-            QMessageBox.information(self, "Co-working", f"Could not join. {why}")
+            QMessageBox.information(self, "Co-working", f"Could not join. {why}\n\nHelp → {COWORKING} may know more.")
 
     def stop_collab(self):
         ws = self.workspace
@@ -706,6 +747,11 @@ class MainWindow(QMainWindow):
         dlg = CommandPalette(entries, self)
         dlg.query.setPlaceholderText("Open a file…")
         dlg.exec()
+
+    def show_help(self, topic: str):
+        dlg = HelpDialog(topic, self.colors, self)
+        dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.show()
 
     def about(self):
         QMessageBox.about(

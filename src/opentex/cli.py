@@ -52,8 +52,10 @@ def cmd_compile(a) -> int:
 
     target = Path(a.path).resolve()
     project = Project(target.parent if target.is_file() else target)
-    if target.is_file() and target.suffix == ".tex":
+    if target.is_file() and target.suffix in (".tex", ".typ", ".tm"):
         project.meta.main = target.relative_to(project.root).as_posix()
+        other = {".typ": "typst", ".tm": "texmacs"}.get(target.suffix)
+        project.meta.format = other or (project.meta.format if project.meta.format in ("latex", "plain") else "latex")
     if a.engine:
         project.meta.engine = a.engine
     on_output = (lambda line: print(line, file=sys.stderr)) if a.verbose else None

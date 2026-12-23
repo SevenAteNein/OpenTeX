@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 — Typst and GNU TeXmacs
+
+- **Typst** as a document format: highlighting, outline, errors with file and line. The popover's TeX distribution folds
+  away for it. Pandoc translates between LaTeX and Typst.
+- **GNU TeXmacs** as a document format, written on the page itself: the layout switch and the PDF pane make way for
+  TeXmacs' own page, with its keys, formulas and menus. OpenTeX runs the TeXmacs on your computer without a window.
+- Changing the format never overwrites a document. The translation is a new file; going back to an original whose
+  translation was not edited needs no translation.
+- **Help** has pages on TeX and LaTeX, GNU TeXmacs, Typst, and troubleshooting co-working.
+- In the popover, the document format now comes first.
+- The Nix package brings Typst and Pandoc (`withTypst = false` leaves them out). TeXmacs is not included.
+
 ## 0.5.0 — co-working from anywhere, comments and chat
 
 - **Co-working with anyone, anywhere**: *Start co-working* gives an invitation that works across the internet, without

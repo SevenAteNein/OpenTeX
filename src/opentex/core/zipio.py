@@ -50,6 +50,7 @@ def import_zip(zip_path: str | Path, parent: str | Path, name: str | None = None
                 out.write(src.read())
     proj = Project(root)
     main = detect_main_file(root) or proj.meta.main
+    proj.meta.format = {".typ": "typst", ".tm": "texmacs"}.get(Path(main).suffix, proj.meta.format)
     proj.meta = ProjectMeta(name=name or zip_path.stem, main=main, engine=detect_engine(root / main) or "pdflatex")
     proj.save_meta()
     return proj

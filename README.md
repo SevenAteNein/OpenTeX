@@ -43,6 +43,8 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. Plain TeX and R chunks (knitr) work too. Build files go to a hidden `.tmp`
   folder, so your sources stay clean, or beside them if you prefer.
+- **Typst and GNU TeXmacs, too.** Change a project's document format in the popover under the sliders button, and it is
+  translated into a new file (see [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
   keys, images and files in your project. Hover a command for its description; find and replace with regular expressions.
@@ -75,6 +77,8 @@ OpenTeX needs **Python 3.10+** and a **TeX distribution**:
 | Linux | `sudo apt install texlive-latex-extra latexmk biber` (or your distribution's TeX Live) |
 | macOS | [MacTeX](https://tug.org/mactex/) or `brew install --cask mactex-no-gui` |
 | Windows | [MiKTeX](https://miktex.org/) or [TeX Live](https://tug.org/texlive/) (MiKTeX's latexmk needs Perl; OpenTeX falls back to running the engine directly) |
+| Typst | [Typst](https://typst.app/open-source), and [Pandoc](https://pandoc.org/) to translate (the Nix package has both) |
+| TeXmacs | [GNU TeXmacs](https://www.texmacs.org/) 2.1 (`pkgs.texmacs` in nixpkgs) |
 | any | [Tectonic](https://tectonic-typesetting.github.io/) works too |
 
 ### Nix
@@ -136,6 +140,24 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
 bibliography tool and backend; `history/`) and `.tmp/` with the build files. Delete both and the folder is plain LaTeX
 again.
+
+### Other formats
+
+| From → to | Translated by | Known to get lost |
+|---|---|---|
+| LaTeX ↔ Typst | Pandoc | TikZ drawings, own macros, some formulas and references |
+| LaTeX ↔ TeXmacs | TeXmacs | packages it does not know |
+| Typst ↔ TeXmacs | both, by way of LaTeX | all of the above |
+
+The original is never changed. The translation is a file beside it (`main.typ`, `main.tm`, or `main-from-typst.tex` if
+that name is taken), and becomes the main document. Read it through before you rely on it.
+
+A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs your TeXmacs, unmodified,
+without a window and shows its page, caret and menus; they talk over a local connection that needs a secret made
+for each start. Dialogs that TeXmacs has only as windows, such as the font chooser, need TeXmacs itself. Comments, linked
+scrolling and writing together need a text source, so they do not work there. SyncTeX is for TeX documents only.
+
+<p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
 
 ### Permissions and scripts
 

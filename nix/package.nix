@@ -8,6 +8,10 @@
   makeDesktopItem,
   # TeX put on OpenTeX's PATH. `null` uses whatever TeX the user has installed.
   tex ? null,
+  # Typst, and Pandoc to translate between it and LaTeX. An own installation wins.
+  withTypst ? true,
+  typst,
+  pandoc,
   # PDF rendering. On Linux nixpkgs' PySide6 includes QtPdf, so PyMuPDF (whose
   # nixpkgs build pulls in tesseract with every OCR language) is not needed.
   withPyMuPDF ? !stdenv.hostPlatform.isLinux,
@@ -15,7 +19,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.5.0";
+  version = "0.6.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -60,6 +64,15 @@ python3Packages.buildPythonApplication {
     "PATH"
     ":"
     "${tex}/bin"
+  ]
+  ++ lib.optionals withTypst [
+    "--suffix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [
+      typst
+      pandoc
+    ])
   ];
 
   desktopItems = lib.optionals stdenv.hostPlatform.isLinux [

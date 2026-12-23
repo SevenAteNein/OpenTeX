@@ -80,6 +80,9 @@ def _scroll(inner: QWidget) -> QScrollArea:
     return sa
 
 
+KINDS = {"typst": "Typst", "texmacs": "GNU TeXmacs"}
+
+
 class _Grid(QWidget):
     """A wrapping grid of cards inside a scroll area."""
 
@@ -323,7 +326,7 @@ class Dashboard(QWidget):
         for p in projects:
             t = tpl.get_template(p.meta.template or "")
             pm = pdf_thumbnail(p.pdf_path()) if p.pdf_path().is_file() else (template_pixmap(t) if t else None)
-            card = TiltCard(pm, p.name, f"{p.meta.engine} · {ago(p.meta.updated)}", self.colors, CARD)
+            card = TiltCard(pm, p.name, f"{KINDS.get(p.meta.format, p.meta.engine)} · {ago(p.meta.updated)}", self.colors, CARD)
             card.root = str(p.root)
             card.setToolTip(str(p.root))
             card.activated.connect(lambda r=str(p.root): self.open_project.emit(r))

@@ -1,0 +1,310 @@
+"""Typst and GNU TeXmacs beside TeX."""
+
+import os
+import time
+
+import pytest
+
+from opentex.core import translate as tr
+from opentex.core.compiler import compile_project, which
+from opentex.core.project import Project, create_project
+
+HAS_TYPST, HAS_PANDOC, HAS_TEXMACS = (bool(which(t)) for t in ("typst", "pandoc", "texmacs"))
+typst = pytest.mark.skipif(not (HAS_TYPST and HAS_PANDOC), reason="Typst or Pandoc is not installed")
+texmacs = pytest.mark.skipif(not HAS_TEXMACS, reason="GNU TeXmacs is not installed")
+
+
+@pytest.fixture(autouse=True)
+def _own_texmacs_home(tmp_path_factory, monkeypatch):
+    monkeypatch.setenv("TEXMACS_HOME_PATH", str(tmp_path_factory.getbasetemp() / "texmacs"))
+    (tmp_path_factory.getbasetemp() / "texmacs").mkdir(exist_ok=True)
+
+
+def _switch(p: Project, fmt: str) -> tr.Outcome:
+    out = tr.translate(p, fmt)
+    p.meta.main, p.meta.format = out.main, out.format
+    p.save_meta()
+    return out
+
+
+@pytest.fixture
+def copying(monkeypatch):
+    """Translation without the tools: the text with a mark."""
+
+    def step(source, target, root):
+        target.write_text(f"[{target.suffix}] " + source.read_text(encoding="utf-8"), encoding="utf-8")
+        return []
+
+    monkeypatch.setattr(tr, "_step", step)
+
+
+def test_nothing_is_overwritten(tmp_path, copying):
+    p = create_project(tmp_path, "P", "article")
+    original = (p.root / "main.tex").read_bytes()
+    assert _switch(p, "typst") == tr.Outcome("main.typ", "typst", True)
+    # Not edited: back to the original, and forth again, without another translation.
+    assert _switch(p, "latex") == tr.Outcome("main.tex", "latex", False)
+    assert _switch(Project(p.root), "typst") == tr.Outcome("main.typ", "typst", False)
+    p = Project(p.root)
+    # Edited: a translation of its own, and the original stays.
+    (p.root / "main.typ").write_text("new", encoding="utf-8")
+    assert _switch(p, "plain") == tr.Outcome("main-from-typst.tex", "latex", True)
+    assert (p.root / "main.tex").read_bytes() == original
+    assert (p.root / "main-from-typst.tex").read_text(encoding="utf-8") == "[.tex] new"
+    # Edits of the translation survive going back and forth.
+    (p.root / "main-from-typst.tex").write_text("newer", encoding="utf-8")
+    assert _switch(p, "typst").main == "main-from-tex.typ"
+    assert _switch(p, "latex").main == "main-from-typst.tex"
+    # Between the two that are not TeX.
+    p.meta.main, p.meta.format = "main.typ", "typst"
+    assert _switch(p, "texmacs").main == "main.tm"
+    assert (p.root / "main.tm").read_text(encoding="utf-8") == "[.tm] [.tex] new"
+    assert not list(p.root.glob(".opentex-translation*"))
+
+
+def test_failure_leaves_nothing(tmp_path, monkeypatch):
+    p = create_project(tmp_path, "P", "blank")
+    before = sorted(f.name for f in p.root.iterdir())
+    monkeypatch.setattr(tr, "which", lambda _t: None)
+    with pytest.raises(tr.TranslateError, match="pandoc.org"):
+        tr.translate(p, "typst")
+    with pytest.raises(tr.TranslateError, match="texmacs.org"):
+        tr.translate(p, "texmacs")
+    assert sorted(f.name for f in p.root.iterdir()) == before and not p.meta.translations
+    assert "= P" in (p.root / tr.start_empty(p).main).read_text(encoding="utf-8")
+
+
+def test_projects_without_latex(tmp_path):
+    for name, fmt in (("main.typ", "typst"), ("main.tm", "texmacs")):
+        root = tmp_path / fmt
+        root.mkdir()
+        (root / name).write_text("= Hi\n")
+        p = Project(root)
+        assert (p.meta.main, p.meta.format) == (name, fmt)
+
+
+def test_margins_come_along(tmp_path):
+    (tmp_path / "formatting.tex").write_text("% \\usepackage[margin=9cm]{geometry}\n\\usepackage[margin=2.5cm,\n top=1in]{geometry}\n")
+    got = tr._margins("\\documentclass{article}\\input{formatting}\\begin{document}", tmp_path)
+    assert got == {"left": "2.5cm", "right": "2.5cm", "top": "1in", "bottom": "2.5cm"}
+    assert b"<associate|page-odd|2.5cm>" in tr._with_margins(b"<\\collection>\n", got)
+    assert tr._with_margins(b"<\\collection>\n", {}) == b"<\\collection>\n"
+
+
+@typst
+def test_typst(tmp_path):
+    p = create_project(tmp_path, "P", "article")
+    out = _switch(p, "typst")
+    text = (p.root / out.main).read_text(encoding="utf-8")
+    assert out.lost == ["1 drawing"] and "begin{align}" not in text and "@" in text and "#ref(<sec:model>)" in text
+    assert "= Introduction" in text and '#bibliography(("references.bib", ))' in text
+    res = compile_project(p)
+    assert res.ok and res.pdf.stat().st_size > 5000, res.output
+    (p.root / out.main).write_text("= One\n#nothing\n", encoding="utf-8")
+    res = compile_project(p)
+    assert not res.ok and [(d.file, d.line) for d in res.errors] == [("main.typ", 2)], res.output
+    (p.root / out.main).write_text("= One\n*Bold* and $x^2$.\n", encoding="utf-8")
+    back = _switch(p, "latex")
+    assert "\\section{One}" in (p.root / back.main).read_text(encoding="utf-8")
+
+
+@texmacs
+def test_texmacs(tmp_path):
+    p = create_project(tmp_path, "P", "blank")
+    source = "\\documentclass{article}\\begin{document}\\section{Café}Straße 中 $\\frac{a}{b}$\\end{document}\n"
+    p.write_text("main.tex", source)
+    out = _switch(p, "texmacs")
+    raw = (p.root / out.main).read_bytes()
+    assert raw.startswith(b"<TeXmacs|") and b"<frac|a|b>" in raw
+    res = compile_project(p)
+    assert res.ok and res.pdf.stat().st_size > 2000, res.output
+    with (p.root / out.main).open("ab") as f:
+        f.write(b"\n")
+    back = _switch(p, "latex")
+    text = (p.root / back.main).read_text(encoding="utf-8")
+    assert back.main == "main-from-texmacs.tex" and "\\frac{a}{b}" in text and "Stra" in text
+
+
+def until(cond, seconds=8):
+    from PySide6.QtTest import QTest
+
+    end = time.monotonic() + seconds
+    while not cond() and time.monotonic() < end:
+        QTest.qWait(10)
+    return cond()
+
+
+def test_window(tmp_path, monkeypatch, copying):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from opentex.core.settings import Settings
+    from opentex.gui import help as pages
+    from opentex.gui import texmacs_page
+    from opentex.gui.app import MainWindow
+    from opentex.gui.popover import ProjectPopover
+    from opentex.gui.texmacs_page import TexmacsPage
+
+    monkeypatch.setattr(texmacs_page, "which", lambda _t: None)  # test_writing_in_texmacs has the real one
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(Settings(projects_dir=str(tmp_path)), app)
+    p = create_project(tmp_path, "P", "blank")
+    w.show()
+    w.open_project(str(p.root))
+    ws = w.workspace
+    compiled = []
+    ws.compile = lambda: (compiled.append(ws.project.meta.main), setattr(ws, "_main_stamp", ws._stamp_of_main()))
+
+    # Typst: no question; the TeX distribution folds away and what is below moves up.
+    w.project_options()
+    pop = w.findChild(ProjectPopover)
+    tall, bib = pop.height(), pop.bib.mapTo(pop, pop.bib.rect().topLeft()).y()
+    assert pop.format.mapTo(pop, pop.format.rect().topLeft()).y() < pop.engine.mapTo(pop, pop.engine.rect().topLeft()).y() < bib
+    pop.format.setCurrentIndex(pop.format.findData("typst"))
+    assert until(lambda: ws.project.meta.main == "main.typ" and pop.fold.isHidden())
+    assert pop.height() < tall and pop.bib.mapTo(pop, pop.bib.rect().topLeft()).y() < bib and not pop.shell.isEnabled()
+    assert compiled == ["main.typ"] and ws.current_editor().typst
+    pop.format.setCurrentIndex(pop.format.findData("latex"))
+    assert until(lambda: ws.project.meta.main == "main.tex" and pop.height() == tall) and pop.shell.isEnabled()
+    pop.close()
+
+    # TeXmacs: asked first.
+    asked = []
+    answer = [QMessageBox.No]
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: (asked.append(a[2]), answer[0])[1])
+    w.change_format("texmacs")
+    assert "Are you ready to proceed?" in asked[0] and ws.project.meta.format == "latex" and not ws.translation
+    answer[0] = QMessageBox.Yes
+    w.change_format("texmacs")
+    assert until(lambda: ws.project.meta.main == "main.tm")
+    page = ws.tabs.currentWidget()
+    assert until(lambda: "not found" in page.title.text())
+    assert ws.layout_ctl.isHidden() and ws.pdf.isHidden() and not ws.center.isHidden()
+    assert isinstance(page, TexmacsPage) and ws.current_editor() is None and ws.current_rel() == "main.tm"
+    w._watch()
+    n = len(compiled)
+    (p.root / "main.tm").write_text("saved in TeXmacs", encoding="utf-8")
+    assert until(lambda: len(compiled) > n)
+
+    # Editing in Typst.
+    ws.close_tab(ws.tabs.currentIndex())
+    ed = ws.open_file("main.typ")
+    assert not ws.layout_ctl.isHidden() and not ws.pdf.isHidden()
+    ed.setPlainText("= One <a>\n\n== Two\n/* x\n= no */ word // c\n")
+    ws._refresh_analysis()
+    assert ws.outline.topLevelItem(0).text(0) == "One" and ws.outline.topLevelItem(0).child(0).text(0) == "Two"
+    ed.go_to_line(3)
+    ed.toggle_comment()
+    assert ed.text().splitlines()[2] == "// == Two"
+
+    topics = [a.text() for a in w.menuBar().actions()[-1].menu().actions() if a.text()]
+    assert topics[:4] == list(pages.TOPICS)
+    for t in pages.TOPICS:
+        w.show_help(t)
+        assert not {"{iroh}", "{typst}", "{texmacs}"} & set(pages.page(t).split())
+    w.close_project()
+    w.close()
+
+
+def test_no_tool_is_said(tmp_path, monkeypatch):
+    from opentex.core import compiler
+
+    p = create_project(tmp_path, "P", "blank")
+    monkeypatch.setattr(compiler, "which", lambda _t: None)
+    for fmt, site in (("typst", "typst.app"), ("texmacs", "texmacs.org")):
+        p.meta.format = fmt
+        res = compiler.Compiler(p, permits=set()).run()
+        assert not res.ok and site in res.message
+
+
+def test_key_names():
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import Qt
+
+    from opentex.gui.texmacs_page import key_name
+
+    no, ctrl, shift, alt = Qt.NoModifier, Qt.ControlModifier, Qt.ShiftModifier, Qt.AltModifier
+    assert key_name(Qt.Key_A, "a", no) == "a" and key_name(Qt.Key_A, "A", shift) == "A" and key_name(0, "é", no) == "é"
+    assert key_name(Qt.Key_Left, "", shift) == "S-left" and key_name(Qt.Key_Space, " ", no) == "space"
+    assert key_name(Qt.Key_E, "\x05", ctrl, mac=False) == "C-e" and key_name(Qt.Key_E, "e", ctrl, mac=True) == "M-e"
+    assert key_name(Qt.Key_F5, "", no) == "F5" and key_name(Qt.Key_Shift, "", shift) == ""
+    assert key_name(Qt.Key_L, "@", alt, mac=True) == "@"
+
+
+@texmacs
+def test_writing_in_texmacs(tmp_path):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication, QInputMethodEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMenu
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "Tm"
+    root.mkdir()
+    doc = root / "main.tm"
+    version = "2.1.5"
+    doc.write_text(f"<TeXmacs|{version}>\n\n<style|generic>\n\n<\\body>\n  First words.\n</body>\n", encoding="ascii")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0), app)
+    w.show()
+    w.open_project(str(root))
+    ws = w.workspace
+    page = ws.texmacs_pages()[0]
+    assert until(lambda: page.live, 60), page.title.text()
+    canvas = page.canvas
+    assert until(lambda: 0 in canvas.pages, 20) and ws.layout_ctl.isHidden() and ws.pdf.isHidden()
+    assert not page.modified  # opening it changes nothing
+
+    QTest.keyClick(canvas, Qt.Key_End)
+    typed = QInputMethodEvent()
+    typed.setCommitString(" Größe ")
+    QApplication.sendEvent(canvas, typed)
+    QTest.keyClicks(canvas, "$a/b")
+    QTest.keyClick(canvas, Qt.Key_Right)
+    QTest.keyClick(canvas, Qt.Key_Right)
+    assert until(lambda: page.modified, 20)
+    ws.save_all(wait=True)
+    raw = doc.read_bytes()
+    assert b"First words. Gr\xf6\xffe <math|a/b>" in raw and b"page-medium" not in raw and not page.modified, raw
+    assert until(lambda: canvas.pages[0][0] == canvas.version)
+
+    # TeXmacs' own menus, and undo. The menu is another one within a formula.
+    QTest.keyClick(canvas, Qt.Key_Home)
+    menu = QMenu()
+    page._fill_top(menu, "Insert")
+    names = {a.text(): a for a in menu.actions()}
+    assert "Section" in names, list(names)
+    sub = names["Section"].menu()
+    sub.aboutToShow.emit()
+    next(a for a in sub.actions() if a.text() == "Section").trigger()
+    QTest.keyClicks(canvas, "New")
+    ws.save_all(wait=True)
+    assert until(lambda: b"<section|New>" in doc.read_bytes() or ws.save_all(wait=True), 10), doc.read_bytes()
+    for _ in range(12):
+        canvas.do("undo")
+    assert until(lambda: ws.save_all(wait=True) or b"section" not in doc.read_bytes(), 10), doc.read_bytes()
+
+    # The clipboard, and what others write into the file.
+    canvas.do("all")
+    canvas.do("copy")
+    assert until(lambda: "First words." in QGuiApplication.clipboard().text())
+    before = page.engine
+    doc.write_bytes(doc.read_bytes().replace(b"First", b"Other"))
+    ws.follow_texmacs()
+    assert page.engine is not before and until(lambda: page.live and page.canvas.pages, 60)
+
+    done = []
+    ws.compiled.connect(done.append)
+    ws.compile()
+    assert until(lambda: done, 20) and done[0].ok and done[0].pdf.stat().st_size > 1000
+
+    process = page.engine._process
+    w.close_project()
+    assert process.poll() is not None
+    assert b"Other words." in doc.read_bytes()
+    w.close()

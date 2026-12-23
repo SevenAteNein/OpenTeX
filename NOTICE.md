@@ -24,6 +24,9 @@ from Texifier, a commercial macOS app. No Texifier code, artwork or icons are us
 Colours: the community palettes come from github.com/noctalia-dev/community-palettes, which carries no licence, so
 they are not part of OpenTeX: the app downloads them from that repository only when the user asks.
 
+Typst (Apache-2.0), Pandoc (GPL-2.0-or-later) and GNU TeXmacs (GPL-3.0-or-later) are separate programs that OpenTeX starts
+if they are installed. `src/opentex/data/texmacs-bridge.scm` was written for OpenTeX and is loaded by TeXmacs.
+
 Co-working uses iroh (github.com/n0-computer/iroh-ffi, Apache-2.0 or MIT), installed as a separate package.
 
 OpenTeX as a whole is distributed under the same license, the GNU Affero

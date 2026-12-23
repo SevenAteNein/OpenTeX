@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 import re
+import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QDir, QEvent, QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
@@ -39,9 +41,10 @@ from opentex.core import synctex
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
-from opentex.core.logparser import resolve_project_path
-from opentex.core.project import IGNORED_DIRS, Project, is_text_file
+from opentex.core.logparser import Diagnostic, resolve_project_path
+from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text_file
 from opentex.core.settings import Settings
+from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
 
 from .collab import Session, normal, shareable
 from .collab_panel import CollabPanel
@@ -49,6 +52,7 @@ from .editor import CodeEditor, FindBar
 from .filetree import FileTree, Fork, GeneratedFiles
 from .notes_panel import NotesPanel
 from .pdfview import PdfView
+from .texmacs_page import TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
@@ -104,12 +108,34 @@ class _CompileWorker(QObject):
         self.finished.emit(res)
 
 
+class _Translation(QObject):
+    """Runs a translation in a thread of its own; `done` arrives in the window's thread."""
+
+    done = Signal(object)  # Outcome or TranslateError
+
+    def start(self, project: Project, fmt: str) -> None:
+        threading.Thread(target=self._run, args=(project, fmt), name="opentex-translate", daemon=True).start()
+
+    def _run(self, project: Project, fmt: str) -> None:
+        try:
+            result = translate(project, fmt)
+        except TranslateError as e:
+            result = e
+        except Exception as e:  # noqa: BLE001
+            result = TranslateError(str(e) or type(e).__name__)
+        try:
+            self.done.emit(result)
+        except RuntimeError:  # the project was closed meanwhile
+            pass
+
+
 class Workspace(QWidget):
     status = Signal(str)
     compiled = Signal(object)
     saved = Signal()
     title_changed = Signal()
     layout_changed = Signal(int)
+    not_translated = Signal(str, str)  # format, why
 
     def __init__(self, project: Project, settings: Settings, colors: Colors, parent=None):
         super().__init__(parent)
@@ -126,6 +152,10 @@ class Workspace(QWidget):
         self._pending_compile = False
         self._index: dict[str, list] = {}
         self.session: Session | None = None  # co-working
+        self.translation: _Translation | None = None  # while one runs
+        self._main_stamp: tuple = ()  # of the main document when it was last compiled
+        self._began = 0.0
+        self._layout = 1
         self._totals: dict[str, tuple] = {}  # file → (stamp, lines, words)
 
         # ── left: files + outline ──
@@ -374,6 +404,9 @@ class Workspace(QWidget):
 
     def current_rel(self) -> str | None:
         ed = self.current_editor()
+        page = self.tabs.currentWidget()
+        if isinstance(page, TexmacsPage):
+            return self.rel(page.path)
         return self.rel(ed.path) if ed and ed.path else None
 
     def open_file(self, rel: str, line: int | None = None) -> CodeEditor | None:
@@ -383,6 +416,9 @@ class Workspace(QWidget):
             self.tabs.setCurrentWidget(ed)
         else:
             if not path.is_file():
+                return None
+            if path.suffix == ".tm":
+                self._show_texmacs(path)
                 return None
             if not is_text_file(path):
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
@@ -399,16 +435,7 @@ class Workspace(QWidget):
             ed.context_provider = self._complete
             ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self._editor_scrolled(e))
             self.editors[rel] = ed
-            i = self.tabs.addTab(ed, Path(rel).name)
-            close = QToolButton()
-            close.setObjectName("tabClose")
-            close.setIcon(icon("close", self.colors.muted, 16))
-            close.setIconSize(QSize(16, 16))
-            close.setToolTip("Close")
-            close.clicked.connect(lambda _=False, e=ed: self.close_tab(self.tabs.indexOf(e)))
-            self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
-            self.tabs.setTabToolTip(i, rel)
-            self.tabs.setCurrentIndex(i)
+            self._add_tab(ed, rel)
             self._apply_diagnostics(ed)
             ed.comment_wanted.connect(self.begin_comment)
             ed.comment_entered.connect(self.notes_panel.activate)
@@ -417,6 +444,59 @@ class Workspace(QWidget):
         if line:
             QTimer.singleShot(0, lambda: ed.go_to_line(line))
         return ed
+
+    def _add_tab(self, w: QWidget, rel: str) -> None:
+        i = self.tabs.addTab(w, Path(rel).name)
+        close = QToolButton()
+        close.setObjectName("tabClose")
+        close.setIcon(icon("close", self.colors.muted, 16))
+        close.setIconSize(QSize(16, 16))
+        close.setToolTip("Close")
+        close.clicked.connect(lambda _=False: self.close_tab(self.tabs.indexOf(w)))
+        self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
+        self.tabs.setTabToolTip(i, rel)
+        self.tabs.setCurrentIndex(i)
+
+    def _show_texmacs(self, path: Path) -> None:
+        for i in range(self.tabs.count()):
+            w = self.tabs.widget(i)
+            if isinstance(w, TexmacsPage) and w.path == path:
+                self.tabs.setCurrentIndex(i)
+                return
+        fresh = any(t.get("to") == self.rel(path) and "opened" not in t for t in self.project.meta.translations)
+        for t in self.project.meta.translations:
+            if t.get("to") == self.rel(path):
+                t["opened"] = True
+        w = TexmacsPage(path, self.colors, fresh)
+        w.failed.connect(lambda why: self.flash(why, 10000))
+        w.edited.connect(self._texmacs_edited)
+        w.saved.connect(self.refresh_totals)
+        w.exported.connect(self._texmacs_exported)
+        w.began.connect(lambda: self._pending_compile and self.compile())
+        w.stopped.connect(lambda: self._pending_compile and self.compile())
+        self._add_tab(w, self.rel(path))
+
+    def texmacs_pages(self) -> list[TexmacsPage]:
+        return [w for i in range(self.tabs.count()) if isinstance(w := self.tabs.widget(i), TexmacsPage)]
+
+    def _texmacs_edited(self) -> None:
+        if self.settings.auto_save_ms:
+            self._save_timer.start(max(1500, self.settings.auto_save_ms))
+
+    def _close_texmacs(self, target: Path) -> list[Path]:
+        """Before a file is moved: TeXmacs has to let go of it."""
+        gone = [w for w in self.texmacs_pages() if w.path == target or target in w.path.parents]
+        for w in gone:
+            self.close_tab(self.tabs.indexOf(w))
+        return [w.path for w in gone]
+
+    def _show_panes(self) -> None:
+        """A TeXmacs document is its own preview: no PDF beside it, and nothing to switch."""
+        alone = isinstance(self.tabs.currentWidget(), TexmacsPage)
+        self.layout_ctl.setVisible(not alone)
+        self.center.setVisible(alone or self._layout != 3)
+        self.pdf.setVisible(not alone and self._layout != 0)
+        self._place_timer.start()
 
     def _update_tab_title(self, ed: CodeEditor) -> None:
         i = self.tabs.indexOf(ed)
@@ -428,6 +508,8 @@ class Workspace(QWidget):
         ed = self.tabs.widget(i)
         if isinstance(ed, CodeEditor) and ed.document().isModified():
             self.save_editor(ed)
+        if isinstance(ed, TexmacsPage):
+            ed.shutdown()
         self.track_comments()
         self.tabs.removeTab(i)
         for k, v in list(self.editors.items()):
@@ -437,6 +519,7 @@ class Workspace(QWidget):
         return True
 
     def _tab_changed(self, _i):
+        self._show_panes()
         ed = self.current_editor()
         if ed:
             self.findbar.editor = ed
@@ -449,7 +532,7 @@ class Workspace(QWidget):
         self.title_changed.emit()
 
     def is_dirty(self) -> bool:
-        return any(e.document().isModified() for e in self.editors.values())
+        return any(e.document().isModified() for e in self.editors.values()) or any(w.modified for w in self.texmacs_pages())
 
     def save_editor(self, ed: CodeEditor) -> None:
         if not ed.path:
@@ -457,8 +540,10 @@ class Workspace(QWidget):
         ed.path.write_text(ed.text(), encoding="utf-8", newline="")
         ed.document().setModified(False)
 
-    def save_all(self, compile_after: bool | None = None) -> None:
+    def save_all(self, compile_after: bool | None = None, wait: bool = False) -> None:
         saved = False
+        for w in self.texmacs_pages():
+            w.save(wait)
         for ed in self.editors.values():
             if ed.document().isModified():
                 self.save_editor(ed)
@@ -503,7 +588,7 @@ class Workspace(QWidget):
         m.addAction("Add files…", lambda: self.add_files(folder))
         if idx.isValid():
             m.addSeparator()
-            if target.is_file() and target.suffix.lower() == ".tex":
+            if target.is_file() and target.suffix.lower() in (".tex", ".typ", ".tm"):
                 m.addAction("Set as main document", lambda: self.set_main(self.rel(target)))
             m.addAction("Rename…", lambda: self.rename(target))
             m.addAction("Move to trash", lambda: self.trash(target))
@@ -545,6 +630,7 @@ class Workspace(QWidget):
             return
         old_rel = self.rel(target)
         self.track_comments()
+        reopen = self._close_texmacs(target)
         target.rename(new)
         for rel, ed in list(self.editors.items()):
             if rel == old_rel or rel.startswith(old_rel + "/"):
@@ -556,6 +642,8 @@ class Workspace(QWidget):
             self._comments_changed()
         if self.project.meta.main == old_rel:
             self.set_main(self.rel(new))
+        for path in reopen:
+            self.open_file(self.rel(new / path.relative_to(target)) if path != target else self.rel(new))
         self.rebuild_index()
 
     def trash(self, target: Path):
@@ -564,6 +652,7 @@ class Workspace(QWidget):
             return
         from PySide6.QtCore import QFile
 
+        self._close_texmacs(target)
         for r, ed in list(self.editors.items()):
             if r == rel or r.startswith(rel + "/"):
                 ed.document().setModified(False)
@@ -574,6 +663,8 @@ class Workspace(QWidget):
 
     def set_main(self, rel: str):
         self.project.meta.main = rel
+        if family_of(rel) != FAMILY[self.project.meta.format]:
+            self.project.meta.format = {"tex": "latex"}.get(family_of(rel), family_of(rel))
         self.project.save_meta()
         self.status.emit(f"Main document: {rel}")
         self.title_changed.emit()
@@ -614,6 +705,10 @@ class Workspace(QWidget):
     def _refresh_analysis(self):
         ed = self.current_editor()
         self.outline.clear()
+        if ed and ed.typst:
+            self._typst_outline(ed.text())
+            self._apply_diagnostics(ed)
+            return
         if not ed or not str(ed.path).endswith(".tex"):
             return
         text = ed.toPlainText()
@@ -634,10 +729,67 @@ class Workspace(QWidget):
         # quick lint merged with the last compile's diagnostics
         self._apply_diagnostics(ed, lint=lint_latex(text))
 
+    def _typst_outline(self, text: str) -> None:
+        stack: list[tuple[int, QTreeWidgetItem]] = []
+        raw = False
+        for n, line in enumerate(text.split("\n"), 1):
+            raw ^= line.count("```") % 2 == 1
+            m = None if raw else re.match(r"\s*(=+)\s+(.+?)(?:\s*<[\w:.-]+>)?\s*$", line)
+            if not m:
+                continue
+            level = len(m[1])
+            it = QTreeWidgetItem([m[2]])
+            it.setData(0, Qt.UserRole, n)
+            it.setToolTip(0, f"line {n}")
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            if stack:
+                stack[-1][1].addChild(it)
+            else:
+                self.outline.addTopLevelItem(it)
+            stack.append((level, it))
+        self.outline.expandAll()
+
     def _outline_go(self, item: QTreeWidgetItem):
         ed = self.current_editor()
         if ed:
             ed.go_to_line(item.data(0, Qt.UserRole))
+
+    # ───────────────────────────── other formats ─────────────────────────────
+
+    def change_format(self, fmt: str) -> None:
+        """Continue in another format, with a translation unless the document already exists in it."""
+        if self.translation:
+            return
+        self.save_all(compile_after=False, wait=True)
+        self.translation = _Translation(self)
+        self.translation.done.connect(lambda result: self._translated(fmt, result))
+        self._set_status("busy", f"Translating to {NAMES[FAMILY[fmt]]}…")
+        self.translation.start(self.project, fmt)
+
+    def _translated(self, fmt: str, result: Outcome | TranslateError) -> None:
+        self.translation.deleteLater()
+        self.translation = None
+        self._set_status("idle", "Ready")
+        if isinstance(result, TranslateError):
+            self.not_translated.emit(fmt, str(result))
+            return
+        self.take_up(result)
+
+    def take_up(self, new: Outcome) -> None:
+        old = self.project.meta.main
+        self.project.meta.main, self.project.meta.format = new.main, new.format
+        self.project.save_meta()
+        self.open_file(new.main)
+        self.rebuild_index()
+        self.refresh_generated()
+        self.refresh_totals()
+        self.title_changed.emit()
+        self.compile()
+        said = f"Translated into {new.main}: read it through." if new.translated else f"Back in {new.main}."
+        if new.lost:
+            said = f"Translated into {new.main}, without {' and '.join(new.lost)}: please look through it."
+        self.flash(f"{said} {old} is unchanged.", 30000 if new.lost else 12000)
 
     # ───────────────────────────── compile ─────────────────────────────
 
@@ -652,6 +804,11 @@ class Workspace(QWidget):
         for ed in self.editors.values():
             if ed.document().isModified():
                 self.save_editor(ed)
+        page = next((w for w in self.texmacs_pages() if w.path == self.project.main_path), None)
+        if page and page.engine and not page.engine.over:
+            self._compile_texmacs(page)
+            return
+        self._main_stamp = self._stamp_of_main()
         self.output.clear()
         self.status.emit("Compiling…")
         self._set_status("busy", "Compiling…")
@@ -669,6 +826,42 @@ class Workspace(QWidget):
         self._thread.finished.connect(self._thread_done)
         self._thread.start()
         self.title_changed.emit()
+
+    def _compile_texmacs(self, page: TexmacsPage) -> None:
+        """The TeXmacs that shows the document makes its PDF, too."""
+        self._pending_compile = not page.live
+        if page.live:
+            page.save()
+            self._began = time.monotonic()
+            self._set_status("busy", "Compiling…")
+            page.export(Compiler(self.project, permits=set()).texmacs_pdf())
+
+    def _texmacs_exported(self, path: str) -> None:
+        pdf = Path(path)
+        took = time.monotonic() - self._began
+        if pdf.is_file():
+            self._compiled(CompileResult(True, "texmacs", pdf, message=f"Compiled in {took:.1f}s with TeXmacs", duration=took))
+        else:
+            why = "TeXmacs made no PDF."
+            self._compiled(CompileResult(False, "texmacs", message=why, diagnostics=[Diagnostic("error", why, code="no-pdf")]))
+
+    def _stamp_of_main(self) -> tuple:
+        try:
+            st = self.project.main_path.stat()
+            return self.project.meta.main, st.st_mtime_ns, st.st_size
+        except OSError:
+            return ()
+
+    def follow_texmacs(self) -> None:
+        """Take over what was saved in a TeXmacs of the user's own."""
+        for w in self.texmacs_pages():
+            if not w.follow_file():
+                self.flash(f"{w.path.name} was changed elsewhere, too. What is written here will replace it.", 12000)
+        if any(w.path == self.project.main_path and not w.engine.over for w in self.texmacs_pages()):
+            return
+        now = self._stamp_of_main()
+        if self.project.meta.format == "texmacs" and now and now != self._main_stamp and self.settings.auto_compile:
+            self.compile()
 
     def stop_compile(self):
         if self._worker:
@@ -784,8 +977,8 @@ class Workspace(QWidget):
     def set_layout(self, mode: int) -> None:
         """0 = source only, 1 = source and PDF, 2 = the same with linked scrolling, 3 = PDF only."""
         self.layout_ctl.set_index(mode)
-        self.center.setVisible(mode != 3)
-        self.pdf.setVisible(mode != 0)
+        self._layout = mode
+        self._show_panes()
         if mode in (1, 2):
             self.set_scroll_link(mode == 2)
         self._place_timer.start()
@@ -839,11 +1032,16 @@ class Workspace(QWidget):
             size += st.st_size
             if not is_text_file(rel) or st.st_size > 5_000_000:
                 continue
+            if rel.endswith((*SOURCE_SUFFIXES, ".typ")) and family_of(rel) != FAMILY[self.project.meta.format]:
+                continue  # the same document in another format
             stamp = (st.st_mtime_ns, st.st_size)
             if self._totals.get(rel, (None,))[0] != stamp:
                 text = self.project.read_text(rel)
                 preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
                 n = count_words(text).words if rel.endswith((".tex", ".Rnw", ".Rtex")) and not preamble else 0
+                if rel.endswith(".typ"):
+                    prose = re.sub(r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M)
+                    n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
                 self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
             lines += self._totals[rel][1]
             words += self._totals[rel][2]
@@ -1109,7 +1307,8 @@ class Workspace(QWidget):
         self.scroll_link = on
         if on:
             if not self._syncdata:
-                self.flash("Linked scrolling starts after the first typeset.")
+                tex = FAMILY[self.project.meta.format] == "tex"
+                self.flash("Linked scrolling starts after the first typeset." if tex else "Linked scrolling needs a TeX document.")
             self._sync_pdf_to_editor()
         return on
 
@@ -1166,6 +1365,9 @@ class Workspace(QWidget):
 
     def forward_search(self):
         ed = self.current_editor()
+        if FAMILY[self.project.meta.format] != "tex":
+            self.flash("Only TeX documents can show their position in the PDF.")
+            return
         if not ed or not self._syncdata:
             self.status.emit("Compile first to sync with the PDF.")
             return
@@ -1200,6 +1402,8 @@ class Workspace(QWidget):
         self.b_log.setIcon(icon("log", colors.muted, 16))
         self.notes_panel.set_colors(colors)
         self.pdf.apply_colors(colors)
+        for w in self.texmacs_pages():
+            w.set_colors(colors)
         self._set_status(getattr(self, "_state", "idle"), self._status_msg)
         if self.last_result:
             self._fill_problems(self.last_result)
@@ -1233,6 +1437,8 @@ class Workspace(QWidget):
             self.session.leave()
             self.set_session(None)
         self.save_all(compile_after=False)
+        for w in self.texmacs_pages():
+            w.shutdown()
         if self._worker:
             self._worker.compiler.cancel()
         if self._thread:

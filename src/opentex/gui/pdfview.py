@@ -96,6 +96,31 @@ class _Renderer:
         p.end()
         return img
 
+    def lines(self, i: int) -> list[tuple[float, float, float, float]]:
+        """Where the lines of text are: left, top, right, bottom, from the top of the page."""
+        if self.kind == "pymupdf":
+            found = [ln["bbox"] for b in self._doc[i].get_text("dict")["blocks"] for ln in b.get("lines", ())]
+        else:
+            rects = [poly.boundingRect() for poly in self._doc.getAllText(i).bounds()]
+            found = [(r.left(), r.top(), r.right(), r.bottom()) for r in rects]
+        rows: list[list[tuple]] = []  # what is at the same height
+        for piece in sorted(found, key=lambda r: r[1] + r[3]):
+            middle = (piece[1] + piece[3]) / 2
+            if rows and any(p[1] < middle < p[3] for p in rows[-1]):
+                rows[-1].append(piece)
+            else:
+                rows.append([piece])
+        lines: list[list[float]] = []
+        for row in rows:  # pieces of one line, such as those of a formula, belong together; two columns do not
+            start = len(lines)
+            for x0, y0, x1, y1 in sorted(row):
+                if len(lines) > start and x0 - lines[-1][2] < 40:
+                    last = lines[-1]
+                    lines[-1] = [last[0], min(last[1], y0), max(last[2], x1), max(last[3], y1)]
+                else:
+                    lines.append([x0, y0, x1, y1])
+        return [tuple(r) for r in lines]
+
     def text(self) -> str:
         if self.kind == "pymupdf":
             return "\n".join(p.get_text() for p in self._doc)

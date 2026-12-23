@@ -10,7 +10,7 @@ Backends:
 
 Output goes to ``<project>/.tmp`` so the source folder stays clean, or beside the
 sources when the project turns that off. Documents in plain TeX always run the
-engine directly.
+engine directly. Typst and TeXmacs documents go to their own programs.
 
 Shell escape, R code and the user's scripts need a permission that is stored in
 the user's settings for that folder, never in the project.
@@ -36,8 +36,9 @@ from .scripts import find_scripts, scripts_supported
 from .settings import Settings
 
 BACKENDS = ("auto", "latexmk", "tectonic", "engine")
-TOOLS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "bibtex", "biber", "makeindex", "synctex", "kpsewhich", "Rscript")
+TOOLS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "bibtex", "biber", "makeindex", "synctex", "kpsewhich", "Rscript", "typst", "pandoc", "texmacs")
 PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex"}
+RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|warning): (?P<text>.*)$")
 RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
 
 
@@ -89,7 +90,15 @@ def tool_env(base: dict | None = None) -> dict:
 
 
 def which(tool: str) -> str | None:
-    return shutil.which(tool, path=tool_env()["PATH"])
+    found = shutil.which(tool, path=tool_env()["PATH"])
+    if tool == "texmacs" and not found:  # its installers leave the PATH alone
+        apps = [Path("/Applications"), Path.home() / "Applications"] if sys.platform == "darwin" else []
+        places = [a / "TeXmacs.app/Contents/MacOS/TeXmacs" for a in apps]
+        if sys.platform == "win32":
+            roots = {os.environ.get(v) for v in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")} - {None}
+            places = [Path(r) / sub / "bin/texmacs.exe" for r in sorted(roots) for sub in ("TeXmacs", "Programs/TeXmacs")]
+        found = next((str(p) for p in places if p.is_file()), None)
+    return found
 
 
 def find_tools() -> dict[str, str | None]:
@@ -331,6 +340,67 @@ class Compiler:
             if i >= 1:
                 ran_bib = False
 
+    # ── not TeX ──
+
+    def _typst(self, build: Path, pdf: Path) -> list[Diagnostic]:
+        n = len(self._output)
+        root = self.project.root
+        self._run(["typst", "compile", "--root", str(root), "--diagnostic-format", "short", self.project.meta.main, str(pdf)], root)
+        diags: list[Diagnostic] = []
+        for line in self._output[n + 1 :]:
+            m = RX_TYPST.match(line)
+            if m:
+                file = m["file"].replace("\\", "/") if m["file"] else None
+                diags.append(Diagnostic(m["kind"], m["text"], file=file, line=int(m["line"]) if m["line"] else None, code="typst"))
+        return diags
+
+    def _texmacs(self, build: Path, pdf: Path) -> list[Diagnostic]:
+        root = self.project.root
+        code = self._run(["texmacs", "-s", "-c", str(root / self.project.meta.main), str(pdf), "-q"], root, {**tool_env(), "QT_QPA_PLATFORM": "offscreen"})
+        if code != 0 and not self._cancel.is_set():
+            return [Diagnostic("error", f"TeXmacs ended with exit code {code}. See the output.", file=self.project.meta.main, code="texmacs")]
+        return []
+
+    def texmacs_pdf(self) -> Path:
+        """Where the PDF goes, with nothing there now."""
+        pdf = self._prepare_build_dir() / f"{Path(self.project.meta.main).stem}.pdf"
+        pdf.unlink(missing_ok=True)
+        return pdf
+
+    def _run_other(self, fmt: str) -> CompileResult:
+        t0 = time.time()
+        name, site = {"typst": ("Typst", "typst.app/open-source"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[fmt]
+        if not which(fmt):
+            msg = f"{name} was not found on this computer. Install it ({site}), then compile again."
+            return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-tool")])
+        build = self._prepare_build_dir()
+        pdf = build / f"{Path(self.project.meta.main).stem}.pdf"
+        if fmt == "texmacs":  # it may report success without having written anything
+            pdf.unlink(missing_ok=True)
+        old = pdf.stat().st_mtime_ns if pdf.is_file() else None
+        self._scripts("pre", build, pdf)
+        diags = getattr(self, "_" + fmt)(build, pdf)
+        fresh = pdf.is_file() and pdf.stat().st_mtime_ns != old
+        errors = any(d.severity == "error" for d in diags)
+        if not fresh and not errors and not self._cancel.is_set():
+            diags.append(Diagnostic("error", f"{name} made no PDF. See the output.", file=self.project.meta.main, code="no-pdf"))
+        ok = fresh and not errors and not self._cancel.is_set()
+        if not self._cancel.is_set():
+            self._scripts("post", build, pdf, ok)
+        res = CompileResult(
+            ok, fmt, pdf if pdf.is_file() else None, None, "\n".join(self._output), "\n".join(self._output), self._notes + diags,
+            time.time() - t0, self._cancel.is_set(),
+        )  # fmt: skip
+        if res.cancelled:
+            res.message = "Compile cancelled."
+        elif not fresh:
+            res.message = "No PDF was produced. See the problems and the raw log."
+        elif res.errors:
+            res.message = f"Compiled with {len(res.errors)} error(s)."
+        else:
+            res.message = f"Compiled in {res.duration:.1f}s with {'TeXmacs' if fmt == 'texmacs' else fmt}"
+        return res
+
     @staticmethod
     def _read(p: Path) -> str:
         try:
@@ -341,6 +411,8 @@ class Compiler:
     # ── entry point ──
 
     def run(self) -> CompileResult:
+        if self.project.meta.format in ("typst", "texmacs"):
+            return self._run_other(self.project.meta.format)
         t0 = time.time()
         if self.plain:
             backend = "engine" if which(PLAIN.get(self.engine, "pdftex")) else None

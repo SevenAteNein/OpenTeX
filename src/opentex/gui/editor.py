@@ -150,6 +150,50 @@ class LatexHighlighter(QSyntaxHighlighter):
         self.setCurrentBlockState(state)
 
 
+class TypstHighlighter(QSyntaxHighlighter):
+    RX = re.compile(
+        r"(?P<comment>//.*)|(?P<open>/\*)|(?P<raw>`[^`]*`)|(?P<string>\"(?:\\.|[^\"\\])*\")|(?P<math>(?<!\\)\$(?:\\.|[^$\\])*\$)"
+        r"|(?P<code>#[A-Za-z_][\w.-]*)|(?P<ref>@[\w:.-]*\w|<[\w:.-]+>)|(?P<number>(?<!\w)\d+(?:\.\d+)?(?:pt|em|cm|mm|in|fr|deg|%)?)|(?P<brace>[{}\[\]])"
+    )
+
+    def __init__(self, doc: QTextDocument, colors: Colors):
+        super().__init__(doc)
+        self.set_colors(colors)
+
+    def set_colors(self, c: Colors) -> None:
+        self.formats = {
+            "comment": _fmt(c.comment), "raw": _fmt(c.argument), "string": _fmt(c.argument), "math": _fmt(c.math), "code": _fmt(c.command),
+            "ref": _fmt(c.environment), "number": _fmt(c.number), "brace": _fmt(c.brace),
+        }  # fmt: skip
+        self.f_heading = _fmt(c.text, bold=True)
+        self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802
+        i = 0
+        if self.previousBlockState() == 1:  # inside /* … */
+            end = text.find("*/")
+            i = len(text) if end < 0 else end + 2
+            self.setFormat(0, i, self.formats["comment"])
+            if end < 0:
+                self.setCurrentBlockState(1)
+                return
+        self.setCurrentBlockState(0)
+        if re.match(r"\s*=+ ", text[i:]):
+            self.setFormat(i, len(text) - i, self.f_heading)
+        while m := self.RX.search(text, i):
+            kind, i = m.lastgroup, m.end()
+            if kind == "comment" and text[max(0, m.start() - 1) : m.start()] == ":":  # https://
+                continue
+            if kind == "open":
+                end = text.find("*/", i)
+                i = len(text) if end < 0 else end + 2
+                self.setFormat(m.start(), i - m.start(), self.formats["comment"])
+                if end < 0:
+                    self.setCurrentBlockState(1)
+                continue
+            self.setFormat(m.start(), i - m.start(), self.formats[kind])
+
+
 # ───────────────────────────── line numbers ─────────────────────────────
 
 
@@ -201,7 +245,8 @@ class CodeEditor(QPlainTextEdit):
         font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         font.setPointSize(13)
         self.setFont(font)
-        self.highlighter = LatexHighlighter(self.document(), colors)
+        self.typst = path is not None and path.suffix == ".typ"
+        self.highlighter = (TypstHighlighter if self.typst else LatexHighlighter)(self.document(), colors)
         # Commented passages: comment → (start, end, tool tip). The cursors move along with every edit.
         self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
         self._entered = ""
@@ -584,13 +629,14 @@ class CodeEditor(QPlainTextEdit):
         if cur.hasSelection() and cur.selectionEnd() == end_block.position() and end > start:
             end -= 1
         blocks = [doc.findBlockByNumber(i) for i in range(start, end + 1)]
-        all_commented = all(b.text().lstrip().startswith("%") or not b.text().strip() for b in blocks)
+        sign = "//" if self.typst else "%"
+        all_commented = all(b.text().lstrip().startswith(sign) or not b.text().strip() for b in blocks)
         edit = QTextCursor(doc)
         edit.beginEditBlock()
         for b in blocks:
             t = b.text()
             if all_commented:
-                m = re.match(r"^(\s*)% ?", t)
+                m = re.match(rf"^(\s*){sign} ?", t)
                 if m:
                     c = QTextCursor(b)
                     c.setPosition(b.position() + len(m.group(1)))
@@ -600,7 +646,7 @@ class CodeEditor(QPlainTextEdit):
                 lead = len(t) - len(t.lstrip())
                 c = QTextCursor(b)
                 c.setPosition(b.position() + lead)
-                c.insertText("% ")
+                c.insertText(sign + " ")
         edit.endEditBlock()
 
     def insert_snippet(self, snippet: str, replace_prefix: int = 0) -> None:
@@ -637,6 +683,8 @@ class CodeEditor(QPlainTextEdit):
 
     def _context(self) -> tuple[str, str] | None:
         """(kind, prefix) for the text before the cursor, or None."""
+        if self.typst:
+            return None
         cur = self.textCursor()
         line = cur.block().text()[: cur.positionInBlock()]
         m = re.search(r"\\(begin|end)\s*\{([^}]*)$", line)

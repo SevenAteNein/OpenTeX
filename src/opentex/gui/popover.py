@@ -2,19 +2,30 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QUrl, Signal
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRectF, QSequentialAnimationGroup, Qt, QUrl, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QAbstractButton, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QComboBox,
+    QGraphicsOpacityEffect,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from opentex.core.project import Project
 from opentex.core.scripts import scripts_dir, scripts_supported
 from opentex.core.settings import Settings
+from opentex.core.translate import FAMILY
 
 from .theme import Colors, display_family, mono_family
 from .widgets import FadeLine
 
 ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
-FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX"}
+FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX", "typst": "Typst", "texmacs": "GNU TeXmacs"}
 BIB_NAMES = {"auto": "automatic", "biber": "biber", "bibtex": "BibTeX", "none": "none"}
 
 
@@ -33,6 +44,7 @@ class CrossBox(QAbstractButton):
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
+        p.setOpacity(1.0 if self.isEnabled() else 0.4)
         p.setPen(QPen(QColor(self.c.accent), 1.5) if self.hasFocus() else Qt.NoPen)
         p.setBrush(QColor(self.c.pressed if self.underMouse() else self.c.hover))
         p.drawRoundedRect(QRectF(1, 1, 24, 24), 6, 6)
@@ -43,9 +55,11 @@ class CrossBox(QAbstractButton):
 
 
 class ProjectPopover(QWidget):
-    """Changes apply at once; `changed` follows each."""
+    """Changes apply at once; `changed` follows each. Another kind of document needs a translation, which
+    `format_wanted` asks for."""
 
     changed = Signal()
+    format_wanted = Signal(str)
     ARROW = 13
     EDGE = 2.5
 
@@ -63,6 +77,7 @@ class ProjectPopover(QWidget):
             f"QLabel#title {{ font-size: 16px; }} QLabel#option {{ font-size: 12px; }} QLabel#note {{ font-size: 10px; color: {c.muted}; }}"
             f"QComboBox {{ background: {c.hover}; border: 1px solid transparent; border-radius: 6px; padding: 4px 10px; min-width: 88px;"
             f" font-family: '{mono_family()}'; font-size: 13px; }} QComboBox:focus {{ border-color: {c.accent}; }}"
+            f"QComboBox:disabled {{ color: {c.faint}; }}"
             "QComboBox::drop-down { width: 0; border: none; }"
             f"QPushButton {{ background: {c.accent}; color: {c.on_accent}; border: none; border-radius: 8px; padding: 2px 12px;"
             f" font-family: '{display_family()}'; font-size: 11px; }} QPushButton:disabled {{ background: {c.hover}; color: {c.muted}; }}"
@@ -74,18 +89,31 @@ class ProjectPopover(QWidget):
         self.engine = self._combo(ENGINE_NAMES, "tectonic" if m.backend == "tectonic" else m.engine)
         self.format = self._combo(FORMAT_NAMES, m.format)
         self.bib = self._combo(BIB_NAMES, m.bib_tool)
-        for text, box in (("TeX distribution:", self.engine), ("Document format:", self.format), ("Citation engine:", self.bib)):
+        heads = QVBoxLayout()
+        heads.setSpacing(0)
+        lay.addLayout(heads)
+        # The TeX distribution folds away for documents that are not TeX.
+        self.fold = QWidget()
+        for text, box in (("Document format:", self.format), ("TeX distribution:", self.engine), ("Citation engine:", self.bib)):
+            holder = self.fold if box is self.engine else QWidget()
+            column = QVBoxLayout(holder)
+            column.setContentsMargins(0, 0 if box is self.format else 12, 0, 0)
+            column.setSpacing(12)
+            heads.addWidget(holder)
             row = QHBoxLayout()
             lab = QLabel(text)
             lab.setObjectName("title")
             box.setAccessibleName(text.rstrip(":"))
             row.addWidget(lab, 1)
             row.addWidget(box)
-            lay.addLayout(row)
-            box.currentIndexChanged.connect(self._apply)
+            column.addLayout(row)
+            box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
+        wide = max(box.sizeHint().width() for box in (self.format, self.engine, self.bib))
+        for box in (self.format, self.engine, self.bib):
+            box.setFixedWidth(wide)
         magic = project.effective_engine()
         if magic != m.engine:
-            lay.addWidget(self._label(f"The main file’s <tt>% !TEX program</tt> comment asks for {ENGINE_NAMES.get(magic, magic)}; that wins.", "note"))
+            self.fold.layout().addWidget(self._label(f"The main file’s <tt>% !TEX program</tt> comment asks for {ENGINE_NAMES.get(magic, magic)}; that wins.", "note"))
         lay.addWidget(FadeLine(c.muted))
 
         mono = f"<nobr><span style=\"font-family:'{mono_family()}'\">%s</span></nobr>"
@@ -129,6 +157,72 @@ class ProjectPopover(QWidget):
         for w in (self.scripts, self.b_scripts):
             w.setEnabled(scripts_supported())
         self.setFixedWidth(356)
+        self._sharing = sharing
+        self._veil = QGraphicsOpacityEffect(self.fold)
+        self._veil.setEnabled(False)
+        self.fold.setGraphicsEffect(self._veil)
+        self._folding = None
+        self._only_for_tex(m.format)
+        self.fold.setVisible(FAMILY[m.format] == "tex")
+
+    def _only_for_tex(self, fmt: str) -> None:
+        tex = FAMILY[fmt] == "tex"
+        for box, on in ((self.bib, True), (self.shell, not self._sharing), (self.r, not self._sharing)):
+            box.setEnabled(tex and on)
+            box.setToolTip("" if tex else "Only for TeX documents")
+
+    def _choose_format(self, *_):
+        fmt = self.format.currentData()
+        if FAMILY[fmt] == FAMILY[self.p.meta.format]:
+            self.p.meta.format = fmt
+            self._apply()
+            self.show_format(fmt)
+            return
+        if "texmacs" in (fmt, self.p.meta.format):
+            self.close()  # a question follows
+        else:
+            self.show_format(fmt)
+        self.format_wanted.emit(fmt)
+
+    def show_format(self, fmt: str) -> None:
+        """Fade the TeX distribution out and move up what is below it, or the reverse."""
+        self._only_for_tex(fmt)
+        show = FAMILY[fmt] == "tex"
+        if show != self.fold.isHidden():
+            return
+        if self._folding:
+            self._folding.stop()
+        self.fold.setMinimumHeight(0)
+        self.fold.setMaximumHeight(16777215)
+        self.fold.show()
+        full = self.fold.sizeHint().height()
+        self._veil.setEnabled(True)
+        self._veil.setOpacity(0.0 if show else 1.0)
+        fade = QVariantAnimation(self, duration=110, startValue=0.0 if show else 1.0, endValue=1.0 if show else 0.0)
+        fade.valueChanged.connect(self._veil.setOpacity)
+        move = QVariantAnimation(self, duration=150, startValue=0 if show else full, endValue=full if show else 0)
+        move.setEasingCurve(QEasingCurve.InOutCubic)
+        move.valueChanged.connect(self._fold_to)
+        self._folding = QSequentialAnimationGroup(self)
+        for step in (move, fade) if show else (fade, move):
+            self._folding.addAnimation(step)
+        if show:
+            self._fold_to(0)
+        self._folding.finished.connect(lambda: self._folded(show))
+        self._folding.start()
+
+    def _fold_to(self, height: int) -> None:
+        self.fold.setFixedHeight(height)
+        self.layout().activate()
+        self.adjustSize()
+
+    def _folded(self, shown: bool) -> None:
+        self._veil.setEnabled(False)
+        self.fold.setMinimumHeight(0)
+        self.fold.setMaximumHeight(16777215)
+        self.fold.setVisible(shown)
+        self.layout().activate()
+        self.adjustSize()
 
     @staticmethod
     def _label(text: str, kind: str) -> QLabel:
@@ -155,7 +249,6 @@ class ProjectPopover(QWidget):
             m.engine = engine
             if m.backend == "tectonic":
                 m.backend = "auto"
-        m.format = self.format.currentData()
         m.bib_tool = self.bib.currentData()
         m.hide_temp = self.hide_temp.isChecked()
         self.p.save_meta()
