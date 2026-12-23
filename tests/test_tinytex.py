@@ -32,6 +32,9 @@ def test_what_is_missing(log, file):
 
 def test_a_good_log_misses_nothing():
     assert tinytex.missing("(./main.tex\nOutput written on main.pdf (2 pages).\nLaTeX Warning: Reference `x' undefined") == []
+    for own in ("! LaTeX Error: File `chapter1.tex' not found.", "! LaTeX Error: File `photo.png' not found.", "LaTeX Error: File `plot' not found."):
+        assert tinytex.missing(own) == []
+    assert tinytex.missing('Package fontspec Error: The font "x&calc|y" cannot be found') == []
     assert tinytex.missing("sh: biber: command not found") == ["=biber"]
 
 
@@ -129,3 +132,11 @@ def test_tlmgr_first_updates_itself(monkeypatch, tmp_path):
     assert asked == ["install", "update", "install"]
     with pytest.raises(tinytex.TinyTexError, match="Not installed: nosuch"):
         tinytex.add(["pgf", "nosuch"], at=tmp_path)
+
+
+def test_what_ctan_lacks_is_asked_once(monkeypatch):
+    asked = []
+    monkeypatch.setattr(tinytex, "_nowhere", set())
+    monkeypatch.setattr(tinytex, "_tlmgr", lambda args, *_: asked.append(args[-1]) or "pgf:\n\ttexmf-dist/tex/latex/pgf/tikz.sty\n")
+    assert tinytex.search([r"tikz\.sty", r"mine\.sty"]) == ["pgf"]
+    assert tinytex.search([r"mine\.sty"]) == [] and len(asked) == 1

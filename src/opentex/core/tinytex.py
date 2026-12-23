@@ -216,9 +216,17 @@ def _tlmgr(args: list[str], at: Path | None, say: Callable[[str], None], cancell
     env["PATH"] = os.pathsep.join([str(where), env.get("PATH", "")])
     for name in ("TEXMFHOME", "TEXMFDIST", "TEXMFCNF", "PERL5LIB"):  # of another TeX
         env.pop(name, None)
+    command = [str(where / _exe("tlmgr"))]
+    if sys.platform == "win32" and "--self" not in args:
+        # tlmgr is a batch file there: cmd would read a | or & in an argument as its own. Only the update needs it.
+        tree = where.parents[1]
+        perl = tree / "tlpkg" / "tlperl"
+        command = [str(perl / "bin" / "perl.exe"), str(tree / "texmf-dist" / "scripts" / "texlive" / "tlmgr.pl")]
+        env["PATH"] = os.pathsep.join([str(perl / "bin"), env["PATH"]])
+        env["PERL5LIB"] = str(perl / "lib")
     try:
         p = subprocess.Popen(
-            [str(where / _exe("tlmgr")), *args],
+            [*command, *args],
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -324,12 +332,15 @@ def missing(log: str) -> list[str]:
         for rx in _FILE:
             for name in rx.findall(text):
                 name = name.strip().split("/")[-1]
-                if re.fullmatch(r"[\w.+ -]+", name):
-                    out.append(re.escape(name) if "." in name else re.escape(name) + r"\.(sty|tex)")
+                # Chapters and pictures are the document's own.
+                if re.fullmatch(r"[\w.+-]+\.(?:sty|cls|def|ldf|fd|cfg|clo|bbx|cbx|lbx|bst|code\.tex)", name, re.A):
+                    out.append(re.escape(name))
         for names in _TFM.findall(text):
             out += [re.escape(n) + r"(\.(tfm|mf|otf|ttf|pfb))" for n in names if n]
         for name in _FONTSPEC.findall(text):
             plain = re.sub(r"\s+", "", name).lower()
+            if not re.fullmatch(r"[\w.-]+", plain, re.A):
+                continue
             if not re.search(r"\.(otf|ttf)$", plain):
                 plain += ("" if "-" in plain else "-regular") + ".otf"
             out.append(re.escape(plain[:-4]) + r"\.(otf|ttf)")
@@ -362,9 +373,12 @@ def absent(sources: str) -> list[str]:
     return [re.escape(n) for n in names if n not in have]
 
 
+_nowhere: set[str] = set()  # CTAN does not have these: do not ask again at every save
+
+
 def search(patterns: Iterable[str], say: Callable[[str], None] = _nothing, cancelled: Callable[[], bool] = lambda: False) -> list[str]:
     """The packages that have these files."""
-    patterns = list(patterns)
+    patterns = [p for p in patterns if p not in _nowhere]
     found = [p[1:] for p in patterns if p.startswith("=")]
     files = [p for p in patterns if not p.startswith("=")]
     if files:
@@ -377,6 +391,7 @@ def search(patterns: Iterable[str], say: Callable[[str], None] = _nothing, cance
                 package = m[1]
             elif package and line[:1].isspace():
                 at.setdefault(line.strip().rsplit("/", 1)[-1].lower(), []).append(package)
+        _nowhere.update(p for p in files if not any(re.fullmatch(p, name, re.I) for name in at))
         for name, packages in at.items():
             stem = name.split(".")[0]
             best = next((p for p in packages if p.lower() == stem), None)  # its own package, not one that has a copy

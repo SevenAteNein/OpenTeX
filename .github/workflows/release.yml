@@ -51,6 +51,9 @@ jobs:
             "$app" compile --offline "$RUNNER_TEMP/$t"
             test -s "$RUNNER_TEMP/$t/.tmp/main.pdf"; echo "RESULT $t ok"
           done
+          "$app" new fetch -t blank -d "$RUNNER_TEMP"
+          cp packaging/fetch.tex "$RUNNER_TEMP/fetch/main.tex"
+          "$app" compile "$RUNNER_TEMP/fetch"; echo "RESULT fetch ok"
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar -C dist -czf OpenTeX-${{ matrix.name }}.tar.gz OpenTeX
