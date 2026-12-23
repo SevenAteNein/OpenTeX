@@ -112,6 +112,7 @@ class MainWindow(QMainWindow):
         self.a_link = A("Link PDF and source scrolling", self._toggle_link, "Ctrl+Alt+L")
         self.a_link.setCheckable(True)
         self.a_link.setChecked(self.settings.scroll_link)
+        self.a_note = A("Comment on selection", lambda: self.ws and self.ws.begin_comment(), "Ctrl+Alt+M")
         self.a_join = A("Join a co-working session…", self.join_dialog)
         self.a_clean = A("Clean build files", self.clean_build)
         self.a_find = A("Find", lambda: self._find(False), QKeySequence.Find)
@@ -157,7 +158,7 @@ class MainWindow(QMainWindow):
         ):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Edit")
-        for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete):
+        for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete, None, self.a_note):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Project")
         for a in (self.a_compile, self.a_sync, self.a_link, self.a_clean, None, self.a_version, self.a_history, None, self.a_options, self.a_proj):
@@ -393,6 +394,8 @@ class MainWindow(QMainWindow):
         parts = [html.escape("~" + root[len(home) :] if root.startswith(home) else root)]
         s = self.workspace.session
         if s:
+            if not s.address:
+                return " • ".join([*parts, "getting an address…"])
             address = f"<span style=\"font-family:'{mono_family()}'; font-size:13px\">opentex://{html.escape(s.address)}</span>"
             parts.append(("broadcasting as host via: " if s.hosting else "joined via: ") + address)
             n = len(s.others)
@@ -549,13 +552,26 @@ class MainWindow(QMainWindow):
             return
         ws.save_all(compile_after=False)
         try:
-            session = Host(ws.project, self.settings.collab_name, address, parent=ws)
+            session = Host(ws.project, self.settings.collab_name, address, relay=self.settings.collab_relay, parent=ws)
         except OSError as e:
             QMessageBox.warning(self, "Co-working", f"Could not start sharing at {address}:\n{e}")
             return
+        session.reachable.connect(self._sharing)
+        session.ended.connect(self._hosting_failed)
         ws.set_session(session)
         self._sync_ui()
+        if session.invitation:
+            self._sharing()
+        else:
+            self.flash("Getting an address that can be reached from anywhere…", 25000)
+
+    def _sharing(self):
+        self._sync_ui()
         self.flash("Sharing. Copy the invitation in the Co-working column and send it to the others.", 8000)
+
+    def _hosting_failed(self, why: str):
+        self.stop_collab()
+        QMessageBox.warning(self, "Co-working", f"Could not start sharing. {why}")
 
     def join_dialog(self):
         from PySide6.QtWidgets import QInputDialog
@@ -568,7 +584,7 @@ class MainWindow(QMainWindow):
         if self.guest:
             return
         try:
-            self.guest = Guest(invitation, self.settings.collab_name, parent=self)
+            self.guest = Guest(invitation, self.settings.collab_name, relay=self.settings.collab_relay, parent=self)
         except ValueError as e:
             QMessageBox.warning(self, "Co-working", str(e))
             return

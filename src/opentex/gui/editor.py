@@ -183,6 +183,10 @@ class CodeEditor(QPlainTextEdit):
 
     cursor_line_changed = Signal(int, int)  # line, column (1-based)
 
+    comment_wanted = Signal()
+    comment_entered = Signal(str)  # the comment whose passage holds the caret, or ""
+    text_replaced = Signal()  # setPlainText: marks are gone
+
     def __init__(self, colors: Colors, path: Path | None = None, parent=None):
         super().__init__(parent)
         self.path = path
@@ -198,6 +202,9 @@ class CodeEditor(QPlainTextEdit):
         font.setPointSize(13)
         self.setFont(font)
         self.highlighter = LatexHighlighter(self.document(), colors)
+        # Commented passages: comment → (start, end, tool tip). The cursors move along with every edit.
+        self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
+        self._entered = ""
         self.gutter = _Gutter(self)
         self.blockCountChanged.connect(self._update_gutter_width)
         self.updateRequest.connect(self._update_gutter)
@@ -293,6 +300,7 @@ class CodeEditor(QPlainTextEdit):
             cur.setPosition(block.position() + len(text), QTextCursor.KeepAnchor)
             s.cursor = cur
             sels.append(s)
+        sels.extend(self._mark_selections())
         sels.extend(self._bracket_match())
         self.setExtraSelections(sels)
         self.gutter.update()
@@ -342,7 +350,10 @@ class CodeEditor(QPlainTextEdit):
             d = self.diagnostics.get(cur.blockNumber() + 1)
             word = self._word_at(cur)
             tip = None
-            if d:
+            mark = self._mark_at(cur.position())
+            if mark:
+                tip = self._marks[mark][2]
+            elif d:
                 tip = d[1]
             elif word:
                 cmd = latex_data.get_command(word)
@@ -371,6 +382,91 @@ class CodeEditor(QPlainTextEdit):
         if i > 0 and text[i - 1] == "\\":
             return text[i:j]
         return ""
+
+    # ── comments ──
+
+    def setPlainText(self, text: str) -> None:  # noqa: N802
+        super().setPlainText(text)
+        self._marks = {}
+        self.text_replaced.emit()
+
+    def _qt_positions(self, text: str, positions: list[int]) -> list[int]:
+        """Code points to Qt's UTF-16 units."""
+        if self.document().characterCount() - 1 == len(text):
+            return positions
+        return [len(text[:n].encode("utf-16-le", "surrogatepass")) // 2 for n in positions]
+
+    def _code_points(self, positions: list[int]) -> list[int]:
+        raw = self.document().toRawText()
+        if self.document().characterCount() - 1 == len(raw):
+            return positions
+        units = raw.encode("utf-16-le", "surrogatepass")
+        return [len(units[: 2 * n].decode("utf-16-le", "replace")) for n in positions]
+
+    def set_marks(self, marks: list[tuple[str, int, int, str]]) -> None:
+        """Highlight commented passages: (comment, start, end, tool tip), positions in code points."""
+        at = self._qt_positions(self.text(), [n for _, a, b, _ in marks for n in (a, b)])
+        last = self.document().characterCount() - 1
+        self._marks = {}
+        for i, (cid, _, _, tip) in enumerate(marks):
+            pair = []
+            for n in at[2 * i : 2 * i + 2]:
+                cur = QTextCursor(self.document())
+                cur.setPosition(min(n, last))
+                pair.append(cur)
+            pair[1].setKeepPositionOnInsert(True)  # typing right behind the passage does not extend it
+            self._marks[cid] = (*pair, tip)
+        self._on_cursor()
+
+    def marks(self) -> dict[str, tuple[int, int]]:
+        """Where the passages are now, in code points."""
+        at = self._code_points([c.position() for a, b, _ in self._marks.values() for c in (a, b)])
+        return {cid: (at[2 * i], at[2 * i + 1]) for i, cid in enumerate(self._marks)}
+
+    def selected_span(self) -> tuple[int, int]:
+        cur = self.textCursor()
+        a, b = self._code_points([cur.selectionStart(), cur.selectionEnd()])
+        return a, b
+
+    def select_span(self, start: int, end: int) -> None:
+        a, b = self._qt_positions(self.text(), [start, end])
+        last = self.document().characterCount() - 1
+        cur = QTextCursor(self.document())
+        cur.setPosition(min(a, last))
+        cur.setPosition(min(b, last), QTextCursor.KeepAnchor)
+        self.setTextCursor(cur)
+        self.centerCursor()
+        self.setFocus()
+
+    def _mark_at(self, pos: int) -> str:
+        """The innermost commented passage around a Qt position."""
+        around = [(b.position() - a.position(), cid) for cid, (a, b, tip) in self._marks.items() if tip and a.position() <= pos < b.position()]
+        return min(around)[1] if around else ""
+
+    def _mark_selections(self) -> list:
+        entered = self._mark_at(self.textCursor().position())
+        sels = []
+        for cid, (a, b, tip) in self._marks.items():
+            if tip and a.position() < b.position():
+                s = QTextEdit.ExtraSelection()
+                tint = QColor(self.colors.accent)
+                tint.setAlpha(110 if cid == entered else 55)
+                s.format.setBackground(tint)
+                s.cursor = QTextCursor(self.document())
+                s.cursor.setPosition(a.position())
+                s.cursor.setPosition(b.position(), QTextCursor.KeepAnchor)
+                sels.append(s)
+        if entered != self._entered:
+            self._entered = entered
+            self.comment_entered.emit(entered)
+        return sels
+
+    def contextMenuEvent(self, ev):  # noqa: N802
+        menu = self.createStandardContextMenu(ev.pos())
+        menu.addSeparator()
+        menu.addAction("Comment…", self.comment_wanted.emit)
+        menu.exec(ev.globalPos())
+        menu.deleteLater()
 
     # ── co-working ──
 

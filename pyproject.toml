@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opentex"
-version = "0.4.0"
+version = "0.5.0"
 description = "A local-first LaTeX studio for Linux, macOS and Windows"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -26,7 +26,12 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-gui = ["PySide6-Essentials>=6.8", "PyMuPDF>=1.23"]
+gui = [
+  "PySide6-Essentials>=6.8",
+  "PyMuPDF>=1.23",
+  # Co-working from anywhere. Only where its makers publish it; elsewhere OpenTeX shares within the local network.
+  "iroh>=2.0,<3; (sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64'))",
+]
 keyring = ["keyring>=24"]
 all = ["opentex[gui,keyring]"]
 dev = ["opentex[all]", "pytest>=7", "ruff>=0.5"]

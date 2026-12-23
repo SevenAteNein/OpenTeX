@@ -43,6 +43,7 @@
                 pyside6
                 pymupdf
                 keyring
+                (callPackage ./nix/iroh.nix { })
                 pytest
                 hatchling
               ]

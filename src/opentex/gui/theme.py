@@ -335,6 +335,10 @@ def stylesheet(c: Colors) -> str:
     QDockWidget {{ color: {c.text}; }}
     QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; }}
     QLabel#muted {{ color: {c.muted}; }}
+    QFrame#noteCard {{ background: {c.hover}; border: 1px solid {c.border}; border-radius: 8px; }}
+    QFrame#noteCard QLabel {{ background: transparent; }}
+    QToolButton#noteAction {{ color: {c.accent}; border: none; background: transparent; padding: 1px 5px; font-size: 12px; }}
+    QToolButton#noteAction:hover {{ background: {c.pressed}; border-radius: 5px; }}
     QLabel#h1 {{ font-size: 26px; font-weight: 700; color: {c.text}; }}
     QLabel#h2 {{ font-size: 15px; font-weight: 600; color: {c.text}; }}
     QLabel#cardTitle {{ font-weight: 600; color: {c.text}; }}

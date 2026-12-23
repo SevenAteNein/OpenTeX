@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 
@@ -35,21 +36,24 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import synctex
+from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import resolve_project_path
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 from opentex.core.settings import Settings
 
-from .collab import Session
+from .collab import Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .filetree import FileTree, Fork, GeneratedFiles
+from .notes_panel import NotesPanel
 from .pdfview import PdfView
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
 ALL_CLEAR = "The most recent compilation harboured no complications. Isn't that wonderful?"
+NOTES = 4  # the comments' place among the sidebar's tabs
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
 
@@ -193,10 +197,23 @@ class Workspace(QWidget):
         self.issues.addWidget(self.all_clear)
         self.collab_panel = CollabPanel(settings)
         self.collab_panel.go_to.connect(self._go_to_peer)
-        for w in (self.files_page, self.outline, self.issues, self.collab_panel):
+        self.comments = Comments(project)
+        self.notes_panel = NotesPanel(colors)
+        self.notes_panel.entries = self._comment_entries
+        self.notes_panel.may_delete = self._may_delete
+        self.notes_panel.begin.connect(self.begin_comment)
+        self.notes_panel.submitted.connect(self._add_comment)
+        self.notes_panel.replied.connect(lambda cid, text: self._comment(Comments.reply(cid, self._my_name(), text)))
+        self.notes_panel.resolved.connect(lambda cid, on: self._comment(Comments.resolve(cid, on)))
+        self.notes_panel.deleted.connect(self._delete_comment)
+        self.notes_panel.go_to.connect(self._go_to_comment)
+        self.notes_panel.said.connect(lambda text: self.session and self.session.say(text))
+        self._about: tuple[str, int, int, str] | None = None  # what the comment being written is about
+        for w in (self.files_page, self.outline, self.issues, self.collab_panel, self.notes_panel):
             self.side_stack.addWidget(w)
-        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues"), ("people", "Co-working")])
+        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues"), ("people", "Co-working"), ("bubble", "Comments and chat")])
         self.side_tabs.changed.connect(self.side_stack.setCurrentIndex)
+        self.side_stack.currentChanged.connect(lambda i: i == NOTES and self.side_tabs.set_news(NOTES, None))
         strip = QWidget()
         strip.setObjectName("sidebarTabs")
         strip.setAttribute(Qt.WA_StyledBackground, True)
@@ -213,7 +230,7 @@ class Workspace(QWidget):
         ll.setSpacing(0)
         ll.addWidget(strip)
         ll.addWidget(self.side_stack, 1)
-        self.left.setMinimumWidth(200)
+        self.left.setMinimumWidth(240)
 
         # ── center: editors ──
         self.tabs = QTabWidget()
@@ -299,7 +316,7 @@ class Workspace(QWidget):
         self.hsplit.setStretchFactor(0, 0)
         self.hsplit.setStretchFactor(1, 3)
         self.hsplit.setStretchFactor(2, 3)
-        self.hsplit.setSizes([230, 640, 620])
+        self.hsplit.setSizes([244, 633, 613])
         self.vsplit = QSplitter(Qt.Vertical)
         self.vsplit.setHandleWidth(1)
         self.vsplit.addWidget(self.hsplit)
@@ -336,8 +353,10 @@ class Workspace(QWidget):
         # Co-working: look for changed files, and tell the others where the caret is.
         self._scan_timer = QTimer(self, interval=2000, timeout=lambda: self.session and self.session.scan(set(self.editors)))
         self._presence_timer = QTimer(self, singleShot=True, interval=120, timeout=self._send_presence)
+        self._comment_timer = QTimer(self, singleShot=True, interval=800, timeout=self.track_comments)
 
         self.open_file(project.meta.main)
+        self.notes_panel.refresh()
         self.rebuild_index()
         self.refresh_generated()
         self.refresh_totals()
@@ -391,6 +410,10 @@ class Workspace(QWidget):
             self.tabs.setTabToolTip(i, rel)
             self.tabs.setCurrentIndex(i)
             self._apply_diagnostics(ed)
+            ed.comment_wanted.connect(self.begin_comment)
+            ed.comment_entered.connect(self.notes_panel.activate)
+            ed.text_replaced.connect(lambda e=ed: self._place_comments(e))
+            self._place_comments(ed)
         if line:
             QTimer.singleShot(0, lambda: ed.go_to_line(line))
         return ed
@@ -405,6 +428,7 @@ class Workspace(QWidget):
         ed = self.tabs.widget(i)
         if isinstance(ed, CodeEditor) and ed.document().isModified():
             self.save_editor(ed)
+        self.track_comments()
         self.tabs.removeTab(i)
         for k, v in list(self.editors.items()):
             if v is ed:
@@ -439,6 +463,7 @@ class Workspace(QWidget):
             if ed.document().isModified():
                 self.save_editor(ed)
                 saved = True
+        self.track_comments()
         self.project.save_meta()
         if saved:
             self.rebuild_index()
@@ -452,6 +477,8 @@ class Workspace(QWidget):
         if self.settings.auto_save_ms:
             self._save_timer.start(self.settings.auto_save_ms)
         self._analysis_timer.start()
+        if self.comments.all:
+            self._comment_timer.start()
 
     def _autosave(self):
         self.save_all()
@@ -517,6 +544,7 @@ class Workspace(QWidget):
             QMessageBox.warning(self, "Rename", f"{new.name} already exists.")
             return
         old_rel = self.rel(target)
+        self.track_comments()
         target.rename(new)
         for rel, ed in list(self.editors.items()):
             if rel == old_rel or rel.startswith(old_rel + "/"):
@@ -524,6 +552,8 @@ class Workspace(QWidget):
                 ed.path = self.project.root / nrel
                 self.editors[nrel] = self.editors.pop(rel)
                 self._update_tab_title(ed)
+        if self.comments.renamed(old_rel, self.rel(new)):
+            self._comments_changed()
         if self.project.meta.main == old_rel:
             self.set_main(self.rel(new))
         self.rebuild_index()
@@ -828,7 +858,18 @@ class Workspace(QWidget):
     def set_session(self, session: Session | None) -> None:
         self.session = session
         self.collab_panel.set_session(session)
+        self.notes_panel.set_session(session)
         if session:
+            session.noted.connect(self._peer_comment)
+            session.said.connect(self._heard)
+            session.reachable.connect(self.collab_panel.refresh)
+            if session.hosting:
+                session.comments = self._comments_to_share
+                session.author_of = self._author_of
+                session.accept = self._peer_comment
+            else:
+                self.comments.adopt(session.notes, self._text_of)
+                self._comments_changed()
             session.edited.connect(self._remote_edit)
             session.replaced.connect(self._remote_file)
             session.peers_changed.connect(self._peers_changed)
@@ -844,6 +885,9 @@ class Workspace(QWidget):
             ed.apply_operation(op)
         else:
             self.session.write_text(rel)
+            if self.comments.shift(rel, op, self.session.texts[rel]):
+                self._save_comments()
+                self.notes_panel.refresh()
         self._show_carets()
 
     def _remote_file(self, rel: str) -> None:
@@ -851,6 +895,175 @@ class Workspace(QWidget):
         if ed and text is not None and ed.text() != text:
             ed.setPlainText(text)
         self.rebuild_index()
+
+    # ───────────────────────────── comments ─────────────────────────────
+
+    def _my_name(self) -> str:
+        return self.session.name if self.session else self.settings.collab_name
+
+    def _text_of(self, rel: str) -> str | None:
+        ed = self.editors.get(rel)
+        if ed:
+            return ed.text()
+        try:
+            return normal(self.project.read_text(rel))
+        except OSError:
+            return None
+
+    def _comment_entries(self) -> list[tuple[Comment, int]]:
+        """The comments with their lines, those on the open file first."""
+        here, texts, out = self.current_rel(), {}, []
+        for c in sorted(self.comments.all.values(), key=lambda c: (c.file != here, c.file, c.start, c.created)):
+            if c.file not in texts:
+                texts[c.file] = self._text_of(c.file) or ""
+            out.append((c, texts[c.file].count("\n", 0, c.start) + 1))
+        return out
+
+    def _place_comments(self, ed: CodeEditor) -> None:
+        """Find the passages in a text that is new to the editor, and highlight them."""
+        text = ed.text()
+        for c in self.comments.of(self.rel(ed.path)):
+            self.comments.place(c, text)
+        self._highlight(ed)
+
+    def _highlight(self, ed: CodeEditor) -> None:
+        marks = []
+        for c in self.comments.of(self.rel(ed.path)):
+            if c.quote and c.resolved:
+                marks.append((c.id, c.start, c.end, ""))  # followed, not shown
+            elif c.quote:
+                said = [(c.author, c.text), *((r.author, r.text) for r in c.replies)]
+                tip = "".join(f"<p style='margin:0 0 4px 0'><b>{html.escape(who or 'You')}</b><br>{html.escape(t[:600])}</p>" for who, t in said[-6:])
+                marks.append((c.id, c.start, c.end, f"<qt>{tip}</qt>"))
+        ed.set_marks(marks)
+
+    def track_comments(self) -> None:
+        """Take over where the open editors' passages are now."""
+        self._comment_timer.stop()
+        moved = False
+        for ed in self.editors.values():
+            marks = ed.marks()
+            if not marks:
+                continue
+            text, back = ed.text(), False
+            for cid, (a, b) in marks.items():
+                c = self.comments.all.get(cid)
+                if c and self.comments.moved(c, a, b, text):
+                    moved = True
+                    back |= a >= b and c.end > c.start  # undo brought the passage back
+            if back:
+                self._highlight(ed)
+        if moved:
+            self._save_comments()
+            self.notes_panel.refresh()
+
+    def _save_comments(self) -> None:
+        try:
+            self.comments.save()
+        except OSError as e:
+            self.flash(f"Could not save the comments: {e}")
+
+    def _comments_changed(self) -> None:
+        self._save_comments()
+        for ed in self.editors.values():
+            self._highlight(ed)
+        self.notes_panel.refresh()
+
+    def show_notes(self) -> None:
+        self.left.show()
+        self.side_tabs.set_index(NOTES)
+        self.side_stack.setCurrentIndex(NOTES)
+
+    def begin_comment(self) -> None:
+        """Write a comment on the selection, else on the caret's line, else (an empty line) on the file."""
+        ed = self.current_editor()
+        if not ed or not ed.path:
+            return
+        text = ed.text()
+        a, b = ed.selected_span()
+        if a == b:
+            a = text.rfind("\n", 0, a) + 1
+            b = text.find("\n", a)
+            b = len(text) if b < 0 else b
+        while a < b and text[a].isspace():
+            a += 1
+        while a < b and text[b - 1].isspace():
+            b -= 1
+        rel = self.rel(ed.path)
+        self._about = (rel, a, b, text[a:b])
+        self.show_notes()
+        self.notes_panel.compose(text[a:b], rel, 0)
+
+    def _add_comment(self, text: str, private: bool) -> None:
+        if not self._about:
+            return
+        rel, a, b, quote = self._about
+        self._about = None
+        self._comment(Comments.add(rel, a, b, quote, self._my_name(), text, private))
+
+    def _comment(self, action: dict) -> None:
+        """Carry out this user's change to the comments, and tell the others."""
+        self.track_comments()
+        known = self.comments.all.get(action.get("id"))
+        if not self.comments.apply(action):
+            return
+        if action["do"] == "add":
+            known = self.comments.all[action["c"]["id"]]
+            # The text may have changed while the comment was being written.
+            self.comments.place(known, self._text_of(known.file) or "")
+            action["c"].update(start=known.start, end=known.end)
+        if self.session and not known.private and shareable(known.file):
+            self.session.note(action)
+        self._comments_changed()
+
+    def _peer_comment(self, action: dict) -> bool:
+        """Carry out somebody else's change. False if it was not in order."""
+        self.track_comments()
+        known = self.comments.all.get(action.get("id")) if isinstance(action.get("id"), str) else None
+        if (known and known.private) or not self.comments.apply(action):
+            return False
+        if action["do"] == "add":
+            c = self.comments.all[action["c"]["id"]]
+            c.private = False
+            self.comments.place(c, self._text_of(c.file) or "")
+        self._comments_changed()
+        if action["do"] in ("add", "reply") and self.side_stack.currentIndex() != NOTES:
+            self.side_tabs.set_news(NOTES, self.colors.accent)
+        return True
+
+    def _comments_to_share(self) -> list[dict]:
+        self.track_comments()
+        return [c for c in self.comments.shareable(self._my_name()) if shareable(c["file"])]
+
+    def _author_of(self, comment_id) -> str | None:
+        c = self.comments.all.get(comment_id) if isinstance(comment_id, str) else None
+        return c.author if c and not c.private else None
+
+    def _may_delete(self, c: Comment) -> bool:
+        return not self.session or self.session.hosting or c.private or c.author == self.session.name
+
+    def _delete_comment(self, comment_id: str) -> None:
+        c = self.comments.all.get(comment_id)
+        if not c:
+            return
+        what = "this comment and its replies" if c.replies else "this comment"
+        if QMessageBox.question(self, "Comments", f"Delete {what}? This cannot be undone.") == QMessageBox.Yes:
+            self._comment(Comments.delete(comment_id))
+
+    def _go_to_comment(self, comment_id: str) -> None:
+        self.track_comments()
+        c = self.comments.all.get(comment_id)
+        ed = self.open_file(c.file) if c else None
+        if ed:
+            ed.select_span(c.start, c.end)
+            self.notes_panel.activate(c.id)
+
+    def _heard(self) -> None:
+        self.notes_panel.show_chat()
+        m = self.session.chat[-1] if self.session and self.session.chat else None
+        if m and m.colour and not (self.side_stack.currentIndex() == NOTES and self.left.isVisible()):
+            self.side_tabs.set_news(NOTES, self.colors.accent)
+            self.flash(f"{m.name}: {m.text if len(m.text) < 90 else m.text[:89] + '…'}")
 
     def _peers_changed(self) -> None:
         self.collab_panel.refresh()
@@ -985,6 +1198,7 @@ class Workspace(QWidget):
         for w in (self.tree.viewport(), self.fork, self.made):
             w.update()
         self.b_log.setIcon(icon("log", colors.muted, 16))
+        self.notes_panel.set_colors(colors)
         self.pdf.apply_colors(colors)
         self._set_status(getattr(self, "_state", "idle"), self._status_msg)
         if self.last_result:

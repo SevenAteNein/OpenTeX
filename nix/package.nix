@@ -15,7 +15,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.4.0";
+  version = "0.5.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -27,6 +27,7 @@ python3Packages.buildPythonApplication {
     [
       pyside6
       keyring
+      (callPackage ./iroh.nix { })
     ]
     ++ lib.optionals withPyMuPDF [ pymupdf ];
 
@@ -39,9 +40,12 @@ python3Packages.buildPythonApplication {
   buildInputs = [ qt6.qtbase ] ++ lib.optionals stdenv.hostPlatform.isLinux [ qt6.qtwayland ];
 
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];
-  # The window test needs more of a desktop than the build sandbox has; the core
+  # The window tests need more of a desktop than the build sandbox has; the core
   # tests and the PDF rendering test run headless.
-  disabledTestPaths = [ "tests/test_gui.py" ];
+  disabledTestPaths = [
+    "tests/test_gui.py"
+    "tests/test_notes_gui.py"
+  ];
   preCheck = ''
     export QT_QPA_PLATFORM=offscreen HOME=$TMPDIR
   '';

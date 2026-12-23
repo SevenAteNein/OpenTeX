@@ -1,14 +1,14 @@
 """Co-working: several people edit one project over the network, live.
 
-One OpenTeX hosts and the others join it directly; there is no server in between.
-The host orders all edits (operational transformation, core/ot.py) and everybody
+One OpenTeX hosts and the others join it. The host orders all edits (operational transformation, core/ot.py) and everybody
 compiles their own copy.
 
-The protocol is length-prefixed JSON over TCP. A guest needs the invitation's
-code: both sides prove that they know it (HMAC over fresh nonces) and it never
-crosses the network. The connection itself is not encrypted, so the host listens
-on one address of the user's choosing only, a Tailscale address (whose traffic
-is encrypted) if there is one.
+The protocol is length-prefixed JSON, over one of two kinds of connection:
+iroh (net.py), encrypted and reachable from anywhere, or plain TCP within a local
+network or a VPN such as Tailscale. OpenTeX does not encrypt the latter, so the
+host then listens on one address of the user's choosing only. Either way a guest
+needs the invitation's code: both sides prove that they know it (HMAC over fresh
+nonces) and it never crosses the network.
 
 Nothing a peer sends can name a file outside the project, a hidden file or a
 latexmkrc (which latexmk would run); see `shareable`.
@@ -26,12 +26,16 @@ import re
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, QTcpServer, QTcpSocket
 
 from opentex.core import ot
+from opentex.core.comments import clean_text
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
+
+from . import net
 
 VERSION = 1
 PORT = 6969
@@ -40,6 +44,8 @@ MAX_FRAME = 40 * 1024 * 1024
 MAX_GREETING = 4096  # until a peer has proved that it was invited
 MAX_GUESTS = 16
 MAX_FILES = 5000
+MAX_SAID, KEEP_SAID = 4000, 500  # length of a chat message, number of them kept
+ANYWHERE = "anywhere"  # the address that means iroh
 PING_MS, SILENCE_PINGS = 15000, 4
 COLOURS = ("#ff7a90", "#4cc9f0", "#f9c74f", "#80ed99", "#c77dff", "#ff9f1c")
 
@@ -72,8 +78,8 @@ def normal(text: str) -> str:
 
 
 def addresses() -> list[tuple[str, str]]:
-    """[(address, description)] this machine could host on, Tailscale first."""
-    found = []
+    """[(address, description)] this machine could host on, the best first."""
+    found = [(-1, ANYWHERE, "Anywhere, encrypted")] if net.available() else []
     for iface in QNetworkInterface.allInterfaces():
         flags = iface.flags()
         if not (flags & QNetworkInterface.IsUp) or flags & QNetworkInterface.IsLoopBack:
@@ -87,10 +93,10 @@ def addresses() -> list[tuple[str, str]]:
             if ip.version != 4 or ip.is_link_local:
                 continue
             if ip in ipaddress.ip_network("100.64.0.0/10"):
-                found.append((0, text, "Tailscale, encrypted"))
+                found.append((0, text, f"Tailscale only: {text}"))
             else:
                 tunnel = bool(flags & QNetworkInterface.IsPointToPoint)  # other VPNs last
-                found.append((1 + tunnel, text, f"{iface.humanReadableName()}, not encrypted"))
+                found.append((1 + tunnel, text, f"This network only, not encrypted: {text}"))
     return [(a, d) for _, a, d in sorted(found)]
 
 
@@ -107,29 +113,64 @@ def _name(value) -> str:
     return re.sub(r"[\x00-\x1f\x7f]", "", str(value or "")).strip()[:40]
 
 
-class Link(QObject):
-    """JSON messages over one socket."""
+class TcpWire(QObject):
+    """Bytes in both directions over one TCP connection (see net.IrohWire)."""
 
-    message = Signal(dict)
-    closed = Signal(str)
+    got = Signal(object)
+    lost = Signal(str)
 
     def __init__(self, sock: QTcpSocket, parent=None):
         super().__init__(parent)
         self.sock = sock
         sock.setParent(self)
+        sock.readyRead.connect(self._read)
+        sock.disconnected.connect(self._lost)
+
+    def start(self) -> None:
+        pass  # Qt keeps what arrives until it is read
+
+    def _read(self) -> None:
+        self.got.emit(self.sock.readAll().data())
+
+    def _lost(self) -> None:
+        self.lost.emit("The connection was closed.")
+
+    def write(self, data: bytes) -> None:
+        if self.sock.state() == QAbstractSocket.ConnectedState:
+            self.sock.write(data)
+
+    def end(self) -> None:
+        self.sock.flush()
+        self.sock.disconnectFromHost()
+
+    def route(self) -> str:
+        return ""
+
+
+class Link(QObject):
+    """JSON messages over a wire."""
+
+    message = Signal(dict)
+    closed = Signal(str)
+
+    def __init__(self, wire: TcpWire | net.IrohWire, parent=None):
+        super().__init__(parent)
+        self.wire = wire
+        wire.setParent(self)
         self.limit = MAX_GREETING
         self._buf = bytearray()
         self._silent = 0
         self._done = False
-        sock.readyRead.connect(self._read)
-        sock.disconnected.connect(lambda: self.close("The connection was closed."))
+        wire.got.connect(self._read)
+        wire.lost.connect(self.close)
+        wire.start()
         self._ping = QTimer(self, interval=PING_MS, timeout=self._tick)
         self._ping.start()
 
     def send(self, **msg) -> None:
-        if not self._done and self.sock.state() == QAbstractSocket.ConnectedState:
+        if not self._done:
             data = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "surrogatepass")
-            self.sock.write(len(data).to_bytes(4, "big") + data)
+            self.wire.write(len(data).to_bytes(4, "big") + data)
 
     def _tick(self) -> None:
         self._silent += 1
@@ -138,9 +179,11 @@ class Link(QObject):
         else:
             self.send(t="ping")
 
-    def _read(self) -> None:
+    def _read(self, data: bytes) -> None:
         self._silent = 0
-        self._buf += self.sock.readAll().data()
+        if self._done:
+            return
+        self._buf += data
         while not self._done and len(self._buf) >= 4:
             n = int.from_bytes(self._buf[:4], "big")
             if n > self.limit:
@@ -156,7 +199,7 @@ class Link(QObject):
                     raise ValueError("not an object")
                 if msg.get("t") != "ping":
                     self.message.emit(msg)
-            except (ValueError, KeyError, TypeError, RecursionError):
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 self.close("The other side sent something unreadable.")
                 return
 
@@ -165,7 +208,7 @@ class Link(QObject):
             return
         self._done = True
         self._ping.stop()
-        self.sock.disconnectFromHost()
+        self.wire.end()
         self.closed.emit(why)
 
 
@@ -185,6 +228,14 @@ class Peer:
         return {"id": self.id, "name": self.name, "file": self.file, "pos": self.pos, "line": self.line}
 
 
+@dataclass
+class Said:
+    name: str
+    colour: str  # empty for oneself
+    text: str
+    when: float
+
+
 # ───────────────────────────── session ─────────────────────────────
 
 
@@ -195,6 +246,9 @@ class Session(QObject):
     replaced = Signal(str)  # file: its content in `texts` or on disk is new as a whole
     peers_changed = Signal()
     ended = Signal(str)
+    noted = Signal(dict)  # somebody else's change to the comments (core/comments.py)
+    said = Signal()  # there is a new message in `chat`
+    reachable = Signal()  # hosting: the invitation is ready
 
     hosting = False
 
@@ -205,6 +259,8 @@ class Session(QObject):
         self.texts: dict[str, str] = {}
         self.others: dict[int, Peer] = {}
         self.address = ""
+        self.chat: list[Said] = []
+        self.node: net.Node | None = None  # with iroh
         self._stamps: dict[str, tuple] = {}
         self._over = False
 
@@ -300,6 +356,22 @@ class Session(QObject):
     def set_presence(self, rel: str, pos: int, line: int) -> None:
         raise NotImplementedError
 
+    def note(self, action: dict) -> None:
+        """Tell the others about a change to the comments."""
+        raise NotImplementedError
+
+    def say(self, text: str) -> None:
+        raise NotImplementedError
+
+    def route(self, peer_id: int) -> str:
+        """How this machine reaches that peer: "direct", "relayed" or ""."""
+        return ""
+
+    def _hear(self, peer: Peer | None, text: str) -> None:
+        self.chat.append(Said(peer.name if peer else self.name, peer.colour if peer else "", text, time()))
+        del self.chat[:-KEEP_SAID]
+        self.said.emit()
+
     def leave(self) -> None:
         raise NotImplementedError
 
@@ -334,7 +406,7 @@ class _Guest:
 class Host(Session):
     hosting = True
 
-    def __init__(self, project: Project, name: str, address: str, port: int = PORT, parent=None):
+    def __init__(self, project: Project, name: str, address: str, port: int = PORT, relay: str = "", parent=None):
         super().__init__(name, parent)
         self.project = project
         self.code = secrets.token_urlsafe(12)
@@ -342,14 +414,19 @@ class Host(Session):
         self.history: dict[str, list[ot.Op]] = {}
         self._guests: list[_Guest] = []
         self._next = 1
-        self.server = QTcpServer(self)
-        self.server.newConnection.connect(self._connected)
-        for p in [port] if port == 0 else range(port, port + 10):
-            if self.server.listen(QHostAddress(address), p):
-                break
+        # The workspace, which keeps the comments, fills these in.
+        self.comments = lambda: []  # what a new guest gets to see
+        self.author_of = lambda _id: None  # who wrote a comment that guests can see
+        self.accept = lambda _action: False  # carry out a guest's action; whether it was in order
+        self.invitation = ""
+        self.server: QTcpServer | None = None
+        if address == ANYWHERE:
+            self.node = net.Node(relay, self)
+            self.node.online.connect(self._online)
+            self.node.failed.connect(self._end)
+            self.node.connected.connect(self._iroh_guest)
         else:
-            raise OSError(self.server.errorString())
-        self.address = f"{address}:{self.server.serverPort()}"
+            self._listen(address, port)
         for rel in self._files():
             self._stamps[rel] = self._stamp(rel)
             if is_text_file(rel):
@@ -357,33 +434,62 @@ class Host(Session):
                 if content:
                     self.texts[rel] = content["text"]
 
-    @property
-    def invitation(self) -> str:
-        return f"opentex://{self.address}/{self.code}"
+        if self.node:
+            self.node.listen()
+
+    def _listen(self, address: str, port: int) -> None:
+        self.server = QTcpServer(self)
+        self.server.newConnection.connect(self._tcp_guests)
+        for p in [port] if port == 0 else range(port, port + 10):
+            if self.server.listen(QHostAddress(address), p):
+                break
+        else:
+            raise OSError(self.server.errorString())
+        self.address = f"{address}:{self.server.serverPort()}"
+        self.invitation = f"opentex://{self.address}/{self.code}"
+
+    def _online(self, key: str, relay: str) -> None:
+        self.address = f"{key[:10]}…"
+        self.invitation = f"opentex://{key}{'@' + relay if relay else ''}/{self.code}"
+        self.reachable.emit()
 
     def _active(self) -> list[_Guest]:
         return [g for g in self._guests if g.peer]
 
     # ── connections ──
 
-    def _connected(self) -> None:
+    def _tcp_guests(self) -> None:
         while self.server.hasPendingConnections():
             sock = self.server.nextPendingConnection()
             if len(self._guests) >= MAX_GUESTS * 2:
                 sock.abort()
                 sock.deleteLater()
-                continue
-            g = _Guest(Link(sock, self), secrets.token_hex(16))
-            self._guests.append(g)
-            g.link.message.connect(lambda m, g=g: self._message(g, m))
-            g.link.closed.connect(lambda _why, g=g: self._gone(g))
-            QTimer.singleShot(10000, g.link, lambda g=g: g.peer or g.link.close("No greeting."))
-            g.link.send(t="hello", v=VERSION, nonce=g.nonce)
+            else:
+                self._connected(TcpWire(sock))
+
+    def _iroh_guest(self, parts) -> None:
+        wire = net.IrohWire(self.node, parts)
+        if self._over or len(self._guests) >= MAX_GUESTS * 2:
+            wire.setParent(self)
+            wire.end()
+        else:
+            self._connected(wire)
+
+    def _connected(self, wire) -> None:
+        g = _Guest(Link(wire, self), secrets.token_hex(16))
+        self._guests.append(g)
+        g.link.message.connect(lambda m, g=g: self._message(g, m))
+        g.link.closed.connect(lambda _why, g=g: self._gone(g))
+        QTimer.singleShot(10000, g.link, lambda g=g: g.peer or g.link.close("No greeting."))
+        g.link.send(t="hello", v=VERSION, nonce=g.nonce)
 
     def _gone(self, g: _Guest) -> None:
         if g in self._guests:
             self._guests.remove(g)
-        g.link.deleteLater()
+        # Its signal handlers hold on to this session. Once that is over they may be all that does, and
+        # deleting the link would then delete the session from within: they go together instead.
+        if not self._over:
+            g.link.deleteLater()
         if g.peer:
             self.others.pop(g.peer.id, None)
             self._tell_peers()
@@ -414,6 +520,47 @@ class Host(Session):
                 if other is not g:
                     other.link.send(t="at", **g.peer.public())
             self.peers_changed.emit()
+        elif kind == "note":
+            self._guest_note(g, m.get("a"))
+        elif kind == "say":
+            text = clean_text(m.get("text"), MAX_SAID).strip()
+            if text:
+                self._pass_on(g, t="say", by=g.peer.id, text=text)
+                self._hear(g.peer, text)
+
+    def _pass_on(self, author: _Guest | None, **msg) -> None:
+        for g in self._active():
+            if g is not author:
+                g.link.send(**msg)
+
+    def _guest_note(self, g: _Guest, action) -> None:
+        """Guests write under their own name and delete only what carries it."""
+        if not isinstance(action, dict):
+            return
+        do = action.get("do")
+        if do == "add":
+            c = action["c"]
+            if not shareable(c.get("file")):
+                return
+            action = {"do": do, "c": {**c, "author": g.peer.name, "private": False, "replies": []}}
+        elif do == "reply":
+            action = {"do": do, "id": action["id"], "r": {**action["r"], "author": g.peer.name}}
+        elif do == "delete" and self.author_of(action.get("id")) != g.peer.name:
+            return
+        if self.accept(action):
+            self._pass_on(g, t="note", a=action)
+
+    def note(self, action: dict) -> None:
+        self._pass_on(None, t="note", a=action)
+
+    def say(self, text: str) -> None:
+        text = clean_text(text, MAX_SAID).strip()
+        if text:
+            self._pass_on(None, t="say", by=0, text=text)
+            self._hear(None, text)
+
+    def route(self, peer_id: int) -> str:
+        return next((g.link.wire.route() for g in self._active() if g.peer.id == peer_id), "")
 
     def _welcome(self, g: _Guest, nonce: str, name: str) -> None:
         g.link.limit = MAX_FRAME
@@ -425,6 +572,7 @@ class Host(Session):
         self.scan(self.texts)  # anything new on disk
         for rel in self._files():
             self._send_file(g, rel)
+        g.link.send(t="notes", notes=self.comments())
         g.link.send(t="synced")
         g.peer = Peer(self._next, name)
         self._next += 1
@@ -503,11 +651,13 @@ class Host(Session):
 
     def leave(self) -> None:
         self._over = True
-        self.server.close()
+        if self.server:
+            self.server.close()
         for g in list(self._guests):
             g.link.send(t="no", why="The host ended the session.")
-            g.link.sock.flush()
             g.link.close()
+        if self.node:
+            self.node.close()
         self.others.clear()
 
 
@@ -525,25 +675,59 @@ class _Doc:
 class Guest(Session):
     ready = Signal(dict)  # everything has arrived: the project's details
 
-    def __init__(self, invitation: str, name: str, parent=None):
+    def __init__(self, invitation: str, name: str, relay: str = "", direct: list[str] = (), parent=None):
         super().__init__(name, parent)
-        got = parse_invitation(invitation)
-        if not got:
-            raise ValueError("That is not an OpenTeX invitation (opentex://address:port/code).")
-        host, port, self.code = got
-        self.address = f"{host}:{port}"
+        near, far = parse_invitation(invitation), net.parse_anywhere(invitation)
+        if not near and not far:
+            raise ValueError("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete.")
+        self.notes: list[dict] = []  # the comments there were when we joined
         self.docs: dict[str, _Doc] = {}
         self.blobs: dict[str, bytes] = {}  # files that arrive before the project folder exists
         self.info: dict = {}
         self._nonce = secrets.token_hex(16)
         self._host_nonce = ""
-        sock = QTcpSocket()
-        self.link = Link(sock, self)
+        self.link: Link | None = None
+        if far:
+            key, via, self.code = far
+            self.address = f"{key[:10]}…"
+            self.node = net.Node(relay, self)
+            self.node.failed.connect(self._end)
+            self.node.connected.connect(self._iroh_host)
+            self.node.dial(key, via, direct)
+        else:
+            host, port, self.code = near
+            self.address = f"{host}:{port}"
+            sock = QTcpSocket()
+            self._linked(TcpWire(sock))
+            sock.errorOccurred.connect(lambda _e: self.link.close(f"Could not connect: {sock.errorString()}"))
+            sock.connectToHost(host, port)
+            QTimer.singleShot(12000, self, self._impatient)
+
+    def _iroh_host(self, parts) -> None:
+        wire = net.IrohWire(self.node, parts)
+        if self._over:
+            wire.setParent(self)
+            wire.end()
+            return
+        self._linked(wire)
+        QTimer.singleShot(12000, self, self._impatient)
+
+    def _linked(self, wire) -> None:
+        self.link = Link(wire, self)
         self.link.message.connect(self._message)
         self.link.closed.connect(self._end)
-        sock.errorOccurred.connect(lambda _e: self.link.close(f"Could not connect: {sock.errorString()}"))
-        sock.connectToHost(host, port)
-        QTimer.singleShot(12000, self, lambda: self.info or self.link.close("The host did not answer."))
+
+    def _impatient(self) -> None:
+        if not self.info:
+            self.link.close("The host did not answer.")
+
+    def _end(self, why: str) -> None:
+        super()._end(why)
+        if self.node:
+            self.node.close()
+
+    def route(self, _peer_id: int) -> str:
+        return self.link.wire.route() if self.link else ""
 
     def settle(self, project: Project) -> None:
         """Write what arrived into the new project folder."""
@@ -571,6 +755,16 @@ class Guest(Session):
                     return
                 self.link.limit = MAX_FRAME
                 self.info = m
+        elif kind == "notes":
+            self.notes = [n for n in m["notes"] if isinstance(n, dict) and shareable(n.get("file"))]
+        elif kind == "note":
+            a = m["a"]
+            if isinstance(a, dict) and (a.get("do") != "add" or shareable(a["c"].get("file"))):
+                self.noted.emit(a)
+        elif kind == "say":
+            text = clean_text(m.get("text"), MAX_SAID).strip()
+            if text:
+                self._hear(self.others.get(int(m["by"])) or Peer(0, "Somebody"), text)
         elif kind == "synced":
             self.ready.emit(self.info)
         elif kind == "file":
@@ -656,8 +850,19 @@ class Guest(Session):
     def set_presence(self, rel: str, pos: int, line: int) -> None:
         self.link.send(t="at", file=rel, pos=pos, line=line)
 
+    def note(self, action: dict) -> None:
+        self.link.send(t="note", a=action)
+
+    def say(self, text: str) -> None:
+        text = clean_text(text, MAX_SAID).strip()
+        if text:
+            self.link.send(t="say", text=text)
+            self._hear(None, text)
+
     def leave(self) -> None:
         self._over = True
-        self.link.sock.flush()
-        self.link.close()
+        if self.link:
+            self.link.close()
+        if self.node:
+            self.node.close()
         self.others.clear()

@@ -30,9 +30,10 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
 ## Features
 
 - **A calm, Mac-like interface.** A layout switch on the divider (source, both, both scrolling together, PDF), a
-  sidebar for files, outline, issues and co-working, a bottom bar with the compile status and the project's size, and
+  sidebar for files, outline, issues, co-working and comments, a bottom bar with the compile status and the project's size, and
   its own icon set. Dark by default.
-- **Co-working.** Edit a project together, live, directly between your machines (see [Co-working](#co-working)).
+- **Co-working.** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
+- **Comments.** Notes on any passage, for yourself or for the people you share with (see [Comments](#comments-and-chat)).
 - **Your desktop's colours, or any palette.** *Desktop* follows the system's light/dark mode and accent colour, and
   under [Noctalia](https://github.com/noctalia-dev/noctalia) its live palette (see [Colours](#colours)). Two palettes
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
@@ -148,16 +149,37 @@ Scripts live in the `scripts` folder of the config directory (*Open scripts fold
 
 ## Co-working
 
-Open the fourth tab of the sidebar, choose an address and press *Start co-working*, then send the invitation to the
-others. They paste it there or under File → Join a co-working session. Everybody gets a full copy of the project,
-compiles it on their own machine, and keeps the copy afterwards.
+![Co-working, with comments and chat](docs/screenshots/co-working.png)
 
-- The host's machine must be reachable at the chosen address, on TCP port 6969 (or the next free one).
-- **The connection is not encrypted by OpenTeX.** On [Tailscale](https://tailscale.com/) addresses, which are listed
-  first, the network encrypts it; on others, people on the same network could read along.
-- Whoever has the invitation can read and change every file of the project until you stop. The invitation's code never
-  crosses the network. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
+Open the fourth tab of the sidebar and press *Start co-working*, then send the invitation (`opentex://…`) to the others.
+They paste it there or under File → Join a co-working session. Everybody gets a full copy of the project, compiles it on
+their own machine, and keeps the copy afterwards. There are no accounts and no ports to open.
+
+- **Anywhere, encrypted** (the default) uses [iroh](https://www.iroh.computer/). The connection is encrypted from end to
+  end and made directly between the machines where their networks allow it. Where they do not, a relay passes the
+  encrypted packets on. Relays see IP addresses and amounts of data, never your text. The public ones are run by iroh's
+  makers; Settings → Co-working takes the address of your own. The people you share with can see your IP address.
+- **Tailscale only** and **This network only** use no relay and no iroh. The host must be reachable at that address on
+  TCP port 6969 (or the next free one). OpenTeX does not encrypt these connections: Tailscale does, a local network does
+  not.
+- Whoever has the invitation can read and change every file of the project until you stop, so send it privately. Each
+  session has its own. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
 - Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
+
+iroh is not published for Intel Macs, Windows on ARM and 32-bit systems. OpenTeX works there, but shares and joins only
+within a network or Tailscale.
+
+## Comments and chat
+
+The speech bubble in the sidebar holds comments. Select a passage and press <kbd>Ctrl+Alt+M</kbd> (or use the editor's
+context menu); without a selection the comment is about the caret's line, on an empty line about the file. The passage is
+highlighted, and the comment stays with it while you edit. Comments can be answered, resolved and deleted.
+
+They are kept in the project's `.opentex/comments.json`, never in the LaTeX sources or the PDF. The people you co-work
+with see them, except those marked *Only for me*: these are in `comments-private.json`, which is never sent and which git
+ignores. Copying the whole folder copies both.
+
+While co-working there is also a chat below the comments. It is gone when the session ends.
 
 ## Colours
 
@@ -272,7 +294,6 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
 
 TexIt features that are not in this preview yet:
 
-- End-to-end encryption for co-working, comments and chat.
 - The in-app TeX Live (WebAssembly) and the self-hostable compile server.
 - AI agent mode with project tools and reviewable diffs, inline edits and ghost-text completion; MCP client and server;
   subscription CLIs (Codex, Claude Code, Gemini).

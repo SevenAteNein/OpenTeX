@@ -40,6 +40,7 @@ from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
+from .net import relay_host
 from .theme import display_family, mono_family
 
 
@@ -201,6 +202,24 @@ class SettingsDialog(QDialog):
         f.addRow(hint)
         tabs.addTab(a, "AI")
 
+        # Co-working
+        w = QWidget()
+        f = QFormLayout(w)
+        self.collab_name = QLineEdit(settings.collab_name, placeholderText="Shown to the others, and on your comments")
+        self.collab_name.setMaxLength(40)
+        f.addRow("Your name", self.collab_name)
+        self.relay = QLineEdit(settings.collab_relay, placeholderText="The public relays of iroh's makers")
+        f.addRow("Relay", self.relay)
+        hint = QLabel(
+            "Sharing with anyone, anywhere uses iroh. A relay helps the two computers find each other and passes the "
+            "traffic on where they cannot connect directly. It sees IP addresses and amounts of data, never your text. "
+            "If you run a relay of your own, enter its https address."
+        )
+        hint.setWordWrap(True)
+        hint.setObjectName("muted")
+        f.addRow(hint)
+        tabs.addTab(w, "Co-working")
+
         # Plugins
         p = QWidget()
         pl = QVBoxLayout(p)
@@ -297,6 +316,10 @@ class SettingsDialog(QDialog):
         s.auto_save_ms = self.autosave.value()
         s.auto_compile = self.autocompile.isChecked()
         s.backend = self.backend.currentData()
+        s.collab_name = self.collab_name.text().strip()
+        relay = self.relay.text().strip()
+        if not relay or relay_host(relay):
+            s.collab_relay = relay_host(relay) or ""
         s.ai_provider = self.provider.currentData()
         s.ai_base_url = self.base_url.text().strip()
         s.ai_model = self.model.text().strip()

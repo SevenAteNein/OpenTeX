@@ -39,6 +39,7 @@ class Settings:
     # Kept here and not in the project, so a downloaded project cannot grant itself anything.
     permits: dict[str, list[str]] = field(default_factory=dict)
     collab_name: str = ""  # shown to the people you co-work with
+    collab_relay: str = ""  # an iroh relay of one's own; empty = the public ones
     window_geometry: str = ""
     window_state: str = ""
 

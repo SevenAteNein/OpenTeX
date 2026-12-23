@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — co-working from anywhere, comments and chat
+
+- **Co-working with anyone, anywhere**: *Start co-working* gives an invitation that works across the internet, without
+  opening a port. It uses iroh: encrypted from end to end, directly between the machines where possible, else through a
+  relay that cannot read along (your own, if you enter one in Settings). Sharing within a network or Tailscale remains.
+- **Comments**: the speech bubble in the sidebar. Comments stay with their passage while the text changes, can be
+  answered and resolved, are shared while co-working, or are only for you. They never end up in the PDF.
+- **Chat** while co-working. A dot on the speech bubble says that something is new.
+- To join somebody "from anywhere", both sides need 0.5.0.
+
 ## 0.4.0 — the drawn interface, and co-working
 
 - **Interface** redrawn after a mockup: a title row with the project's folder and who is in the session; a toolbar with

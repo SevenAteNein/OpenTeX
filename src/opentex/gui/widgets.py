@@ -9,7 +9,7 @@ from importlib import resources
 from PySide6.QtCore import QByteArray, QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLayout, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QWidget
 
 DATA = resources.files("opentex") / "data"
 
@@ -90,6 +90,7 @@ class Segmented(QFrame):
         lay.setContentsMargins(1, 1, 1, 1)
         lay.setSpacing(0)
         self.buttons: list[QToolButton] = []
+        self.dots: dict[int, QLabel] = {}
         for i, (_name, tip) in enumerate(items):
             b = QToolButton()
             b.setCheckable(True)
@@ -115,6 +116,21 @@ class Segmented(QFrame):
 
     def index(self) -> int:
         return self.group.checkedId()
+
+    def set_news(self, i: int, colour: str | None) -> None:
+        """A dot on a segment: something new is behind it."""
+        dot = self.dots.get(i)
+        if colour is None:
+            if dot:
+                dot.hide()
+            return
+        if dot is None:
+            dot = self.dots[i] = QLabel(self.buttons[i])
+            dot.setFixedSize(7, 7)
+            dot.setAttribute(Qt.WA_TransparentForMouseEvents)
+        dot.setStyleSheet(f"background: {colour}; border-radius: 3px;")
+        dot.move(self.buttons[i].width() - 10, 2)
+        dot.show()
 
 
 # ───────────────────────────── flow layout ─────────────────────────────

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
 
@@ -92,6 +92,8 @@ class CollabPanel(QWidget):
         out = QVBoxLayout(self)
         out.setContentsMargins(0, 0, 0, 0)
         out.addWidget(self.pages)
+        self._page = ""
+        self._routes = QTimer(self, interval=3000, timeout=lambda: self.isVisible() and self.refresh())  # a relayed connection may become direct
         self.refresh_addresses()
 
     def showEvent(self, ev):  # noqa: N802
@@ -102,7 +104,7 @@ class CollabPanel(QWidget):
         now = self.address.currentData()
         self.address.clear()
         for a, what in addresses():
-            self.address.addItem(f"{a} ({what})", a)
+            self.address.addItem(what, a)
         self.address.setCurrentIndex(max(0, self.address.findData(now)))
         self.b_share.setEnabled(self.address.count() > 0)
         if not self.address.count():
@@ -128,17 +130,36 @@ class CollabPanel(QWidget):
             self.b_copy.setText("Copy invitation")
             self.b_copy.setVisible(session.hosting)
             self.b_leave.setText("Stop co-working" if session.hosting else "Leave")
-            self.state.setText(f"Sharing at {session.address}" if session.hosting else f"Joined {session.address}. You keep your copy when you leave.")
             self.refresh()
+            self._routes.start()
+        else:
+            self._routes.stop()
 
     def refresh(self) -> None:
         if not self.session:
             return
+        s = self.session
+        if not s.hosting:
+            state = f"Joined {s.address}. You keep your copy when you leave."
+        elif not s.invitation:
+            state = "Getting an address…"
+        elif s.node:
+            state = "Anyone with the invitation can join, from anywhere."
+        else:
+            state = f"Sharing at {s.address}"
+        self.state.setText(state)
+        self.b_copy.setEnabled(not s.hosting or bool(s.invitation))
         rows = []
         for p in self.session.others.values():
             place = f"{html.escape(p.file)}, line {p.line}" if p.file else "no file open"
+            how = {"direct": "connected directly", "relayed": "connected through a relay"}.get(self.session.route(p.id))
+            if how and (self.session.hosting or p.id == 0):  # guests are connected to the host only
+                place += f"<br><span style='font-size:11px'>{how}</span>"
             rows.append(
                 f"<p style='margin:0 0 8px 0'><a href='peer:{p.id}' style='text-decoration:none; color:{p.colour}'>● {html.escape(p.name)}</a>"
                 f"<br>{place}</p>"
             )
-        self.people.setHtml("".join(rows) or "<p>Nobody else yet.</p>")
+        page = "".join(rows) or "<p>Nobody else yet.</p>"
+        if page != self._page:
+            self._page = page
+            self.people.setHtml(page)

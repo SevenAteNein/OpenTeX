@@ -14,7 +14,7 @@ from PySide6.QtNetwork import QTcpSocket  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from opentex.core.project import Project, create_project  # noqa: E402
-from opentex.gui import collab  # noqa: E402
+from opentex.gui import collab, net  # noqa: E402
 
 
 def _until(cond, ms=5000):
@@ -88,6 +88,92 @@ def test_files_edits_and_presence(host, tmp_path):
     b.ended.connect(ended.append)
     host.leave()
     assert _until(lambda: ended) and "ended" in ended[0]
+
+
+def _over_iroh(tmp_path, parent=None):
+    """A host that is reached through iroh, without the internet: no relay, addresses told directly."""
+    pytest.importorskip("iroh")
+    _ = QApplication.instance() or QApplication([])
+    h = collab.Host(create_project(tmp_path, "Far", "article"), "Ada", collab.ANYWHERE, relay=net.NO_RELAY)
+    ready, failed = [], []
+    h.reachable.connect(lambda: ready.append(1))
+    h.ended.connect(failed.append)
+    assert _until(lambda: ready or failed, 15000)
+    if failed:
+        pytest.skip(f"iroh cannot start here: {failed[0]}")
+    h.near = ["127.0.0.1:" + a.rsplit(":", 1)[1] for a in h.node._ep.bound_sockets() if a.startswith("0.0.0.0")]
+    return h
+
+
+def test_iroh(tmp_path):
+    h = _over_iroh(tmp_path)
+    (h.project.root / "big.png").write_bytes(os.urandom(3_000_000))
+    g = collab.Guest(h.invitation, "Grace", relay=net.NO_RELAY, direct=h.near)
+    got, ended = [], []
+    g.ready.connect(got.append)
+    g.ended.connect(ended.append)
+    assert _until(lambda: got or ended, 20000) and not ended
+    root = tmp_path / "guest"
+    root.mkdir()
+    g.settle(Project(root))
+    assert (root / "big.png").read_bytes() == (h.project.root / "big.png").read_bytes()
+    for i in range(50):
+        g.local_text("main.tex", f"g{i}" + g.texts["main.tex"])
+        h.local_text("main.tex", h.texts["main.tex"] + f"h{i}")
+    assert _until(lambda: g.texts == h.texts and not g.docs["main.tex"].sent)
+    assert g.texts["main.tex"].startswith("g49") and "h49" in g.texts["main.tex"]
+    assert g.route(0) == "direct" and h.route(1) == "direct"
+
+    # An invitation with another code gets nothing.
+    eve = collab.Guest(h.invitation[:-4] + "AAAA", "Eve", relay=net.NO_RELAY, direct=h.near)
+    refused = []
+    eve.ended.connect(refused.append)
+    assert _until(lambda: refused, 20000) and "not valid" in refused[0] and not eve.texts
+
+    h.leave()
+    assert _until(lambda: ended) and "ended" in ended[0]
+
+
+def test_invitations():
+    key = "A" * 43
+    assert net.parse_anywhere(f"opentex://{key}@relay.example.org./abcdEFGH_-12") == (key, "relay.example.org.", "abcdEFGH_-12")
+    assert net.parse_anywhere(f" opentex://{key}/abcdEFGH_-12\n") == (key, "", "abcdEFGH_-12")
+    assert net.parse_anywhere("opentex://100.100.10.10:6969/abcdEFGH_-12") is None
+    assert collab.parse_invitation(f"opentex://{key}@relay.example.org/abcdEFGH_-12") is None
+    assert net.relay_host("https://relay.example.org/") == "relay.example.org" and net.relay_host("http://x/") is None
+
+
+def test_chat_and_notes_rules(host, tmp_path):
+    from opentex.core.comments import Comments
+
+    notes = Comments(host.project)
+    old = notes.add("main.tex", 0, 1, "x", "", "written alone")
+    notes.apply(old)
+    notes.apply(notes.add("main.tex", 0, 1, "x", "", "secret", private=True))
+    host.comments = lambda: notes.shareable("Ada")
+    host.author_of = lambda i: notes.all[i].author if i in notes.all else None
+    host.accept = notes.apply
+    a, b = _join(host, tmp_path, 1), _join(host, tmp_path, 2)
+    assert [(n["author"], n["text"]) for n in a.notes] == [("Ada", "written alone")]
+    heard = []
+    b.noted.connect(heard.append)
+
+    forged = notes.add("main.tex", 0, 1, "x", "Ada", "by whom?", private=True)
+    a.note(forged)
+    assert _until(lambda: heard) and heard[0]["c"]["author"] == "Guest 1" and heard[0]["c"]["private"] is False
+    b.note(Comments.delete(forged["c"]["id"]))  # not theirs
+    a.note(Comments.delete(old["c"]["id"]))  # not theirs either
+    a.note({"do": "add", "c": {**forged["c"], "id": "0" * 16, "file": "../x"}})
+    b.note(Comments.reply(forged["c"]["id"], "Ada", "me"))
+    assert _until(lambda: notes.all[forged["c"]["id"]].replies)
+    assert notes.all[forged["c"]["id"]].replies[0].author == "Guest 2" and len(notes.all) == 3
+    a.note(Comments.delete(forged["c"]["id"]))
+    assert _until(lambda: forged["c"]["id"] not in notes.all)
+
+    a.say(" hello\x00 ")
+    host.say("<b>hi</b>")
+    assert _until(lambda: len(b.chat) == 2 and len(a.chat) == 2 and len(host.chat) == 2)
+    assert {(m.name, m.text) for m in b.chat} == {("Guest 1", "hello"), ("Ada", "<b>hi</b>")}
 
 
 def test_wrong_code_gets_nothing(host):
@@ -168,6 +254,24 @@ def test_two_windows(tmp_path):
     # A file nobody has open here is changed on disk.
     guest.open_file("formatting.tex").insertPlainText("% hello\n")
     assert _until(lambda: "% hello" in (p.root / "formatting.tex").read_text())
+
+    # Comments and chat.
+    host.current_editor().select_span(*(lambda t: (t.index("from the host"), t.index("from the host") + 13))(a.text()))
+    host.begin_comment()
+    host.notes_panel.text.setPlainText("<i>Which</i> host?")
+    host.notes_panel._submit()
+    assert _until(lambda: guest.comments.all)
+    (c,) = guest.comments.all.values()
+    assert (c.author, c.text, c.quote) == ("Ada", "<i>Which</i> host?", "from the host") and not guest._may_delete(c)
+    b.go_to_line(1)
+    b.insertPlainText("𝔸 pushed along ")
+    guest.notes_panel.replied.emit(c.id, "This one.")
+    assert _until(lambda: a.text() == b.text() and host.comments.all[c.id].replies)
+    for ws, ed in ((host, a), (guest, b)):
+        ws.track_comments()
+        assert ed.text()[ws.comments.all[c.id].start : ws.comments.all[c.id].end] == "from the host"
+    guest.session.say("Hello there")
+    assert _until(lambda: host.session.chat) and "Hello there" in host.notes_panel.talk.toPlainText()
 
     one.close_project()  # ends the session for everybody
     assert _until(lambda: guest.session is None)
