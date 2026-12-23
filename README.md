@@ -128,7 +128,7 @@ your own instead.
 Ubuntu 24.04 or Debian 13, and newer:
 
 ```bash
-sudo apt install pipx perl wget libegl1 libfontconfig1 libglib2.0-0 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
+sudo apt install pipx perl wget libegl1 libfontconfig1 libglib2.0-0 libdbus-1-3 libgssapi-krb5-2 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
 pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
 pipx ensurepath
 ```
@@ -138,7 +138,7 @@ pipx ensurepath
 On RHEL and its relatives (10 or newer), run `sudo dnf install epel-release` first.
 
 ```bash
-sudo dnf install pipx perl wget fontconfig dbus-libs xcb-util-cursor mesa-libEGL libxkbcommon-x11
+sudo dnf install pipx perl wget fontconfig dbus-libs xcb-util-cursor xcb-util-keysyms xcb-util-wm mesa-libEGL libxkbcommon-x11
 pipx install "opentex[all] @ https://github.com/SevenAteNein/OpenTeX/archive/main.zip"
 pipx ensurepath
 ```
