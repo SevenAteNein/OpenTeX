@@ -1,0 +1,2453 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenTeX\n"
+"Language: \n"
+"X-Language-Name: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/opentex/core/compiler.py
+msgid "This document contains R code, which was not run. Allow it with “Compile embedded R code” in the project popover."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "{name} was not found on this computer. Install it ({site}), then compile again."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "Compile cancelled."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), or install TeX Live, MacTeX, MiKTeX or Tectonic."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "No PDF was produced. See the problems and the raw log."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "Could not start {args}: {error}"
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "This document contains R code, but R (Rscript) was not found."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "TeXmacs ended with exit code {code}. See the output."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "{name} made no PDF. See the output."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "Compiled with {n} error."
+msgid_plural "Compiled with {n} errors."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/compiler.py
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Compiled in {seconds}s with {tool}"
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The R code failed: {why}"
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The script {name} ended with exit code {code}."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "Is there an internet connection?"
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "Install wget: TeX's package manager needs it."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "A LaTeX package is missing and could not be fetched. {why}"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "TeX is ready"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "The download is not what it should be (its checksum differs), so it was not used."
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "TeX could not be unpacked: there is no pdfLaTeX in it."
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "There is no TinyTeX for this system. Install TeX Live with its package manager."
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "Unpacking TeX"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+#, python-brace-format
+msgid "The download failed: {error}"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "TeX could not be unpacked."
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+#, python-brace-format
+msgid "{to} is in the way: it is not a TinyTeX that works. Move it elsewhere and try again."
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+#, python-brace-format
+msgid "TeX cannot be put into {parent}: {error}"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+msgid "Adding the packages of OpenTeX's templates"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+#: src/opentex/gui/texsetup.py
+#, python-brace-format
+msgid "TeX could not be set up: {error}"
+msgstr ""
+
+#: src/opentex/core/tinytex.py
+#, python-brace-format
+msgid "Downloading TeX: {done} of {size} MB"
+msgstr ""
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{name} does the translation, and it was not found on this computer. It is free: {site}"
+msgstr ""
+
+#: src/opentex/core/translate.py
+msgid "The translation came out empty."
+msgstr ""
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "The main document, {main}, does not exist."
+msgstr ""
+
+#: src/opentex/core/translate.py
+msgid "The translation took too long and was stopped."
+msgstr ""
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{name} ended with exit code {returncode}."
+msgstr ""
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{n} formula"
+msgid_plural "{n} formulas"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{n} drawing"
+msgid_plural "{n} drawings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Ask about this document… (Ctrl+Enter to send)"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Send"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Explain selection"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Fix errors"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Clear"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+#, python-brace-format
+msgid "Asking {ai_model}…"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+#, python-brace-format
+msgid ""
+"Explain what this LaTeX does, briefly:\n"
+"```latex\n"
+"{sel}\n"
+"```"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+#, python-brace-format
+msgid ""
+"The document fails to compile with these errors:\n"
+"{errs}\n"
+"Explain the cause of each and give the corrected LaTeX."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "The request failed; check Settings → AI."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Select some LaTeX first."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "No compile errors to fix. Compile first."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p><p>Nothing is sent until you ask.</p>"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+#: src/opentex/gui/notes_panel.py
+msgid "You"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Assistant"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+#: src/opentex/gui/workspace.py
+msgid "Error"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"{main} could not be translated, and nothing was changed.\n"
+"\n"
+"{why}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "New project…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Open folder…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dashboard.py
+msgid "Import .zip…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dashboard.py
+msgid "Export .zip…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Close project"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/language.py
+msgid "Save"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/workspace.py
+msgid "New file…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Compile"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Compile (Ctrl+Enter)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Show position in PDF"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Link PDF and source scrolling"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/notes_panel.py
+msgid "Comment on selection"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Join a co-working session…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Clean build files"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/editor.py
+msgid "Find"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Find and replace"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/texmacs_bar.py
+msgid "Bold"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/texmacs_bar.py
+msgid "Italic"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Toggle comment"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Go to line…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Trigger completion"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Command palette…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Quick open file…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+msgid "Save version…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Version history…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Project options"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Project settings…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Settings…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "About {app_name}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Quit"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Toggle PDF"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Toggle sidebar"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Toggle problems"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Zoom source in"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Zoom source out"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Zoom PDF in"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Zoom PDF out"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&File"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&Edit"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&Project"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&View"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&Tools"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "&Help"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Toolbar"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "All Projects"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Back to all projects"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Show or hide the sidebar (Ctrl+Alt+B)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "AI assistant"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "AI assistant (Ctrl+Alt+A)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Show the cursor's position in the PDF (Ctrl+Alt+J)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Version history"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Project options: engine, format, citations, permissions"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Command palette (Ctrl+Shift+P)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+msgid "Settings"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Compile!"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Open a folder with LaTeX files"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Import a project archive (e.g. Overleaf → Download → Source)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Zip archives (*.zip)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dashboard.py
+msgid "Export project"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Changing between another TeX format and TeXmacs (or vice versa) will require a short parsing and translation run. The output may nevertheless come out differently than expected. Are you ready to proceed?"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Sharing. Copy the invitation in the Co-working column and send it to the others."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/workspace.py
+msgid "Co-working"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not start sharing. {why}\n"
+"\n"
+"Help → {coworking} may know more."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Join a co-working session"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Invitation (opentex://…):"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Joining…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+msgid "Save version"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/dialogs.py
+msgid "Label (optional):"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Open a file…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Stop"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Source at {size} pt"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid " — Edited"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Exported to {dest}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Scrolling linked: the PDF follows the source."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Scrolling unlinked."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Document format"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Getting an address that can be reached from anywhere…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "{project} - shared"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Co-working ended. {why} Your copy of the project stays."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not join. {why}\n"
+"\n"
+"Help → {coworking} may know more."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Build files removed."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Go to line"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Line:"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Saved version {version}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Searching in TeXmacs documents is not possible here yet."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "broadcasting as host via: {address}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "joined via: {address}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "co-working with {n} other"
+msgid_plural "co-working with {n} others"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/app.py
+msgid "nobody else here yet"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Cannot open {path}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not import {name}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not start sharing at {address}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not store the shared project:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Show panel: {windowtitle}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "getting an address…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not create the project:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Start an empty Typst document beside it instead?"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Plugin panel failed: {error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Project"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+#: src/opentex/gui/net.py
+msgid "The connection was closed."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "Anywhere, encrypted"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The other side stopped answering."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "Host"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "Guest"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host did not answer."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The other side sent something too large."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host ended the session."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host refused."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The copies of the project drifted apart. Join again."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+#, python-brace-format
+msgid "Tailscale only: {text}"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+#, python-brace-format
+msgid "This network only, not encrypted: {text}"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The other side sent something unreadable."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+#, python-brace-format
+msgid "Could not connect: {errorstring}"
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The invitation is not valid any more."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The session is full."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host runs an incompatible version of OpenTeX."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host could not prove that the invitation is its own."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "Somebody"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Start co-working"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Join"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Copy invitation"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Copied"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+#, python-brace-format
+msgid "Joined {address}. You keep your copy when you leave."
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "<p>Nobody else yet.</p>"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "YOUR NAME"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Shown to the others"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "SHARE THIS PROJECT"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Whoever has the invitation can read and change every file of the project while you share it."
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "JOIN SOMEBODY"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "HERE NOW"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "No network"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Getting an address…"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+#, python-brace-format
+msgid "{file}, line {line}"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "no file open"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Stop co-working"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Leave"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Anyone with the invitation can join, from anywhere."
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+#, python-brace-format
+msgid "Sharing at {address}"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "connected directly"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "connected through a relay"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "just now"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "{n} day ago"
+msgid_plural "{n} days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "{n} hour ago"
+msgid_plural "{n} hours ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "{n} minute ago"
+msgid_plural "{n} minutes ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/dashboard.py
+msgid "New Project"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Choose a template"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "CATEGORIES"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "All templates"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/language.py
+#: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/texsetup.py
+msgid "Cancel"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Create"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Your LaTeX projects, on your computer."
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Open Folder…"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "PROJECTS"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "Projects folder: {projects_dir}"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/language.py
+msgid "Open"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/workspace.py
+msgid "Rename…"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Show in File Manager"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Move to Trash"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Rename project"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Name:"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Zip archive (*.zip)"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Search templates"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Project name"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Untitled"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Search projects"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "Move the project folder “{name}” to the trash?"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "The system trash is not available; the folder was left in place."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Browse…"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Projects folder"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The system's"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Language"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "General"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Appearance"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Animate changes between tabs and views"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Motion"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "ABC Arizona Flare if it is installed, else the system's"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Title font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "COLOURS"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Download community palettes"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Monocraft if it is installed, else the system's"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/texmacs_bar.py
+msgid "Font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Font size"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Indent width"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Wrap long lines"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Auto-close brackets and $"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "off"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Auto-save after typing"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Editor"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Compile after saving"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Default backend"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "With TinyTeX, fetch missing LaTeX packages from CTAN"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Compiler"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Provider"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Base URL"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Model"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Not needed for local models"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "API key"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Off until you use it. For a local model run Ollama and keep the default URL (http://localhost:11434/v1). Keys go to the OS keychain when the 'keyring' package is installed, otherwise they last for this session only."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "AI"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Your name"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Relay"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Sharing with anyone, anywhere uses iroh. A relay helps the two computers find each other and passes the traffic on where they cannot connect directly. It sees IP addresses and amounts of data, never your text. If you run a relay of your own, enter its https address."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Changes to plugins apply after a restart. User plugins live in the 'plugins' folder of the config directory."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Plugins"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Downloading…"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Project settings — {name}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Name"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Main document"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Engine"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Bibliography"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Backend"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Shell escape, R code and scripts are permitted in the popover under the sliders button."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Versions — {name}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Restore this version"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Version {version}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Repository accessible online at <a href='{link}'>{link}</a>"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Another language applies from the next start: something is still at work here."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Dark"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Light"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Follow the system"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Filter palettes"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/texsetup.py
+msgid "Set Up TeX"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "TinyTeX: a small TeX Live, only for your user account"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "No TeX was found"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Detected TeX tools"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Shown to the others, and on your comments"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The public relays of iroh's makers"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/theme.py
+msgid "Desktop"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Built in"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Community"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "today"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "{community} community palettes, downloaded {when} from {source_url}."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Update"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Community palettes come from {source_url}. OpenTeX downloads them once when you ask, and keeps a copy."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "The main file asks for {eff} with a % !TEX program comment; that wins."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid ""
+"{label}\n"
+"{when} · {files} files"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "No saved versions yet. Use “Save version…” (Ctrl+Alt+S) to keep a snapshot of the sources."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Restore"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid ""
+"Replace the current sources with this version?\n"
+"The current state is saved as a version first, so you can undo this."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Type a command…"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Noctalia's current palette, live"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The system's light/dark mode and accent colour"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Community palettes"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid ""
+"The download failed:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "No differences from the current sources."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid ""
+"\n"
+"  error: {error}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "not found"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Unnamed version"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+msgid "Comment…"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+msgid "Match case"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+msgid "Regular expression"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+msgid "Replace"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+msgid "All"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+#, python-brace-format
+msgid ""
+"\n"
+"Package: {package}"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "Troubleshooting co-working"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid ""
+"\n"
+"<p>TeX is a typesetting program. You write plain text with commands in it, and TeX works out where every letter goes.\n"
+"Donald Knuth began it in 1977 because he was unhappy with how his books looked in print. It is still the standard\n"
+"for mathematics, and its line breaking is hard to beat.</p>\n"
+"<p>LaTeX is a large set of commands on top of TeX, started by Leslie Lamport in the 1980s. You say what something <i>is</i>\n"
+"(<tt>\\section{…}</tt>, <tt>\\begin{theorem}</tt>, <tt>\\cite{…}</tt>), and the document class decides how it looks. Numbering,\n"
+"references, the table of contents and the bibliography are kept up to date for you. Thousands of packages add the rest.</p>\n"
+"<h3>In OpenTeX</h3>\n"
+"<p>The popover under the sliders button offers <b>LaTeX</b> and <b>Plain TeX</b>, which is TeX with only Knuth's own small set\n"
+"of commands. <b>TeX distribution</b> picks the program that does the work:</p>\n"
+"<ul>\n"
+"<li><b>pdfTeX</b>: the usual choice, and the fastest.</li>\n"
+"<li><b>XeTeX</b> and <b>LuaTeX</b>: use the fonts installed on your computer and handle every script. LuaTeX can also be\n"
+"programmed in Lua.</li>\n"
+"<li><b>Tectonic</b>: a modern build of XeTeX that downloads the packages a document needs.</li>\n"
+"</ul>\n"
+"<p>If there is no TeX on your computer, OpenTeX sets one up: <a href=\"https://yihui.org/tinytex/\">TinyTeX</a>, a small TeX Live\n"
+"that fetches further packages when a document needs them. For all of them at once, install\n"
+"<a href=\"https://tug.org/texlive/\">TeX Live</a>,\n"
+"<a href=\"https://tug.org/mactex/\">MacTeX</a>, <a href=\"https://miktex.org/\">MiKTeX</a> or\n"
+"<a href=\"https://tectonic-typesetting.github.io/\">Tectonic</a>.</p>\n"
+"<p>To learn LaTeX: <a href=\"https://www.learnlatex.org/\">learnlatex.org</a>.</p>\n"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid ""
+"\n"
+"<p>GNU TeXmacs is a free scientific word processor by Joris van der Hoeven and others. You see the finished page while\n"
+"you write, formulas included, and still work with structure (sections, theorems, references) and not with fonts and sizes.</p>\n"
+"<p>Despite its name it is neither TeX nor Emacs, though both inspired it. It has its own typesetting engine and its own\n"
+"file format, <tt>.tm</tt>. It can also hold live sessions of mathematical software, and is extended in Scheme.</p>\n"
+"<h3>In OpenTeX</h3>\n"
+"<p>Choose <b>GNU TeXmacs</b> as the document format in the popover under the sliders button. OpenTeX has TeXmacs translate your\n"
+"document into a new <tt>.tm</tt> file and leaves the original as it is. TeXmacs understands much of LaTeX but not every package, so read\n"
+"the result through.</p>\n"
+"<p>A <tt>.tm</tt> document has no source and preview side by side: the page itself is where you write. OpenTeX runs the\n"
+"TeXmacs on your computer without a window of its own and shows you its page, so its keys work as they always do: <tt>$</tt> begins a formula,\n"
+"<tt>\\alpha</tt> and Return give α, Tab goes through the variants of what is before the caret. The menus above the page are TeXmacs' own.</p>\n"
+"<ul>\n"
+"<li>A few dialogs, such as the one for fonts, exist only as windows of TeXmacs. For those, open the file in TeXmacs itself. When you save there, the page here follows.</li>\n"
+"<li>Comments, linked scrolling and the outline need a text source. While co-working, a <tt>.tm</tt> document cannot be\n"
+"written together: the others keep the copy they got when they joined.</li>\n"
+"</ul>\n"
+"<p>{texmacs}</p>\n"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid ""
+"\n"
+"<p>Typst is a young typesetting system, made in Berlin and first released to the public in 2023. Like LaTeX it turns plain text into carefully set\n"
+"pages. Its markup is lighter, its error messages are plainer, and it usually compiles in a fraction of a second. The\n"
+"compiler is open source.</p>\n"
+"<table cellpadding=\"4\">\n"
+"<tr><td><b>LaTeX</b></td><td><b>Typst</b></td></tr>\n"
+"<tr><td><tt>\\section{Model}</tt></td><td><tt>= Model</tt></td></tr>\n"
+"<tr><td><tt>\\emph{word}</tt>, <tt>\\textbf{word}</tt></td><td><tt>_word_</tt>, <tt>*word*</tt></td></tr>\n"
+"<tr><td><tt>$\\frac{a}{b}$</tt></td><td><tt>$a/b$</tt></td></tr>\n"
+"<tr><td><tt>\\cite{knuth}</tt></td><td><tt>@knuth</tt></td></tr>\n"
+"<tr><td><tt>% comment</tt></td><td><tt>// comment</tt></td></tr>\n"
+"</table>\n"
+"<p>It is not TeX: LaTeX packages do not work in it, and many journals only accept LaTeX.</p>\n"
+"<h3>In OpenTeX</h3>\n"
+"<p>Choose <b>Typst</b> as the document format in the popover under the sliders button. If <a href=\"https://pandoc.org/\">Pandoc</a> is installed,\n"
+"your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas and\n"
+"citations usually survive; drawings (TikZ) and your own macros often do not. Typst downloads the packages a document\n"
+"imports from <tt>@preview</tt> when it needs them. Linked scrolling does not work with Typst yet.</p>\n"
+"<p>{typst}</p>\n"
+"<p>To learn Typst: <a href=\"https://typst.app/docs/tutorial/\">the official tutorial</a>.</p>\n"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid ""
+"\n"
+"<p><b>On this computer:</b> {iroh}</p>\n"
+"<h3>Computers that cannot share “anywhere”</h3>\n"
+"<p>That option uses <a href=\"https://www.iroh.computer/\">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,\n"
+"<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over\n"
+"Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be\n"
+"opened on such a computer.</p>\n"
+"<h3>“The host cannot be reached”</h3>\n"
+"<ul>\n"
+"<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
+"<li>Was the whole invitation copied? It starts with <tt>opentex://</tt> and is about 100 characters long.</li>\n"
+"<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
+"<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
+"</ul>\n"
+"<h3>“No relay answered”</h3>\n"
+"<p>The host needs the internet to get an address. If you entered a relay of your own under Settings → Co-working, check it, or\n"
+"empty the field to use the public ones.</p>\n"
+"<h3>It works, but slowly</h3>\n"
+"<p>The co-working column says how you are connected. “Connected through a relay” means that the two networks do not allow a\n"
+"direct connection, so the encrypted data takes a detour. A VPN or a strict firewall is the usual reason.</p>\n"
+"<h3>“Tailscale only” and “This network only”</h3>\n"
+"<p>Here the guest connects straight to the host, so the host's firewall has to let TCP port {port} in (or the next free one: it\n"
+"stands in the invitation). On NixOS, that is <tt>networking.firewall</tt>. Both need to be on the same network or tailnet. OpenTeX does not encrypt\n"
+"these connections: Tailscale does, a local network does not.</p>\n"
+"<h3>What to expect</h3>\n"
+"<ul>\n"
+"<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>\n"
+"<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>\n"
+"<li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>\n"
+"<li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>\n"
+"<li>The people you share with can see your IP address. Relays see it too, but never your text.</li>\n"
+"</ul>\n"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "What is TeX and LaTeX?"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "What is GNU TeXmacs?"
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "What is Typst?"
+msgstr ""
+
+#: src/opentex/gui/help.py
+#, python-brace-format
+msgid "<b>On this computer:</b> {name} was not found. It is free: <a href='https://{site}'>{site}</a>."
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "iroh is installed, so you can share and join from anywhere."
+msgstr ""
+
+#: src/opentex/gui/help.py
+#, python-brace-format
+msgid "<b>On this computer:</b> {name} was found at <tt>{path}</tt>."
+msgstr ""
+
+#: src/opentex/gui/help.py
+msgid "iroh is not installed, so you can only share and join over Tailscale or within a local network."
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "OK"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&Yes"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&No"
+msgstr ""
+
+#: src/opentex/gui/language.py
+#: src/opentex/gui/workspace.py
+msgid "Close"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "Apply"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "Discard"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&Undo"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&Redo"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "Cu&t"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&Copy"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "&Paste"
+msgstr ""
+
+#: src/opentex/gui/language.py
+#: src/opentex/gui/notes_panel.py
+msgid "Delete"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "Select All"
+msgstr ""
+
+#: src/opentex/gui/language.py
+msgid "Copy &Link Location"
+msgstr ""
+
+#: src/opentex/gui/net.py
+msgid "No relay answered. Is this computer connected to the internet?"
+msgstr ""
+
+#: src/opentex/gui/net.py
+#, python-brace-format
+msgid "iroh could not start: {error}"
+msgstr ""
+
+#: src/opentex/gui/net.py
+msgid "This copy of OpenTeX was installed without iroh, which this invitation needs."
+msgstr ""
+
+#: src/opentex/gui/net.py
+msgid "The host cannot be reached. Is it still sharing, and are both computers online?"
+msgstr ""
+
+#: src/opentex/gui/net.py
+msgid "The invitation is not complete."
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "d MMM"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "d MMM yyyy"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Ctrl+Alt+M. With nothing selected, the comment is about the caret's line."
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Only for me"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Never sent to the people you co-work with, and left out of git"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Add"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "Reply to “{text}”"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Reply"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "CHAT"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Message everybody"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "“{quote}”"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "On {file} as a whole"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "Hide resolved ({done})"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "Show resolved ({done})"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Comments stay with the project and never show up in the PDF. Select a passage to begin."
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "passage deleted"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "only for me"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "<p style='color:{muted}'>Messages are gone when the session ends. A comment stays.</p>"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "This passage was deleted."
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "line {line}"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "whole file"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Reopen"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "Resolve"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "No PDF yet · compile with Ctrl+Enter"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+#, python-brace-format
+msgid "{current_page} of {page_count}  ·  {zoom}%"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "No PDF renderer available (install PyMuPDF): "
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+#, python-brace-format
+msgid "QtPdf could not open the PDF ({error})"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Previous page"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Next page"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Zoom out"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Zoom in"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Fit width"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+#, python-brace-format
+msgid "Could not open PDF: {error}"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "automatic"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "none"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "This can potentially leave your system’s shell open to compromise!"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Hide temporary files inside a .tmp folder"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Permit the use of --shell-escape and \\write18"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded R code"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Permit custom *nix bash scripts"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Off while co-working: the others can edit this document."
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Document format:"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "TeX distribution:"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Citation engine:"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+#, python-brace-format
+msgid "Hide temporary files inside a {mono} folder?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+#, python-brace-format
+msgid "Permit the use of<br>{mono}<br>and {mono2}?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded R&nbsp;code?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Permit custom *nix bash&nbsp;scripts?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+#, python-brace-format
+msgid "The main file’s <tt>% !TEX program</tt> comment asks for {magic}; that wins."
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Off while co-working."
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Open scripts folder"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Only for TeX documents"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Search fonts"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Style"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Size in points"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Use this font"
+msgstr ""
+
+#: src/opentex/data/templates/book/template.json
+#: src/opentex/gui/texmacs_bar.py
+msgid "Book"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "TeXmacs’ menus"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Whole document"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Size:"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "No sample: only TeXmacs can show this font."
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Section"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "List"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Numbered list"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Formula within the text ($)"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Update references, contents and bibliography"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Selection"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "From here on"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+#, python-brace-format
+msgid "Font: {family}{style}, {size} pt"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Images (*.png *.jpg *.jpeg *.svg *.pdf *.eps *.gif);;All files (*)"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Try again"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Starting GNU TeXmacs…"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "The first time, this can take a while: it looks at all your fonts."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "GNU TeXmacs was not found. It is free: www.texmacs.org"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "TeXmacs has stopped."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "What was saved last is in the file."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+#, python-brace-format
+msgid "TeXmacs did not start: {error}"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "TeXmacs did not answer."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Nothing here now"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+#, python-brace-format
+msgid "TeXmacs could not save {name}."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "TeXmacs shows this only in a window of its own: open the document in TeXmacs for it."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "TeXmacs could not do that here."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "Not Now"
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "Setting up TeX…"
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+#, python-brace-format
+msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>It can set up TinyTeX for you: a download of {size} MB, only for your user account."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#install\">the README</a>."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "Try Again"
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "TeX was not set up. OpenTeX needs it to make PDFs."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "Stopping…"
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "The most recent compilation harboured no complications. Isn't that wonderful?"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{lines} lines • {words} words • {size} across {n} file"
+msgid_plural "{lines} lines • {words} words • {size} across {n} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/workspace.py
+msgid "Output"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Raw log"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Ready"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Show the compiler's output"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "New folder…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Add files…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "New file"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "File name:"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "New folder"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Folder name:"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Add files to the project"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Rename"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "New name:"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Main document: {rel}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Translating to {names}…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Translated into {main}: read it through."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Back in {main}."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Translated into {main}, without {lost}: please look through it."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Compiling…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "TeXmacs made no PDF."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Warning"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Bad box"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Note"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{n} error"
+msgid_plural "{n} errors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{n} warning"
+msgid_plural "{n} warnings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/workspace.py
+msgid "Delete this comment and its replies? This cannot be undone."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Delete this comment? This cannot be undone."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Move to trash"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Show in file manager"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} already exists."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Move “{rel}” to the trash?"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "The system trash is not available; the file was left in place."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{kind} · line {line}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "line {n}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{old} is unchanged."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Comments"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Only TeX documents can show their position in the PDF."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Compile first to sync with the PDF."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "This line has no position in the PDF."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Files"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Outline"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Issues"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Comments and chat"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Source only"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Source and PDF"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Source and PDF, scrolling together (Ctrl+Alt+L)"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "PDF only"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Set as main document"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} was changed elsewhere, too. What is written here will replace it."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not save the comments: {error}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Compile failed: {error}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "defined in {rel}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Linked scrolling starts after the first typeset."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Linked scrolling needs a TeX document."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Ln {l}, Col {c}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "and"
+msgstr ""
+
+#: src/opentex/plugins/__init__.py
+msgid "built-in"
+msgstr ""
+
+#: src/opentex/plugins/builtin/symbols.py
+msgid "Symbol palette"
+msgstr ""
+
+#: src/opentex/plugins/builtin/symbols.py
+msgid "Click a symbol to insert its LaTeX command."
+msgstr ""
+
+#: src/opentex/plugins/builtin/symbols.py
+msgid "Symbols"
+msgstr ""
+
+#: src/opentex/plugins/builtin/symbols.py
+msgid "Search symbols (alpha, arrow, ≤ …)"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+msgid "Word count"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+msgid "Words in the current document, texcount-style."
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+msgid "Word count of the current file"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Words: {n}"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Characters (no spaces): {n}"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Headings: {n}"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Floats: {n}"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Inline math: {n}"
+msgstr ""
+
+#: src/opentex/plugins/builtin/wordcount.py
+#, python-brace-format
+msgid "Display math: {n}"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Basic"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Academic"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Presentations"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Posters"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "CV & Résumé"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Letters"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Books & Theses"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Other"
+msgstr ""
+
+#: src/opentex/data/templates/article/template.json
+msgid "Article"
+msgstr ""
+
+#: src/opentex/data/templates/article/template.json
+msgid "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references and a biblatex bibliography."
+msgstr ""
+
+#: src/opentex/data/templates/articulo-es/template.json
+msgid "Artículo en español"
+msgstr ""
+
+#: src/opentex/data/templates/articulo-es/template.json
+msgid "Un artículo en español con babel, resumen, ecuaciones, tabla, figura en TikZ y referencias."
+msgstr ""
+
+#: src/opentex/data/templates/beamer/template.json
+msgid "Presentation"
+msgstr ""
+
+#: src/opentex/data/templates/beamer/template.json
+msgid "A clean 16:9 Beamer deck with a progress bar, section slides, blocks, columns, TikZ diagrams and overlays."
+msgstr ""
+
+#: src/opentex/data/templates/blank/template.json
+msgid "Blank document"
+msgstr ""
+
+#: src/opentex/data/templates/blank/template.json
+msgid "A minimal article to start from scratch."
+msgstr ""
+
+#: src/opentex/data/templates/book/template.json
+msgid "A trade-paperback book with front matter, parts and chapters, elegant chapter headings and back matter."
+msgstr ""
+
+#: src/opentex/data/templates/cover-letter/template.json
+msgid "Cover letter"
+msgstr ""
+
+#: src/opentex/data/templates/cover-letter/template.json
+msgid "A one-page cover letter with a letterhead that matches the Modern CV template."
+msgstr ""
+
+#: src/opentex/data/templates/cv/template.json
+msgid "Modern CV"
+msgstr ""
+
+#: src/opentex/data/templates/cv/template.json
+msgid "A one-page CV with a clean header, TikZ-drawn contact icons, timeline entries and skill ratings."
+msgstr ""
+
+#: src/opentex/data/templates/cv-xelatex/template.json
+msgid "Résumé with sidebar (XeLaTeX)"
+msgstr ""
+
+#: src/opentex/data/templates/cv-xelatex/template.json
+msgid "A two-column résumé with a dark sidebar and skill bars, typeset with XeLaTeX and the TeX Gyre Heros font."
+msgstr ""
+
+#: src/opentex/data/templates/homework/template.json
+msgid "Homework"
+msgstr ""
+
+#: src/opentex/data/templates/homework/template.json
+msgid "A problem set with numbered problems, worked solutions, aligned equations and a code listing."
+msgstr ""
+
+#: src/opentex/data/templates/ieee/template.json
+msgid "IEEE conference paper"
+msgstr ""
+
+#: src/opentex/data/templates/ieee/template.json
+msgid "A two-column paper using the official IEEEtran class with a pgfplots chart, a table and an IEEE-style BibTeX bibliography."
+msgstr ""
+
+#: src/opentex/data/templates/lab-report/template.json
+msgid "Lab report"
+msgstr ""
+
+#: src/opentex/data/templates/lab-report/template.json
+msgid "A laboratory report with siunitx units, a decimal-aligned data table, a pgfplots graph with error bars and an uncertainty analysis."
+msgstr ""
+
+#: src/opentex/data/templates/math-notes/template.json
+msgid "Math lecture notes"
+msgstr ""
+
+#: src/opentex/data/templates/math-notes/template.json
+msgid "Lecture notes with colour-coded tcolorbox definitions, theorems and examples, proofs and a TikZ illustration."
+msgstr ""
+
+#: src/opentex/data/templates/poster/template.json
+msgid "Academic poster"
+msgstr ""
+
+#: src/opentex/data/templates/poster/template.json
+msgid "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram and a pgfplots chart."
+msgstr ""
+
+#: src/opentex/data/templates/report/template.json
+msgid "Technical report"
+msgstr ""
+
+#: src/opentex/data/templates/report/template.json
+msgid "A report with a title page, chapters, styled headings, running headers and a natbib bibliography processed by BibTeX."
+msgstr ""
+
+#: src/opentex/data/templates/thesis/template.json
+msgid "Thesis"
+msgstr ""
+
+#: src/opentex/data/templates/thesis/template.json
+msgid "A multi-file thesis with front matter, one file per chapter, an appendix and a BibTeX bibliography."
+msgstr ""

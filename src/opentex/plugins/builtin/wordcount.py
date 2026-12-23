@@ -1,21 +1,31 @@
 """Word count: a "Word count" command with details (the typeset bar shows the project's total)."""
 
+from opentex.core.i18n import N, tr
 from opentex.core.latex import count_words
 
-PLUGIN = {"id": "wordcount", "name": "Word count", "description": "Words in the current document, texcount-style."}
+PLUGIN = {"id": "wordcount", "name": N("Word count"), "description": N("Words in the current document, texcount-style.")}
 
 
 def activate(api):
     def details():
+        from PySide6.QtCore import QLocale
         from PySide6.QtWidgets import QMessageBox
 
         wc = count_words(api.current_text())
+        number = QLocale().toString
         QMessageBox.information(
             api.host,
-            "Word count",
-            f"Words: {wc.words:,}\nCharacters (no spaces): {wc.characters:,}\n"
-            f"Headings: {wc.headers}\nFloats: {wc.floats}\n"
-            f"Inline math: {wc.math_inline}\nDisplay math: {wc.math_display}",
+            tr("Word count"),
+            "\n".join(
+                (
+                    tr("Words: {n}", n=number(wc.words)),
+                    tr("Characters (no spaces): {n}", n=number(wc.characters)),
+                    tr("Headings: {n}", n=wc.headers),
+                    tr("Floats: {n}", n=wc.floats),
+                    tr("Inline math: {n}", n=wc.math_inline),
+                    tr("Display math: {n}", n=wc.math_display),
+                )
+            ),
         )
 
-    api.add_command("wordcount.show", "Word count of the current file", details)
+    api.add_command("wordcount.show", tr("Word count of the current file"), details)

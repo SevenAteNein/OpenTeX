@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core.compiler import program, tool_env
+from opentex.core.i18n import tr
 
 from .pdfview import _Renderer
 
@@ -95,12 +96,12 @@ class Engine(QObject):
         self._process: subprocess.Popen | None = None
         self.dir = QTemporaryDir()  # only this user can read it
         self._watch = QTimer(self, interval=500, timeout=self._look)
-        self._late = QTimer(self, singleShot=True, interval=60000, timeout=lambda: self._end("TeXmacs did not answer."))
+        self._late = QTimer(self, singleShot=True, interval=60000, timeout=lambda: self._end(tr("TeXmacs did not answer.")))
 
     def start(self) -> None:
         exe = program("texmacs")
         if not exe:
-            self._end("GNU TeXmacs was not found. It is free: www.texmacs.org")
+            self._end(tr("GNU TeXmacs was not found. It is free: www.texmacs.org"))
             return
         if not self._server.listen(QHostAddress.LocalHost, 0):
             self._end(self._server.errorString())
@@ -122,14 +123,14 @@ class Engine(QObject):
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs,
             )  # fmt: skip
         except OSError as e:
-            self._end(f"TeXmacs did not start: {e}")
+            self._end(tr("TeXmacs did not start: {error}", error=e))
             return
         self._watch.start()
         self._late.start()
 
     def _look(self) -> None:
         if self._process and self._process.poll() is not None:
-            self._end("TeXmacs has stopped.")
+            self._end(tr("TeXmacs has stopped."))
 
     def _end(self, why: str) -> None:
         if self.over:
@@ -558,7 +559,7 @@ class TexmacsPage(QWidget):
     bar_changed = Signal()  # the toolbar has something else to show
     font_wanted = Signal(bool)  # for the whole document?
 
-    MENUS = ("Insert", "Focus", "Format", "Document", "Edit", "Go", "Tools")
+    MENUS = ("Insert", "Focus", "Format", "Document", "Edit", "Go", "Tools")  # as TeXmacs calls them
 
     def __init__(self, path: Path, colours, fresh: bool = False, parent=None):
         super().__init__(parent)
@@ -594,7 +595,7 @@ class TexmacsPage(QWidget):
             lab.setAlignment(Qt.AlignCenter)
             lab.setWordWrap(True)
             lay.addWidget(lab)
-        self.button = QPushButton("Try again")
+        self.button = QPushButton(tr("Try again"))
         self.button.setObjectName("primary")
         self.button.clicked.connect(self.start)
         lay.addWidget(self.button, 0, Qt.AlignHCenter)
@@ -606,8 +607,8 @@ class TexmacsPage(QWidget):
         return bool(self.engine and self.engine.ready)
 
     def start(self) -> None:
-        self.title.setText("Starting GNU TeXmacs…")
-        self.note.setText("The first time, this can take a while: it looks at all your fonts.")
+        self.title.setText(tr("Starting GNU TeXmacs…"))
+        self.note.setText(tr("The first time, this can take a while: it looks at all your fonts."))
         self.button.hide()
         self.body.setCurrentIndex(0)
         if self.canvas:
@@ -633,7 +634,7 @@ class TexmacsPage(QWidget):
 
     def _ended(self, why: str) -> None:
         self.title.setText(why)
-        self.note.setText("What was saved last is in the file." if self.modified else "")
+        self.note.setText(tr("What was saved last is in the file.") if self.modified else "")
         self.modified = False
         self.button.show()
         self.body.setCurrentIndex(0)
@@ -665,7 +666,7 @@ class TexmacsPage(QWidget):
         elif kind == "saved":
             self.modified = not m[2] or m[1] != self._edits
             if not m[2]:
-                self.failed.emit(f"TeXmacs could not save {self.path.name}.")
+                self.failed.emit(tr("TeXmacs could not save {name}.", name=self.path.name))
             self.stamp = self.file_stamp()
             self.saved.emit()
         elif kind == "exported":
@@ -675,12 +676,12 @@ class TexmacsPage(QWidget):
         elif kind == "file":
             QTimer.singleShot(0, lambda: self._file(*m[1:3]))
         elif kind == "window":
-            self.failed.emit("TeXmacs shows this only in a window of its own: open the document in TeXmacs for it.")
+            self.failed.emit(tr("TeXmacs shows this only in a window of its own: open the document in TeXmacs for it."))
         elif kind == "error":
             if m[1] == "pages":
                 self.canvas._asked = False
             else:
-                self.failed.emit("TeXmacs could not do that here.")
+                self.failed.emit(tr("TeXmacs could not do that here."))
 
     def act(self, name: str, *args) -> None:
         if self.live:
@@ -709,7 +710,7 @@ class TexmacsPage(QWidget):
     def _file(self, title: str, kind: str) -> None:
         save = title.lower().startswith(("save", "export"))
         pick = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
-        images = "Images (*.png *.jpg *.jpeg *.svg *.pdf *.eps *.gif);;All files (*)"
+        images = tr("Images (*.png *.jpg *.jpeg *.svg *.pdf *.eps *.gif);;All files (*)")
         name, _ = pick(self, title, str(self.path.parent), images if kind == "image" else "")
         if name:
             self.act("answer", name)
@@ -732,7 +733,7 @@ class TexmacsPage(QWidget):
         if top:
             self._fill(menu, top[3])
         if menu.isEmpty():
-            menu.addAction("Nothing here now").setEnabled(False)
+            menu.addAction(tr("Nothing here now")).setEnabled(False)
 
     def _fill(self, menu: QMenu, n: int) -> None:
         menu.clear()

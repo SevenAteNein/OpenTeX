@@ -24,6 +24,8 @@ from collections.abc import Callable, Iterable
 from importlib import resources
 from pathlib import Path
 
+from .i18n import tr
+
 URL = "https://github.com/rstudio/tinytex-releases/releases/download"
 BUNDLE = "tinytex.tar.xz"
 # What the templates need beyond TinyTeX's own choice (tests/test_tinytex.py compiles them all).
@@ -132,24 +134,24 @@ def _fetch(a: dict, to: Path, progress: Progress, cancelled: Callable[[], bool])
                 f.write(block)
                 digest.update(block)
                 done += len(block)
-                progress(f"Downloading TeX: {done >> 20} of {a['size'] >> 20} MB", min(1.0, done / a["size"]))
+                progress(tr("Downloading TeX: {done} of {size} MB", done=done >> 20, size=a["size"] >> 20), min(1.0, done / a["size"]))
     except OSError as e:
-        raise TinyTexError(f"The download failed: {e}") from e
+        raise TinyTexError(tr("The download failed: {error}", error=e)) from e
     if digest.hexdigest() != a["sha256"]:
-        raise TinyTexError("The download is not what it should be (its checksum differs), so it was not used.")
+        raise TinyTexError(tr("The download is not what it should be (its checksum differs), so it was not used."))
 
 
 def _unpack(archive: Path, into: Path) -> Path:
     if archive.suffix == ".exe":  # 7-Zip's own unpacker; the checksum said that it is the right one
         done = subprocess.run([str(archive), "-y"], cwd=into, capture_output=True, **_quiet())
         if done.returncode:
-            raise TinyTexError("TeX could not be unpacked.")
+            raise TinyTexError(tr("TeX could not be unpacked."))
     else:
         with tarfile.open(archive) as t:
             t.extractall(into, **({"filter": "tar"} if hasattr(tarfile, "tar_filter") else {}))
     found = next((d for d in into.iterdir() if d.is_dir() and bin_dir(d)), None)
     if not found:
-        raise TinyTexError("TeX could not be unpacked: there is no pdfLaTeX in it.")
+        raise TinyTexError(tr("TeX could not be unpacked: there is no pdfLaTeX in it."))
     return found
 
 
@@ -165,31 +167,31 @@ def install(
         if bin_dir(to):
             return to
         if any(to.iterdir()):
-            raise TinyTexError(f"{to} is in the way: it is not a TinyTeX that works. Move it elsewhere and try again.")
+            raise TinyTexError(tr("{to} is in the way: it is not a TinyTeX that works. Move it elsewhere and try again.", to=to))
         to.rmdir()
     a, carried = asset(), bundled or bundle()
     if not (a or carried):
-        raise TinyTexError("There is no TinyTeX for this system. Install TeX Live with its package manager.")
+        raise TinyTexError(tr("There is no TinyTeX for this system. Install TeX Live with its package manager."))
     try:
         to.parent.mkdir(parents=True, exist_ok=True)
         for left in to.parent.glob(".opentex-tex-*"):  # from a start that was cut off
             shutil.rmtree(left, ignore_errors=True)
         work = Path(tempfile.mkdtemp(prefix=".opentex-tex-", dir=to.parent))
     except OSError as e:
-        raise TinyTexError(f"TeX cannot be put into {to.parent}: {e}") from e
+        raise TinyTexError(tr("TeX cannot be put into {parent}: {error}", parent=to.parent, error=e)) from e
     try:
         archive = carried
         if not archive:
             archive = work / a["name"]
             _fetch(a, archive, progress, cancelled)
-        progress("Unpacking TeX", -1)
+        progress(tr("Unpacking TeX"), -1)
         inside = work / "new"
         inside.mkdir()
         tree = _unpack(archive, inside)
         if cancelled():
             raise Cancelled("Stopped.")
         if not carried:
-            progress("Adding the packages of OpenTeX's templates", -1)
+            progress(tr("Adding the packages of OpenTeX's templates"), -1)
             try:
                 add(PACKAGES, at=tree, cancelled=cancelled)
             except Cancelled:
@@ -198,10 +200,10 @@ def install(
                 pass  # they come when a document needs them
         os.replace(tree, to)
     except OSError as e:
-        raise TinyTexError(f"TeX could not be set up: {e}") from e
+        raise TinyTexError(tr("TeX could not be set up: {error}", error=e)) from e
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    progress("TeX is ready", 1.0)
+    progress(tr("TeX is ready"), 1.0)
     return to
 
 
@@ -316,11 +318,16 @@ _FILE = [
         r"language definition file\s+([\w-]+\.ldf)\s+was not found",
     )
 ]
-_TFM = re.compile(r"Font [^\n=]*=([\w-]+)[^\n]* not load\w*: Metric \(TFM\)|mktextfm ([\w-]+)|Font ([\w-]+) at \d+ not found|kpathsea: Running mktexpk [^\n]* ([\w-]+)\s*$", re.M)
+_TFM = re.compile(
+    r"Font [^\n=]*=([\w-]+)[^\n]* not load\w*: Metric \(TFM\)|mktextfm ([\w-]+)|Font ([\w-]+) at \d+ not found|kpathsea: Running mktexpk [^\n]* ([\w-]+)\s*$",
+    re.M,
+)
 _FONTSPEC = re.compile(r'The font "([^"]+)" cannot be\s+found')
 _TIKZ = re.compile(r"I did not find the tikz\s+library '([\w.-]+)'")
 _BABEL = re.compile(r"Unknown option [`']([\w-]+)'\. Either you misspelled|Package babel Error: Unknown option [`']([\w-]+)'")
-_PROGRAM = re.compile(r"(?:^|\b)(biber|makeindex|bibtex): (?:command )?not found|Could not start (biber|makeindex)|sh: (?:\d+: )?(biber|makeindex)", re.M)
+_PROGRAM = re.compile(
+    r"(?:^|\b)(biber|makeindex|bibtex): (?:command )?not found|Could not start (biber|makeindex)|sh: (?:\d+: )?(biber|makeindex)", re.M
+)
 
 
 def missing(log: str) -> list[str]:
@@ -366,7 +373,9 @@ def absent(sources: str) -> list[str]:
     if not names or not where:
         return []
     try:
-        there = subprocess.run([str(where / _exe("kpsewhich")), *names], capture_output=True, text=True, timeout=60, env=outside_env(), **_quiet()).stdout
+        there = subprocess.run(
+            [str(where / _exe("kpsewhich")), *names], capture_output=True, text=True, timeout=60, env=outside_env(), **_quiet()
+        ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return []
     have = {re.split(r"[\\/]", line.strip())[-1] for line in there.splitlines()}

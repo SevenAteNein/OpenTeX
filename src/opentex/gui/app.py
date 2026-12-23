@@ -28,6 +28,7 @@ from opentex import APP_NAME, __version__
 from opentex.core import history
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
+from opentex.core.i18n import ntr, tr
 from opentex.core.macapp import ensure_app
 from opentex.core.palettes import desktop_palette_path
 from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, unique_dir
@@ -37,11 +38,12 @@ from opentex.core.translate import start_empty
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
-from . import motion, native
+from . import language, motion, native
 from .ai_panel import AIPanel
+from .bubble import Tips
 from .collab import Guest, Host, shareable
 from .dashboard import Dashboard, NewProjectDialog
-from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
+from .dialogs import AboutDialog, CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
 from .help import COWORKING, TOPICS, HelpDialog
 from .popover import ProjectPopover
 from .texmacs_bar import TexmacsBar
@@ -186,48 +188,50 @@ class MainWindow(QMainWindow):
 
     def _build_actions(self):
         A = self._act
-        self.a_new = A("New project…", self.new_project, "Ctrl+Shift+N")
-        self.a_open = A("Open folder…", self.open_folder, "Ctrl+O")
-        self.a_import = A("Import .zip…", self.import_zip)
-        self.a_export = A("Export .zip…", self.export_zip)
-        self.a_close = A("Close project", self.close_project, "Ctrl+Shift+W")
-        self.a_save = A("Save", lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
-        self.a_new_file = A("New file…", lambda: self.ws and self.ws.new_file(), "Ctrl+N")
-        self.a_compile = A("Compile", self.toggle_compile, "Ctrl+Return", "Compile (Ctrl+Enter)")
+        self.a_new = A(tr("New project…"), self.new_project, "Ctrl+Shift+N")
+        self.a_open = A(tr("Open folder…"), self.open_folder, "Ctrl+O")
+        self.a_import = A(tr("Import .zip…"), self.import_zip)
+        self.a_export = A(tr("Export .zip…"), self.export_zip)
+        self.a_close = A(tr("Close project"), self.close_project, "Ctrl+Shift+W")
+        self.a_save = A(tr("Save"), lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
+        self.a_new_file = A(tr("New file…"), lambda: self.ws and self.ws.new_file(), "Ctrl+N")
+        self.a_compile = A(tr("Compile"), self.toggle_compile, "Ctrl+Return", tr("Compile (Ctrl+Enter)"))
         self.a_compile2 = A("Compile (alt)", self.toggle_compile, "Ctrl+Enter")
-        self.a_sync = A("Show position in PDF", lambda: self.ws and self.ws.forward_search(), "Ctrl+Alt+J")
-        self.a_link = A("Link PDF and source scrolling", self._toggle_link, "Ctrl+Alt+L")
+        self.a_sync = A(tr("Show position in PDF"), lambda: self.ws and self.ws.forward_search(), "Ctrl+Alt+J")
+        self.a_link = A(tr("Link PDF and source scrolling"), self._toggle_link, "Ctrl+Alt+L")
         self.a_link.setCheckable(True)
         self.a_link.setChecked(self.settings.scroll_link)
-        self.a_note = A("Comment on selection", lambda: self.ws and self.ws.begin_comment(), "Ctrl+Alt+M")
-        self.a_join = A("Join a co-working session…", self.join_dialog)
-        self.a_clean = A("Clean build files", self.clean_build)
-        self.a_find = A("Find", lambda: self._find(False), QKeySequence.Find)
-        self.a_replace = A("Find and replace", lambda: self._find(True), "Ctrl+H")
-        self.a_bold = A("Bold", lambda: self._wrap("\\textbf{", "}"), "Ctrl+B")
-        self.a_italic = A("Italic", lambda: self._wrap("\\emph{", "}"), "Ctrl+I")
-        self.a_comment = A("Toggle comment", lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
-        self.a_goto = A("Go to line…", self.go_to_line, "Ctrl+G")
-        self.a_complete = A("Trigger completion", lambda: self.ed and self.ed.show_completions(True))
-        self.a_palette = A("Command palette…", self.command_palette, "Ctrl+Shift+P")
-        self.a_quick = A("Quick open file…", self.quick_open, "Ctrl+P")
-        self.a_version = A("Save version…", self.save_version, "Ctrl+Alt+S")
-        self.a_history = A("Version history…", self.show_history)
-        self.a_options = A("Project options", self.project_options)
-        self.a_proj = A("Project settings…", self.project_settings)
-        self.a_settings = A("Settings…", self.show_settings, QKeySequence.Preferences)
-        self.a_about = A(f"About {APP_NAME}", self.about)
-        self.a_quit = A("Quit", self.close, QKeySequence.Quit)
-        self.a_toggle_pdf = A("Toggle PDF", lambda: self.ws and self.ws.pdf.setVisible(not self.ws.pdf.isVisible()), "Ctrl+Alt+P")
-        self.a_toggle_files = A("Toggle sidebar", lambda: self.ws and self.ws.toggle_sidebar(), "Ctrl+Alt+B")
+        self.a_note = A(tr("Comment on selection"), lambda: self.ws and self.ws.begin_comment(), "Ctrl+Alt+M")
+        self.a_join = A(tr("Join a co-working session…"), self.join_dialog)
+        self.a_clean = A(tr("Clean build files"), self.clean_build)
+        self.a_find = A(tr("Find"), lambda: self._find(False), QKeySequence.Find)
+        self.a_replace = A(tr("Find and replace"), lambda: self._find(True), "Ctrl+H")
+        self.a_bold = A(tr("Bold"), lambda: self._wrap("\\textbf{", "}"), "Ctrl+B")
+        self.a_italic = A(tr("Italic"), lambda: self._wrap("\\emph{", "}"), "Ctrl+I")
+        self.a_comment = A(tr("Toggle comment"), lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
+        self.a_goto = A(tr("Go to line…"), self.go_to_line, "Ctrl+G")
+        self.a_complete = A(tr("Trigger completion"), lambda: self.ed and self.ed.show_completions(True))
+        self.a_palette = A(tr("Command palette…"), self.command_palette, "Ctrl+Shift+P")
+        self.a_quick = A(tr("Quick open file…"), self.quick_open, "Ctrl+P")
+        self.a_version = A(tr("Save version…"), self.save_version, "Ctrl+Alt+S")
+        self.a_history = A(tr("Version history…"), self.show_history)
+        self.a_options = A(tr("Project options"), self.project_options)
+        self.a_proj = A(tr("Project settings…"), self.project_settings)
+        self.a_settings = A(tr("Settings…"), self.show_settings, QKeySequence.Preferences)
+        self.a_about = A(tr("About {app_name}", app_name=APP_NAME), self.about)
+        self.a_quit = A(tr("Quit"), self.close, QKeySequence.Quit)
+        self.a_toggle_pdf = A(tr("Toggle PDF"), lambda: self.ws and self.ws.pdf.setVisible(not self.ws.pdf.isVisible()), "Ctrl+Alt+P")
+        self.a_toggle_files = A(tr("Toggle sidebar"), lambda: self.ws and self.ws.toggle_sidebar(), "Ctrl+Alt+B")
         self.a_toggle_bottom = A(
-            "Toggle problems", lambda: self.ws and self.ws.bottom.setVisible(not self.ws.bottom.isVisible()), "Ctrl+Alt+M"
+            tr("Toggle problems"), lambda: self.ws and self.ws.bottom.setVisible(not self.ws.bottom.isVisible()), "Ctrl+Alt+O"
         )
-        self.a_zoom_in = A("Zoom PDF in", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom * 1.15), "Ctrl+=")
-        self.a_zoom_out = A("Zoom PDF out", lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
+        self.a_source_in = A(tr("Zoom source in"), lambda: self._zoom_source(1), "Ctrl+Alt+=")
+        self.a_source_out = A(tr("Zoom source out"), lambda: self._zoom_source(-1), "Ctrl+Alt+-")
+        self.a_zoom_in = A(tr("Zoom PDF in"), lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom * 1.15), "Ctrl+=")
+        self.a_zoom_out = A(tr("Zoom PDF out"), lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
 
         mb = self.menus = QMenuBar() if self.joined == native.WINDOWS else self.menuBar()
-        m = mb.addMenu("&File")
+        m = mb.addMenu(tr("&File"))
         for a in (
             self.a_new,
             self.a_open,
@@ -244,13 +248,35 @@ class MainWindow(QMainWindow):
             self.a_quit,
         ):
             m.addSeparator() if a is None else m.addAction(a)
-        m = mb.addMenu("&Edit")
-        for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete, None, self.a_note):
+        m = mb.addMenu(tr("&Edit"))
+        for a in (
+            self.a_find,
+            self.a_replace,
+            self.a_goto,
+            None,
+            self.a_bold,
+            self.a_italic,
+            self.a_comment,
+            self.a_complete,
+            None,
+            self.a_note,
+        ):
             m.addSeparator() if a is None else m.addAction(a)
-        m = mb.addMenu("&Project")
-        for a in (self.a_compile, self.a_sync, self.a_link, self.a_clean, None, self.a_version, self.a_history, None, self.a_options, self.a_proj):
+        m = mb.addMenu(tr("&Project"))
+        for a in (
+            self.a_compile,
+            self.a_sync,
+            self.a_link,
+            self.a_clean,
+            None,
+            self.a_version,
+            self.a_history,
+            None,
+            self.a_options,
+            self.a_proj,
+        ):
             m.addSeparator() if a is None else m.addAction(a)
-        self.view_menu = mb.addMenu("&View")
+        self.view_menu = mb.addMenu(tr("&View"))
         for a in (
             self.a_palette,
             self.a_quick,
@@ -259,24 +285,26 @@ class MainWindow(QMainWindow):
             self.a_toggle_pdf,
             self.a_toggle_bottom,
             None,
+            self.a_source_in,
+            self.a_source_out,
             self.a_zoom_in,
             self.a_zoom_out,
         ):
             self.view_menu.addSeparator() if a is None else self.view_menu.addAction(a)
-        self.plugin_menu = mb.addMenu("&Tools")
+        self.plugin_menu = mb.addMenu(tr("&Tools"))
         for cmd in self.registry.commands.values():
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
-        m = mb.addMenu("&Help")
+        m = mb.addMenu(tr("&Help"))
         for topic in TOPICS:
-            m.addAction(self._act(topic, lambda topic=topic: self.show_help(topic)))
+            m.addAction(self._act(tr(topic), lambda topic=topic: self.show_help(topic)))
         m.addSeparator()
         m.addAction(self.a_about)
 
         self._build_toolbar()
 
     def _build_toolbar(self):
-        tb = QToolBar("Toolbar")
+        tb = QToolBar(tr("Toolbar"))
         tb.setObjectName("unified")
         tb.setMovable(False)
         tb.setFloatable(False)
@@ -287,10 +315,10 @@ class MainWindow(QMainWindow):
         self.setUnifiedTitleAndToolBarOnMac(not self.joined)
         self.toolbar = tb
         self._build_titlebar()
-        self.a_home = QAction("All Projects", self)
-        self.a_home.setToolTip("Back to all projects")
+        self.a_home = QAction(tr("All Projects"), self)
+        self.a_home.setToolTip(tr("Back to all projects"))
         self.a_home.triggered.connect(self.close_project)
-        self.a_toggle_files.setToolTip("Show or hide the sidebar (Ctrl+Alt+B)")
+        self.a_toggle_files.setToolTip(tr("Show or hide the sidebar (Ctrl+Alt+B)"))
         tb.addAction(self.a_home)
         tb.addAction(self.a_toggle_files)
 
@@ -308,22 +336,25 @@ class MainWindow(QMainWindow):
         self.typeset_btn.setObjectName("typeset")
         self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.typeset_btn.clicked.connect(self.toggle_compile)
-        self.typeset_btn.setToolTip("Compile (Ctrl+Enter)")
+        self.typeset_btn.setToolTip(tr("Compile (Ctrl+Enter)"))
         self.typeset_act = tb.addWidget(self.typeset_btn)
         for a in (self.a_sync, self.a_history, self.a_options):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
-        self.a_ai = self.docks_ai_action = QAction("AI assistant", self)
+        self.a_ai = self.docks_ai_action = QAction(tr("AI assistant"), self)
         self.a_ai.setCheckable(True)
-        self.a_ai.setToolTip("AI assistant (Ctrl+Alt+A)")
+        self.a_ai.setToolTip(tr("AI assistant (Ctrl+Alt+A)"))
         tb.addAction(self.a_ai)
         tb.addAction(self.a_palette)
         tb.addAction(self.a_settings)
-        self.a_sync.setToolTip("Show the cursor's position in the PDF (Ctrl+Alt+J)")
-        self.a_history.setToolTip("Version history")
-        self.a_options.setToolTip("Project options: engine, format, citations, permissions")
-        self.a_palette.setToolTip("Command palette (Ctrl+Shift+P)")
-        self.a_settings.setToolTip("Settings")
+        edge = QWidget()  # as much room as beside the Compile button; Qt leaves 4 + 1 by itself
+        edge.setFixedWidth(4)
+        tb.addWidget(edge)
+        self.a_sync.setToolTip(tr("Show the cursor's position in the PDF (Ctrl+Alt+J)"))
+        self.a_history.setToolTip(tr("Version history"))
+        self.a_options.setToolTip(tr("Project options: engine, format, citations, permissions"))
+        self.a_palette.setToolTip(tr("Command palette (Ctrl+Shift+P)"))
+        self.a_settings.setToolTip(tr("Settings"))
         self.apply_icons()
 
     def _build_titlebar(self):
@@ -360,14 +391,14 @@ class MainWindow(QMainWindow):
         self.title_line.colour = c.muted
         self.title_line.update()
         compiling = bool(self.workspace and self.workspace.compiling)
-        self.typeset_btn.setText("Compile!")
+        self.typeset_btn.setText(tr("Compile!"))
         self.typeset_btn.setFixedWidth(self.typeset_btn.sizeHint().width())  # "Stop" must not move what is beside it
-        self.typeset_btn.setText("Stop" if compiling else "Compile!")
+        self.typeset_btn.setText(tr("Stop") if compiling else tr("Compile!"))
 
     def _build_docks(self):
         self.docks: list[QDockWidget] = []
         areas = {"left": Qt.LeftDockWidgetArea, "right": Qt.RightDockWidgetArea, "bottom": Qt.BottomDockWidgetArea}
-        ai_dock = QDockWidget("AI assistant", self)
+        ai_dock = QDockWidget(tr("AI assistant"), self)
         ai_dock.setObjectName("dock-ai")
         self.ai_panel = AIPanel(self)
         ai_dock.setWidget(self.ai_panel)
@@ -380,7 +411,7 @@ class MainWindow(QMainWindow):
             try:
                 d.setWidget(panel.factory(d))
             except Exception as e:  # noqa: BLE001
-                d.setWidget(QLabel(f"Plugin panel failed: {e}"))
+                d.setWidget(QLabel(tr("Plugin panel failed: {error}", error=e)))
             self.addDockWidget(areas.get(panel.area, Qt.RightDockWidgetArea), d)
             d.hide()
             self.docks.append(d)
@@ -409,6 +440,8 @@ class MainWindow(QMainWindow):
         if follows:
             native.match_buttons(self.app, None)  # first: the theme asks the system what it is
         colors = apply_theme(self.app, s.theme_source, s.appearance)
+        tips = self.app.findChild(Tips) or Tips(self.app, colors)
+        tips.colours = colors
         if not follows:
             native.match_buttons(self.app, colors.dark)
         return colors
@@ -461,11 +494,19 @@ class MainWindow(QMainWindow):
                 a, b = {"\\textbf{": ("*", "*"), "\\emph{": ("_", "_")}.get(a, (a, b))
             self.ed.wrap_selection(a, b)
 
+    def _zoom_source(self, by: int) -> None:
+        size = max(8, min(32, self.settings.editor_font_size + by))
+        self.settings.editor_font_size = size
+        self.settings.save()
+        if self.workspace:
+            self.workspace.set_font_size(size)
+            self.flash(tr("Source at {size} pt", size=size), 2000)
+
     def _find(self, replace: bool):
         if self.ws and self.ed:
             self.ws.findbar.open(self.ed, replace)
         elif self.ws and isinstance(self.ws.tabs.currentWidget(), TexmacsPage):
-            self.flash("Searching in TeXmacs documents is not possible here yet.")
+            self.flash(tr("Searching in TeXmacs documents is not possible here yet."))
 
     def _sync_ui(self):
         has = self.workspace is not None
@@ -495,7 +536,7 @@ class MainWindow(QMainWindow):
         self.menus.setVisible(True)
         if has:
             p = self.workspace.project
-            dirty = " — Edited" if self.workspace.is_dirty() else ""
+            dirty = tr(" — Edited") if self.workspace.is_dirty() else ""
             self.title_label.setText(p.name)
             self.subtitle_label.setText(self._subtitle())
             self.setWindowTitle(f"{p.name}{dirty} — {APP_NAME}")
@@ -514,11 +555,13 @@ class MainWindow(QMainWindow):
         s = self.workspace.session
         if s:
             if not s.address:
-                return " • ".join([*parts, "getting an address…"])
+                return " • ".join([*parts, tr("getting an address…")])
             address = f"<span style=\"font-family:'{mono_family()}'; font-size:13px\">opentex://{html.escape(s.address)}</span>"
-            parts.append(("broadcasting as host via: " if s.hosting else "joined via: ") + address)
+            parts.append(
+                tr("broadcasting as host via: {address}", address=address) if s.hosting else tr("joined via: {address}", address=address)
+            )
             n = len(s.others)
-            parts.append(f"co-working with {n} other{'s' if n != 1 else ''}" if n else "nobody else here yet")
+            parts.append(ntr("co-working with {n} other", "co-working with {n} others", n) if n else tr("nobody else here yet"))
         return " • ".join(parts)
 
     def _update_status_items(self):
@@ -541,7 +584,7 @@ class MainWindow(QMainWindow):
         try:
             project = Project(path)
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, APP_NAME, f"Cannot open {path}:\n{e}")
+            QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=e))
             return
         self.close_project(go_home=False)
         project.save_meta()
@@ -608,7 +651,9 @@ class MainWindow(QMainWindow):
             self.watcher.removePaths(self.watcher.files())
         if self.workspace:
             files = [
-                str(self.workspace.project.root / f) for f in self.workspace.project.files() if f.endswith((".tex", ".typ", ".tm", ".bib", ".sty", ".cls"))
+                str(self.workspace.project.root / f)
+                for f in self.workspace.project.files()
+                if f.endswith((".tex", ".typ", ".tm", ".bib", ".sty", ".cls"))
             ]
             if files:
                 self.watcher.addPaths(files[:500])
@@ -626,26 +671,26 @@ class MainWindow(QMainWindow):
             try:
                 p = create_project(self.settings.projects_dir, name, template)
             except OSError as e:
-                QMessageBox.warning(self, APP_NAME, f"Could not create the project:\n{e}")
+                QMessageBox.warning(self, APP_NAME, tr("Could not create the project:\n{error}", error=e))
                 return
             self.open_project(str(p.root))
             QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
 
     def open_folder(self):
-        d = QFileDialog.getExistingDirectory(self, "Open a folder with LaTeX files", self.settings.projects_dir)
+        d = QFileDialog.getExistingDirectory(self, tr("Open a folder with LaTeX files"), self.settings.projects_dir)
         if d:
             self.open_project(d)
 
     def import_zip(self):
         f, _ = QFileDialog.getOpenFileName(
-            self, "Import a project archive (e.g. Overleaf → Download → Source)", str(Path.home()), "Zip archives (*.zip)"
+            self, tr("Import a project archive (e.g. Overleaf → Download → Source)"), str(Path.home()), tr("Zip archives (*.zip)")
         )
         if not f:
             return
         try:
             p = import_zip(f, self.settings.projects_dir)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, APP_NAME, f"Could not import {Path(f).name}:\n{e}")
+            QMessageBox.warning(self, APP_NAME, tr("Could not import {name}:\n{error}", name=Path(f).name, error=e))
             return
         self.open_project(str(p.root))
 
@@ -654,10 +699,10 @@ class MainWindow(QMainWindow):
             return
         p = self.workspace.project
         self.workspace.save_all(compile_after=False)
-        dest, _ = QFileDialog.getSaveFileName(self, "Export project", str(Path.home() / f"{p.name}.zip"), "Zip archives (*.zip)")
+        dest, _ = QFileDialog.getSaveFileName(self, tr("Export project"), str(Path.home() / f"{p.name}.zip"), tr("Zip archives (*.zip)"))
         if dest:
             export_zip(p, dest)
-            self.flash(f"Exported to {dest}", 6000)
+            self.flash(tr("Exported to {dest}", dest=dest), 6000)
 
     def toggle_compile(self):
         if not self.workspace:
@@ -672,7 +717,7 @@ class MainWindow(QMainWindow):
         on = self.a_link.isChecked()
         if self.workspace:
             self.workspace.set_layout(2 if on else 1)
-        self.flash("Scrolling linked: the PDF follows the source." if on else "Scrolling unlinked.", 3000)
+        self.flash(tr("Scrolling linked: the PDF follows the source.") if on else tr("Scrolling unlinked."), 3000)
 
     def _layout_changed(self, mode: int):
         if mode in (1, 2):
@@ -694,11 +739,11 @@ class MainWindow(QMainWindow):
         if not ws or ws.translation:
             return
         if "texmacs" in (fmt, ws.project.meta.format):
-            text = (
+            text = tr(
                 "Changing between another TeX format and TeXmacs (or vice versa) will require a short parsing and translation run. "
                 "The output may nevertheless come out differently than expected. Are you ready to proceed?"
             )
-            if QMessageBox.question(self, "Document format", text) != QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Document format"), text) != QMessageBox.Yes:
                 return
         ws.change_format(fmt)
 
@@ -706,10 +751,13 @@ class MainWindow(QMainWindow):
         ws = self.workspace
         for pop in self.findChildren(ProjectPopover):  # it shows the format that did not come about
             pop.close()
-        text = f"{ws.project.meta.main} could not be translated, and nothing was changed.\n\n{why}"
+        text = tr("{main} could not be translated, and nothing was changed.\n\n{why}", main=ws.project.meta.main, why=why)
         if fmt != "typst":
-            QMessageBox.warning(self, "Document format", text)
-        elif QMessageBox.question(self, "Document format", text + "\n\nStart an empty Typst document beside it instead?") == QMessageBox.Yes:
+            QMessageBox.warning(self, tr("Document format"), text)
+        elif (
+            QMessageBox.question(self, tr("Document format"), text + "\n\n" + tr("Start an empty Typst document beside it instead?"))
+            == QMessageBox.Yes
+        ):
             ws.take_up(start_empty(ws.project))
 
     # ───────────────────────────── co-working ─────────────────────────────
@@ -722,7 +770,7 @@ class MainWindow(QMainWindow):
         try:
             session = Host(ws.project, self.settings.collab_name, address, relay=self.settings.collab_relay, parent=ws)
         except OSError as e:
-            QMessageBox.warning(self, "Co-working", f"Could not start sharing at {address}:\n{e}")
+            QMessageBox.warning(self, tr("Co-working"), tr("Could not start sharing at {address}:\n{error}", address=address, error=e))
             return
         session.reachable.connect(self._sharing)
         session.ended.connect(self._hosting_failed)
@@ -731,20 +779,24 @@ class MainWindow(QMainWindow):
         if session.invitation:
             self._sharing()
         else:
-            self.flash("Getting an address that can be reached from anywhere…", 25000)
+            self.flash(tr("Getting an address that can be reached from anywhere…"), 25000)
 
     def _sharing(self):
         self._sync_ui()
-        self.flash("Sharing. Copy the invitation in the Co-working column and send it to the others.", 8000)
+        self.flash(tr("Sharing. Copy the invitation in the Co-working column and send it to the others."), 8000)
 
     def _hosting_failed(self, why: str):
         self.stop_collab()
-        QMessageBox.warning(self, "Co-working", f"Could not start sharing. {why}\n\nHelp → {COWORKING} may know more.")
+        QMessageBox.warning(
+            self,
+            tr("Co-working"),
+            tr("Could not start sharing. {why}\n\nHelp → {coworking} may know more.", why=why, coworking=tr(COWORKING)),
+        )
 
     def join_dialog(self):
         from PySide6.QtWidgets import QInputDialog
 
-        text, ok = QInputDialog.getText(self, "Join a co-working session", "Invitation (opentex://…):")
+        text, ok = QInputDialog.getText(self, tr("Join a co-working session"), tr("Invitation (opentex://…):"))
         if ok and text.strip():
             self.join(text.strip())
 
@@ -754,16 +806,16 @@ class MainWindow(QMainWindow):
         try:
             self.guest = Guest(invitation, self.settings.collab_name, relay=self.settings.collab_relay, parent=self)
         except ValueError as e:
-            QMessageBox.warning(self, "Co-working", str(e))
+            QMessageBox.warning(self, tr("Co-working"), str(e))
             return
         self.guest.ready.connect(self._joined)
         self.guest.ended.connect(self._session_ended)
-        self.flash("Joining…", 12000)
+        self.flash(tr("Joining…"), 12000)
 
     def _joined(self, info: dict):
         guest, self.guest = self.guest, None
         try:
-            root = unique_dir(Path(self.settings.projects_dir), f"{info.get('project') or 'Project'} - shared")
+            root = unique_dir(Path(self.settings.projects_dir), tr("{project} - shared", project=info.get("project") or tr("Project")))
             root.mkdir(parents=True)
             project = Project(root)
             m = project.meta
@@ -778,7 +830,7 @@ class MainWindow(QMainWindow):
             project.save_meta()
         except OSError as e:
             guest.leave()
-            QMessageBox.warning(self, "Co-working", f"Could not store the shared project:\n{e}")
+            QMessageBox.warning(self, tr("Co-working"), tr("Could not store the shared project:\n{error}", error=e))
             return
         self.open_project(str(root))
         guest.project = self.workspace.project
@@ -792,9 +844,11 @@ class MainWindow(QMainWindow):
         if self.workspace and self.workspace.session and not self.workspace.session.hosting:
             self.workspace.set_session(None)
             self._sync_ui()
-            self.flash(f"Co-working ended. {why} Your copy of the project stays.", 12000)
+            self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
         else:
-            QMessageBox.information(self, "Co-working", f"Could not join. {why}\n\nHelp → {COWORKING} may know more.")
+            QMessageBox.information(
+                self, tr("Co-working"), tr("Could not join. {why}\n\nHelp → {coworking} may know more.", why=why, coworking=tr(COWORKING))
+            )
 
     def stop_collab(self):
         ws = self.workspace
@@ -807,13 +861,13 @@ class MainWindow(QMainWindow):
         if self.workspace:
             self.workspace.project.clean_build()
             self.workspace.pdf.clear()
-            self.flash("Build files removed.", 4000)
+            self.flash(tr("Build files removed."), 4000)
 
     def go_to_line(self):
         from PySide6.QtWidgets import QInputDialog
 
         if self.ed:
-            n, ok = QInputDialog.getInt(self, "Go to line", "Line:", self.ed.current_line(), 1, self.ed.blockCount())
+            n, ok = QInputDialog.getInt(self, tr("Go to line"), tr("Line:"), self.ed.current_line(), 1, self.ed.blockCount())
             if ok:
                 self.ed.go_to_line(n)
 
@@ -822,11 +876,11 @@ class MainWindow(QMainWindow):
 
         if not self.workspace:
             return
-        label, ok = QInputDialog.getText(self, "Save version", "Label (optional):")
+        label, ok = QInputDialog.getText(self, tr("Save version"), tr("Label (optional):"))
         if ok:
             self.workspace.save_all(compile_after=False)
             v = history.save_version(self.workspace.project, label)
-            self.flash(f"Saved version {v.label or v.id}", 5000)
+            self.flash(tr("Saved version {version}", version=v.label or v.id), 5000)
 
     def show_history(self):
         if not self.workspace:
@@ -850,12 +904,41 @@ class MainWindow(QMainWindow):
     def show_settings(self):
         dlg = SettingsDialog(self.settings, self.registry.plugins, self)
         if dlg.exec():
+            before = self.settings.language
             dlg.apply()
+            if self.settings.language != before and self.can_reopen():
+                self.reopen()
+                return
             motion.enabled = self.settings.animations
             self.reapply_theme()
             if self.workspace:
                 self.workspace.apply_settings(self.settings, self.colors)
             self.dashboard.refresh()
+
+    def can_reopen(self) -> bool:
+        """Whether another window can take over now, without cutting anything off."""
+        return not (self.guest or self.tex.working or (self.workspace and (self.workspace.session or self.workspace.translation)))
+
+    def reopen(self) -> MainWindow:
+        """The same project and place in a new window, built in the language that is set now."""
+        project, place = None, None
+        if self.workspace:
+            self.workspace.save_all(compile_after=False, wait=True)
+            project = str(self.workspace.project.root)
+            ed = self.workspace.current_editor()
+            place = (self.workspace.current_rel(), ed.textCursor().blockNumber() + 1 if ed else None)
+        self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
+        language.apply(self.settings.language)
+        new = MainWindow(self.settings, self.app)
+        self.app.opentex_window = new  # keeps it
+        new.show()
+        self.close()  # only now: without any window the program would end
+        self.deleteLater()
+        if project:
+            new.open_project(project)
+            if place[0]:
+                new.workspace.open_file(*place)
+        return new
 
     def command_palette(self):
         entries = []
@@ -865,7 +948,9 @@ class MainWindow(QMainWindow):
                 seen.add(a.text())
                 entries.append(PaletteEntry(a.text().replace("&", ""), a.shortcut().toString(QKeySequence.NativeText), a.trigger))
         for d in self.docks:
-            entries.append(PaletteEntry(f"Show panel: {d.windowTitle()}", "", lambda d=d: (d.show(), d.raise_())))
+            entries.append(
+                PaletteEntry(tr("Show panel: {windowtitle}", windowtitle=d.windowTitle()), "", lambda d=d: (d.show(), d.raise_()))
+            )
         CommandPalette(entries, self).exec()
 
     def quick_open(self):
@@ -874,7 +959,7 @@ class MainWindow(QMainWindow):
         files = self.workspace.project.files()
         entries = [PaletteEntry(f, "", lambda f=f: self.workspace.open_file(f)) for f in files]
         dlg = CommandPalette(entries, self)
-        dlg.query.setPlaceholderText("Open a file…")
+        dlg.query.setPlaceholderText(tr("Open a file…"))
         dlg.exec()
 
     def show_help(self, topic: str):
@@ -883,13 +968,7 @@ class MainWindow(QMainWindow):
         dlg.show()
 
     def about(self):
-        QMessageBox.about(
-            self,
-            f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3><p>A local-first, free and open-source LaTeX studio for Linux, macOS and Windows.</p>"
-            "<p>Licensed under the GNU Affero General Public License v3.0 by Anton-August Macklin<br>"
-            "Repository accessible online at <a href='https://github.com/SevenAteNein/OpenTeX'>https://github.com/SevenAteNein/OpenTeX</a></p>",
-        )
+        AboutDialog(self.colors, self).exec()
 
     # The title row is the window's own: it moves with it, and the system's buttons sit in it.
 
@@ -963,7 +1042,8 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     if icon.is_file():
         app.setWindowIcon(QIcon(str(icon)))
     settings = Settings.load()
-    win = MainWindow(settings, app)
+    language.apply(settings.language)
+    win = app.opentex_window = MainWindow(settings, app)
     win.show()
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
     QTimer.singleShot(300, win.offer_tex)

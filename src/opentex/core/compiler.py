@@ -32,13 +32,29 @@ from typing import Callable
 
 from . import tinytex
 from .background import without_dock_icon
+from .i18n import ntr, tr
 from .logparser import Diagnostic, parse_latex_log
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project
 from .scripts import find_scripts, scripts_supported
 from .settings import Settings
 
 BACKENDS = ("auto", "latexmk", "tectonic", "engine")
-TOOLS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "bibtex", "biber", "makeindex", "synctex", "kpsewhich", "Rscript", "typst", "pandoc", "texmacs")
+TOOLS = (
+    "latexmk",
+    "tectonic",
+    "pdflatex",
+    "xelatex",
+    "lualatex",
+    "bibtex",
+    "biber",
+    "makeindex",
+    "synctex",
+    "kpsewhich",
+    "Rscript",
+    "typst",
+    "pandoc",
+    "texmacs",
+)
 PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex"}
 RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|warning): (?P<text>.*)$")
 RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
@@ -234,7 +250,7 @@ class Compiler:
                 **kwargs,
             )
         except OSError as e:
-            self._emit(f"Could not start {args[0]}: {e}")
+            self._emit(tr("Could not start {args}: {error}", args=args[0], error=e))
             return -1
         timer = threading.Timer(self.timeout, self.cancel)
         timer.start()
@@ -265,11 +281,13 @@ class Compiler:
         if not files:
             return
         if "r" not in self.permits:
-            msg = "This document contains R code, which was not run. Allow it with “Compile embedded R code” in the project popover."
+            msg = tr("This document contains R code, which was not run. Allow it with “Compile embedded R code” in the project popover.")
             self._notes.append(Diagnostic("warning", msg, file=files[0], code="r-not-permitted"))
             return
         if not which("Rscript"):
-            self._notes.append(Diagnostic("error", "This document contains R code, but R (Rscript) was not found.", file=files[0], code="no-r"))
+            self._notes.append(
+                Diagnostic("error", tr("This document contains R code, but R (Rscript) was not found."), file=files[0], code="no-r")
+            )
             return
         # Written with the hidden build files even when the others sit beside the sources.
         out = self.project.root / TMP_DIR / "knit"
@@ -284,7 +302,7 @@ class Compiler:
             n = len(self._output)
             if self._run(["Rscript", "-e", code, str(self.project.root / rel), str(dest), str(out), str(self.project.root)], out) != 0:
                 why = "\n".join(self._output[n + 1 :][-6:]).strip()
-                self._notes.append(Diagnostic("error", f"The R code failed: {why}", file=rel, code="r-failed"))
+                self._notes.append(Diagnostic("error", tr("The R code failed: {why}", why=why), file=rel, code="r-failed"))
                 continue
             if rel == self.project.meta.main:
                 self._source = str(dest)
@@ -294,13 +312,19 @@ class Compiler:
         if "scripts" not in self.permits or not scripts_supported():
             return
         env = tool_env()
-        env.update(OPENTEX_PROJECT=str(self.project.root), OPENTEX_MAIN=self.project.meta.main, OPENTEX_BUILD=str(build), OPENTEX_PDF=str(pdf))
+        env.update(
+            OPENTEX_PROJECT=str(self.project.root), OPENTEX_MAIN=self.project.meta.main, OPENTEX_BUILD=str(build), OPENTEX_PDF=str(pdf)
+        )
         if ok is not None:
             env["OPENTEX_OK"] = "1" if ok else "0"
         for script in find_scripts(stage):
             code = self._run(["bash", str(script)], self.project.root, env)
             if code != 0 and not self._cancel.is_set():
-                self._notes.append(Diagnostic("warning", f"The script {script.name} ended with exit code {code}.", code="script-failed"))
+                self._notes.append(
+                    Diagnostic(
+                        "warning", tr("The script {name} ended with exit code {code}.", name=script.name, code=code), code="script-failed"
+                    )
+                )
 
     # ── backends ──
 
@@ -338,8 +362,10 @@ class Compiler:
         except tinytex.TinyTexError as e:
             if not self._cancel.is_set():
                 self._emit(str(e))
-                why = "Is there an internet connection?" if tinytex.can_fetch() else "Install wget: TeX's package manager needs it."
-                self._notes.append(Diagnostic("warning", f"A LaTeX package is missing and could not be fetched. {why}", code="no-package"))
+                why = tr("Is there an internet connection?") if tinytex.can_fetch() else tr("Install wget: TeX's package manager needs it.")
+                self._notes.append(
+                    Diagnostic("warning", tr("A LaTeX package is missing and could not be fetched. {why}", why=why), code="no-package")
+                )
             return False
         return True
 
@@ -409,9 +435,20 @@ class Compiler:
 
     def _texmacs(self, build: Path, pdf: Path) -> list[Diagnostic]:
         root = self.project.root
-        code = self._run(["texmacs", "-s", "-c", str(root / self.project.meta.main), str(pdf), "-q"], root, {**tool_env(), "QT_QPA_PLATFORM": "offscreen"})
+        code = self._run(
+            ["texmacs", "-s", "-c", str(root / self.project.meta.main), str(pdf), "-q"],
+            root,
+            {**tool_env(), "QT_QPA_PLATFORM": "offscreen"},
+        )
         if code != 0 and not self._cancel.is_set():
-            return [Diagnostic("error", f"TeXmacs ended with exit code {code}. See the output.", file=self.project.meta.main, code="texmacs")]
+            return [
+                Diagnostic(
+                    "error",
+                    tr("TeXmacs ended with exit code {code}. See the output.", code=code),
+                    file=self.project.meta.main,
+                    code="texmacs",
+                )
+            ]
         return []
 
     def texmacs_pdf(self) -> Path:
@@ -424,7 +461,7 @@ class Compiler:
         t0 = time.time()
         name, site = {"typst": ("Typst", "typst.app/open-source"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[fmt]
         if not which(fmt):
-            msg = f"{name} was not found on this computer. Install it ({site}), then compile again."
+            msg = tr("{name} was not found on this computer. Install it ({site}), then compile again.", name=name, site=site)
             return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-tool")])
         build = self._prepare_build_dir()
         pdf = build / f"{Path(self.project.meta.main).stem}.pdf"
@@ -436,7 +473,9 @@ class Compiler:
         fresh = pdf.is_file() and pdf.stat().st_mtime_ns != old
         errors = any(d.severity == "error" for d in diags)
         if not fresh and not errors and not self._cancel.is_set():
-            diags.append(Diagnostic("error", f"{name} made no PDF. See the output.", file=self.project.meta.main, code="no-pdf"))
+            diags.append(
+                Diagnostic("error", tr("{name} made no PDF. See the output.", name=name), file=self.project.meta.main, code="no-pdf")
+            )
         ok = fresh and not errors and not self._cancel.is_set()
         if not self._cancel.is_set():
             self._scripts("post", build, pdf, ok)
@@ -445,13 +484,15 @@ class Compiler:
             time.time() - t0, self._cancel.is_set(),
         )  # fmt: skip
         if res.cancelled:
-            res.message = "Compile cancelled."
+            res.message = tr("Compile cancelled.")
         elif not fresh:
-            res.message = "No PDF was produced. See the problems and the raw log."
+            res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:
-            res.message = f"Compiled with {len(res.errors)} error(s)."
+            res.message = ntr("Compiled with {n} error.", "Compiled with {n} errors.", len(res.errors))
         else:
-            res.message = f"Compiled in {res.duration:.1f}s with {'TeXmacs' if fmt == 'texmacs' else fmt}"
+            res.message = tr(
+                "Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool="TeXmacs" if fmt == "texmacs" else fmt
+            )
         return res
 
     @staticmethod
@@ -472,7 +513,7 @@ class Compiler:
         else:
             backend = resolve_backend(self.requested, self.engine)
         if backend is None:
-            msg = (
+            msg = tr(
                 "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), "
                 "or install TeX Live, MacTeX, MiKTeX or Tectonic."
             )
@@ -514,14 +555,14 @@ class Compiler:
             cancelled=self._cancel.is_set(),
         )
         if res.cancelled:
-            res.message = "Compile cancelled."
+            res.message = tr("Compile cancelled.")
         elif not fresh:
-            res.message = "No PDF was produced. See the problems and the raw log."
+            res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:
-            res.message = f"Compiled with {len(res.errors)} error(s)."
+            res.message = ntr("Compiled with {n} error.", "Compiled with {n} errors.", len(res.errors))
         else:
             tool = PLAIN.get(self.engine, "pdftex") if self.plain else self.engine if backend == "engine" else backend
-            res.message = f"Compiled in {res.duration:.1f}s with {tool}"
+            res.message = tr("Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool=tool)
         if not res.cancelled:
             self._scripts("post", build, pdf, res.ok)
             res.diagnostics += [n for n in self._notes if n not in res.diagnostics]

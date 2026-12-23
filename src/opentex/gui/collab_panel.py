@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
 
+from opentex.core.i18n import tr
 from opentex.core.settings import Settings
 
 from .collab import addresses
@@ -40,27 +41,27 @@ class CollabPanel(QWidget):
         lay = QVBoxLayout(idle)
         lay.setContentsMargins(14, 14, 14, 14)
         lay.setSpacing(8)
-        lay.addWidget(_title("YOUR NAME"))
-        self.name = QLineEdit(settings.collab_name, placeholderText="Shown to the others")
+        lay.addWidget(_title(tr("YOUR NAME")))
+        self.name = QLineEdit(settings.collab_name, placeholderText=tr("Shown to the others"))
         self.name.setMaxLength(40)
         self.name.editingFinished.connect(self._save_name)
         lay.addWidget(self.name)
         lay.addSpacing(8)
-        lay.addWidget(_title("SHARE THIS PROJECT"))
+        lay.addWidget(_title(tr("SHARE THIS PROJECT")))
         self.address = QComboBox()
         self.address.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         lay.addWidget(self.address)
-        self.b_share = QPushButton("Start co-working")
+        self.b_share = QPushButton(tr("Start co-working"))
         self.b_share.setObjectName("primary")
         self.b_share.clicked.connect(lambda: (self._save_name(), self.share.emit(self.address.currentData() or "")))
         lay.addWidget(self.b_share)
-        lay.addWidget(_note("Whoever has the invitation can read and change every file of the project while you share it."))
+        lay.addWidget(_note(tr("Whoever has the invitation can read and change every file of the project while you share it.")))
         lay.addSpacing(8)
-        lay.addWidget(_title("JOIN SOMEBODY"))
+        lay.addWidget(_title(tr("JOIN SOMEBODY")))
         self.invitation = QLineEdit(placeholderText="opentex://…")
         self.invitation.returnPressed.connect(self._join)
         lay.addWidget(self.invitation)
-        b = QPushButton("Join")
+        b = QPushButton(tr("Join"))
         b.clicked.connect(self._join)
         lay.addWidget(b)
         lay.addStretch(1)
@@ -72,11 +73,11 @@ class CollabPanel(QWidget):
         self.state = _note()
         self.state.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.state)
-        self.b_copy = QPushButton("Copy invitation")
+        self.b_copy = QPushButton(tr("Copy invitation"))
         self.b_copy.setObjectName("primary")
         self.b_copy.clicked.connect(self._copy)
         lay.addWidget(self.b_copy)
-        lay.addWidget(_title("HERE NOW"))
+        lay.addWidget(_title(tr("HERE NOW")))
         self.people = QTextBrowser()
         self.people.setOpenLinks(False)
         self.people.setFrameShape(QTextBrowser.NoFrame)
@@ -93,7 +94,9 @@ class CollabPanel(QWidget):
         out.setContentsMargins(0, 0, 0, 0)
         out.addWidget(self.pages)
         self._page = ""
-        self._routes = QTimer(self, interval=3000, timeout=lambda: self.isVisible() and self.refresh())  # a relayed connection may become direct
+        self._routes = QTimer(
+            self, interval=3000, timeout=lambda: self.isVisible() and self.refresh()
+        )  # a relayed connection may become direct
         self.refresh_addresses()
 
     def showEvent(self, ev):  # noqa: N802
@@ -108,7 +111,7 @@ class CollabPanel(QWidget):
         self.address.setCurrentIndex(max(0, self.address.findData(now)))
         self.b_share.setEnabled(self.address.count() > 0)
         if not self.address.count():
-            self.address.addItem("No network", "")
+            self.address.addItem(tr("No network"), "")
 
     def _save_name(self) -> None:
         self.settings.collab_name = self.name.text().strip()
@@ -121,15 +124,15 @@ class CollabPanel(QWidget):
 
     def _copy(self) -> None:
         QGuiApplication.clipboard().setText(self.session.invitation)
-        self.b_copy.setText("Copied")
+        self.b_copy.setText(tr("Copied"))
 
     def set_session(self, session) -> None:
         self.session = session
         self.pages.setCurrentIndex(1 if session else 0)
         if session:
-            self.b_copy.setText("Copy invitation")
+            self.b_copy.setText(tr("Copy invitation"))
             self.b_copy.setVisible(session.hosting)
-            self.b_leave.setText("Stop co-working" if session.hosting else "Leave")
+            self.b_leave.setText(tr("Stop co-working") if session.hosting else tr("Leave"))
             self.refresh()
             self._routes.start()
         else:
@@ -140,26 +143,26 @@ class CollabPanel(QWidget):
             return
         s = self.session
         if not s.hosting:
-            state = f"Joined {s.address}. You keep your copy when you leave."
+            state = tr("Joined {address}. You keep your copy when you leave.", address=s.address)
         elif not s.invitation:
-            state = "Getting an address…"
+            state = tr("Getting an address…")
         elif s.node:
-            state = "Anyone with the invitation can join, from anywhere."
+            state = tr("Anyone with the invitation can join, from anywhere.")
         else:
-            state = f"Sharing at {s.address}"
+            state = tr("Sharing at {address}", address=s.address)
         self.state.setText(state)
         self.b_copy.setEnabled(not s.hosting or bool(s.invitation))
         rows = []
         for p in self.session.others.values():
-            place = f"{html.escape(p.file)}, line {p.line}" if p.file else "no file open"
-            how = {"direct": "connected directly", "relayed": "connected through a relay"}.get(self.session.route(p.id))
+            place = tr("{file}, line {line}", file=html.escape(p.file), line=p.line) if p.file else tr("no file open")
+            how = {"direct": tr("connected directly"), "relayed": tr("connected through a relay")}.get(self.session.route(p.id))
             if how and (self.session.hosting or p.id == 0):  # guests are connected to the host only
                 place += f"<br><span style='font-size:11px'>{how}</span>"
             rows.append(
                 f"<p style='margin:0 0 8px 0'><a href='peer:{p.id}' style='text-decoration:none; color:{p.colour}'>● {html.escape(p.name)}</a>"
                 f"<br>{place}</p>"
             )
-        page = "".join(rows) or "<p>Nobody else yet.</p>"
+        page = "".join(rows) or tr("<p>Nobody else yet.</p>")
         if page != self._page:
             self._page = page
             self.people.setHtml(page)

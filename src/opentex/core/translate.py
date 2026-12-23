@@ -17,6 +17,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from .compiler import program, tool_env
+from .i18n import ntr, tr
 from .project import SOURCE_SUFFIXES, Project
 
 FAMILY = {"latex": "tex", "plain": "tex", "typst": "typst", "texmacs": "texmacs"}
@@ -70,22 +71,25 @@ def _run(args: list[str], cwd: Path) -> str:
     exe = program(args[0])
     if not exe:
         name, site = {"pandoc": ("Pandoc", "pandoc.org"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[args[0]]
-        raise TranslateError(f"{name} does the translation, and it was not found on this computer. It is free: {site}")
+        raise TranslateError(
+            tr("{name} does the translation, and it was not found on this computer. It is free: {site}", name=name, site=site)
+        )
     env = tool_env()
     if args[0] == "texmacs":
         env["QT_QPA_PLATFORM"] = "offscreen"  # no window
     kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
     try:
-        done = subprocess.run(
-            [exe, *args[1:]], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT, **kwargs
-        )
+        done = subprocess.run([exe, *args[1:]], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT, **kwargs)
     except subprocess.TimeoutExpired:
-        raise TranslateError("The translation took too long and was stopped.") from None
+        raise TranslateError(tr("The translation took too long and was stopped.")) from None
     except OSError as e:
         raise TranslateError(str(e)) from None
     said = done.stderr.decode("utf-8", "replace").strip()
     if done.returncode != 0:
-        raise TranslateError("\n".join(said.splitlines()[:6]) or f"{Path(exe).name} ended with exit code {done.returncode}.")
+        raise TranslateError(
+            "\n".join(said.splitlines()[:6])
+            or tr("{name} ended with exit code {returncode}.", name=Path(exe).name, returncode=done.returncode)
+        )
     return said
 
 
@@ -168,9 +172,9 @@ def _step(source: Path, target: Path, root: Path) -> list[str]:
             eased.unlink(missing_ok=True)
         lost = []
         if n := said.count("Could not convert TeX math"):
-            lost.append(f"{n} formula{'s' if n > 1 else ''}")
+            lost.append(ntr("{n} formula", "{n} formulas", n))
         if n := len(re.findall(r"^[^%\n]*\\begin\{(?:tikzpicture|pspicture|tikzcd|picture)\}", tex, flags=re.M)):
-            lost.append(f"{n} drawing{'s' if n > 1 else ''}")
+            lost.append(ntr("{n} drawing", "{n} drawings", n))
         text = _references(target.read_text(encoding="utf-8"))
         # Pandoc escapes file names as if they were prose.
         text = re.sub(r"^#bibliography\(.*\)$", lambda m: m[0].replace("\\", ""), text, flags=re.M)
@@ -179,7 +183,7 @@ def _step(source: Path, target: Path, root: Path) -> list[str]:
     else:
         _run(["pandoc", "-s", "-f", "typst", "-t", "latex", "-o", str(target), str(source)], root)
     if not target.is_file() or not target.stat().st_size:
-        raise TranslateError("The translation came out empty.")
+        raise TranslateError(tr("The translation came out empty."))
     return []
 
 
@@ -202,7 +206,7 @@ def translate(project: Project, fmt: str) -> Outcome:
         return Outcome(known, fmt, False)
     source = project.root / project.meta.main
     if not source.is_file():
-        raise TranslateError(f"The main document, {project.meta.main}, does not exist.")
+        raise TranslateError(tr("The main document, {main}, does not exist.", main=project.meta.main))
     before = _state(project, family_of(project.meta.main))
     rel = _free_name(project, family)
     target = project.root / rel

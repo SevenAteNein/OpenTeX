@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRectF, QSequentialAnimationGroup, Qt, QUrl, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QComboBox,
@@ -16,18 +16,20 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from opentex.core.i18n import N, tr
 from opentex.core.project import Project
 from opentex.core.scripts import scripts_dir, scripts_supported
 from opentex.core.settings import Settings
 from opentex.core.translate import FAMILY
 
+from .bubble import BELOW, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import FadeLine
 
 ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
 FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX", "typst": "Typst", "texmacs": "GNU TeXmacs"}
-BIB_NAMES = {"auto": "automatic", "biber": "biber", "bibtex": "BibTeX", "none": "none"}
+BIB_NAMES = {"auto": N("automatic"), "biber": "biber", "bibtex": "BibTeX", "none": N("none")}
 
 
 class CrossBox(QAbstractButton):
@@ -82,29 +84,18 @@ class Popover(QWidget):
         self.show()
 
     def paintEvent(self, _ev):  # noqa: N802
-        e, a, r = self.EDGE / 2, self.ARROW, 10
-        w, h, t = self.width() - e, self.height() - e, self._tip
-        path = QPainterPath(QPointF(e + r, a))
-        for x, y in ((t - a, a), (t, e + 1), (t + a, a), (w - r, a)):
-            path.lineTo(x, y)
-        path.quadTo(w, a, w, a + r)
-        path.lineTo(w, h - r)
-        path.quadTo(w, h, w - r, h)
-        path.lineTo(e + r, h)
-        path.quadTo(e, h, e, h - r)
-        path.lineTo(e, a + r)
-        path.quadTo(e, a, e + r, a)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setBrush(QColor(self.c.toolbar))
         p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(path)
+        p.drawPath(outline(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE))
 
 
 class ProjectPopover(Popover):
     """Changes apply at once; `changed` follows each. Another kind of document needs a translation, which
     `format_wanted` asks for."""
 
+    WIDE = 356
     changed = Signal()
     format_wanted = Signal(str)
 
@@ -135,7 +126,11 @@ class ProjectPopover(Popover):
         lay.addLayout(heads)
         # The TeX distribution folds away for documents that are not TeX.
         self.fold = QWidget()
-        for text, box in (("Document format:", self.format), ("TeX distribution:", self.engine), ("Citation engine:", self.bib)):
+        for text, box in (
+            (tr("Document format:"), self.format),
+            (tr("TeX distribution:"), self.engine),
+            (tr("Citation engine:"), self.bib),
+        ):
             holder = self.fold if box is self.engine else QWidget()
             column = QVBoxLayout(holder)
             column.setContentsMargins(0, 0 if box is self.format else 12, 0, 0)
@@ -145,16 +140,23 @@ class ProjectPopover(Popover):
             lab = QLabel(text)
             lab.setObjectName("title")
             box.setAccessibleName(text.rstrip(":"))
+            row.setSpacing(0)
             row.addWidget(lab, 1)
-            row.addWidget(box)
+            row.addWidget(box, 1)  # both halves: the boxes begin in the middle
             column.addLayout(row)
             box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
-        wide = max(box.sizeHint().width() for box in (self.format, self.engine, self.bib))
         for box in (self.format, self.engine, self.bib):
-            box.setFixedWidth(wide)
+            box.setFixedWidth((self.WIDE - 40) // 2)
         magic = project.effective_engine()
         if magic != m.engine:
-            self.fold.layout().addWidget(self._label(f"The main file’s <tt>% !TEX program</tt> comment asks for {ENGINE_NAMES.get(magic, magic)}; that wins.", "note"))
+            self.fold.layout().addWidget(
+                self._label(
+                    tr(
+                        "The main file’s <tt>% !TEX program</tt> comment asks for {magic}; that wins.", magic=ENGINE_NAMES.get(magic, magic)
+                    ),
+                    "note",
+                )
+            )
         lay.addWidget(FadeLine(c.muted))
 
         mono = f"<nobr><span style=\"font-family:'{mono_family()}'\">%s</span></nobr>"
@@ -164,18 +166,22 @@ class ProjectPopover(Popover):
         grid.setVerticalSpacing(10)
         for col in (1, 3):
             grid.setColumnStretch(col, 1)
-        self.hide_temp = CrossBox(m.hide_temp, c, "Hide temporary files inside a .tmp folder")
-        self.shell = CrossBox("shell" in granted, c, "Permit the use of --shell-escape and \\write18")
-        self.r = CrossBox("r" in granted, c, "Compile embedded R code")
-        self.scripts = CrossBox("scripts" in granted, c, "Permit custom *nix bash scripts")
-        warn = "This can potentially leave your system’s shell open to compromise!"
+        self.hide_temp = CrossBox(m.hide_temp, c, tr("Hide temporary files inside a .tmp folder"))
+        self.shell = CrossBox("shell" in granted, c, tr("Permit the use of --shell-escape and \\write18"))
+        self.r = CrossBox("r" in granted, c, tr("Compile embedded R code"))
+        self.scripts = CrossBox("scripts" in granted, c, tr("Permit custom *nix bash scripts"))
+        warn = tr("This can potentially leave your system’s shell open to compromise!")
         if sharing:
-            warn = "Off while co-working: the others can edit this document."
+            warn = tr("Off while co-working: the others can edit this document.")
         cells = (
-            (self.hide_temp, f"Hide temporary files inside a {mono % '.tmp'} folder?", None),
-            (self.shell, f"Permit the use of<br>{mono % '--shell-escape'}<br>and {mono % (chr(92) + 'write18')}?", warn),
-            (self.r, "Compile embedded R&nbsp;code?", "Off while co-working." if sharing else None),
-            (self.scripts, "Permit custom *nix bash&nbsp;scripts?", None),
+            (self.hide_temp, tr("Hide temporary files inside a {mono} folder?", mono=mono % ".tmp"), None),
+            (
+                self.shell,
+                tr("Permit the use of<br>{mono}<br>and {mono2}?", mono=mono % "--shell-escape", mono2=mono % (chr(92) + "write18")),
+                warn,
+            ),
+            (self.r, tr("Compile embedded R&nbsp;code?"), tr("Off while co-working.") if sharing else None),
+            (self.scripts, tr("Permit custom *nix bash&nbsp;scripts?"), None),
         )
         for i, (box, text, note) in enumerate(cells):
             cell = QVBoxLayout()
@@ -184,7 +190,7 @@ class ProjectPopover(Popover):
             if note:
                 cell.addWidget(self._label(note, "note"))
             if box is self.scripts:
-                self.b_scripts = QPushButton("Open scripts folder")
+                self.b_scripts = QPushButton(tr("Open scripts folder"))
                 self.b_scripts.setCursor(Qt.PointingHandCursor)
                 self.b_scripts.clicked.connect(self._open_scripts)
                 cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
@@ -197,7 +203,7 @@ class ProjectPopover(Popover):
             box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
             w.setEnabled(scripts_supported())
-        self.setFixedWidth(356)
+        self.setFixedWidth(self.WIDE)
         self._sharing = sharing
         self._veil = QGraphicsOpacityEffect(self.fold)
         self._veil.setEnabled(False)
@@ -210,7 +216,7 @@ class ProjectPopover(Popover):
         tex = FAMILY[fmt] == "tex"
         for box, on in ((self.bib, True), (self.shell, not self._sharing), (self.r, not self._sharing)):
             box.setEnabled(tex and on)
-            box.setToolTip("" if tex else "Only for TeX documents")
+            box.setToolTip("" if tex else tr("Only for TeX documents"))
 
     def _choose_format(self, *_):
         fmt = self.format.currentData()
@@ -277,7 +283,7 @@ class ProjectPopover(Popover):
     def _combo(names: dict[str, str], current: str) -> QComboBox:
         box = QComboBox()
         for key, name in names.items():
-            box.addItem(name, key)
+            box.addItem(tr(name), key)
         box.setCurrentIndex(max(0, box.findData(current)))
         return box
 

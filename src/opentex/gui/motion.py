@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QStackedWidget, QTabBar, QTabWidget, QWidget
 
 from . import native
 
-PAGE, PILL, POPOVER = 150, 170, 110  # milliseconds
+PAGE, PILL, GLIDE, POPOVER = 150, 220, 260, 110  # milliseconds
 enabled = True  # the setting
 
 
@@ -59,10 +59,13 @@ def change(w: QWidget, do: Callable[[], None], rect: Callable[[], QRect] | None 
     for veil in window.findChildren(_Veil, options=Qt.FindDirectChildrenOnly):
         veil.close()  # a second click must not wait for the first
     part = rect() if rect else w.rect()
-    before = w.grab(part)
+    # From the window: what has no background of its own would get the window's, and not that of what it is on.
+    look = lambda: window.grab(QRect(w.mapTo(window, part.topLeft()), part.size()))  # noqa: E731
+    before = look()
     do()
     if w.isVisible() and part.isValid():
-        _Veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, w.grab(part), shift, QColor(ground) if ground else None)
+        after = look()
+        _Veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, after, shift, QColor(ground) if ground else None)
 
 
 def fade_in(popup: QWidget) -> None:
@@ -72,6 +75,28 @@ def fade_in(popup: QWidget) -> None:
         run.setEasingCurve(QEasingCurve.OutCubic)
         run.valueChanged.connect(popup.setWindowOpacity)
         run.start(QVariantAnimation.DeleteWhenStopped)
+
+
+class Glide:
+    """Takes a widget to another place in the same row."""
+
+    def __init__(self, w: QWidget):
+        self.w = w
+        self.run = QVariantAnimation(w, duration=GLIDE)
+        self.run.setEasingCurve(QEasingCurve.InOutCubic)
+        self.run.valueChanged.connect(lambda x: self.w.move(round(x), self.w.y()))
+
+    def to(self, x: int, y: int, slide: bool) -> None:
+        if self.run.state() == QVariantAnimation.Running:
+            if round(self.run.endValue()) == x:
+                return
+            self.run.stop()
+        if slide and on() and self.w.isVisible() and self.w.y() == y:
+            self.run.setStartValue(float(self.w.x()))
+            self.run.setEndValue(float(x))
+            self.run.start()
+        else:
+            self.w.move(x, y)
 
 
 class Pill:

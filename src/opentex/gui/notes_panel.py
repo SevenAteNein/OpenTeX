@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import time
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QDate, QLocale, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core.comments import Comment
+from opentex.core.i18n import tr
 
 from .theme import Colors, mono_family
 
@@ -33,7 +34,7 @@ def when(t: float) -> str:
     then, now = time.localtime(t), time.localtime()
     if then[:3] == now[:3]:
         return time.strftime("%H:%M", then)
-    return time.strftime("%d %b" if then[0] == now[0] else "%d %b %Y", then)
+    return QLocale().toString(QDate(*then[:3]), tr("d MMM") if then[0] == now[0] else tr("d MMM yyyy"))
 
 
 def _plain(text: str, name: str = "") -> QLabel:
@@ -79,8 +80,8 @@ class NotesPanel(QWidget):
         self._active = ""
         self.cards: dict[str, Card] = {}
 
-        self.b_new = QPushButton("Comment on selection")
-        self.b_new.setToolTip("Ctrl+Alt+M. With nothing selected, the comment is about the caret's line.")
+        self.b_new = QPushButton(tr("Comment on selection"))
+        self.b_new.setToolTip(tr("Ctrl+Alt+M. With nothing selected, the comment is about the caret's line."))
         self.b_new.clicked.connect(self.begin)
 
         # The composer writes new comments and replies.
@@ -96,14 +97,14 @@ class NotesPanel(QWidget):
         self.text.setFixedHeight(84)
         self.text.setTabChangesFocus(True)
         cl.addWidget(self.text)
-        self.private = QCheckBox("Only for me")
-        self.private.setToolTip("Never sent to the people you co-work with, and left out of git")
+        self.private = QCheckBox(tr("Only for me"))
+        self.private.setToolTip(tr("Never sent to the people you co-work with, and left out of git"))
         cl.addWidget(self.private)
         row = QHBoxLayout()
-        b = QPushButton("Cancel")
+        b = QPushButton(tr("Cancel"))
         b.clicked.connect(self.close_composer)
         row.addWidget(b)
-        self.b_add = QPushButton("Add")
+        self.b_add = QPushButton(tr("Add"))
         self.b_add.setObjectName("primary")
         self.b_add.setToolTip("Ctrl+Enter")
         self.b_add.clicked.connect(self._submit)
@@ -140,12 +141,12 @@ class NotesPanel(QWidget):
         lay = QVBoxLayout(self.chat)
         lay.setContentsMargins(14, 8, 14, 14)
         lay.setSpacing(8)
-        lay.addWidget(_title("CHAT"))
+        lay.addWidget(_title(tr("CHAT")))
         self.talk = QTextBrowser()
         self.talk.setOpenLinks(False)
         self.talk.setFrameShape(QTextBrowser.NoFrame)
         lay.addWidget(self.talk, 1)
-        self.line = QLineEdit(placeholderText="Message everybody")
+        self.line = QLineEdit(placeholderText=tr("Message everybody"))
         self.line.setMaxLength(4000)
         self.line.returnPressed.connect(self._say)
         lay.addWidget(self.line)
@@ -168,15 +169,15 @@ class NotesPanel(QWidget):
 
     def compose(self, quote: str, file: str, line: int) -> None:
         self._replying = ""
-        self.about.setText(f"“{_short(quote)}”" if quote else f"On {file} as a whole")
-        self.b_add.setText("Add")
+        self.about.setText(tr("“{quote}”", quote=_short(quote)) if quote else tr("On {file} as a whole", file=file))
+        self.b_add.setText(tr("Add"))
         self.private.show()
         self._open_composer()
 
     def reply_to(self, c: Comment) -> None:
         self._replying = c.id
-        self.about.setText(f"Reply to “{_short(c.text)}”")
-        self.b_add.setText("Reply")
+        self.about.setText(tr("Reply to “{text}”", text=_short(c.text)))
+        self.b_add.setText(tr("Reply"))
         self.private.hide()
         self._open_composer()
 
@@ -231,7 +232,9 @@ class NotesPanel(QWidget):
         entries = self.entries()
         done = sum(c.resolved for c, _ in entries)
         self.b_resolved.setVisible(bool(done))
-        self.b_resolved.setText(f"{'Hide' if self.b_resolved.isChecked() else 'Show'} resolved ({done})")
+        self.b_resolved.setText(
+            tr("Hide resolved ({done})", done=done) if self.b_resolved.isChecked() else tr("Show resolved ({done})", done=done)
+        )
         file = None
         for c, line in entries:
             if c.resolved and not self.b_resolved.isChecked():
@@ -242,7 +245,7 @@ class NotesPanel(QWidget):
             card = self.cards[c.id] = self._card(c, line)
             self.rows.addWidget(card)
         if not self.cards:
-            note = _plain("Comments stay with the project and never show up in the PDF. Select a passage to begin.", "muted")
+            note = _plain(tr("Comments stay with the project and never show up in the PDF. Select a passage to begin."), "muted")
             self.rows.addWidget(note)
         self.rows.addStretch(1)
 
@@ -262,25 +265,28 @@ class NotesPanel(QWidget):
                 f = quote.font()
                 f.setStrikeOut(True)
                 quote.setFont(f)
-                quote.setToolTip("This passage was deleted.")
+                quote.setToolTip(tr("This passage was deleted."))
             lay.addWidget(quote)
         lay.addWidget(_plain(c.text))
-        where = ["passage deleted" if c.lost else f"line {line}" if c.quote else "whole file", when(c.created)]
+        where = [tr("passage deleted") if c.lost else tr("line {line}", line=line) if c.quote else tr("whole file"), when(c.created)]
         if c.private:
-            where.append("only for me")
+            where.append(tr("only for me"))
         lay.addWidget(_plain(" • ".join([c.author or "You", *where]), "cardSubtitle"))
         for r in c.replies:
             box = QVBoxLayout()
             box.setContentsMargins(12, 2, 0, 0)
             box.setSpacing(2)
             box.addWidget(_plain(r.text))
-            box.addWidget(_plain(f"{r.author or 'You'} • {when(r.created)}", "cardSubtitle"))
+            box.addWidget(_plain(f"{r.author or tr('You')} • {when(r.created)}", "cardSubtitle"))
             lay.addLayout(box)
         row = QHBoxLayout()
         row.setSpacing(2)
-        actions = [("Reply", lambda: self.reply_to(c)), ("Reopen" if c.resolved else "Resolve", lambda: self.resolved.emit(c.id, not c.resolved))]
+        actions = [
+            (tr("Reply"), lambda: self.reply_to(c)),
+            (tr("Reopen") if c.resolved else tr("Resolve"), lambda: self.resolved.emit(c.id, not c.resolved)),
+        ]
         if self.may_delete(c):
-            actions.append(("Delete", lambda: self.deleted.emit(c.id)))
+            actions.append((tr("Delete"), lambda: self.deleted.emit(c.id)))
         for text, do in actions:
             b = QToolButton()
             b.setText(text)
@@ -307,8 +313,13 @@ class NotesPanel(QWidget):
         for m in self.session.chat:
             name = f"<span style='color:{m.colour or self.c.muted}'>{html.escape(m.name)}</span>"
             text = html.escape(m.text).replace("\n", "<br>")
-            rows.append(f"<p style='margin:0 0 7px 0'>{name} <span style='color:{self.c.faint}; font-size:10px'>{when(m.when)}</span><br>{text}</p>")
-        self.talk.setHtml("".join(rows) or f"<p style='color:{self.c.muted}'>Messages are gone when the session ends. A comment stays.</p>")
+            rows.append(
+                f"<p style='margin:0 0 7px 0'>{name} <span style='color:{self.c.faint}; font-size:10px'>{when(m.when)}</span><br>{text}</p>"
+            )
+        self.talk.setHtml(
+            "".join(rows)
+            or tr("<p style='color:{muted}'>Messages are gone when the session ends. A comment stays.</p>", muted=self.c.muted)
+        )
         bar = self.talk.verticalScrollBar()
         bar.setValue(bar.maximum())
 

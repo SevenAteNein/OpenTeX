@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.7
+
+- The interface speaks German, too: *Settings → General → Language*. It follows the system's language at first. Other
+  languages need one file each; the README says how to begin one.
+- Tooltips are bubbles that point at what they are about.
+- *View* makes the source larger and smaller, besides the PDF.
+- The marker of the source/PDF switch glides, as the one of the sidebar does, and the sidebar no longer flashes dark
+  when you change its page.
+- The boxes in the project options are aligned, the settings have a line below their tabs, *About OpenTeX* shows the
+  logo, and the outline and the Settings button have a little more room.
+- Fixed: <kbd>Ctrl+Alt+M</kbd> was meant for two things and did neither. It comments; the compiler's output is
+  <kbd>Ctrl+Alt+O</kbd>.
+
 ## 0.7.6
 
 - OpenTeX brings a TeX to those who have none: TinyTeX, a small TeX Live. The prebuilt apps contain it and set it up on

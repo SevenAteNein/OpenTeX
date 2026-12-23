@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import latex_data
+from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
 from .theme import Colors, mono_family
@@ -271,6 +272,16 @@ class CodeEditor(QPlainTextEdit):
         self.auto_close = auto_close
         self._update_gutter_width()
 
+    def set_font_size(self, points: int) -> None:
+        """Bigger or smaller letters; the line in view at the top stays there."""
+        top = self.firstVisibleBlock()
+        f = self.font()
+        f.setPointSize(points)
+        self.setFont(f)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * self.tab_width)
+        self._update_gutter_width()
+        self.verticalScrollBar().setValue(top.firstLineNumber())
+
     def set_colors(self, c: Colors) -> None:
         self.colors = c
         self.highlighter.set_colors(c)
@@ -403,7 +414,9 @@ class CodeEditor(QPlainTextEdit):
             elif word:
                 cmd = latex_data.get_command(word)
                 if cmd and (cmd.detail or cmd.symbol):
-                    tip = f"\\{cmd.name}  {cmd.symbol or ''}\n{cmd.detail or ''}" + (f"\nPackage: {cmd.package}" if cmd.package else "")
+                    tip = f"\\{cmd.name}  {cmd.symbol or ''}\n{cmd.detail or ''}" + (
+                        tr("\nPackage: {package}", package=cmd.package) if cmd.package else ""
+                    )
             if tip:
                 from PySide6.QtWidgets import QToolTip
 
@@ -485,7 +498,9 @@ class CodeEditor(QPlainTextEdit):
 
     def _mark_at(self, pos: int) -> str:
         """The innermost commented passage around a Qt position."""
-        around = [(b.position() - a.position(), cid) for cid, (a, b, tip) in self._marks.items() if tip and a.position() <= pos < b.position()]
+        around = [
+            (b.position() - a.position(), cid) for cid, (a, b, tip) in self._marks.items() if tip and a.position() <= pos < b.position()
+        ]
         return min(around)[1] if around else ""
 
     def _mark_selections(self) -> list:
@@ -509,7 +524,7 @@ class CodeEditor(QPlainTextEdit):
     def contextMenuEvent(self, ev):  # noqa: N802
         menu = self.createStandardContextMenu(ev.pos())
         menu.addSeparator()
-        menu.addAction("Comment…", self.comment_wanted.emit)
+        menu.addAction(tr("Comment…"), self.comment_wanted.emit)
         menu.exec(ev.globalPos())
         menu.deleteLater()
 
@@ -931,12 +946,12 @@ class FindBar(QWidget):
         self.editor: CodeEditor | None = None
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 4, 6, 4)
-        self.find = QLineEdit(placeholderText="Find")
-        self.replace = QLineEdit(placeholderText="Replace")
+        self.find = QLineEdit(placeholderText=tr("Find"))
+        self.replace = QLineEdit(placeholderText=tr("Replace"))
         self.case = QCheckBox("Aa")
-        self.case.setToolTip("Match case")
+        self.case.setToolTip(tr("Match case"))
         self.regex = QCheckBox(".*")
-        self.regex.setToolTip("Regular expression")
+        self.regex.setToolTip(tr("Regular expression"))
         lay.addWidget(self.find, 2)
         lay.addWidget(self.replace, 2)
         lay.addWidget(self.case)
@@ -944,8 +959,8 @@ class FindBar(QWidget):
         for label, fn in (
             ("↑", lambda: self.next(back=True)),
             ("↓", self.next),
-            ("Replace", self.replace_one),
-            ("All", self.replace_all),
+            (tr("Replace"), self.replace_one),
+            (tr("All"), self.replace_all),
             ("✕", self.hide),
         ):
             b = QToolButton(text=label)

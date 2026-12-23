@@ -225,6 +225,10 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Find · replace · go to line | <kbd>Ctrl+F</kbd> · <kbd>Ctrl+H</kbd> · <kbd>Ctrl+G</kbd> |
 | Completion | <kbd>Ctrl+Space</kbd> (also opens by itself after `\`, `{` and `,`) |
 | Save version | <kbd>Ctrl+Alt+S</kbd> |
+| Source larger · smaller | <kbd>Ctrl+Alt+=</kbd> · <kbd>Ctrl+Alt+-</kbd> |
+| PDF larger · smaller | <kbd>Ctrl+=</kbd> · <kbd>Ctrl+-</kbd> |
+| Comment on the selection | <kbd>Ctrl+Alt+M</kbd> |
+| Show or hide the compiler's output | <kbd>Ctrl+Alt+O</kbd> |
 | AI assistant panel | <kbd>Ctrl+Alt+A</kbd> |
 
 A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
@@ -324,6 +328,7 @@ Put a `.py` file in the `plugins` folder of the config directory (`~/.config/Ope
 ```python
 PLUGIN = {"id": "hello", "name": "Hello", "description": "Inserts a greeting."}
 
+
 def activate(api):
     api.add_command("hello.insert", "Insert greeting", lambda: api.insert_text("Hello, ${1:world}!"), "Ctrl+Alt+H")
     api.on("compiled", lambda ws, result: api.show_message(result.message))
@@ -356,6 +361,19 @@ src/opentex/
 
 PDF pages are rendered with [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL), or with Qt's QtPdf where PyMuPDF is
 not installed.
+
+### Translating
+
+OpenTeX speaks English and German (*Settings → General*). The texts of a language are one gettext file,
+`src/opentex/data/languages/<code>.po`, which you can edit with [Poedit](https://poedit.net/) or by hand:
+
+```bash
+python scripts/messages.py fr Français   # begin a language
+python scripts/messages.py               # after changing texts in the code
+```
+
+A language appears in the settings as soon as its file is there; what it lacks is shown in English. In the code, every
+text that people see stands in `tr("…")`. The messages of TeX and the other programs stay as they are.
 
 ## Roadmap
 

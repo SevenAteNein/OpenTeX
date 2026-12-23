@@ -21,6 +21,8 @@ import threading
 
 from PySide6.QtCore import QObject, Signal
 
+from opentex.core.i18n import tr
+
 PROTOCOL = b"opentex/co-working/1"
 NO_RELAY = "none"  # only for peers whose addresses are known (the tests)
 ONLINE_S, DIAL_S, GREET_S, FAREWELL_S = 25, 25, 10, 3
@@ -122,7 +124,7 @@ class IrohWire(QObject):
                 _tell(self.got, bytes(data))
         except Exception:  # noqa: BLE001 - iroh's errors all mean the same here
             pass
-        _tell(self.lost, "The connection was closed.")
+        _tell(self.lost, tr("The connection was closed."))
 
     async def _write(self) -> None:
         try:
@@ -194,10 +196,10 @@ class Node(QObject):
             key = base64.urlsafe_b64encode(ep.id().to_bytes()).decode().rstrip("=")
             _tell(self.online, key, relay_host(addr.relay_url() or "") or "")
         except asyncio.TimeoutError:
-            _tell(self.failed, "No relay answered. Is this computer connected to the internet?")
+            _tell(self.failed, tr("No relay answered. Is this computer connected to the internet?"))
             return
         except Exception as e:  # noqa: BLE001 - includes a library that does not load
-            _tell(self.failed, f"iroh could not start: {e}")
+            _tell(self.failed, tr("iroh could not start: {error}", error=e))
             return
         waiting = set()
         while not self._closed:
@@ -234,7 +236,7 @@ class Node(QObject):
             try:
                 who = iroh.EndpointId.from_bytes(base64.urlsafe_b64decode(key + "="))
             except (binascii.Error, iroh.IrohError):
-                _tell(self.failed, "The invitation is not complete.")
+                _tell(self.failed, tr("The invitation is not complete."))
                 return
             addr = iroh.EndpointAddr(who, f"https://{relay}/" if relay else None, direct)
             conn = await asyncio.wait_for(ep.connect(addr, PROTOCOL), DIAL_S)
@@ -242,9 +244,9 @@ class Node(QObject):
             send, recv = bi.send(), bi.recv()
             await send.write_all(b"!")  # a stream only opens on the other side once it carries something
         except ImportError:
-            _tell(self.failed, "This copy of OpenTeX was installed without iroh, which this invitation needs.")
+            _tell(self.failed, tr("This copy of OpenTeX was installed without iroh, which this invitation needs."))
         except Exception:  # noqa: BLE001
-            _tell(self.failed, "The host cannot be reached. Is it still sharing, and are both computers online?")
+            _tell(self.failed, tr("The host cannot be reached. Is it still sharing, and are both computers online?"))
         else:
             _tell(self.connected, (conn, send, recv))
 

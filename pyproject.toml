@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opentex"
-version = "0.7.6"
+version = "0.7.7"
 description = "A local-first LaTeX studio for Linux, macOS and Windows"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -50,7 +50,7 @@ opentex-gui = "opentex.gui.app:run"
 packages = ["src/opentex"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "packaging", "README.md", "LICENSE", "NOTICE.md", "flake.nix", "nix"]
+include = ["src", "tests", "scripts", "packaging", "README.md", "LICENSE", "NOTICE.md", "flake.nix", "nix"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

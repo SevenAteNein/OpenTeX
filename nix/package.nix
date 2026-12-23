@@ -28,7 +28,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.7.6";
+  version = "0.7.7";
   pyproject = true;
 
   src = lib.cleanSource ../.;

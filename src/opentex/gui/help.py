@@ -7,14 +7,15 @@ import html
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
 
 from opentex.core.compiler import which
+from opentex.core.i18n import N, tr
 
 from . import net
 from .collab import MAX_FILE, MAX_GUESTS, PORT
 from .theme import Colors
 
-COWORKING = "Troubleshooting co-working"
+COWORKING = N("Troubleshooting co-working")
 
-_TEX = """
+_TEX = N("""
 <p>TeX is a typesetting program. You write plain text with commands in it, and TeX works out where every letter goes.
 Donald Knuth began it in 1977 because he was unhappy with how his books looked in print. It is still the standard
 for mathematics, and its line breaking is hard to beat.</p>
@@ -36,9 +37,9 @@ that fetches further packages when a document needs them. For all of them at onc
 <a href="https://tug.org/mactex/">MacTeX</a>, <a href="https://miktex.org/">MiKTeX</a> or
 <a href="https://tectonic-typesetting.github.io/">Tectonic</a>.</p>
 <p>To learn LaTeX: <a href="https://www.learnlatex.org/">learnlatex.org</a>.</p>
-"""
+""")
 
-_TEXMACS = """
+_TEXMACS = N("""
 <p>GNU TeXmacs is a free scientific word processor by Joris van der Hoeven and others. You see the finished page while
 you write, formulas included, and still work with structure (sections, theorems, references) and not with fonts and sizes.</p>
 <p>Despite its name it is neither TeX nor Emacs, though both inspired it. It has its own typesetting engine and its own
@@ -56,9 +57,9 @@ TeXmacs on your computer without a window of its own and shows you its page, so 
 written together: the others keep the copy they got when they joined.</li>
 </ul>
 <p>{texmacs}</p>
-"""
+""")
 
-_TYPST = """
+_TYPST = N("""
 <p>Typst is a young typesetting system, made in Berlin and first released to the public in 2023. Like LaTeX it turns plain text into carefully set
 pages. Its markup is lighter, its error messages are plainer, and it usually compiles in a fraction of a second. The
 compiler is open source.</p>
@@ -78,10 +79,10 @@ citations usually survive; drawings (TikZ) and your own macros often do not. Typ
 imports from <tt>@preview</tt> when it needs them. Linked scrolling does not work with Typst yet.</p>
 <p>{typst}</p>
 <p>To learn Typst: <a href="https://typst.app/docs/tutorial/">the official tutorial</a>.</p>
-"""
+""")
 
-_COWORKING = f"""
-<p><b>On this computer:</b> {{iroh}}</p>
+_COWORKING = N("""
+<p><b>On this computer:</b> {iroh}</p>
 <h3>Computers that cannot share “anywhere”</h3>
 <p>That option uses <a href="https://www.iroh.computer/">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,
 <b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over
@@ -101,40 +102,43 @@ empty the field to use the public ones.</p>
 <p>The co-working column says how you are connected. “Connected through a relay” means that the two networks do not allow a
 direct connection, so the encrypted data takes a detour. A VPN or a strict firewall is the usual reason.</p>
 <h3>“Tailscale only” and “This network only”</h3>
-<p>Here the guest connects straight to the host, so the host's firewall has to let TCP port {PORT} in (or the next free one: it
+<p>Here the guest connects straight to the host, so the host's firewall has to let TCP port {port} in (or the next free one: it
 stands in the invitation). On NixOS, that is <tt>networking.firewall</tt>. Both need to be on the same network or tailnet. OpenTeX does not encrypt
 these connections: Tailscale does, a local network does not.</p>
 <h3>What to expect</h3>
 <ul>
-<li>Up to {MAX_GUESTS} guests at a time, and files of up to {MAX_FILE // 1024**2} MB each.</li>
+<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>
 <li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>
 <li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>
 <li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>
 <li>The people you share with can see your IP address. Relays see it too, but never your text.</li>
 </ul>
-"""
+""")
 
-TOPICS = {COWORKING: _COWORKING, "What is TeX and LaTeX?": _TEX, "What is GNU TeXmacs?": _TEXMACS, "What is Typst?": _TYPST}
+TOPICS = {COWORKING: _COWORKING, N("What is TeX and LaTeX?"): _TEX, N("What is GNU TeXmacs?"): _TEXMACS, N("What is Typst?"): _TYPST}
 
 
 def _found(tool: str, name: str, site: str) -> str:
     path = which(tool)
     if path:
-        return f"<b>On this computer:</b> {name} was found at <tt>{html.escape(path)}</tt>."
-    return f"<b>On this computer:</b> {name} was not found. It is free: <a href='https://{site}'>{site}</a>."
+        return tr("<b>On this computer:</b> {name} was found at <tt>{path}</tt>.", name=name, path=html.escape(path))
+    return tr("<b>On this computer:</b> {name} was not found. It is free: <a href='https://{site}'>{site}</a>.", name=name, site=site)
 
 
 def page(topic: str) -> str:
     """The page's HTML, with what is true of this computer filled in."""
-    iroh = "iroh is installed, so you can share and join from anywhere."
+    iroh = tr("iroh is installed, so you can share and join from anywhere.")
     if not net.available():
-        iroh = "iroh is not installed, so you can only share and join over Tailscale or within a local network."
+        iroh = tr("iroh is not installed, so you can only share and join over Tailscale or within a local network.")
     fill = {
         "{iroh}": lambda: iroh,
+        "{port}": lambda: str(PORT),
+        "{guests}": lambda: str(MAX_GUESTS),
+        "{size}": lambda: str(MAX_FILE // 1024**2),
         "{typst}": lambda: _found("typst", "Typst", "typst.app/open-source") + "<br>" + _found("pandoc", "Pandoc", "pandoc.org"),
         "{texmacs}": lambda: _found("texmacs", "GNU TeXmacs", "www.texmacs.org"),
     }
-    text = TOPICS[topic]
+    text = tr(TOPICS[topic])
     for mark, value in fill.items():
         if mark in text:
             text = text.replace(mark, value())
@@ -144,7 +148,7 @@ def page(topic: str) -> str:
 class HelpDialog(QDialog):
     def __init__(self, topic: str, colours: Colors, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(topic)
+        self.setWindowTitle(tr(topic))
         self.resize(620, 640)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 16, 16, 16)
@@ -152,8 +156,10 @@ class HelpDialog(QDialog):
         self.view = QTextBrowser()
         self.view.setOpenExternalLinks(True)
         self.view.document().setDocumentMargin(12)
-        self.view.document().setDefaultStyleSheet(f"a {{ color: {colours.accent}; }} p, li {{ margin-bottom: 6px; }} h2, h3 {{ margin-top: 12px; }}")
-        self.view.setHtml(f"<h2>{topic}</h2>{page(topic)}")
+        self.view.document().setDefaultStyleSheet(
+            f"a {{ color: {colours.accent}; }} p, li {{ margin-bottom: 6px; }} h2, h3 {{ margin-top: 12px; }}"
+        )
+        self.view.setHtml(f"<h2>{tr(topic)}</h2>{page(topic)}")
         lay.addWidget(self.view)
         box = QDialogButtonBox(QDialogButtonBox.Close)
         box.rejected.connect(self.reject)

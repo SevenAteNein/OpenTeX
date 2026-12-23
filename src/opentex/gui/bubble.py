@@ -1,0 +1,174 @@
+"""Bubbles that point at what they belong to, and the tooltips, which are such bubbles."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QLabel, QTabBar, QVBoxLayout, QWidget
+
+from .motion import fade_in
+from .theme import Colors
+
+BELOW, ABOVE, LEFT, RIGHT = "below", "above", "left", "right"  # where the bubble is, seen from its target
+
+
+def outline(size: QSize, side: str, tip: float, arrow: float, radius: float, edge: float) -> QPainterPath:
+    """A rounded box in a widget of `size`, with a point towards the target, `tip` along that side."""
+    e = edge / 2
+    box = QRectF(QPointF(0, 0), size).adjusted(e, e, -e, -e)
+    a = arrow - e
+    if side == BELOW:
+        box.setTop(arrow)
+        point = [(tip - a, box.top()), (tip, e), (tip + a, box.top())]
+    elif side == ABOVE:
+        box.setBottom(size.height() - arrow)
+        point = [(tip + a, box.bottom()), (tip, size.height() - e), (tip - a, box.bottom())]
+    elif side == LEFT:
+        box.setRight(size.width() - arrow)
+        point = [(box.right(), tip - a), (size.width() - e, tip), (box.right(), tip + a)]
+    else:
+        box.setLeft(arrow)
+        point = [(box.left(), tip + a), (e, tip), (box.left(), tip - a)]
+    path, r = QPainterPath(QPointF(box.left() + radius, box.top())), radius
+    corners = (  # each side, then the corner after it
+        (BELOW, box.right() - r, box.top(), box.topRight(), box.right(), box.top() + r),
+        (LEFT, box.right(), box.bottom() - r, box.bottomRight(), box.right() - r, box.bottom()),
+        (ABOVE, box.left() + r, box.bottom(), box.bottomLeft(), box.left(), box.bottom() - r),
+        (RIGHT, box.left(), box.top() + r, box.topLeft(), box.left() + r, box.top()),
+    )
+    for name, x, y, corner, x2, y2 in corners:
+        if name == side:
+            for at in point:
+                path.lineTo(*at)
+        path.lineTo(x, y)
+        path.quadTo(corner, QPointF(x2, y2))
+    path.closeSubpath()
+    return path
+
+
+def place(target: QRect, inner: QSize, arrow: int, area: QRect, gap: int = 2) -> tuple[str, QRect, int]:
+    """Centred below the target; if there is no room for that, centred on another side of it.
+    `inner` is the box without its point. → side, place, how far along its side the point is"""
+    c = target.center()
+    tall, wide = inner + QSize(0, arrow), inner + QSize(arrow, 0)
+    x, y = c.x() - inner.width() // 2, c.y() - inner.height() // 2
+    spots = {
+        BELOW: QRect(QPoint(x, target.bottom() + 1 + gap), tall),
+        ABOVE: QRect(QPoint(x, target.top() - gap - tall.height()), tall),
+        LEFT: QRect(QPoint(target.left() - gap - wide.width(), y), wide),
+        RIGHT: QRect(QPoint(target.right() + 1 + gap, y), wide),
+    }
+    for side, spot in spots.items():
+        if area.contains(spot):
+            return side, spot, c.x() - spot.left() if side in (BELOW, ABOVE) else c.y() - spot.top()
+    # Nowhere: below, moved into view, and the point still at the target.
+    spot = spots[BELOW]
+    spot.moveLeft(max(area.left(), min(spot.left(), area.right() - spot.width())))
+    spot.moveTop(min(spot.top(), area.bottom() - spot.height()))
+    return BELOW, spot, max(16, min(c.x() - spot.left(), spot.width() - 16))
+
+
+class Tip(QWidget):
+    ARROW, RADIUS, EDGE, WIDEST = 7, 7, 1.0, 380
+
+    def __init__(self, text: str, colours: Colors, over: QWidget):
+        super().__init__(over.window(), Qt.ToolTip | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setObjectName("tip")
+        self.c, self.side, self.tip = colours, BELOW, 0
+        self.text = QLabel(text)
+        self.text.setObjectName("tipText")
+        if self.text.sizeHint().width() > self.WIDEST:
+            self.text.setWordWrap(True)
+            self.text.setFixedWidth(self.WIDEST)
+        self.lay = QVBoxLayout(self)
+        self.lay.addWidget(self.text)
+
+    def point_at(self, target: QRect) -> None:
+        a = self.ARROW
+        text = QSize(self.WIDEST, self.text.heightForWidth(self.WIDEST)) if self.text.wordWrap() else self.text.sizeHint()
+        screen = QGuiApplication.screenAt(target.center()) or self.parentWidget().screen()
+        self.side, spot, self.tip = place(target, text + QSize(20, 10), a, screen.availableGeometry().adjusted(4, 4, -4, -4))
+        room = {BELOW: (10, 5 + a, 10, 5), ABOVE: (10, 5, 10, 5 + a), LEFT: (10, 5, 10 + a, 5), RIGHT: (10 + a, 5, 10, 5)}
+        self.lay.setContentsMargins(*room[self.side])
+        self.setFixedSize(spot.size())
+        self.move(spot.topLeft())
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(self.c.surface2))
+        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(outline(self.size(), self.side, self.tip, self.ARROW, self.RADIUS, self.EDGE))
+
+
+class Tips(QObject):
+    """Shows every tooltip of the application as such a bubble."""
+
+    GONE = (QEvent.MouseButtonPress, QEvent.Wheel, QEvent.KeyPress, QEvent.WindowDeactivate, QEvent.ContextMenu)
+
+    def __init__(self, app: QApplication, colours: Colors):
+        super().__init__(app)
+        self.colours = colours
+        self.shown: Tip | None = None
+        self._over: tuple[QWidget, QRect] | None = None
+        self._watch = QTimer(self, interval=80, timeout=self._still_there)
+        self._long = QTimer(self, singleShot=True, interval=12000, timeout=self.hide)
+        app.installEventFilter(self)
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802
+        kind = ev.type()
+        if kind == QEvent.ToolTip and isinstance(obj, QWidget):
+            text, where = self._ask(obj, ev.pos())
+            if text:
+                self.show(obj, text, where)
+                return True
+        elif self.shown and kind in self.GONE:
+            self.hide()
+        return False
+
+    @staticmethod
+    def _ask(w: QWidget, at: QPoint) -> tuple[str, QRect]:
+        """The text, and what it is about: a tab or a row, and not the whole of them."""
+        view = w.parentWidget()
+        if isinstance(w, QTabBar):
+            i = w.tabAt(at)
+            return (w.tabToolTip(i), w.tabRect(i)) if i >= 0 else ("", QRect())
+        if isinstance(view, QAbstractItemView) and w is view.viewport():
+            i = view.indexAt(at)
+            return (str(i.data(Qt.ToolTipRole) or ""), view.visualRect(i) & w.rect()) if i.isValid() else ("", QRect())
+        return w.toolTip(), w.rect()
+
+    def show(self, w: QWidget, text: str, where: QRect) -> None:
+        if self.shown and self._over == (w, where) and self.shown.text.text() == text:
+            return
+        self.hide()
+        self._over = (w, QRect(where))
+        self.shown = Tip(text, self.colours, w)
+        self.shown.point_at(QRect(w.mapToGlobal(where.topLeft()), where.size()))
+        fade_in(self.shown)
+        self.shown.show()
+        self._watch.start()
+        self._long.start()
+
+    def _still_there(self) -> None:
+        try:
+            w, where = self._over
+            if w.isVisible() and where.contains(w.mapFromGlobal(QCursor.pos())):
+                return
+        except RuntimeError:  # it was deleted
+            pass
+        self.hide()
+
+    def hide(self) -> None:
+        self._watch.stop()
+        self._long.stop()
+        if self.shown:
+            try:
+                self.shown.close()
+                self.shown.deleteLater()
+            except RuntimeError:
+                pass
+            self.shown = None

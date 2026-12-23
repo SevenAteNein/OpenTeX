@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalett
 from PySide6.QtWidgets import QApplication
 
 from opentex.core import palettes as P
+from opentex.core.i18n import tr
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def resolve(source: str, appearance: str) -> tuple[dict[str, str], bool, str]:
             pal, mode = got
             return pal.variant(mode == "dark"), mode == "dark", "Desktop (Noctalia)"
         roles, dark = _system_variant()
-        return roles, dark, "Desktop"
+        return roles, dark, tr("Desktop")
     pal = P.find(source) or P.builtin()
     return pal.variant(want_dark), want_dark, pal.name
 
@@ -233,6 +234,8 @@ def stylesheet(c: Colors) -> str:
     QMainWindow, QDialog, QWidget#page {{ background: {c.bg}; }}
     QToolTip {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 6px; padding: 4px 8px; }}
 
+    QLabel#tipText {{ background: transparent; color: {c.text}; }}
+
     /* unified toolbar */
     QToolBar#titlebar {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; padding: 0; spacing: 0; }}
     QToolBar#titlebar[joined="true"] {{ border-top: none; }}
@@ -260,6 +263,7 @@ def stylesheet(c: Colors) -> str:
     QPushButton:hover {{ background: {c.hover}; }}
     QPushButton:pressed {{ background: {c.pressed}; }}
     QPushButton:default, QPushButton#primary {{ background: {c.accent}; color: {c.on_accent}; border: 1px solid {c.accent}; font-weight: 600; }}
+    QPushButton:default {{ padding: 6px 10px; }}  /* its bold text was measured as a regular one */
     QPushButton#primary:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QPushButton#plain {{ background: transparent; border: none; color: {c.accent}; padding: 4px 6px; }}
     QPushButton#plain:hover {{ text-decoration: underline; }}
@@ -286,6 +290,7 @@ def stylesheet(c: Colors) -> str:
     QTreeView::item, QTreeWidget::item, QListWidget::item {{ padding: 3px 4px; border-radius: 6px; }}
     QTreeView::item:hover, QTreeWidget::item:hover, QListWidget::item:hover {{ background: {c.hover}; }}
     QTreeView::item:selected, QTreeWidget::item:selected, QListWidget::item:selected {{ background: {c.accent_soft}; color: {c.text}; }}
+    QTreeWidget#outline {{ padding-top: 8px; }}
     QHeaderView::section {{ background: {c.bg}; color: {c.muted}; border: none; border-bottom: 1px solid {c.border}; padding: 4px 6px; }}
     QTreeView#fileTree {{ selection-background-color: transparent; show-decoration-selected: 0; }}
     QTreeView#fileTree::item {{ padding: 3px 2px; border-radius: 0; }}
@@ -307,6 +312,7 @@ def stylesheet(c: Colors) -> str:
     QToolButton#tabClose {{ padding: 1px; border-radius: 4px; }}
     QToolButton#tabClose:hover {{ background: {c.pressed}; }}
     QTabWidget#prefs QTabBar::tab {{ padding: 6px 16px; }}
+    QTabWidget#prefs::pane {{ margin-top: 9px; }}
 
     /* splitters, scrollbars */
     QSplitter::handle {{ background: {c.border}; }}

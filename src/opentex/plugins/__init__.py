@@ -25,6 +25,7 @@ from importlib.metadata import entry_points
 from types import ModuleType
 from typing import Any, Callable
 
+from opentex.core.i18n import N
 from opentex.core.paths import config_dir
 from opentex.core.templates import Template, register_template
 
@@ -150,7 +151,7 @@ def _load_module(spec: str) -> ModuleType:
 
 def discover() -> list[tuple[str, str]]:
     """[(source, spec)] for every plugin OpenTeX can find."""
-    found = [("built-in", m) for m in BUILTIN]
+    found = [(N("built-in"), m) for m in BUILTIN]
     try:
         for ep in entry_points(group="opentex.plugins"):
             found.append(("package", ep.value.split(":")[0]))

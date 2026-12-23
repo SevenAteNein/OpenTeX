@@ -8,8 +8,24 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QEvent, QModelIndex, QObject, QRect, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtCore import (
+    QDir,
+    QEvent,
+    QLocale,
+    QModelIndex,
+    QObject,
+    QRect,
+    QSize,
+    QSortFilterProxyModel,
+    Qt,
+    QThread,
+    QTimer,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import QColor, QDesktopServices, QFont
+
+from opentex.core.i18n import N, ntr, tr
 
 try:
     from PySide6.QtWidgets import QFileSystemModel
@@ -58,7 +74,8 @@ from .texmacs_page import TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
-ALL_CLEAR = "The most recent compilation harboured no complications. Isn't that wonderful?"
+TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|typst|texmacs|TeXmacs"
+ALL_CLEAR = N("The most recent compilation harboured no complications. Isn't that wonderful?")
 NOTES = 4  # the comments' place among the sidebar's tabs
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
@@ -106,7 +123,7 @@ class _CompileWorker(QObject):
         try:
             res = self.compiler.run()
         except Exception as e:  # noqa: BLE001
-            res = CompileResult(False, None, message=f"Compile failed: {e}")
+            res = CompileResult(False, None, message=tr("Compile failed: {error}", error=e))
         self.finished.emit(res)
 
 
@@ -199,13 +216,21 @@ class Workspace(QWidget):
         self.files_page.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         # The tree is as tall as its rows, so that the generated files follow right below.
         self._fit_timer = QTimer(self, singleShot=True, interval=0, timeout=self._fit_tree)
-        for sig in (self.proxy.rowsInserted, self.proxy.rowsRemoved, self.proxy.modelReset, self.proxy.layoutChanged, self.tree.expanded, self.tree.collapsed):
+        for sig in (
+            self.proxy.rowsInserted,
+            self.proxy.rowsRemoved,
+            self.proxy.modelReset,
+            self.proxy.layoutChanged,
+            self.tree.expanded,
+            self.tree.collapsed,
+        ):
             sig.connect(lambda *_: self._fit_timer.start())
         self.fs.directoryLoaded.connect(lambda _p: self._fit_timer.start())
         self.fs.setReadOnly(False)
 
         self.outline = QTreeWidget()
         self.outline.setHeaderHidden(True)
+        self.outline.setObjectName("outline")
         self.outline.itemActivated.connect(self._outline_go)
         self.outline.itemClicked.connect(self._outline_go)
 
@@ -220,7 +245,7 @@ class Workspace(QWidget):
         # ── left: sidebar with an icon tab strip ──
         self.side_stack = QStackedWidget()
         # With nothing to report, a note in the middle of the column replaces the report.
-        self.all_clear = QLabel(ALL_CLEAR)
+        self.all_clear = QLabel(tr(ALL_CLEAR))
         self.all_clear.setObjectName("muted")
         self.all_clear.setAlignment(Qt.AlignCenter)
         self.all_clear.setWordWrap(True)
@@ -244,7 +269,15 @@ class Workspace(QWidget):
         self._about: tuple[str, int, int, str] | None = None  # what the comment being written is about
         for w in (self.files_page, self.outline, self.issues, self.collab_panel, self.notes_panel):
             self.side_stack.addWidget(w)
-        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues"), ("people", "Co-working"), ("bubble", "Comments and chat")])
+        self.side_tabs = Segmented(
+            [
+                ("files", tr("Files")),
+                ("outline", tr("Outline")),
+                ("warning", tr("Issues")),
+                ("people", tr("Co-working")),
+                ("bubble", tr("Comments and chat")),
+            ]
+        )
         self.side_tabs.changed.connect(self._side_page)
         self.side_stack.currentChanged.connect(lambda i: i == NOTES and self.side_tabs.set_news(NOTES, None))
         strip = QWidget()
@@ -308,12 +341,12 @@ class Workspace(QWidget):
         self.rawlog.setFont(mono)
         self.bottom = SmoothTabs()
         self.bottom.setDocumentMode(True)
-        self.bottom.addTab(self.output, "Output")
-        self.bottom.addTab(self.rawlog, "Raw log")
+        self.bottom.addTab(self.output, tr("Output"))
+        self.bottom.addTab(self.rawlog, tr("Raw log"))
         self.bottom.hide()
 
         self.status_dot = QLabel()
-        self.status_text = QLabel("Ready")
+        self.status_text = QLabel(tr("Ready"))
         self.b_errors = QToolButton()
         self.b_errors.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.b_errors.clicked.connect(lambda: self.show_issues())
@@ -322,7 +355,7 @@ class Workspace(QWidget):
         self.b_warnings.clicked.connect(lambda: self.show_issues())
         self.b_log = QToolButton()
         self.b_log.setCheckable(True)
-        self.b_log.setToolTip("Show the compiler's output")
+        self.b_log.setToolTip(tr("Show the compiler's output"))
         self.b_log.toggled.connect(self.bottom.setVisible)
         self.typeset_bar = QWidget()
         self.typeset_bar.setObjectName("typesetBar")
@@ -364,17 +397,18 @@ class Workspace(QWidget):
         lay.addWidget(self.typeset_bar)
         # Source only · both · both, scrolling together · PDF only; it sits on the divider.
         self.layout_ctl = Segmented(
-            [("layout-source", "Source only"), ("layout-split", "Source and PDF"),
-             ("layout-linked", "Source and PDF, scrolling together (Ctrl+Alt+L)"), ("layout-editor", "PDF only")],
+            [("layout-source", tr("Source only")), ("layout-split", tr("Source and PDF")),
+             ("layout-linked", tr("Source and PDF, scrolling together (Ctrl+Alt+L)")), ("layout-editor", tr("PDF only"))],
             self, bare=True,
         )  # fmt: skip
         self.layout_ctl.changed.connect(self.set_layout)
+        self._glide, self._chosen = motion.Glide(self.layout_ctl), False
         self._place_timer = QTimer(self, singleShot=True, interval=0, timeout=self._place_switch)
         for w in (self.center, self.pdf):
             w.installEventFilter(self)
         self.scroll_link = bool(settings.scroll_link)
         self.layout_ctl.set_index(2 if self.scroll_link else 1)
-        self._set_status("idle", "Ready")
+        self._set_status("idle", tr("Ready"))
         self.apply_colors(colors)
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
@@ -432,7 +466,7 @@ class Workspace(QWidget):
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
-            ed.cursor_line_changed.connect(lambda l, c: (self.status.emit(f"Ln {l}, Col {c}"), self._presence_timer.start()))
+            ed.cursor_line_changed.connect(lambda l, c: (self.status.emit(tr("Ln {l}, Col {c}", l=l, c=c)), self._presence_timer.start()))
             ed.context_provider = self._complete
             ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self.linked.editor_scrolled(e))
             self.editors[rel] = ed
@@ -452,7 +486,7 @@ class Workspace(QWidget):
         close.setObjectName("tabClose")
         close.setIcon(icon("close", self.colors.muted, 16))
         close.setIconSize(QSize(16, 16))
-        close.setToolTip("Close")
+        close.setToolTip(tr("Close"))
         close.clicked.connect(lambda _=False: self.close_tab(self.tabs.indexOf(w)))
         self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
         self.tabs.setTabToolTip(i, rel)
@@ -584,50 +618,50 @@ class Workspace(QWidget):
         target = self._tree_path(idx) if idx.isValid() else self.project.root
         folder = target if target.is_dir() else target.parent
         m = QMenu(self)
-        m.addAction("New file…", lambda: self.new_file(folder))
-        m.addAction("New folder…", lambda: self.new_folder(folder))
-        m.addAction("Add files…", lambda: self.add_files(folder))
+        m.addAction(tr("New file…"), lambda: self.new_file(folder))
+        m.addAction(tr("New folder…"), lambda: self.new_folder(folder))
+        m.addAction(tr("Add files…"), lambda: self.add_files(folder))
         if idx.isValid():
             m.addSeparator()
             if target.is_file() and target.suffix.lower() in (".tex", ".typ", ".tm"):
-                m.addAction("Set as main document", lambda: self.set_main(self.rel(target)))
-            m.addAction("Rename…", lambda: self.rename(target))
-            m.addAction("Move to trash", lambda: self.trash(target))
-            m.addAction("Show in file manager", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent))))
+                m.addAction(tr("Set as main document"), lambda: self.set_main(self.rel(target)))
+            m.addAction(tr("Rename…"), lambda: self.rename(target))
+            m.addAction(tr("Move to trash"), lambda: self.trash(target))
+            m.addAction(tr("Show in file manager"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent))))
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
     def new_file(self, folder: Path | None = None):
         folder = folder or self.project.root
-        name, ok = QInputDialog.getText(self, "New file", "File name:", text="chapter.tex")
+        name, ok = QInputDialog.getText(self, tr("New file"), tr("File name:"), text="chapter.tex")
         if ok and name.strip():
             p = folder / name.strip()
             if p.exists():
-                QMessageBox.warning(self, "New file", f"{p.name} already exists.")
+                QMessageBox.warning(self, tr("New file"), tr("{name} already exists.", name=p.name))
                 return
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("", encoding="utf-8")
             self.open_file(self.rel(p))
 
     def new_folder(self, folder: Path | None = None):
-        name, ok = QInputDialog.getText(self, "New folder", "Folder name:")
+        name, ok = QInputDialog.getText(self, tr("New folder"), tr("Folder name:"))
         if ok and name.strip():
             ((folder or self.project.root) / name.strip()).mkdir(parents=True, exist_ok=True)
 
     def add_files(self, folder: Path | None = None):
         import shutil
 
-        files, _ = QFileDialog.getOpenFileNames(self, "Add files to the project")
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Add files to the project"))
         for f in files:
             shutil.copy2(f, (folder or self.project.root) / Path(f).name)
         self.rebuild_index()
 
     def rename(self, target: Path):
-        name, ok = QInputDialog.getText(self, "Rename", "New name:", text=target.name)
+        name, ok = QInputDialog.getText(self, tr("Rename"), tr("New name:"), text=target.name)
         if not ok or not name.strip() or name == target.name:
             return
         new = target.with_name(name.strip())
         if new.exists():
-            QMessageBox.warning(self, "Rename", f"{new.name} already exists.")
+            QMessageBox.warning(self, tr("Rename"), tr("{name} already exists.", name=new.name))
             return
         old_rel = self.rel(target)
         self.track_comments()
@@ -649,7 +683,7 @@ class Workspace(QWidget):
 
     def trash(self, target: Path):
         rel = self.rel(target)
-        if QMessageBox.question(self, "Move to trash", f"Move “{rel}” to the trash?") != QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Move to trash"), tr("Move “{rel}” to the trash?", rel=rel)) != QMessageBox.Yes:
             return
         from PySide6.QtCore import QFile
 
@@ -659,7 +693,7 @@ class Workspace(QWidget):
                 ed.document().setModified(False)
                 self.close_tab(self.tabs.indexOf(ed))
         if not QFile.moveToTrash(str(target)):
-            QMessageBox.warning(self, "Move to trash", "The system trash is not available; the file was left in place.")
+            QMessageBox.warning(self, tr("Move to trash"), tr("The system trash is not available; the file was left in place."))
         self.rebuild_index()
 
     def set_main(self, rel: str):
@@ -667,7 +701,7 @@ class Workspace(QWidget):
         if family_of(rel) != FAMILY[self.project.meta.format]:
             self.project.meta.format = {"tex": "latex"}.get(family_of(rel), family_of(rel))
         self.project.save_meta()
-        self.status.emit(f"Main document: {rel}")
+        self.status.emit(tr("Main document: {rel}", rel=rel))
         self.title_changed.emit()
 
     # ───────────────────────────── analysis ─────────────────────────────
@@ -682,8 +716,8 @@ class Workspace(QWidget):
                 text = self.editors[rel].text() if rel in self.editors else self.project.read_text(rel)
                 a = analyze_latex(text)
                 labels += [(n, f"{rel}:{l}") for n, l in a.labels]
-                cmds += [(n, f"defined in {rel}") for n, _ in a.commands]
-                envs += [(n, f"defined in {rel}") for n, _ in a.environments]
+                cmds += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.commands]
+                envs += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.environments]
             elif low.endswith(".bib"):
                 try:
                     for e in parse_bibtex(self.project.read_text(rel)):
@@ -718,7 +752,7 @@ class Workspace(QWidget):
         for o in a.outline:
             it = QTreeWidgetItem([o.title or f"({o.kind})"])
             it.setData(0, Qt.UserRole, o.line)
-            it.setToolTip(0, f"{o.kind} · line {o.line}")
+            it.setToolTip(0, tr("{kind} · line {line}", kind=o.kind, line=o.line))
             while stack and stack[-1][0] >= o.level:
                 stack.pop()
             if stack:
@@ -741,7 +775,7 @@ class Workspace(QWidget):
             level = len(m[1])
             it = QTreeWidgetItem([m[2]])
             it.setData(0, Qt.UserRole, n)
-            it.setToolTip(0, f"line {n}")
+            it.setToolTip(0, tr("line {n}", n=n))
             while stack and stack[-1][0] >= level:
                 stack.pop()
             if stack:
@@ -765,13 +799,13 @@ class Workspace(QWidget):
         self.save_all(compile_after=False, wait=True)
         self.translation = _Translation(self)
         self.translation.done.connect(lambda result: self._translated(fmt, result))
-        self._set_status("busy", f"Translating to {NAMES[FAMILY[fmt]]}…")
+        self._set_status("busy", tr("Translating to {names}…", names=NAMES[FAMILY[fmt]]))
         self.translation.start(self.project, fmt)
 
     def _translated(self, fmt: str, result: Outcome | TranslateError) -> None:
         self.translation.deleteLater()
         self.translation = None
-        self._set_status("idle", "Ready")
+        self._set_status("idle", tr("Ready"))
         if isinstance(result, TranslateError):
             self.not_translated.emit(fmt, str(result))
             return
@@ -787,10 +821,11 @@ class Workspace(QWidget):
         self.refresh_totals()
         self.title_changed.emit()
         self.compile()
-        said = f"Translated into {new.main}: read it through." if new.translated else f"Back in {new.main}."
+        said = tr("Translated into {main}: read it through.", main=new.main) if new.translated else tr("Back in {main}.", main=new.main)
         if new.lost:
-            said = f"Translated into {new.main}, without {' and '.join(new.lost)}: please look through it."
-        self.flash(f"{said} {old} is unchanged.", 30000 if new.lost else 12000)
+            lost = f" {tr('and')} ".join(new.lost)
+            said = tr("Translated into {main}, without {lost}: please look through it.", main=new.main, lost=lost)
+        self.flash(said + " " + tr("{old} is unchanged.", old=old), 30000 if new.lost else 12000)
 
     # ───────────────────────────── compile ─────────────────────────────
 
@@ -813,8 +848,8 @@ class Workspace(QWidget):
             return
         self._main_stamp = self._stamp_of_main()
         self.output.clear()
-        self.status.emit("Compiling…")
-        self._set_status("busy", "Compiling…")
+        self.status.emit(tr("Compiling…"))
+        self._set_status("busy", tr("Compiling…"))
         backend = None if self.project.meta.backend != "auto" else self.settings.backend
         self._thread = QThread(self)
         permits = self.settings.permitted(self.project.root)
@@ -836,16 +871,24 @@ class Workspace(QWidget):
         if page.live:
             page.save()
             self._began = time.monotonic()
-            self._set_status("busy", "Compiling…")
+            self._set_status("busy", tr("Compiling…"))
             page.export(Compiler(self.project, permits=set()).texmacs_pdf())
 
     def _texmacs_exported(self, path: str) -> None:
         pdf = Path(path)
         took = time.monotonic() - self._began
         if pdf.is_file():
-            self._compiled(CompileResult(True, "texmacs", pdf, message=f"Compiled in {took:.1f}s with TeXmacs", duration=took))
+            self._compiled(
+                CompileResult(
+                    True,
+                    "texmacs",
+                    pdf,
+                    message=tr("Compiled in {seconds}s with {tool}", seconds=f"{took:.1f}", tool="TeXmacs"),
+                    duration=took,
+                )
+            )
         else:
-            why = "TeXmacs made no PDF."
+            why = tr("TeXmacs made no PDF.")
             self._compiled(CompileResult(False, "texmacs", message=why, diagnostics=[Diagnostic("error", why, code="no-pdf")]))
 
     def _stamp_of_main(self) -> tuple:
@@ -859,7 +902,7 @@ class Workspace(QWidget):
         """Take over what was saved in a TeXmacs of the user's own."""
         for w in self.texmacs_pages():
             if not w.follow_file():
-                self.flash(f"{w.path.name} was changed elsewhere, too. What is written here will replace it.", 12000)
+                self.flash(tr("{name} was changed elsewhere, too. What is written here will replace it.", name=w.path.name), 12000)
         if any(w.path == self.project.main_path and not w.engine.over for w in self.texmacs_pages()):
             return
         now = self._stamp_of_main()
@@ -916,7 +959,7 @@ class Workspace(QWidget):
 
         c = self.colors
         tint = {"error": c.error, "warning": c.warning, "badbox": c.muted, "info": c.accent}
-        label = {"error": "Error", "warning": "Warning", "badbox": "Bad box", "info": "Note"}
+        label = {"error": tr("Error"), "warning": tr("Warning"), "badbox": tr("Bad box"), "info": tr("Note")}
         order = {"error": 0, "warning": 1, "info": 2, "badbox": 3}
         self._problem_targets = []
         parts = [f"<style>a {{ color: {c.text}; text-decoration: none; }} .loc {{ color: {c.muted}; }}</style>"]
@@ -948,10 +991,10 @@ class Workspace(QWidget):
         c = self.colors
         self.b_errors.setText(str(errors))
         self.b_errors.setIcon(icon("error", c.error if errors else c.faint, 16))
-        self.b_errors.setToolTip(f"{errors} error{'s' if errors != 1 else ''}")
+        self.b_errors.setToolTip(ntr("{n} error", "{n} errors", errors))
         self.b_warnings.setText(str(warnings))
         self.b_warnings.setIcon(icon("warning", c.warning if warnings else c.faint, 16))
-        self.b_warnings.setToolTip(f"{warnings} warning{'s' if warnings != 1 else ''}")
+        self.b_warnings.setToolTip(ntr("{n} warning", "{n} warnings", warnings))
 
     def _set_status(self, state: str, text: str) -> None:
         self._state = state
@@ -962,9 +1005,12 @@ class Workspace(QWidget):
         self._show_status(text)
 
     def _show_status(self, text: str) -> None:
-        done = re.fullmatch(r"(Compiled in [\d.]+s with) (\w+)", text)
-        self.status_text.setTextFormat(Qt.RichText if done else Qt.PlainText)
-        self.status_text.setText(f"{done[1]} <span style=\"font-family:'{mono_family()}'\">{done[2]}</span>" if done else text)
+        # The program's name in the message of a finished run
+        tool = self.last_result and self._state != "busy" and text == self.last_result.message and re.search(rf"\b({TOOLS})\b", text)
+        self.status_text.setTextFormat(Qt.RichText if tool else Qt.PlainText)
+        if tool:
+            text_of = f"{html.escape(text[: tool.start()])}<span style=\"font-family:'{mono_family()}'\">{tool[0]}</span>{html.escape(text[tool.end() :])}"
+        self.status_text.setText(text_of if tool else text)
         self._shown = text
 
     def flash(self, text: str, ms: int = 5000) -> None:
@@ -980,6 +1026,7 @@ class Workspace(QWidget):
     def set_layout(self, mode: int) -> None:
         """0 = source only, 1 = source and PDF, 2 = the same with linked scrolling, 3 = PDF only."""
         self.layout_ctl.set_index(mode)
+        self._chosen = mode != self._layout  # then the switch glides; with the divider, it moves at once
         self._layout = mode
         motion.change(self.hsplit, self._show_panes, self._pages)
         if mode in (1, 2):
@@ -1024,7 +1071,8 @@ class Workspace(QWidget):
             left, before, after = x + pane.width() - w - 10, w + 18, 0
         self._tab_gap.setFixedWidth(before)
         self.pdf.reserve_left(after)
-        ctl.move(left, top)
+        self._glide.to(left, top, self._chosen)
+        self._chosen = False
         ctl.raise_()
 
     # ───────────────────────── files column, totals ─────────────────────────
@@ -1058,15 +1106,22 @@ class Workspace(QWidget):
                 preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
                 n = count_words(text).words if rel.endswith((".tex", ".Rnw", ".Rtex")) and not preamble else 0
                 if rel.endswith(".typ"):
-                    prose = re.sub(r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M)
+                    prose = re.sub(
+                        r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M
+                    )
                     n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
                 self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
             lines += self._totals[rel][1]
             words += self._totals[rel][2]
         amount = f"{size}B" if size < 1024 else f"{size / 1024:.0f}KiB" if size < 1024**2 else f"{size / 1024**2:.1f}MiB"
-        self.totals = (
-            f"{lines:,} lines • {words:,} words • <span style=\"font-family:'{mono_family()}'\">{amount}</span>"
-            f" across {len(files)} file{'s' if len(files) != 1 else ''}"
+        number = QLocale().toString
+        self.totals = ntr(
+            "{lines} lines • {words} words • {size} across {n} file",
+            "{lines} lines • {words} words • {size} across {n} files",
+            len(files),
+            lines=number(lines),
+            words=number(words),
+            size=f"<span style=\"font-family:'{mono_family()}'\">{amount}</span>",
         )
 
     # ───────────────────────────── co-working ─────────────────────────────
@@ -1149,7 +1204,9 @@ class Workspace(QWidget):
                 marks.append((c.id, c.start, c.end, ""))  # followed, not shown
             elif c.quote:
                 said = [(c.author, c.text), *((r.author, r.text) for r in c.replies)]
-                tip = "".join(f"<p style='margin:0 0 4px 0'><b>{html.escape(who or 'You')}</b><br>{html.escape(t[:600])}</p>" for who, t in said[-6:])
+                tip = "".join(
+                    f"<p style='margin:0 0 4px 0'><b>{html.escape(who or 'You')}</b><br>{html.escape(t[:600])}</p>" for who, t in said[-6:]
+                )
                 marks.append((c.id, c.start, c.end, f"<qt>{tip}</qt>"))
         ed.set_marks(marks)
 
@@ -1177,7 +1234,7 @@ class Workspace(QWidget):
         try:
             self.comments.save()
         except OSError as e:
-            self.flash(f"Could not save the comments: {e}")
+            self.flash(tr("Could not save the comments: {error}", error=e))
 
     def _comments_changed(self) -> None:
         self._save_comments()
@@ -1262,8 +1319,12 @@ class Workspace(QWidget):
         c = self.comments.all.get(comment_id)
         if not c:
             return
-        what = "this comment and its replies" if c.replies else "this comment"
-        if QMessageBox.question(self, "Comments", f"Delete {what}? This cannot be undone.") == QMessageBox.Yes:
+        what = (
+            tr("Delete this comment and its replies? This cannot be undone.")
+            if c.replies
+            else tr("Delete this comment? This cannot be undone.")
+        )
+        if QMessageBox.question(self, tr("Comments"), what) == QMessageBox.Yes:
             self._comment(Comments.delete(comment_id))
 
     def _go_to_comment(self, comment_id: str) -> None:
@@ -1326,7 +1387,7 @@ class Workspace(QWidget):
         if on:
             if not self._syncdata:
                 tex = FAMILY[self.project.meta.format] == "tex"
-                self.flash("Linked scrolling starts after the first typeset." if tex else "Linked scrolling needs a TeX document.")
+                self.flash(tr("Linked scrolling starts after the first typeset.") if tex else tr("Linked scrolling needs a TeX document."))
             self.linked.pdf_to_editor()
         else:
             self.linked.stop()
@@ -1341,16 +1402,16 @@ class Workspace(QWidget):
     def forward_search(self):
         ed = self.current_editor()
         if FAMILY[self.project.meta.format] != "tex":
-            self.flash("Only TeX documents can show their position in the PDF.")
+            self.flash(tr("Only TeX documents can show their position in the PDF."))
             return
         if not ed or not self._syncdata:
-            self.status.emit("Compile first to sync with the PDF.")
+            self.status.emit(tr("Compile first to sync with the PDF."))
             return
         boxes = synctex.forward(self._syncdata, self.rel(ed.path), ed.current_line())
         if boxes:
             self.pdf.show_boxes(boxes)
         else:
-            self.status.emit("This line has no position in the PDF.")
+            self.status.emit(tr("This line has no position in the PDF."))
 
     def inverse_search(self, page: int, x: float, y: float):
         if not self._syncdata:
@@ -1393,6 +1454,10 @@ class Workspace(QWidget):
                 settings.editor_font, settings.editor_font_size, settings.word_wrap, settings.tab_width, settings.auto_close_brackets
             )
             ed.set_colors(colors)
+
+    def set_font_size(self, points: int) -> None:
+        for ed in self.editors.values():
+            ed.set_font_size(points)
 
     def reload_from_disk(self):
         for rel, ed in self.editors.items():

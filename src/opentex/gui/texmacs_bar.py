@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from opentex.core.i18n import tr
+
 from .popover import Popover
 from .texmacs_page import TexmacsPage
 from .theme import Colors, display_family
@@ -45,7 +47,10 @@ class FontPopover(Popover):
         self.setFixedWidth(430)
 
         row = QHBoxLayout()
-        self.part, self.all = QRadioButton("Selection" if page.canvas.selected else "From here on"), QRadioButton("Whole document")
+        self.part, self.all = (
+            QRadioButton(tr("Selection") if page.canvas.selected else tr("From here on")),
+            QRadioButton(tr("Whole document")),
+        )
         for b in (self.part, self.all):
             b.setFocusPolicy(Qt.TabFocus)
             row.addWidget(b)
@@ -53,8 +58,8 @@ class FontPopover(Popover):
         lay.addLayout(row)
         self.search = QLineEdit()
         self.search.setObjectName("search")
-        self.search.setPlaceholderText("Search fonts")
-        self.search.setAccessibleName("Search fonts")
+        self.search.setPlaceholderText(tr("Search fonts"))
+        self.search.setAccessibleName(tr("Search fonts"))
         self.search.textChanged.connect(self._filter)
         self.search.returnPressed.connect(self.use)
         self.search.installEventFilter(self)
@@ -62,8 +67,8 @@ class FontPopover(Popover):
         lists = QHBoxLayout()
         lists.setSpacing(10)
         self.families, self.style_list = QListWidget(), QListWidget()
-        self.families.setAccessibleName("Font")
-        self.style_list.setAccessibleName("Style")
+        self.families.setAccessibleName(tr("Font"))
+        self.style_list.setAccessibleName(tr("Style"))
         self.families.addItems(list(self.styles))
         self.families.currentTextChanged.connect(self._family_chosen)
         self.style_list.currentTextChanged.connect(self._show_sample)
@@ -78,17 +83,17 @@ class FontPopover(Popover):
         self.sample.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.sample)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Size:"))
+        row.addWidget(QLabel(tr("Size:")))
         self.size_box = QComboBox()
         self.size_box.setEditable(True)
         self.size_box.setInsertPolicy(QComboBox.NoInsert)
         self.size_box.setValidator(QIntValidator(1, 200, self))
-        self.size_box.setAccessibleName("Size in points")
+        self.size_box.setAccessibleName(tr("Size in points"))
         self.size_box.addItems(SIZES)
         self.size_box.setFixedWidth(76)
         row.addWidget(self.size_box)
         row.addStretch(1)
-        self.button = QPushButton("Use this font")
+        self.button = QPushButton(tr("Use this font"))
         self.button.setObjectName("primary")
         self.button.clicked.connect(self.use)
         row.addWidget(self.button)
@@ -130,7 +135,7 @@ class FontPopover(Popover):
         self._show_sample()
 
     def _pick_style(self, style: str) -> None:
-        for name in (style, "Regular", "Roman", "Medium", "Book"):
+        for name in (style, "Regular", "Roman", "Medium", tr("Book")):
             if found := self.style_list.findItems(name, Qt.MatchExactly):
                 self.style_list.setCurrentItem(found[0])
                 return
@@ -153,7 +158,7 @@ class FontPopover(Popover):
             )
             self.sample.setText("Hamburgefonts äöß 123")
         else:
-            self.sample.setText("No sample: only TeXmacs can show this font.")
+            self.sample.setText(tr("No sample: only TeXmacs can show this font."))
 
     def eventFilter(self, w, ev):  # noqa: N802
         if w is self.search and ev.type() == QEvent.KeyPress and ev.key() in (Qt.Key_Up, Qt.Key_Down):
@@ -188,24 +193,24 @@ class TexmacsBar(QWidget):
         self.quick, self.fonts, self.menus, self.one = (self._group(lay) for _ in range(4))
         lay.addStretch(1)
         for text, tip, command, style in (
-            ("B", "Bold", ("with", "bold"), "font-weight: bold;"),
-            ("I", "Italic", ("with", "italic"), "font-style: italic;"),
-            ("§", "Section", ("section", "section"), ""),
-            ("•", "List", ("list", "itemize"), ""),
-            ("1.", "Numbered list", ("list", "enumerate"), ""),
-            ("∑", "Formula within the text ($)", ("key", "$"), ""),
-            ("↻", "Update references, contents and bibliography", ("update",), ""),
+            ("B", tr("Bold"), ("with", "bold"), "font-weight: bold;"),
+            ("I", tr("Italic"), ("with", "italic"), "font-style: italic;"),
+            ("§", tr("Section"), ("section", "section"), ""),
+            ("•", tr("List"), ("list", "itemize"), ""),
+            ("1.", tr("Numbered list"), ("list", "enumerate"), ""),
+            ("∑", tr("Formula within the text ($)"), ("key", "$"), ""),
+            ("↻", tr("Update references, contents and bibliography"), ("update",), ""),
         ):
             b = self._button(self.quick, text, tip)
             b.setStyleSheet(style)
             b.clicked.connect(lambda _=False, command=command: self.page and self.page.act(*command))
-        self.font_button = self._button(self.fonts, "Font", "Font")
+        self.font_button = self._button(self.fonts, tr("Font"), tr("Font"))
         self.font_button.setFixedWidth(180)
         self.font_button.clicked.connect(lambda: self.choose_font())
         for name in TexmacsPage.MENUS:
             b = self._button(self.menus, name, name)
             self._drop(b, self._menu(b, name))
-        b = self._button(self.one, "TeXmacs", "TeXmacs’ menus")
+        b = self._button(self.one, "TeXmacs", tr("TeXmacs’ menus"))
         together = QMenu(b)
         for name in TexmacsPage.MENUS:
             sub = self._menu(together, name)
@@ -262,10 +267,10 @@ class TexmacsBar(QWidget):
             family, style, size = self.page.font
             b = self.font_button
             style = "" if style in ("Regular", "Roman", "Unknown") else f" {style}"
-            b.setToolTip(f"Font: {family}{style}, {size} pt" if family else "Font")
+            b.setToolTip(tr("Font: {family}{style}, {size} pt", family=family, style=style, size=size) if family else tr("Font"))
             tail = f"  {size}"
             space = b.width() - 18 - b.fontMetrics().horizontalAdvance(tail)
-            b.setText(b.fontMetrics().elidedText(family, Qt.ElideRight, space) + tail if family else "Font")
+            b.setText(b.fontMetrics().elidedText(family, Qt.ElideRight, space) + tail if family else tr("Font"))
         self.shown.emit(bool(self.page and self.page.live))
 
     def choose_font(self, whole: bool = False) -> None:

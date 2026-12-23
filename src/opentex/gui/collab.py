@@ -33,6 +33,7 @@ from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, 
 
 from opentex.core import ot
 from opentex.core.comments import clean_text
+from opentex.core.i18n import N, tr
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 
 from . import net
@@ -79,7 +80,7 @@ def normal(text: str) -> str:
 
 def addresses() -> list[tuple[str, str]]:
     """[(address, description)] this machine could host on, the best first."""
-    found = [(-1, ANYWHERE, "Anywhere, encrypted")] if net.available() else []
+    found = [(-1, ANYWHERE, tr("Anywhere, encrypted"))] if net.available() else []
     for iface in QNetworkInterface.allInterfaces():
         flags = iface.flags()
         if not (flags & QNetworkInterface.IsUp) or flags & QNetworkInterface.IsLoopBack:
@@ -93,10 +94,10 @@ def addresses() -> list[tuple[str, str]]:
             if ip.version != 4 or ip.is_link_local:
                 continue
             if ip in ipaddress.ip_network("100.64.0.0/10"):
-                found.append((0, text, f"Tailscale only: {text}"))
+                found.append((0, text, tr("Tailscale only: {text}", text=text)))
             else:
                 tunnel = bool(flags & QNetworkInterface.IsPointToPoint)  # other VPNs last
-                found.append((1 + tunnel, text, f"This network only, not encrypted: {text}"))
+                found.append((1 + tunnel, text, tr("This network only, not encrypted: {text}", text=text)))
     return [(a, d) for _, a, d in sorted(found)]
 
 
@@ -133,7 +134,7 @@ class TcpWire(QObject):
         self.got.emit(self.sock.readAll().data())
 
     def _lost(self) -> None:
-        self.lost.emit("The connection was closed.")
+        self.lost.emit(tr("The connection was closed."))
 
     def write(self, data: bytes) -> None:
         if self.sock.state() == QAbstractSocket.ConnectedState:
@@ -175,7 +176,7 @@ class Link(QObject):
     def _tick(self) -> None:
         self._silent += 1
         if self._silent > SILENCE_PINGS:
-            self.close("The other side stopped answering.")
+            self.close(tr("The other side stopped answering."))
         else:
             self.send(t="ping")
 
@@ -187,7 +188,7 @@ class Link(QObject):
         while not self._done and len(self._buf) >= 4:
             n = int.from_bytes(self._buf[:4], "big")
             if n > self.limit:
-                self.close("The other side sent something too large.")
+                self.close(tr("The other side sent something too large."))
                 return
             if len(self._buf) < 4 + n:
                 return
@@ -200,7 +201,7 @@ class Link(QObject):
                 if msg.get("t") != "ping":
                     self.message.emit(msg)
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
-                self.close("The other side sent something unreadable.")
+                self.close(tr("The other side sent something unreadable."))
                 return
 
     def close(self, why: str = "") -> None:
@@ -254,7 +255,7 @@ class Session(QObject):
 
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
-        self.name = _name(name) or ("Host" if self.hosting else "Guest")
+        self.name = _name(name) or (tr("Host") if self.hosting else tr("Guest"))
         self.project: Project | None = None
         self.texts: dict[str, str] = {}
         self.others: dict[int, Peer] = {}
@@ -504,12 +505,14 @@ class Host(Session):
         kind = m.get("t")
         if g.peer is None:
             nonce = str(m.get("nonce", ""))
-            good = kind == "auth" and hmac.compare_digest(_mac(self.code, "guest", g.nonce, nonce), str(m.get("mac", "")).encode("ascii", "replace").decode())
+            good = kind == "auth" and hmac.compare_digest(
+                _mac(self.code, "guest", g.nonce, nonce), str(m.get("mac", "")).encode("ascii", "replace").decode()
+            )
             if not good or len(self._active()) >= MAX_GUESTS:
-                g.link.send(t="no", why="The invitation is not valid any more." if not good else "The session is full.")
+                g.link.send(t="no", why=N("The invitation is not valid any more.") if not good else N("The session is full."))
                 g.link.close()
                 return
-            self._welcome(g, nonce, _name(m.get("name")) or "Guest")
+            self._welcome(g, nonce, _name(m.get("name")) or tr("Guest"))
         elif kind == "op":
             self._guest_op(g, m)
         elif kind == "file":
@@ -654,7 +657,7 @@ class Host(Session):
         if self.server:
             self.server.close()
         for g in list(self._guests):
-            g.link.send(t="no", why="The host ended the session.")
+            g.link.send(t="no", why=tr("The host ended the session."))
             g.link.close()
         if self.node:
             self.node.close()
@@ -679,7 +682,7 @@ class Guest(Session):
         super().__init__(name, parent)
         near, far = parse_invitation(invitation), net.parse_anywhere(invitation)
         if not near and not far:
-            raise ValueError("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete.")
+            raise ValueError(tr("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."))
         self.notes: list[dict] = []  # the comments there were when we joined
         self.docs: dict[str, _Doc] = {}
         self.blobs: dict[str, bytes] = {}  # files that arrive before the project folder exists
@@ -699,7 +702,7 @@ class Guest(Session):
             self.address = f"{host}:{port}"
             sock = QTcpSocket()
             self._linked(TcpWire(sock))
-            sock.errorOccurred.connect(lambda _e: self.link.close(f"Could not connect: {sock.errorString()}"))
+            sock.errorOccurred.connect(lambda _e: self.link.close(tr("Could not connect: {errorstring}", errorstring=sock.errorString())))
             sock.connectToHost(host, port)
             QTimer.singleShot(12000, self, self._impatient)
 
@@ -719,7 +722,7 @@ class Guest(Session):
 
     def _impatient(self) -> None:
         if not self.info:
-            self.link.close("The host did not answer.")
+            self.link.close(tr("The host did not answer."))
 
     def _end(self, why: str) -> None:
         super()._end(why)
@@ -741,17 +744,19 @@ class Guest(Session):
     def _message(self, m: dict) -> None:
         kind = m.get("t")
         if kind == "no":
-            self.link.close(_name(m.get("why")) or "The host refused.")
+            self.link.close(tr(_name(m.get("why"))) or tr("The host refused."))
         elif not self.info:
             if kind == "hello":
                 if m.get("v") != VERSION:
-                    self.link.close("The host runs an incompatible version of OpenTeX.")
+                    self.link.close(tr("The host runs an incompatible version of OpenTeX."))
                     return
                 self._host_nonce = str(m.get("nonce", ""))
                 self.link.send(t="auth", nonce=self._nonce, mac=_mac(self.code, "guest", self._host_nonce, self._nonce), name=self.name)
             elif kind == "welcome":
-                if not hmac.compare_digest(_mac(self.code, "host", self._nonce, self._host_nonce).encode(), str(m.get("mac", "")).encode("utf-8", "replace")):
-                    self.link.close("The host could not prove that the invitation is its own.")
+                if not hmac.compare_digest(
+                    _mac(self.code, "host", self._nonce, self._host_nonce).encode(), str(m.get("mac", "")).encode("utf-8", "replace")
+                ):
+                    self.link.close(tr("The host could not prove that the invitation is its own."))
                     return
                 self.link.limit = MAX_FRAME
                 self.info = m
@@ -764,7 +769,7 @@ class Guest(Session):
         elif kind == "say":
             text = clean_text(m.get("text"), MAX_SAID).strip()
             if text:
-                self._hear(self.others.get(int(m["by"])) or Peer(0, "Somebody"), text)
+                self._hear(self.others.get(int(m["by"])) or Peer(0, tr("Somebody")), text)
         elif kind == "synced":
             self.ready.emit(self.info)
         elif kind == "file":
@@ -813,7 +818,7 @@ class Guest(Session):
                 d.waiting, op = ot.transform(d.waiting, op)
             self.texts[rel] = ot.apply(op, self.texts[rel])
         except ot.OpError:
-            self.link.close("The copies of the project drifted apart. Join again.")
+            self.link.close(tr("The copies of the project drifted apart. Join again."))
             return
         d.rev += 1
         self._shift_carets(rel, op, int(m.get("by", 0)))

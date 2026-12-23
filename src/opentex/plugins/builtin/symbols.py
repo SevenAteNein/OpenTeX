@@ -1,8 +1,9 @@
 """Symbol palette: a searchable panel of math symbols that inserts the command."""
 
 from opentex.core import latex_data
+from opentex.core.i18n import N, tr
 
-PLUGIN = {"id": "symbols", "name": "Symbol palette", "description": "Click a symbol to insert its LaTeX command."}
+PLUGIN = {"id": "symbols", "name": N("Symbol palette"), "description": N("Click a symbol to insert its LaTeX command.")}
 
 
 def activate(api):
@@ -13,7 +14,7 @@ def activate(api):
         w = QWidget(parent)
         lay = QVBoxLayout(w)
         lay.setContentsMargins(4, 4, 4, 4)
-        search = QLineEdit(placeholderText="Search symbols (alpha, arrow, ≤ …)")
+        search = QLineEdit(placeholderText=tr("Search symbols (alpha, arrow, ≤ …)"))
         lst = QListWidget()
         lst.setViewMode(QListWidget.IconMode)
         lst.setResizeMode(QListWidget.Adjust)
@@ -43,4 +44,4 @@ def activate(api):
         lst.itemClicked.connect(lambda it: api.insert_text(it.data(Qt.UserRole)))
         return w
 
-    api.add_panel("symbols", "Symbols", factory, area="right")
+    api.add_panel("symbols", tr("Symbols"), factory, area="right")

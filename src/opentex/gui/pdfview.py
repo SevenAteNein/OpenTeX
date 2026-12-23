@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from opentex.core.i18n import tr
+
 from .theme import STRIP
 from .widgets import icon
 
@@ -45,7 +47,7 @@ class _Renderer:
                 return
             except ImportError as e:
                 errors.append(f"{kind}: {e}")
-        raise ImportError("No PDF renderer available (install PyMuPDF): " + "; ".join(errors))
+        raise ImportError(tr("No PDF renderer available (install PyMuPDF): ") + "; ".join(errors))
 
     def _open_pymupdf(self, data: bytes) -> None:
         import pymupdf  # type: ignore
@@ -68,7 +70,7 @@ class _Renderer:
             QTimer.singleShot(10000, loop.quit)
             loop.exec()
         if doc.status() != QPdfDocument.Status.Ready:
-            raise RuntimeError(f"QtPdf could not open the PDF ({doc.error()})")
+            raise RuntimeError(tr("QtPdf could not open the PDF ({error})", error=doc.error()))
         self._doc = doc
         self._sizes = [(doc.pagePointSize(i).width(), doc.pagePointSize(i).height()) for i in range(doc.pageCount())]
 
@@ -237,15 +239,15 @@ class PdfView(QWidget):
         self._left_gap = QWidget()
         bar.addWidget(self._left_gap)
         bar.addStretch(1)
-        bar.addWidget(button("chevron-left", "Previous page", lambda: self.go_to_page(self.current_page() - 1)))
-        self.info = QLabel("No PDF yet · compile with Ctrl+Enter")
+        bar.addWidget(button("chevron-left", tr("Previous page"), lambda: self.go_to_page(self.current_page() - 1)))
+        self.info = QLabel(tr("No PDF yet · compile with Ctrl+Enter"))
         self.info.setAlignment(Qt.AlignCenter)
         bar.addWidget(self.info)
-        bar.addWidget(button("chevron-right", "Next page", lambda: self.go_to_page(self.current_page() + 1)))
+        bar.addWidget(button("chevron-right", tr("Next page"), lambda: self.go_to_page(self.current_page() + 1)))
         bar.addStretch(1)
-        bar.addWidget(button("zoom-out", "Zoom out", lambda: self.set_zoom(self.zoom / 1.15)))
-        bar.addWidget(button("zoom-in", "Zoom in", lambda: self.set_zoom(self.zoom * 1.15)))
-        bar.addWidget(button("fit-width", "Fit width", self.fit_to_width))
+        bar.addWidget(button("zoom-out", tr("Zoom out"), lambda: self.set_zoom(self.zoom / 1.15)))
+        bar.addWidget(button("zoom-in", tr("Zoom in"), lambda: self.set_zoom(self.zoom * 1.15)))
+        bar.addWidget(button("fit-width", tr("Fit width"), self.fit_to_width))
         self._bar = barw
 
         self.container = QWidget()
@@ -283,7 +285,7 @@ class PdfView(QWidget):
             data = Path(path).read_bytes()
             renderer = _Renderer(data)
         except Exception as e:  # noqa: BLE001 - any broken/partial PDF
-            self.info.setText(f"Could not open PDF: {e}")
+            self.info.setText(tr("Could not open PDF: {error}", error=e))
             return False
         if renderer.page_count == 0:
             return False
@@ -333,7 +335,7 @@ class PdfView(QWidget):
             p.setParent(None)
         self.pages = []
         self.renderer = None
-        self.info.setText("No PDF yet · compile with Ctrl+Enter")
+        self.info.setText(tr("No PDF yet · compile with Ctrl+Enter"))
 
     # ── zoom ──
 
@@ -447,4 +449,11 @@ class PdfView(QWidget):
     def _update_info(self) -> None:
         if not self.renderer:
             return
-        self.info.setText(f"{self.current_page()} of {self.renderer.page_count}  ·  {round(self.zoom * 100)}%")
+        self.info.setText(
+            tr(
+                "{current_page} of {page_count}  ·  {zoom}%",
+                current_page=self.current_page(),
+                page_count=self.renderer.page_count,
+                zoom=round(self.zoom * 100),
+            )
+        )

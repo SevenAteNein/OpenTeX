@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from opentex.ai import client as ai
+from opentex.core.i18n import tr
 
 MAX_CONTEXT = 24000
 
@@ -30,18 +31,18 @@ class AIPanel(QWidget):
         self.view.setOpenExternalLinks(True)
         self.input = QPlainTextEdit()
         self.input.setObjectName("plain")
-        self.input.setPlaceholderText("Ask about this document… (Ctrl+Enter to send)")
+        self.input.setPlaceholderText(tr("Ask about this document… (Ctrl+Enter to send)"))
         self.input.setMaximumHeight(90)
         self.status = QLabel()
         self.status.setObjectName("muted")
-        send = QPushButton("Send")
+        send = QPushButton(tr("Send"))
         send.setObjectName("primary")
         send.clicked.connect(self.send)
-        explain = QPushButton("Explain selection")
+        explain = QPushButton(tr("Explain selection"))
         explain.clicked.connect(self.explain)
-        fix = QPushButton("Fix errors")
+        fix = QPushButton(tr("Fix errors"))
         fix.clicked.connect(self.fix_errors)
-        clear = QPushButton("Clear")
+        clear = QPushButton(tr("Clear"))
         clear.clicked.connect(self.clear)
         row = QHBoxLayout()
         for b in (explain, fix, clear):
@@ -91,7 +92,7 @@ class AIPanel(QWidget):
         self.history.append({"role": "user", "content": content, "shown": prompt})
         self._render()
         self.busy = True
-        self.status.setText(f"Asking {self.host.settings.ai_model}…")
+        self.status.setText(tr("Asking {ai_model}…", ai_model=self.host.settings.ai_model))
         cfg = self._config()
         msgs = [{"role": m["role"], "content": m["content"]} for m in self.history]
 
@@ -105,7 +106,7 @@ class AIPanel(QWidget):
 
     def _done(self, text: str, ok: bool):
         self.busy = False
-        self.status.setText("" if ok else "The request failed; check Settings → AI.")
+        self.status.setText("" if ok else tr("The request failed; check Settings → AI."))
         if ok:
             self.history.append({"role": "assistant", "content": text, "shown": text})
         else:
@@ -124,18 +125,23 @@ class AIPanel(QWidget):
         ed = ws.current_editor() if ws else None
         sel = ed.textCursor().selectedText().replace("\u2029", "\n") if ed else ""
         if not sel:
-            self.status.setText("Select some LaTeX first.")
+            self.status.setText(tr("Select some LaTeX first."))
             return
-        self.ask(f"Explain what this LaTeX does, briefly:\n```latex\n{sel}\n```")
+        self.ask(tr("Explain what this LaTeX does, briefly:\n```latex\n{sel}\n```", sel=sel))
 
     def fix_errors(self):
         ws = self.host.workspace
         res = ws.last_result if ws else None
         if not res or not res.errors:
-            self.status.setText("No compile errors to fix. Compile first.")
+            self.status.setText(tr("No compile errors to fix. Compile first."))
             return
         errs = "\n".join(f"- {d.file}:{d.line}: {d.message}\n{(d.context or '')[:400]}" for d in res.errors[:10])
-        self.ask(f"The document fails to compile with these errors:\n{errs}\nExplain the cause of each and give the corrected LaTeX.")
+        self.ask(
+            tr(
+                "The document fails to compile with these errors:\n{errs}\nExplain the cause of each and give the corrected LaTeX.",
+                errs=errs,
+            )
+        )
 
     def clear(self):
         self.history = []
@@ -144,14 +150,16 @@ class AIPanel(QWidget):
     def _render(self):
         if not self.history:
             self.view.setHtml(
-                "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile "
-                "errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p>"
-                "<p>Nothing is sent until you ask.</p>"
+                tr(
+                    "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile "
+                    "errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p>"
+                    "<p>Nothing is sent until you ask.</p>"
+                )
             )
             return
         parts = []
         for m in self.history:
-            who = {"user": "You", "assistant": "Assistant", "error": "Error"}[m["role"]]
+            who = {"user": tr("You"), "assistant": tr("Assistant"), "error": tr("Error")}[m["role"]]
             body = html.escape(m["shown"])
             body = re.sub(
                 r"```(?:\w+)?\n(.*?)```",
