@@ -67,3 +67,11 @@ def test_without_rights_it_goes_to_the_users_own(mac):
         assert macapp.ensure_app() == own / "OpenTeX.app"
     finally:
         system.chmod(0o755)
+
+
+def test_ours_makes_way_for_one_installed_later(mac):
+    system, _own, _exe = mac
+    ours = macapp.ensure_app()
+    later = system / "Nix Apps" / "OpenTeX.app"
+    (later / "Contents").mkdir(parents=True)
+    assert macapp.ensure_app() == later and not ours.exists() and later.exists()

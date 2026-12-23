@@ -7,6 +7,7 @@ opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex export [PATH] -o OUT.zip   export a project's sources
 opentex doctor                     show the TeX tools OpenTeX can use
+opentex install-tex                set up TinyTeX, for those without a TeX
 opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)
 """
 
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-desktop-entry")
+_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -59,7 +60,7 @@ def cmd_compile(a) -> int:
     if a.engine:
         project.meta.engine = a.engine
     on_output = (lambda line: print(line, file=sys.stderr)) if a.verbose else None
-    res = compile_project(project, backend=a.backend, on_output=on_output)
+    res = compile_project(project, backend=a.backend, on_output=on_output, packages=False if a.offline else None)
     if a.json:
         print(
             json.dumps(
@@ -133,10 +134,31 @@ def cmd_doctor(_a) -> int:
     print(f"  Noctalia template: {resources.files('opentex') / 'data' / 'noctalia' / 'opentex.json'}")
     if not (tools["latexmk"] or tools["pdflatex"] or tools["tectonic"]):
         print(
-            "\nNo TeX found. Install TeX Live (Linux, or `nix profile install nixpkgs#texliveMedium`), MacTeX (macOS),\n"
-            "MiKTeX or TeX Live (Windows), or Tectonic."
+            "\nNo TeX found. `opentex install-tex` sets up a small one (TinyTeX), or install TeX Live, MacTeX (macOS),\n"
+            "MiKTeX (Windows) or Tectonic."
         )
         return 1
+    return 0
+
+
+def cmd_install_tex(_a) -> int:
+    from opentex.core import tinytex
+
+    last = ""
+
+    def say(what: str, _how: float) -> None:
+        nonlocal last
+        if what != last:
+            print(what, end="\n" if not sys.stdout.isatty() else "\033[K\r", flush=True)
+            last = what
+
+    already = tinytex.installed()
+    try:
+        where = tinytex.install(say)
+    except tinytex.TinyTexError as e:
+        print(f"\n{e}", file=sys.stderr)
+        return 1
+    print(f"\nTinyTeX {'was already' if already else 'is'} in {where}")
     return 0
 
 
@@ -170,6 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-d", "--dir", help="parent folder (default: the projects folder from settings)")
     p = sub.add_parser("compile", help="compile a project")
     p.add_argument("path", nargs="?", default=".")
+    p.add_argument("--offline", action="store_true", help="fetch no missing LaTeX packages (TinyTeX)")
     p.add_argument("-b", "--backend", choices=("auto", "latexmk", "tectonic", "engine"))
     p.add_argument("-e", "--engine", choices=("pdflatex", "xelatex", "lualatex"))
     p.add_argument("-v", "--verbose", action="store_true", help="stream the TeX output")
@@ -184,12 +207,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
     sub.add_parser("doctor", help="check the TeX installation")
+    sub.add_parser("install-tex", help="set up TinyTeX, a small TeX Live, in your own folders")
     sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)")
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    for stream in (sys.stdout, sys.stderr):  # a Windows console may not know ✓
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     # `opentex some/path` opens the app at that path.
     if argv and not argv[0].startswith("-") and argv[0] not in _COMMANDS:
         argv = ["gui", *argv]
@@ -202,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": cmd_export,
         "doctor": cmd_doctor,
         "gui": cmd_gui,
+        "install-tex": cmd_install_tex,
         "install-desktop-entry": cmd_install_desktop_entry,
         None: cmd_gui,
     }

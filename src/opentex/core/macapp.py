@@ -129,7 +129,10 @@ def ensure_app() -> Path | None:
         return None
     try:
         other = existing_app()
-        if other:
+        if other:  # nix-darwin came later, say: two of them, and ours would stay at its old version
+            for app in (f / NAME for f in _folders()):
+                if _is_ours(app):
+                    shutil.rmtree(app, ignore_errors=True)
             return other
         ours = next((f / NAME for f in _folders() if _is_ours(f / NAME)), None)
         return ours if ours and _current(ours) else install_app()

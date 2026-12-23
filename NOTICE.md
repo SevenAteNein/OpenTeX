@@ -27,6 +27,10 @@ they are not part of OpenTeX: the app downloads them from that repository only w
 Typst (Apache-2.0), Pandoc (GPL-2.0-or-later) and GNU TeXmacs (GPL-3.0-or-later) are separate programs that OpenTeX starts
 if they are installed. `src/opentex/data/texmacs-bridge.scm` was written for OpenTeX and is loaded by TeXmacs.
 
+TinyTeX (github.com/rstudio/tinytex-releases) is a small TeX Live put together by Yihui Xie. The prebuilt apps carry it,
+with the CTAN packages that OpenTeX's templates need added; elsewhere OpenTeX downloads it when asked to. It is a separate
+work of many authors, all of it free software: each package keeps its own licence, see `LICENSE.TL` and `LICENSE.CTAN` in it.
+
 Co-working uses iroh (github.com/n0-computer/iroh-ffi, Apache-2.0 or MIT), installed as a separate package.
 
 OpenTeX as a whole is distributed under the same license, the GNU Affero

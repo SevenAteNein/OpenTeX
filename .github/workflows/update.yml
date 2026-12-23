@@ -1,5 +1,5 @@
 # Once a week: newer versions of what the Nix package is made of (TeXmacs, Typst,
-# Pandoc, Qt …), published only if OpenTeX builds and passes its tests with them.
+# Pandoc, Qt …) and of TinyTeX, published only if OpenTeX builds and passes its tests with them.
 name: Weekly update
 
 on:
@@ -24,11 +24,14 @@ jobs:
       - id: update
         run: |
           nix flake update
-          if git diff --quiet flake.lock; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+          python3 packaging/update_tinytex.py
+          if git diff --quiet; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: lock
-          path: flake.lock
+          path: |
+            flake.lock
+            src/opentex/data/tinytex.json
 
   test:
     name: Test (${{ matrix.os }})
@@ -44,6 +47,7 @@ jobs:
         with:
           name: lock
       - uses: cachix/install-nix-action@v31
+      - run: python3 packaging/make_tinytex.py
       - run: nix build .#opentex -L
       - run: ./result/bin/opentex doctor | grep "✓ texmacs"
       # Typst, Pandoc and GNU TeXmacs for real, on a virtual screen.
@@ -67,5 +71,5 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Weekly update of the Nix package's parts" flake.lock
+          git commit -m "Weekly update of the Nix package's parts" flake.lock src/opentex/data/tinytex.json
           git push
