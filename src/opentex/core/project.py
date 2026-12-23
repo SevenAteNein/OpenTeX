@@ -1,8 +1,8 @@
 """Projects are plain folders on disk.
 
 A project folder holds the LaTeX sources as ordinary files, plus a hidden
-`.opentex/` folder with `project.json` (name, main file, engine, …), the build
-output and saved versions. Any folder of `.tex` files can be opened; the
+`.opentex/` folder with `project.json` (name, main file, engine, …) and saved
+versions. Build files go to `.tmp/`, or beside the sources if the project says so. Any folder of `.tex` files can be opened; the
 metadata is created on first open.
 """
 
@@ -20,8 +20,12 @@ from .templates import ENGINES, Template, get_template, write_template
 
 META_DIR = ".opentex"
 META_FILE = "project.json"
+TMP_DIR = ".tmp"
+FORMATS = ("latex", "plain")
 TEXT_EXTENSIONS = {
     "tex",
+    "Rnw",
+    "Rtex",
     "ltx",
     "latex",
     "sty",
@@ -62,8 +66,15 @@ TEXT_EXTENSIONS = {
     "sh",
     "bat",
 }
-IGNORED_DIRS = {META_DIR, ".git", "__pycache__", "_minted", "node_modules"}
+IGNORED_DIRS = {META_DIR, TMP_DIR, ".git", "__pycache__", "_minted", "node_modules"}
 BIB_TOOLS = ("auto", "bibtex", "biber", "none")
+SOURCE_SUFFIXES = (".tex", ".Rnw", ".Rtex")
+# What TeX and its helpers write next to a document called <stem>.
+GENERATED_SUFFIXES = (
+    ".aux", ".log", ".out", ".toc", ".lof", ".lot", ".lol", ".bbl", ".blg", ".bcf", ".run.xml", "-blx.bib", ".fls", ".fdb_latexmk",
+    ".synctex.gz", ".synctex", ".synctex(busy)", ".idx", ".ind", ".ilg", ".nav", ".snm", ".vrb", ".xdv", ".dvi", ".thm", ".glo", ".gls",
+    ".glg", ".ist", ".acn", ".acr", ".alg", ".nlo", ".nls",
+)  # fmt: skip
 
 
 @dataclass
@@ -73,7 +84,8 @@ class ProjectMeta:
     engine: str = "pdflatex"
     bib_tool: str = "auto"
     backend: str = "auto"  # auto | latexmk | tectonic | engine
-    shell_escape: bool = False
+    format: str = "latex"  # latex | plain
+    hide_temp: bool = True  # build files in .tmp rather than beside the sources
     tags: list[str] = field(default_factory=list)
     template: str | None = None
     created: float = field(default_factory=time.time)
@@ -104,6 +116,12 @@ class Project:
         if not self.root.is_dir():
             raise FileNotFoundError(f"Not a folder: {self.root}")
         self.meta = self._load_meta()
+        old = self.meta_dir / "build"  # where build files went before 0.4
+        if self.meta.hide_temp and old.is_dir() and not self.build_dir.exists():
+            try:
+                old.rename(self.build_dir)
+            except OSError:
+                pass
 
     # ── metadata ──
 
@@ -113,7 +131,7 @@ class Project:
 
     @property
     def build_dir(self) -> Path:
-        return self.meta_dir / "build"
+        return self.root / TMP_DIR if self.meta.hide_temp else self.root
 
     @property
     def history_dir(self) -> Path:
@@ -159,10 +177,48 @@ class Project:
             if any(part in IGNORED_DIRS for part in rel.parts) or not p.is_file():
                 continue
             out.append(rel.as_posix())
+        if not self.meta.hide_temp:  # build files share the folder: leave them out
+            built = self._built(out)
+            out = [f for f in out if f not in built]
         return sorted(out)
 
+    def _built(self, files: list[str]) -> set[str]:
+        """Those of `files` that TeX wrote for one of the project's documents."""
+        stems = {f[: -len(s)] for f in files for s in SOURCE_SUFFIXES if f.endswith(s)}
+        stems |= {Path(s).name for s in stems}
+        built = set()
+        for f in files:
+            for suffix in GENERATED_SUFFIXES:
+                if f.endswith(suffix) and f[: -len(suffix)] in stems and not (suffix == ".bbl" and self.meta.bib_tool == "none"):
+                    built.add(f)
+        pdf = Path(self.meta.main).stem + ".pdf"
+        return built | ({pdf} & set(files))
+
+    def generated(self) -> list[str]:
+        """Files in the project folder that a compile made (not those hidden in .tmp)."""
+        files = []
+        for p in self.root.rglob("*"):
+            rel = p.relative_to(self.root)
+            if not any(part in IGNORED_DIRS for part in rel.parts) and p.is_file():
+                files.append(rel.as_posix())
+        extra = set(self._recorded()) & set(files)
+        return sorted((self._built(files) if not self.meta.hide_temp else set()) | extra)
+
+    def _recorded(self) -> list[str]:
+        try:
+            return [str(f) for f in json.loads((self.meta_dir / "generated.json").read_text(encoding="utf-8"))]
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def record_generated(self, new: set[str]) -> None:
+        """Remember files that appeared while compiling (say, a CSV the document's code wrote)."""
+        if new:
+            self.meta_dir.mkdir(exist_ok=True)
+            names = sorted(set(self._recorded()) | new)
+            (self.meta_dir / "generated.json").write_text(json.dumps(names, indent=2) + "\n", encoding="utf-8")
+
     def tex_files(self) -> list[str]:
-        return [f for f in self.files() if f.lower().endswith(".tex")]
+        return [f for f in self.files() if f.endswith(SOURCE_SUFFIXES) or f.lower().endswith(".tex")]
 
     def read_text(self, rel: str) -> str:
         return (self.root / rel).read_text(encoding="utf-8", errors="replace")
@@ -188,7 +244,12 @@ class Project:
         return self.build_dir / (Path(self.meta.main).stem + ".synctex.gz")
 
     def clean_build(self) -> None:
-        shutil.rmtree(self.build_dir, ignore_errors=True)
+        shutil.rmtree(self.root / TMP_DIR, ignore_errors=True)
+        if not self.meta.hide_temp:
+            # Beside the sources: remove only what TeX is known to write for these documents.
+            everything = [p.relative_to(self.root).as_posix() for p in self.root.rglob("*") if p.is_file()]
+            for rel in self._built([f for f in everything if not any(part in IGNORED_DIRS for part in Path(f).parts)]):
+                (self.root / rel).unlink(missing_ok=True)
 
 
 # ── creation and discovery ──
@@ -199,7 +260,7 @@ _DOCCLASS = re.compile(r"^[^%\n]*\\documentclass", re.M)
 def detect_main_file(root: Path) -> str | None:
     """Pick the root document: main.tex, then any file with \\documentclass (shallowest first)."""
     cands = []
-    for p in root.rglob("*.tex"):
+    for p in (q for s in SOURCE_SUFFIXES for q in root.rglob("*" + s)):
         rel = p.relative_to(root)
         if any(part in IGNORED_DIRS for part in rel.parts):
             continue

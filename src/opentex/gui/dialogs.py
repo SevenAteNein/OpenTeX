@@ -40,6 +40,8 @@ from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
+from .theme import display_family, mono_family
+
 
 def _swatch(pal, dark: bool) -> QIcon:
     """Four dots: surface, text, primary, secondary."""
@@ -103,6 +105,13 @@ class SettingsDialog(QDialog):
             self.appearance.setItemText(i, label)
         self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
         f2.addRow("Appearance", self.appearance)
+        self.auto_display = QCheckBox("ABC Arizona Flare if it is installed, else the system's", checked=not settings.display_font)
+        self.display = QFontComboBox()
+        self.display.setCurrentFont(QFont(display_family()))
+        self.display.setEnabled(bool(settings.display_font))
+        self.auto_display.toggled.connect(self.display.setDisabled)
+        f2.addRow("Title font", self.auto_display)
+        f2.addRow("", self.display)
         al.addLayout(f2)
         head = QHBoxLayout()
         lab = QLabel("COLOURS")
@@ -132,10 +141,14 @@ class SettingsDialog(QDialog):
         # Editor
         e = QWidget()
         f = QFormLayout(e)
+        self.auto_font = QCheckBox("Monocraft if it is installed, else the system's", checked=not settings.editor_font)
         self.font = QFontComboBox()
         self.font.setFontFilters(QFontComboBox.MonospacedFonts)
-        self.font.setCurrentFont(QFont(settings.editor_font) if settings.editor_font else QFontDatabase.systemFont(QFontDatabase.FixedFont))
-        f.addRow("Font", self.font)
+        self.font.setCurrentFont(QFont(settings.editor_font or mono_family()))
+        self.font.setEnabled(bool(settings.editor_font))
+        self.auto_font.toggled.connect(self.font.setDisabled)
+        f.addRow("Font", self.auto_font)
+        f.addRow("", self.font)
         self.size = QSpinBox(minimum=8, maximum=32, value=settings.editor_font_size)
         f.addRow("Font size", self.size)
         self.tabw = QSpinBox(minimum=1, maximum=8, value=settings.tab_width)
@@ -275,7 +288,8 @@ class SettingsDialog(QDialog):
         it = self.palettes.currentItem()
         if it is not None:
             s.theme_source = it.data(Qt.UserRole)
-        s.editor_font = self.font.currentFont().family()
+        s.editor_font = "" if self.auto_font.isChecked() else self.font.currentFont().family()
+        s.display_font = "" if self.auto_display.isChecked() else self.display.currentFont().family()
         s.editor_font_size = self.size.value()
         s.tab_width = self.tabw.value()
         s.word_wrap = self.wrap.isChecked()
@@ -315,11 +329,10 @@ class ProjectSettingsDialog(QDialog):
         f.addRow("Bibliography", self.bib)
         self.backend = _combo(BACKENDS, project.meta.backend)
         f.addRow("Backend", self.backend)
-        self.shell = QCheckBox(
-            "Allow shell escape (needed by minted, gnuplottex …; runs commands from the document)", checked=project.meta.shell_escape
-        )
-        self.shell.setStyleSheet("QCheckBox { spacing: 8px; }")
-        f.addRow(self.shell)
+        n = QLabel("Shell escape, R code and scripts are permitted in the popover under the sliders button.")
+        n.setObjectName("muted")
+        n.setWordWrap(True)
+        f.addRow(n)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -334,7 +347,6 @@ class ProjectSettingsDialog(QDialog):
         m.engine = self.engine.currentData()
         m.bib_tool = self.bib.currentData()
         m.backend = self.backend.currentData()
-        m.shell_escape = self.shell.isChecked()
         self.p.save_meta()
 
 

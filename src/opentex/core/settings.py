@@ -18,7 +18,9 @@ class Settings:
     #   "opentex:<name>" (built in) or "community:<name>" (downloaded palette)
     theme_source: str = "opentex:OpenTeX"
     appearance: str = "dark"  # dark | light | system (ignored by "desktop": it follows the desktop)
-    editor_font: str = ""
+    version: int = 0  # 4 once the font settings of 0.4 have been applied
+    display_font: str = ""  # titles, menus, totals; empty = automatic
+    editor_font: str = ""  # empty = automatic
     editor_font_size: int = 13
     tab_width: int = 2
     word_wrap: bool = True
@@ -33,6 +35,10 @@ class Settings:
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"
     disabled_plugins: list[str] = field(default_factory=list)
+    # What each project folder may do on this machine: "shell", "r", "scripts".
+    # Kept here and not in the project, so a downloaded project cannot grant itself anything.
+    permits: dict[str, list[str]] = field(default_factory=dict)
+    collab_name: str = ""  # shown to the people you co-work with
     window_geometry: str = ""
     window_state: str = ""
 
@@ -54,6 +60,17 @@ class Settings:
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+
+    def permitted(self, root: str | Path) -> set[str]:
+        return set(self.permits.get(str(root), ()))
+
+    def permit(self, root: str | Path, what: str, on: bool) -> None:
+        now = self.permitted(root)
+        now = now | {what} if on else now - {what}
+        if now:
+            self.permits[str(root)] = sorted(now)
+        else:
+            self.permits.pop(str(root), None)
 
     def add_recent(self, path: str) -> None:
         if path in self.recent_projects:

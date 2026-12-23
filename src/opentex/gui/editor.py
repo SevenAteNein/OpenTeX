@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontDatabase,
+    QFontMetrics,
     QKeySequence,
     QPainter,
     QShortcut,
@@ -20,9 +21,9 @@ from PySide6.QtGui import (
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
-    QTextFormat,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QCompleter,
     QHBoxLayout,
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (
 from opentex.core import latex_data
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
-from .theme import Colors
+from .theme import Colors, mono_family
 
 # ───────────────────────────── highlighting ─────────────────────────────
 
@@ -66,9 +67,9 @@ class LatexHighlighter(QSyntaxHighlighter):
 
     def set_colors(self, c: Colors) -> None:
         self.f_cmd = _fmt(c.command)
-        self.f_env = _fmt(c.environment, bold=True)
+        self.f_env = _fmt(c.environment)
         self.f_math = _fmt(c.math)
-        self.f_comment = _fmt(c.comment, italic=True)
+        self.f_comment = _fmt(c.comment)
         self.f_brace = _fmt(c.brace)
         self.f_number = _fmt(c.number)
         self.f_section = _fmt(c.text, bold=True)
@@ -189,6 +190,7 @@ class CodeEditor(QPlainTextEdit):
         self.auto_close = True
         self.tab_width = 2
         self.diagnostics: dict[int, tuple[str, str]] = {}  # line → (severity, message)
+        self.carets: list[tuple[int, str, str]] = []  # (position, colour, name) of the people co-working
         self.context_provider: Callable[[str], list[tuple[str, str]]] | None = None
         self.setLineWrapMode(QPlainTextEdit.WidgetWidth)
         self.setFrameShape(QPlainTextEdit.NoFrame)
@@ -207,7 +209,7 @@ class CodeEditor(QPlainTextEdit):
     # ── appearance ──
 
     def apply_settings(self, family: str, size: int, wrap: bool, tab_width: int, auto_close: bool) -> None:
-        f = QFont(family) if family else QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        f = QFont(family or mono_family())
         f.setStyleHint(QFont.Monospace)
         f.setPointSize(size)
         self.setFont(f)
@@ -224,7 +226,12 @@ class CodeEditor(QPlainTextEdit):
 
     def gutter_width(self) -> int:
         digits = max(3, len(str(self.blockCount())))
-        return 14 + self.fontMetrics().horizontalAdvance("9") * digits
+        return 20 + QFontMetrics(self._number_font()).horizontalAdvance("9") * digits
+
+    def _number_font(self) -> QFont:
+        f = QFont(QApplication.font())
+        f.setPointSizeF(self.font().pointSizeF())
+        return f
 
     def _update_gutter_width(self, *_):
         self.setViewportMargins(self.gutter_width(), 0, 0, 0)
@@ -250,6 +257,7 @@ class CodeEditor(QPlainTextEdit):
         bottom = top + round(self.blockBoundingRect(block).height())
         cur = self.textCursor().blockNumber()
         fh = self.fontMetrics().height()
+        p.setFont(self._number_font())
         while block.isValid() and top <= ev.rect().bottom():
             if block.isVisible() and bottom >= ev.rect().top():
                 diag = self.diagnostics.get(num + 1)
@@ -258,8 +266,11 @@ class CodeEditor(QPlainTextEdit):
                     p.setBrush(col)
                     p.setPen(Qt.NoPen)
                     p.drawEllipse(3, top + fh // 2 - 3, 6, 6)
+                # Numbers fade with their distance from the caret's line.
                 p.setPen(QColor(c.text if num == cur else c.muted))
-                p.drawText(0, top, self.gutter.width() - 6, fh, Qt.AlignRight, str(num + 1))
+                p.setOpacity({0: 1.0, 1: 0.7, 2: 0.5}.get(abs(num - cur), 0.3))
+                p.drawText(0, top, self.gutter.width() - 8, fh, Qt.AlignRight, str(num + 1))
+                p.setOpacity(1.0)
             block = block.next()
             top = bottom
             bottom = top + round(self.blockBoundingRect(block).height())
@@ -267,12 +278,6 @@ class CodeEditor(QPlainTextEdit):
 
     def _on_cursor(self) -> None:
         sels = []
-        cl = QTextEdit.ExtraSelection()
-        cl.format.setBackground(QColor(self.colors.current_line))
-        cl.format.setProperty(QTextFormat.FullWidthSelection, True)
-        cl.cursor = self.textCursor()
-        cl.cursor.clearSelection()
-        sels.append(cl)
         doc = self.document()
         for line, (sev, _msg) in self.diagnostics.items():
             block = doc.findBlockByNumber(line - 1)
@@ -290,6 +295,7 @@ class CodeEditor(QPlainTextEdit):
             sels.append(s)
         sels.extend(self._bracket_match())
         self.setExtraSelections(sels)
+        self.gutter.update()
         tc = self.textCursor()
         self.cursor_line_changed.emit(tc.blockNumber() + 1, tc.positionInBlock() + 1)
 
@@ -365,6 +371,70 @@ class CodeEditor(QPlainTextEdit):
         if i > 0 and text[i - 1] == "\\":
             return text[i:j]
         return ""
+
+    # ── co-working ──
+
+    def text(self) -> str:
+        """The document as it is: toPlainText() would turn no-break spaces into spaces."""
+        return self.document().toRawText().replace("\u2029", "\n")
+
+    def caret(self) -> int:
+        """The caret's position in code points (Qt counts UTF-16 units)."""
+        n = self.textCursor().position()
+        raw = self.document().toRawText().encode("utf-16-le", "surrogatepass")[: 2 * n]
+        return len(raw.decode("utf-16-le", "replace"))
+
+    def apply_operation(self, op: list) -> None:
+        """Carry out somebody else's edit (core/ot.py), leaving this caret where it belongs."""
+        units = lambda s: len(s.encode("utf-16-le", "surrogatepass")) // 2  # noqa: E731
+        text, i, pos = self.text(), 0, 0
+        cur = QTextCursor(self.document())
+        cur.beginEditBlock()
+        for step in op:
+            if isinstance(step, str):
+                cur.setPosition(pos)
+                cur.insertText(step)
+                pos += units(step)
+            elif step > 0:
+                pos += units(text[i : i + step])
+                i += step
+            else:
+                cur.setPosition(pos)
+                cur.setPosition(pos + units(text[i : i - step]), QTextCursor.KeepAnchor)
+                cur.removeSelectedText()
+                i -= step
+        cur.endEditBlock()
+
+    def set_carets(self, carets: list[tuple[int, str, str]]) -> None:
+        """Show other people's carets; positions in code points."""
+        if not carets and not self.carets:
+            return
+        text = self.text()
+        self.carets = [(len(text[:n].encode("utf-16-le", "surrogatepass")) // 2, colour, name) for n, colour, name in carets]
+        self.viewport().update()
+
+    def paintEvent(self, ev):  # noqa: N802
+        super().paintEvent(ev)
+        if not self.carets:
+            return
+        p = QPainter(self.viewport())
+        f = QFont(QApplication.font())
+        f.setPointSizeF(max(7.0, self.font().pointSizeF() * 0.65))
+        p.setFont(f)
+        fm = QFontMetrics(f)
+        for pos, colour, name in self.carets:
+            cur = QTextCursor(self.document())
+            cur.setPosition(min(pos, self.document().characterCount() - 1))
+            r = self.cursorRect(cur)
+            if not self.viewport().rect().intersects(r):
+                continue
+            p.fillRect(QRect(r.left(), r.top(), 2, r.height()), QColor(colour))
+            tag = QRect(r.left(), r.top() - fm.height() + 3, fm.horizontalAdvance(name) + 6, fm.height())
+            if tag.top() < 0:
+                tag.moveTop(r.bottom())
+            p.fillRect(tag, QColor(colour))
+            p.setPen(QColor("#101010"))
+            p.drawText(tag, Qt.AlignCenter, name)
 
     # ── navigation ──
 

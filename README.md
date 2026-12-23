@@ -29,9 +29,10 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
 
 ## Features
 
-- **A calm, Mac-like interface.** A unified toolbar with a Typeset button and a three-way layout switch (editor,
-  both, PDF), a sidebar for files, outline and issues, a typeset bar with the compile status, and its own icon set.
-  Dark by default.
+- **A calm, Mac-like interface.** A layout switch on the divider (source, both, both scrolling together, PDF), a
+  sidebar for files, outline, issues and co-working, a bottom bar with the compile status and the project's size, and
+  its own icon set. Dark by default.
+- **Co-working.** Edit a project together, live, directly between your machines (see [Co-working](#co-working)).
 - **Your desktop's colours, or any palette.** *Desktop* follows the system's light/dark mode and accent colour, and
   under [Noctalia](https://github.com/noctalia-dev/noctalia) its live palette (see [Colours](#colours)). Two palettes
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
@@ -39,13 +40,14 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
   pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
 - **Compiles on your machine.** Uses the TeX you already have: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
-  comments are honoured. Build files go to a hidden `.opentex/build` folder, so your sources stay clean.
+  comments are honoured. Plain TeX and R chunks (knitr) work too. Build files go to a hidden `.tmp`
+  folder, so your sources stay clean, or beside them if you prefer.
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
   keys, images and files in your project. Hover a command for its description; find and replace with regular expressions.
 - **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
   back to the source. Recompiles keep your scroll position. Turn on
-  **linked scrolling** (the link button, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
+  **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
   source follows the PDF.
 - **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
@@ -131,7 +133,31 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | AI assistant panel | <kbd>Ctrl+Alt+A</kbd> |
 
 A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
-bibliography tool and backend; `build/`; `history/`). Delete `.opentex/` and the folder is plain LaTeX again.
+bibliography tool and backend; `history/`) and `.tmp/` with the build files. Delete both and the folder is plain LaTeX
+again.
+
+### Permissions and scripts
+
+The popover under the sliders button decides, for each project folder, whether the document may use shell escape
+(`\write18`), whether its R chunks (`<<…>>=`, through knitr) run, and whether your bash scripts do. All three are off at
+first and are stored in your own settings, so a project you downloaded cannot turn them on. Positions in the PDF and in
+error messages refer to the knitted copy for files that contain R code.
+
+Scripts live in the `scripts` folder of the config directory (*Open scripts folder*): `pre-*.sh` run before a compile,
+`post-*.sh` after it, with `OPENTEX_PROJECT`, `OPENTEX_MAIN`, `OPENTEX_BUILD`, `OPENTEX_PDF` and `OPENTEX_OK` set.
+
+## Co-working
+
+Open the fourth tab of the sidebar, choose an address and press *Start co-working*, then send the invitation to the
+others. They paste it there or under File → Join a co-working session. Everybody gets a full copy of the project,
+compiles it on their own machine, and keeps the copy afterwards.
+
+- The host's machine must be reachable at the chosen address, on TCP port 6969 (or the next free one).
+- **The connection is not encrypted by OpenTeX.** On [Tailscale](https://tailscale.com/) addresses, which are listed
+  first, the network encrypts it; on others, people on the same network could read along.
+- Whoever has the invitation can read and change every file of the project until you stop. The invitation's code never
+  crosses the network. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
+- Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
 
 ## Colours
 
@@ -208,7 +234,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - Typesetting in the cloud, for machines without TeX.
   - Build scripts (`.tpbuild`), per project or global, for custom tool chains, with examples such as Word, ePub and
     minted.
-  - Japanese typesetting (pLaTeX / upLaTeX), Sweave / knitr (`.Rnw`) preprocessing, glossaries and nomenclature, and
+  - Japanese typesetting (pLaTeX / upLaTeX), Sweave, glossaries and nomenclature, and
     index ordering options (letter or word ordering, German ordering).
   - Shared folders for `.bib` / `.bst` files and custom `.sty` / `.cls` files, used by every project.
   - Shell escape on a per-use prompt ("ask when first needed") as well as on / off.
@@ -246,7 +272,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
 
 TexIt features that are not in this preview yet:
 
-- Real-time peer-to-peer collaboration (Yjs over WebRTC, end-to-end encrypted), comments and chat.
+- End-to-end encryption for co-working, comments and chat.
 - The in-app TeX Live (WebAssembly) and the self-hostable compile server.
 - AI agent mode with project tools and reviewable diffs, inline edits and ghost-text completion; MCP client and server;
   subscription CLIs (Codex, Claude Code, Gemini).

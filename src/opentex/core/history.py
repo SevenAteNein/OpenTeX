@@ -11,7 +11,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from .project import Project, is_text_file
+from .project import IGNORED_DIRS, Project, is_text_file
 
 
 @dataclass
@@ -93,6 +93,6 @@ def restore_version(project: Project, version: Version) -> Version:
                 shutil.copyfileobj(src, out)
     # Drop folders left empty by the restore.
     for d in sorted((p for p in project.root.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
-        if ".opentex" not in d.relative_to(project.root).parts and not any(d.iterdir()):
+        if not IGNORED_DIRS & set(d.relative_to(project.root).parts) and not any(d.iterdir()):
             d.rmdir()
     return backup

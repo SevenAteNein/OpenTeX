@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — the drawn interface, and co-working
+
+- **Interface** redrawn after a mockup: a title row with the project's folder and who is in the session; a toolbar with
+  *Compile!*; the layout switch on the divider (source, both, both scrolling together, PDF); files as a drawn tree with
+  the open file lit and generated files below a wave; line numbers that fade away from the caret; the project's lines,
+  words and size in the bottom bar. ABC Arizona Flare and Monocraft are used if they are installed (OpenTeX ships
+  neither); Settings has both fonts.
+- **Co-working**: share a project from the Co-working column and edit it together, live, with everybody's caret shown.
+  Machines connect directly, preferably over Tailscale. See the README for what is and is not protected.
+- **Project popover** under the sliders button: engine (pdfTeX, XeTeX, LuaTeX, Tectonic), LaTeX or plain TeX, citation
+  engine, and four switches: hide build files in `.tmp`, shell escape, R code (knitr), and your own bash scripts.
+- Shell escape, R code and scripts are now permitted per folder in *your* settings. A project file can no longer switch
+  shell escape on; projects that used it need the permission again.
+- Build files moved from `.opentex/build` to `.tmp` (existing ones move along), or beside the sources if you prefer.
+- Fixed: saving replaced no-break spaces with ordinary ones.
+- Needs PySide6 6.8 or newer. `scripts/interface_svg.py` is gone; it drew the old interface.
+
 ## 0.3.1
 
 - After a compile without errors, warnings or bad boxes, the Issues column says so in its middle.

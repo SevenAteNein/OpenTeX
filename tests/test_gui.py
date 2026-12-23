@@ -96,9 +96,12 @@ def test_layout_modes_and_theme_switch(tmp_path):
     ws = w.workspace
     ws.set_layout(0)
     assert ws.pdf.isHidden() and not ws.center.isHidden()
-    ws.set_layout(2)
+    ws.set_layout(3)
     assert ws.center.isHidden() and not ws.pdf.isHidden()
+    ws.set_layout(2)
+    assert ws.scroll_link and s.scroll_link and w.a_link.isChecked() and not ws.center.isHidden()
     ws.set_layout(1)
+    assert not ws.scroll_link and not w.a_link.isChecked()
     s.theme_source, s.appearance = "opentex:Graphite", "light"
     w.reapply_theme()
     assert not w.colors.dark and w.colors.name == "Graphite"
@@ -154,5 +157,54 @@ def test_linked_scrolling_follows_both_ways(tmp_path):
 
     w.a_link.trigger()
     assert not ws.scroll_link
+    w.close_project()
+    w.close()
+
+
+def test_popover_files_column_and_remote_edits(tmp_path):
+    from opentex.core.project import Project, create_project
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+    from opentex.gui.popover import ProjectPopover
+
+    app = QApplication.instance() or QApplication([])
+    s = Settings(projects_dir=str(tmp_path))
+    p = create_project(tmp_path, "Demo", "blank")
+    w = MainWindow(s, app)
+    w.show()
+    w.open_project(str(p.root))
+    ws = w.workspace
+
+    # the popover: choices go to the project, permissions to this machine's settings only
+    pop = ProjectPopover(ws.project, s, w.colors)
+    pop.engine.setCurrentIndex(pop.engine.findData("lualatex"))
+    pop.format.setCurrentIndex(pop.format.findData("plain"))
+    pop.hide_temp.click()
+    pop.shell.click()
+    saved = Project(p.root)
+    assert (saved.meta.engine, saved.meta.format, saved.meta.hide_temp) == ("lualatex", "plain", False)
+    assert Settings.load().permitted(saved.root) == {"shell"}
+    assert "shell" not in (p.root / ".opentex" / "project.json").read_text()
+    pop.close()
+
+    # files a compile made move below the wave
+    (p.root / "main.log").write_text("x")
+    ws.refresh_generated()
+    assert ws.made.files == ["main.log"] and not ws.made.isHidden()
+    _wait(400)
+    rows = [ws.proxy.index(i, 0, ws.tree.rootIndex()).data() for i in range(ws.proxy.rowCount(ws.tree.rootIndex()))]
+    assert "main.tex" in rows and "main.log" not in rows
+
+    # somebody else's edit leaves this caret with its text, also beyond the BMP
+    ed = ws.current_editor()
+    ed.setPlainText("a𝔸b\u00a0c\nend")
+    cur = ed.textCursor()
+    cur.setPosition(5)
+    ed.setTextCursor(cur)
+    assert ed.caret() == 4
+    ed.apply_operation([1, "𝔹\n", -1, 7])
+    assert ed.text() == "a𝔹\nb\u00a0c\nend" and ed.caret() == 5
+    ed.set_carets([(1, "#ff0000", "Ada")])
+    assert not ed.grab().toImage().isNull()
     w.close_project()
     w.close()

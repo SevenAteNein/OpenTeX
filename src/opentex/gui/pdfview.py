@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .theme import STRIP
 from .widgets import icon
 
 
@@ -183,7 +184,8 @@ class PdfView(QWidget):
         barw.setObjectName("pdfBar")
         barw.setAttribute(Qt.WA_StyledBackground, True)
         bar = QHBoxLayout(barw)
-        bar.setContentsMargins(8, 4, 8, 4)
+        barw.setFixedHeight(STRIP + 1)
+        bar.setContentsMargins(0, 4, 8, 4)
         bar.setSpacing(2)
         self.buttons: dict[str, QToolButton] = {}
 
@@ -195,11 +197,16 @@ class PdfView(QWidget):
             self.buttons[name] = b
             return b
 
+        # The layout switch sits over the divider, so the bar keeps its left end free.
+        self._left_gap = QWidget()
+        bar.addWidget(self._left_gap)
+        bar.addStretch(1)
         bar.addWidget(button("chevron-left", "Previous page", lambda: self.go_to_page(self.current_page() - 1)))
-        bar.addWidget(button("chevron-right", "Next page", lambda: self.go_to_page(self.current_page() + 1)))
         self.info = QLabel("No PDF yet · compile with Ctrl+Enter")
         self.info.setAlignment(Qt.AlignCenter)
-        bar.addWidget(self.info, 1)
+        bar.addWidget(self.info)
+        bar.addWidget(button("chevron-right", "Next page", lambda: self.go_to_page(self.current_page() + 1)))
+        bar.addStretch(1)
         bar.addWidget(button("zoom-out", "Zoom out", lambda: self.set_zoom(self.zoom / 1.15)))
         bar.addWidget(button("zoom-in", "Zoom in", lambda: self.set_zoom(self.zoom * 1.15)))
         bar.addWidget(button("fit-width", "Fit width", self.fit_to_width))
@@ -228,6 +235,10 @@ class PdfView(QWidget):
         if colors:
             self.apply_colors(colors)
         self._clear_timer = QTimer(self, singleShot=True, interval=2500, timeout=self._clear_highlights)
+
+    def reserve_left(self, width: int) -> None:
+        """Keep the first `width` pixels of the bar free for the layout switch."""
+        self._left_gap.setFixedWidth(max(0, width))
 
     # ── loading ──
 

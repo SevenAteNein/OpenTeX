@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opentex"
-version = "0.3.1"
+version = "0.4.0"
 description = "A local-first LaTeX studio for Linux, macOS and Windows"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -26,7 +26,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-gui = ["PySide6-Essentials>=6.5", "PyMuPDF>=1.23"]
+gui = ["PySide6-Essentials>=6.8", "PyMuPDF>=1.23"]
 keyring = ["keyring>=24"]
 all = ["opentex[gui,keyring]"]
 dev = ["opentex[all]", "pytest>=7", "ruff>=0.5"]

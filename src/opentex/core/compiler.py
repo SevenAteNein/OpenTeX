@@ -8,7 +8,12 @@ Backends:
 * ``engine``   – runs pdflatex/xelatex/lualatex directly, then BibTeX or Biber,
   makeindex, and reruns until cross-references settle.
 
-Output goes to ``<project>/.opentex/build`` so the source folder stays clean.
+Output goes to ``<project>/.tmp`` so the source folder stays clean, or beside the
+sources when the project turns that off. Documents in plain TeX always run the
+engine directly.
+
+Shell escape, R code and the user's scripts need a permission that is stored in
+the user's settings for that folder, never in the project.
 """
 
 from __future__ import annotations
@@ -26,10 +31,14 @@ from pathlib import Path
 from typing import Callable
 
 from .logparser import Diagnostic, parse_latex_log
-from .project import Project
+from .project import SOURCE_SUFFIXES, TMP_DIR, Project
+from .scripts import find_scripts, scripts_supported
+from .settings import Settings
 
 BACKENDS = ("auto", "latexmk", "tectonic", "engine")
-TOOLS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "bibtex", "biber", "makeindex", "synctex", "kpsewhich")
+TOOLS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "bibtex", "biber", "makeindex", "synctex", "kpsewhich", "Rscript")
+PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex"}
+RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
 
 
 def _extra_bin_dirs() -> list[str]:
@@ -138,12 +147,18 @@ class Compiler:
         engine: str | None = None,
         on_output: Callable[[str], None] | None = None,
         timeout: float = 600,
+        permits: set[str] | None = None,
     ):
         self.project = project
         self.engine = engine or project.effective_engine()
         self.requested = backend or project.meta.backend
         self.on_output = on_output
         self.timeout = timeout
+        self.permits = Settings.load().permitted(project.root) if permits is None else set(permits)
+        self.plain = project.meta.format == "plain"
+        self._source = project.meta.main  # what the engine is given: the main file, or its knitted copy
+        self._knit_dir: Path | None = None
+        self._notes: list[Diagnostic] = []
         self._proc: subprocess.Popen | None = None
         self._cancel = threading.Event()
         self._output: list[str] = []
@@ -198,11 +213,69 @@ class Compiler:
         finally:
             timer.cancel()
 
+    def _tex_env(self) -> dict:
+        env = tool_env()
+        dirs = ([str(self._knit_dir)] if self._knit_dir else []) + [str(self.project.root)]
+        for var in ("BIBINPUTS", "BSTINPUTS", "TEXINPUTS"):
+            # A trailing separator = also search the defaults.
+            env[var] = os.pathsep.join([*dirs, env.get(var, "")])
+        return env
+
+    # ── R code and scripts ──
+
+    def _knit(self, build: Path) -> None:
+        """Run the R chunks (<<…>>=) of the sources through knitr, into <build>/knit."""
+        files = []
+        for rel in self.project.files():
+            if rel.endswith(SOURCE_SUFFIXES) and (rel.endswith((".Rnw", ".Rtex")) or RX_CHUNK.search(self.project.read_text(rel))):
+                files.append(rel)
+        if not files:
+            return
+        if "r" not in self.permits:
+            msg = "This document contains R code, which was not run. Allow it with “Compile embedded R code” in the project popover."
+            self._notes.append(Diagnostic("warning", msg, file=files[0], code="r-not-permitted"))
+            return
+        if not which("Rscript"):
+            self._notes.append(Diagnostic("error", "This document contains R code, but R (Rscript) was not found.", file=files[0], code="no-r"))
+            return
+        # Written with the hidden build files even when the others sit beside the sources.
+        out = self.project.root / TMP_DIR / "knit"
+        code = (
+            "a <- commandArgs(TRUE); knitr::opts_knit$set(base.dir = a[3], root.dir = a[4]); "
+            "knitr::opts_chunk$set(fig.path = 'figure/'); invisible(knitr::knit(a[1], a[2], quiet = TRUE))"
+        )
+        for rel in files:
+            dest = out / Path(rel).with_suffix(".tex")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            (out / "figure").mkdir(exist_ok=True)
+            n = len(self._output)
+            if self._run(["Rscript", "-e", code, str(self.project.root / rel), str(dest), str(out), str(self.project.root)], out) != 0:
+                why = "\n".join(self._output[n + 1 :][-6:]).strip()
+                self._notes.append(Diagnostic("error", f"The R code failed: {why}", file=rel, code="r-failed"))
+                continue
+            if rel == self.project.meta.main:
+                self._source = str(dest)
+        self._knit_dir = out
+
+    def _scripts(self, stage: str, build: Path, pdf: Path, ok: bool | None = None) -> None:
+        if "scripts" not in self.permits or not scripts_supported():
+            return
+        env = tool_env()
+        env.update(OPENTEX_PROJECT=str(self.project.root), OPENTEX_MAIN=self.project.meta.main, OPENTEX_BUILD=str(build), OPENTEX_PDF=str(pdf))
+        if ok is not None:
+            env["OPENTEX_OK"] = "1" if ok else "0"
+        for script in find_scripts(stage):
+            code = self._run(["bash", str(script)], self.project.root, env)
+            if code != 0 and not self._cancel.is_set():
+                self._notes.append(Diagnostic("warning", f"The script {script.name} ended with exit code {code}.", code="script-failed"))
+
     # ── backends ──
 
     def _prepare_build_dir(self) -> Path:
         build = self.project.build_dir
         build.mkdir(parents=True, exist_ok=True)
+        if build != self.project.root and not (build / ".gitignore").exists():
+            (build / ".gitignore").write_text("*\n", encoding="utf-8")
         # \include{chapters/x} writes chapters/x.aux into the output folder: mirror subfolders.
         for rel in self.project.files():
             parent = Path(rel).parent
@@ -215,30 +288,28 @@ class Compiler:
         args = ["latexmk", flag, "-f", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", f"-outdir={build}"]
         if self.project.meta.bib_tool == "none":
             args.append("-bibtex-")
-        if self.project.meta.shell_escape:
+        if "shell" in self.permits:
             args.append("-shell-escape")
-        args.append(self.project.meta.main)
-        self._run(args, self.project.root)
+        args.append(self._source)
+        self._run(args, self.project.root, self._tex_env())
 
     def _tectonic(self, build: Path) -> None:
         args = ["tectonic", "--outdir", str(build), "--synctex", "--keep-logs", "--keep-intermediates"]
-        if self.project.meta.shell_escape:
+        if "shell" in self.permits:
             args += ["-Z", "shell-escape"]
-        args.append(self.project.meta.main)
+        args.append(self._source)
         self._run(args, self.project.root)
 
     def _engine(self, build: Path) -> None:
         main = self.project.meta.main
         stem = Path(main).stem
-        args = [self.engine, "-synctex=1", "-interaction=nonstopmode", "-file-line-error", f"-output-directory={build}"]
-        if self.project.meta.shell_escape:
+        exe = PLAIN.get(self.engine, "pdftex") if self.plain else self.engine
+        args = [exe, "-synctex=1", "-interaction=nonstopmode", "-file-line-error", f"-output-directory={build}"]
+        if "shell" in self.permits:
             args.append("-shell-escape")
-        args.append(main)
-        env = tool_env()
-        sep = os.pathsep
+        args.append(self._source)
+        env = self._tex_env()
         root = str(self.project.root)
-        for var in ("BIBINPUTS", "BSTINPUTS", "TEXINPUTS"):
-            env[var] = root + sep + env.get(var, "")  # trailing separator = also search the defaults
 
         self._run(args, self.project.root, env)
         bib = self.project.meta.bib_tool
@@ -271,7 +342,10 @@ class Compiler:
 
     def run(self) -> CompileResult:
         t0 = time.time()
-        backend = resolve_backend(self.requested, self.engine)
+        if self.plain:
+            backend = "engine" if which(PLAIN.get(self.engine, "pdftex")) else None
+        else:
+            backend = resolve_backend(self.requested, self.engine)
         if backend is None:
             msg = (
                 "No TeX installation found. Install TeX Live, MacTeX or MiKTeX (with latexmk), or Tectonic, "
@@ -281,7 +355,12 @@ class Compiler:
         build = self._prepare_build_dir()
         stem = Path(self.project.meta.main).stem
         pdf = build / f"{stem}.pdf"
+        before = set(self.project.files())
+        self._scripts("pre", build, pdf)
+        self._knit(build)
         getattr(self, "_" + backend)(build)
+        new = set(self.project.files()) - before
+        self.project.record_generated({f for f in new if not f.endswith((*SOURCE_SUFFIXES, ".bib", ".sty", ".cls"))})
 
         log = self._read(build / f"{stem}.log")
         extra = "\n".join(self._read(p) for p in (build / f"{stem}.blg",) if p.is_file())
@@ -289,6 +368,7 @@ class Compiler:
             log = log + "\n" + "\n".join(self._output)
         files = self.project.files()
         diags = parse_latex_log(log + ("\n" + extra if extra else ""), files, self.project.meta.main)
+        diags = self._notes + diags
         fresh = pdf.is_file() and pdf.stat().st_mtime >= t0 - 1
         syn = build / f"{stem}.synctex.gz"
         res = CompileResult(
@@ -309,7 +389,12 @@ class Compiler:
         elif res.errors:
             res.message = f"Compiled with {len(res.errors)} error(s)."
         else:
-            res.message = f"Compiled in {res.duration:.1f}s with {backend}."
+            tool = PLAIN.get(self.engine, "pdftex") if self.plain else self.engine if backend == "engine" else backend
+            res.message = f"Compiled in {res.duration:.1f}s with {tool}"
+        if not res.cancelled:
+            self._scripts("post", build, pdf, res.ok)
+            res.diagnostics += [n for n in self._notes if n not in res.diagnostics]
+            res.output = "\n".join(self._output)
         return res
 
 

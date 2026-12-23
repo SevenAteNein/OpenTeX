@@ -12,7 +12,7 @@ import sys
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
 
 from opentex.core import palettes as P
@@ -166,6 +166,33 @@ def colors_for(dark: bool, accent: str | None = None) -> Colors:
     return colors_from_roles(roles, dark, "OpenTeX")
 
 
+# The interface has two voices: a display face for titles, menus and the status
+# totals, and a monospaced one for code. Both are used if installed (OpenTeX ships
+# neither); otherwise the system's own fonts stand in.
+DISPLAY_FONTS = ("ABC Arizona Flare",)
+MONO_FONTS = ("Monocraft Nerd Font", "Monocraft")
+STRIP = 47  # height of the strips above the sidebar, the editor and the PDF
+_chosen = {"display": "", "mono": ""}
+
+
+def set_fonts(display: str = "", mono: str = "") -> None:
+    """The user's choices; an empty name means automatic."""
+    _chosen.update(display=display, mono=mono)
+
+
+def _family(chosen: str, wanted: tuple[str, ...], fallback: str) -> str:
+    have = set(QFontDatabase.families())
+    return next((f for f in (chosen, *wanted) if f and f in have), fallback)
+
+
+def display_family() -> str:
+    return _family(_chosen["display"], DISPLAY_FONTS, ui_font().family())
+
+
+def mono_family() -> str:
+    return _family(_chosen["mono"], MONO_FONTS, QFontDatabase.systemFont(QFontDatabase.FixedFont).family())
+
+
 def ui_font() -> QFont:
     f = QGuiApplication.font()
     if sys.platform == "darwin":
@@ -200,23 +227,29 @@ def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: 
 
 
 def stylesheet(c: Colors) -> str:
+    display, mono = display_family(), mono_family()
     return f"""
     * {{ outline: none; }}
     QMainWindow, QDialog, QWidget#page {{ background: {c.bg}; }}
     QToolTip {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 6px; padding: 4px 8px; }}
 
     /* unified toolbar */
-    QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 6px 10px; spacing: 6px; }}
+    QToolBar#titlebar {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; padding: 0; spacing: 0; }}
+    QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 7px 14px; spacing: 7px; }}
     QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
     QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
-    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-weight: 600; padding: 5px 12px 5px 9px; border-radius: 8px; }}
+    QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 17px; padding: 5px 15px 5px 12px; border-radius: 8px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
-    QLabel#windowTitle {{ font-weight: 600; color: {c.text}; }}
-    QLabel#windowSubtitle {{ color: {c.muted}; }}
+    QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 17px; color: {c.text}; }}
+    QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 15px; color: {c.muted}; }}
 
     /* segmented control */
     QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; }}
+    QFrame#segmentedBare {{ background: {c.bg}; border: none; }}
+    QFrame#segmentedBare QToolButton {{ border: none; border-radius: 6px; padding: 4px 10px; margin: 0 1px; }}
+    QFrame#segmentedBare QToolButton:hover {{ background: {c.hover}; }}
+    QFrame#segmentedBare QToolButton:checked {{ background: {c.pressed}; }}
     QFrame#segmented QToolButton {{ border: none; border-radius: 6px; padding: 3px 9px; margin: 1px; color: {c.muted}; }}
     QFrame#segmented QToolButton:hover {{ color: {c.text}; }}
     QFrame#segmented QToolButton:checked {{ background: {c.card if not c.dark else c.pressed}; color: {c.text}; }}
@@ -252,12 +285,17 @@ def stylesheet(c: Colors) -> str:
     QTreeView::item:hover, QTreeWidget::item:hover, QListWidget::item:hover {{ background: {c.hover}; }}
     QTreeView::item:selected, QTreeWidget::item:selected, QListWidget::item:selected {{ background: {c.accent_soft}; color: {c.text}; }}
     QHeaderView::section {{ background: {c.bg}; color: {c.muted}; border: none; border-bottom: 1px solid {c.border}; padding: 4px 6px; }}
+    QTreeView#fileTree::item {{ padding: 3px 2px; border-radius: 0; }}
+    QTreeView#fileTree::item:hover, QTreeView#fileTree::item:selected {{ background: transparent; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
 
     /* editor tabs */
     QTabWidget#editorTabs::pane {{ border: none; }}
     QTabBar {{ background: transparent; }}
     QTabBar::tab {{ background: transparent; color: {c.muted}; padding: 6px 14px; margin: 4px 2px 4px 2px; border-radius: 7px; }}
+    QTabBar#editorTabBar {{ border-bottom: 1px solid {c.border}; }}
+    QTabBar#editorTabBar::tab {{ height: 20px; margin: 7px 0 7px 7px; }}
+    QWidget#stripFill {{ background: {c.bg}; border-bottom: 1px solid {c.border}; }}
     QTabBar::tab:selected {{ background: {c.surface2}; color: {c.text}; }}
     QTabBar::tab:hover:!selected {{ background: {c.hover}; }}
     QTabWidget::pane {{ border: none; }}
@@ -278,17 +316,20 @@ def stylesheet(c: Colors) -> str:
     /* typeset bar */
     QWidget#typesetBar {{ background: {c.toolbar}; border-top: 1px solid {c.border}; }}
     QWidget#typesetBar QLabel {{ color: {c.muted}; }}
-    QWidget#typesetBar QToolButton {{ color: {c.muted}; padding: 2px 6px; }}
+    QWidget#typesetBar QLabel#totals {{ font-family: '{display}'; }}
+    QWidget#typesetBar QToolButton {{ font-family: '{mono}'; color: {c.muted}; padding: 2px 6px; }}
+    QFrame#barLine {{ background: {c.border}; border: none; }}
     QWidget#typesetBar QToolButton:hover {{ color: {c.text}; }}
     QWidget#pdfBar {{ background: {c.bg}; border-bottom: 1px solid {c.border}; }}
-    QWidget#pdfBar QLabel {{ color: {c.muted}; }}
+    QWidget#pdfBar QLabel {{ font-family: '{display}'; color: {c.muted}; }}
     QWidget#pdfPane {{ background: {P.mix(c.bg, "#000000", 0.18 if c.dark else 0.06)}; }}
 
     QMenu {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 9px; padding: 5px; }}
     QMenu::item {{ padding: 5px 22px 5px 12px; border-radius: 6px; }}
     QMenu::item:selected {{ background: {c.accent}; color: {c.on_accent}; }}
     QMenu::separator {{ height: 1px; background: {c.border}; margin: 4px 6px; }}
-    QMenuBar {{ background: {c.toolbar}; color: {c.text}; }}
+    QMenuBar {{ background: {c.bg}; color: {c.text}; font-family: '{display}'; }}
+    QMenuBar::item {{ background: transparent; padding: 3px 7px; }}
     QMenuBar::item:selected {{ background: {c.hover}; border-radius: 5px; }}
     QStatusBar {{ background: {c.toolbar}; color: {c.muted}; border-top: 1px solid {c.border}; }}
     QDockWidget {{ color: {c.text}; }}

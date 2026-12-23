@@ -1,0 +1,199 @@
+"""The project popover under the sliders button: engine, format, citations and permissions."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QAbstractButton, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from opentex.core.project import Project
+from opentex.core.scripts import scripts_dir, scripts_supported
+from opentex.core.settings import Settings
+
+from .theme import Colors, display_family, mono_family
+from .widgets import FadeLine
+
+ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
+FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX"}
+BIB_NAMES = {"auto": "automatic", "biber": "biber", "bibtex": "BibTeX", "none": "none"}
+
+
+class CrossBox(QAbstractButton):
+    """A check box that is ticked with a cross."""
+
+    def __init__(self, on: bool, colours: Colors, name: str):
+        super().__init__()
+        self.c = colours
+        self.setCheckable(True)
+        self.setChecked(on)
+        self.setFixedSize(26, 26)
+        self.setAccessibleName(name)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(self.c.accent), 1.5) if self.hasFocus() else Qt.NoPen)
+        p.setBrush(QColor(self.c.pressed if self.underMouse() else self.c.hover))
+        p.drawRoundedRect(QRectF(1, 1, 24, 24), 6, 6)
+        if self.isChecked():
+            p.setPen(QPen(QColor(self.c.text), 2, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(8, 8), QPointF(18, 18))
+            p.drawLine(QPointF(18, 8), QPointF(8, 18))
+
+
+class ProjectPopover(QWidget):
+    """Changes apply at once; `changed` follows each."""
+
+    changed = Signal()
+    ARROW = 13
+    EDGE = 2.5
+
+    def __init__(self, project: Project, settings: Settings, colours: Colors, sharing: bool = False, parent=None):
+        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setObjectName("popover")
+        self.p, self.s, self.c = project, settings, colours
+        self._tip = 0.0
+        m = project.meta
+        c = colours
+        self.setStyleSheet(
+            f"QLabel {{ color: {c.text}; font-family: '{display_family()}'; }}"
+            f"QLabel#title {{ font-size: 16px; }} QLabel#option {{ font-size: 12px; }} QLabel#note {{ font-size: 10px; color: {c.muted}; }}"
+            f"QComboBox {{ background: {c.hover}; border: 1px solid transparent; border-radius: 6px; padding: 4px 10px; min-width: 88px;"
+            f" font-family: '{mono_family()}'; font-size: 13px; }} QComboBox:focus {{ border-color: {c.accent}; }}"
+            "QComboBox::drop-down { width: 0; border: none; }"
+            f"QPushButton {{ background: {c.accent}; color: {c.on_accent}; border: none; border-radius: 8px; padding: 2px 12px;"
+            f" font-family: '{display_family()}'; font-size: 11px; }} QPushButton:disabled {{ background: {c.hover}; color: {c.muted}; }}"
+        )
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(20, self.ARROW + 18, 20, 20)
+        lay.setSpacing(12)
+
+        self.engine = self._combo(ENGINE_NAMES, "tectonic" if m.backend == "tectonic" else m.engine)
+        self.format = self._combo(FORMAT_NAMES, m.format)
+        self.bib = self._combo(BIB_NAMES, m.bib_tool)
+        for text, box in (("TeX distribution:", self.engine), ("Document format:", self.format), ("Citation engine:", self.bib)):
+            row = QHBoxLayout()
+            lab = QLabel(text)
+            lab.setObjectName("title")
+            box.setAccessibleName(text.rstrip(":"))
+            row.addWidget(lab, 1)
+            row.addWidget(box)
+            lay.addLayout(row)
+            box.currentIndexChanged.connect(self._apply)
+        magic = project.effective_engine()
+        if magic != m.engine:
+            lay.addWidget(self._label(f"The main file’s <tt>% !TEX program</tt> comment asks for {ENGINE_NAMES.get(magic, magic)}; that wins.", "note"))
+        lay.addWidget(FadeLine(c.muted))
+
+        mono = f"<nobr><span style=\"font-family:'{mono_family()}'\">%s</span></nobr>"
+        granted = settings.permitted(project.root)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(10)
+        for col in (1, 3):
+            grid.setColumnStretch(col, 1)
+        self.hide_temp = CrossBox(m.hide_temp, c, "Hide temporary files inside a .tmp folder")
+        self.shell = CrossBox("shell" in granted, c, "Permit the use of --shell-escape and \\write18")
+        self.r = CrossBox("r" in granted, c, "Compile embedded R code")
+        self.scripts = CrossBox("scripts" in granted, c, "Permit custom *nix bash scripts")
+        warn = "This can potentially leave your system’s shell open to compromise!"
+        if sharing:
+            warn = "Off while co-working: the others can edit this document."
+        cells = (
+            (self.hide_temp, f"Hide temporary files inside a {mono % '.tmp'} folder?", None),
+            (self.shell, f"Permit the use of<br>{mono % '--shell-escape'}<br>and {mono % (chr(92) + 'write18')}?", warn),
+            (self.r, "Compile embedded R&nbsp;code?", "Off while co-working." if sharing else None),
+            (self.scripts, "Permit custom *nix bash&nbsp;scripts?", None),
+        )
+        for i, (box, text, note) in enumerate(cells):
+            cell = QVBoxLayout()
+            cell.setSpacing(4)
+            cell.addWidget(self._label(text, "option"))
+            if note:
+                cell.addWidget(self._label(note, "note"))
+            if box is self.scripts:
+                self.b_scripts = QPushButton("Open scripts folder")
+                self.b_scripts.setCursor(Qt.PointingHandCursor)
+                self.b_scripts.clicked.connect(self._open_scripts)
+                cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
+            cell.addStretch(1)
+            grid.addWidget(box, i // 2, i % 2 * 2, Qt.AlignTop)
+            grid.addLayout(cell, i // 2, i % 2 * 2 + 1)
+            box.toggled.connect(self._apply)
+        lay.addLayout(grid)
+        for box in (self.shell, self.r):
+            box.setEnabled(not sharing)
+        for w in (self.scripts, self.b_scripts):
+            w.setEnabled(scripts_supported())
+        self.setFixedWidth(356)
+
+    @staticmethod
+    def _label(text: str, kind: str) -> QLabel:
+        lab = QLabel(text)
+        lab.setObjectName(kind)
+        lab.setWordWrap(True)
+        lab.setTextFormat(Qt.RichText)
+        return lab
+
+    @staticmethod
+    def _combo(names: dict[str, str], current: str) -> QComboBox:
+        box = QComboBox()
+        for key, name in names.items():
+            box.addItem(name, key)
+        box.setCurrentIndex(max(0, box.findData(current)))
+        return box
+
+    def _apply(self, *_):
+        m = self.p.meta
+        engine = self.engine.currentData()
+        if engine == "tectonic":
+            m.backend = "tectonic"
+        else:
+            m.engine = engine
+            if m.backend == "tectonic":
+                m.backend = "auto"
+        m.format = self.format.currentData()
+        m.bib_tool = self.bib.currentData()
+        m.hide_temp = self.hide_temp.isChecked()
+        self.p.save_meta()
+        for what, box in (("shell", self.shell), ("r", self.r), ("scripts", self.scripts)):
+            self.s.permit(self.p.root, what, box.isChecked())
+        self.s.save()
+        self.changed.emit()
+
+    def _open_scripts(self) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(scripts_dir(create=True))))
+        self.close()
+
+    def show_below(self, button: QWidget) -> None:
+        self.adjustSize()
+        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
+        area = button.screen().availableGeometry()
+        win = button.window().frameGeometry()
+        right = min(area.right(), win.right()) - 8
+        x = max(area.left() + 8, min(tip.x() - self.width() // 2, right - self.width()))
+        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
+        self.move(x, tip.y())
+        self.show()
+
+    def paintEvent(self, _ev):  # noqa: N802
+        e, a, r = self.EDGE / 2, self.ARROW, 10
+        w, h, t = self.width() - e, self.height() - e, self._tip
+        path = QPainterPath(QPointF(e + r, a))
+        for x, y in ((t - a, a), (t, e + 1), (t + a, a), (w - r, a)):
+            path.lineTo(x, y)
+        path.quadTo(w, a, w, a + r)
+        path.lineTo(w, h - r)
+        path.quadTo(w, h, w - r, h)
+        path.lineTo(e + r, h)
+        path.quadTo(e, h, e, h - r)
+        path.lineTo(e, a + r)
+        path.quadTo(e, a, e + r, a)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(self.c.toolbar))
+        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(path)

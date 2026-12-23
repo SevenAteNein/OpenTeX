@@ -1,4 +1,4 @@
-"""Word count: a status-bar item and a "Word count" command with details."""
+"""Word count: a "Word count" command with details (the typeset bar shows the project's total)."""
 
 from opentex.core.latex import count_words
 
@@ -6,12 +6,6 @@ PLUGIN = {"id": "wordcount", "name": "Word count", "description": "Words in the 
 
 
 def activate(api):
-    def compute(ws) -> str:
-        ed = ws.current_editor() if ws else None
-        if not ed or not str(ed.path or "").endswith(".tex"):
-            return ""
-        return f"{count_words(ed.toPlainText()).words:,} words"
-
     def details():
         from PySide6.QtWidgets import QMessageBox
 
@@ -24,5 +18,4 @@ def activate(api):
             f"Inline math: {wc.math_inline}\nDisplay math: {wc.math_display}",
         )
 
-    api.add_status_item("wordcount", compute)
     api.add_command("wordcount.show", "Word count of the current file", details)

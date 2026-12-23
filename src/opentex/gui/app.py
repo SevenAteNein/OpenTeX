@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import html
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QFileSystemWatcher, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
     QLabel,
     QMainWindow,
-    QMenu,
     QMessageBox,
     QSizePolicy,
     QStackedWidget,
@@ -28,17 +28,19 @@ from opentex.core import history
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.palettes import desktop_palette_path
-from opentex.core.project import Project, create_project
+from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, unique_dir
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
 from .ai_panel import AIPanel
+from .collab import Guest, Host
 from .dashboard import Dashboard, NewProjectDialog
 from .dialogs import CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
-from .theme import apply_theme
-from .widgets import Segmented, icon
+from .popover import ProjectPopover
+from .theme import apply_theme, mono_family, set_fonts
+from .widgets import FadeLine, icon
 from .workspace import Workspace
 
 
@@ -47,7 +49,14 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.app = app
         self.settings = settings
+        if settings.version < 4:
+            # Settings saved the system's font by name before 0.4; that now means "automatic".
+            if settings.editor_font == QFontDatabase.systemFont(QFontDatabase.FixedFont).family():
+                settings.editor_font = ""
+            settings.version = 4
+        set_fonts(settings.display_font, settings.editor_font)
         self.colors = apply_theme(app, settings.theme_source, settings.appearance)
+        self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
@@ -103,6 +112,7 @@ class MainWindow(QMainWindow):
         self.a_link = A("Link PDF and source scrolling", self._toggle_link, "Ctrl+Alt+L")
         self.a_link.setCheckable(True)
         self.a_link.setChecked(self.settings.scroll_link)
+        self.a_join = A("Join a co-working session…", self.join_dialog)
         self.a_clean = A("Clean build files", self.clean_build)
         self.a_find = A("Find", lambda: self._find(False), QKeySequence.Find)
         self.a_replace = A("Find and replace", lambda: self._find(True), "Ctrl+H")
@@ -115,6 +125,7 @@ class MainWindow(QMainWindow):
         self.a_quick = A("Quick open file…", self.quick_open, "Ctrl+P")
         self.a_version = A("Save version…", self.save_version, "Ctrl+Alt+S")
         self.a_history = A("Version history…", self.show_history)
+        self.a_options = A("Project options", self.project_options)
         self.a_proj = A("Project settings…", self.project_settings)
         self.a_settings = A("Settings…", self.show_settings, QKeySequence.Preferences)
         self.a_about = A(f"About {APP_NAME}", self.about)
@@ -133,6 +144,7 @@ class MainWindow(QMainWindow):
             self.a_new,
             self.a_open,
             self.a_import,
+            self.a_join,
             None,
             self.a_new_file,
             self.a_save,
@@ -148,7 +160,7 @@ class MainWindow(QMainWindow):
         for a in (self.a_find, self.a_replace, self.a_goto, None, self.a_bold, self.a_italic, self.a_comment, self.a_complete):
             m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("&Project")
-        for a in (self.a_compile, self.a_sync, self.a_link, self.a_clean, None, self.a_version, self.a_history, None, self.a_proj):
+        for a in (self.a_compile, self.a_sync, self.a_link, self.a_clean, None, self.a_version, self.a_history, None, self.a_options, self.a_proj):
             m.addSeparator() if a is None else m.addAction(a)
         self.view_menu = mb.addMenu("&View")
         for a in (
@@ -181,12 +193,13 @@ class MainWindow(QMainWindow):
         self.addToolBar(tb)
         self.setUnifiedTitleAndToolBarOnMac(True)
         self.toolbar = tb
+        self._build_titlebar()
         self.a_home = QAction("All Projects", self)
         self.a_home.setToolTip("Back to all projects")
         self.a_home.triggered.connect(self.close_project)
         self.a_toggle_files.setToolTip("Show or hide the sidebar (Ctrl+Alt+B)")
-        tb.addAction(self.a_toggle_files)
         tb.addAction(self.a_home)
+        tb.addAction(self.a_toggle_files)
 
         def spacer() -> QWidget:
             w = QWidget()
@@ -194,45 +207,13 @@ class MainWindow(QMainWindow):
             return w
 
         tb.addWidget(spacer())
-        title = QWidget()
-        tl = QVBoxLayout(title)
-        tl.setContentsMargins(0, 0, 0, 0)
-        tl.setSpacing(0)
-        self.title_label = QLabel(APP_NAME)
-        self.title_label.setObjectName("windowTitle")
-        self.title_label.setAlignment(Qt.AlignCenter)
-        self.subtitle_label = QLabel()
-        self.subtitle_label.setObjectName("windowSubtitle")
-        self.subtitle_label.setAlignment(Qt.AlignCenter)
-        tl.addWidget(self.title_label)
-        tl.addWidget(self.subtitle_label)
-        tb.addWidget(title)
-        tb.addWidget(spacer())
-
-        self.layout_ctl = Segmented([("layout-editor", "Editor only"), ("layout-split", "Editor and PDF"), ("layout-pdf", "PDF only")])
-        self.layout_ctl.set_index(1)
-        self.layout_ctl.changed.connect(lambda i: self.ws and self.ws.set_layout(i))
-        self.layout_act = tb.addWidget(self.layout_ctl)
-
-        # Typeset: click compiles, the arrow picks the engine.
         self.typeset_btn = QToolButton()
         self.typeset_btn.setObjectName("typeset")
         self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.typeset_btn.setPopupMode(QToolButton.MenuButtonPopup)
         self.typeset_btn.clicked.connect(self.toggle_compile)
-        self.typeset_btn.setToolTip("Typeset (Ctrl+Enter)")
-        self.engine_menu = QMenu(self)
-        self.engine_group = QActionGroup(self)
-        for e in ENGINES:
-            a = self.engine_menu.addAction(e)
-            a.setCheckable(True)
-            a.setData(e)
-            self.engine_group.addAction(a)
-        self.engine_group.triggered.connect(lambda a: self._engine_changed(a.data()))
-        self.typeset_btn.setMenu(self.engine_menu)
+        self.typeset_btn.setToolTip("Compile (Ctrl+Enter)")
         self.typeset_act = tb.addWidget(self.typeset_btn)
-        self.engine_act = self.typeset_act
-        for a in (self.a_sync, self.a_link, self.a_history, self.a_proj):
+        for a in (self.a_sync, self.a_history, self.a_options):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
         self.a_ai = self.docks_ai_action = QAction("AI assistant", self)
@@ -242,27 +223,50 @@ class MainWindow(QMainWindow):
         tb.addAction(self.a_palette)
         tb.addAction(self.a_settings)
         self.a_sync.setToolTip("Show the cursor's position in the PDF (Ctrl+Alt+J)")
-        self.a_link.setToolTip("Link scrolling: the PDF follows the source, and the source the PDF (Ctrl+Alt+L)")
         self.a_history.setToolTip("Version history")
-        self.a_proj.setToolTip("Project settings")
+        self.a_options.setToolTip("Project options: engine, format, citations, permissions")
         self.a_palette.setToolTip("Command palette (Ctrl+Shift+P)")
         self.a_settings.setToolTip("Settings")
         self.apply_icons()
 
+    def _build_titlebar(self):
+        """The row above the toolbar: the project, where it is, and who is here."""
+        self.insertToolBar(self.toolbar, bar := QToolBar("Title"))
+        self.insertToolBarBreak(self.toolbar)
+        bar.setObjectName("titlebar")
+        bar.setMovable(False)
+        bar.setContextMenuPolicy(Qt.PreventContextMenu)
+        self.titlebar = bar
+        title = QWidget()
+        title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tl = QVBoxLayout(title)
+        tl.setContentsMargins(0, 3, 0, 0)
+        tl.setSpacing(0)
+        self.title_label = QLabel(APP_NAME)
+        self.title_label.setObjectName("windowTitle")
+        self.subtitle_label = QLabel()
+        self.subtitle_label.setObjectName("windowSubtitle")
+        self.subtitle_label.setTextFormat(Qt.RichText)
+        self.subtitle_label.setMinimumWidth(1)  # a long path must not widen the window
+        self.title_line = FadeLine()
+        for w in (self.title_label, self.subtitle_label):
+            w.setAlignment(Qt.AlignCenter)
+            tl.addWidget(w)
+        tl.addSpacing(4)
+        tl.addWidget(self.title_line)
+        bar.addWidget(title)
+
     def apply_icons(self):
         c = self.colors
-        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "chevron-left"), (self.a_sync, "sync"),
-                        (self.a_history, "clock"), (self.a_proj, "sliders"), (self.a_ai, "sparkles"),
-                        (self.a_palette, "command"), (self.a_settings, "gear")):  # fmt: skip
+        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_sync, "sync"),
+                        (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_ai, "sparkles"),
+                        (self.a_palette, "command"), (self.a_settings, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
-        link = QIcon()
-        link.addPixmap(icon("link", c.text).pixmap(18, 18), QIcon.Normal, QIcon.Off)
-        link.addPixmap(icon("link", c.accent).pixmap(18, 18), QIcon.Normal, QIcon.On)
-        self.a_link.setIcon(link)
-        self.layout_ctl.set_colors(c.muted, c.text)
+        self.title_line.colour = c.muted
+        self.title_line.update()
         compiling = bool(self.workspace and self.workspace.compiling)
         self.typeset_btn.setIcon(icon("stop" if compiling else "play", c.on_accent, 14))
-        self.typeset_btn.setText("Stop" if compiling else "Typeset")
+        self.typeset_btn.setText("Stop" if compiling else "Compile!")
 
     def _build_docks(self):
         self.docks: list[QDockWidget] = []
@@ -304,6 +308,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(ms + 50, lambda: self.workspace is None and not self.statusBar().currentMessage() and self.statusBar().hide())
 
     def reapply_theme(self) -> None:
+        set_fonts(self.settings.display_font, self.settings.editor_font)
         self.colors = apply_theme(self.app, self.settings.theme_source, self.settings.appearance)
         self.dashboard.apply_colors(self.colors)
         if self.workspace:
@@ -364,38 +369,49 @@ class MainWindow(QMainWindow):
             self.a_version,
             self.a_history,
             self.a_proj,
+            self.a_options,
             self.a_home,
             self.a_quick,
             self.a_goto,
         ):
             a.setEnabled(has)
         self.toolbar.setVisible(has)
+        self.titlebar.setVisible(has)
         self.menuBar().setVisible(True)
         if has:
             p = self.workspace.project
-            eng = p.effective_engine()
-            for a in self.engine_group.actions():
-                a.setChecked(a.data() == eng)
             dirty = " — Edited" if self.workspace.is_dirty() else ""
             self.title_label.setText(p.name)
-            self.subtitle_label.setText(f"{p.meta.main} · {eng}{dirty}")
+            self.subtitle_label.setText(self._subtitle())
             self.setWindowTitle(f"{p.name}{dirty} — {APP_NAME}")
         else:
             self.setWindowTitle(APP_NAME)
         self.apply_icons()
 
+    def _subtitle(self) -> str:
+        root, home = str(self.workspace.project.root), str(Path.home().resolve())
+        parts = [html.escape("~" + root[len(home) :] if root.startswith(home) else root)]
+        s = self.workspace.session
+        if s:
+            address = f"<span style=\"font-family:'{mono_family()}'; font-size:13px\">opentex://{html.escape(s.address)}</span>"
+            parts.append(("broadcasting as host via: " if s.hosting else "joined via: ") + address)
+            n = len(s.others)
+            parts.append(f"co-working with {n} other{'s' if n != 1 else ''}" if n else "nobody else here yet")
+        return " • ".join(parts)
+
     def _update_status_items(self):
         if not self.workspace:
             return
-        texts = []
+        self.workspace.refresh_totals()
+        texts = [self.workspace.totals]
         for item in self.registry.status_items.values():
             try:
-                t = item.compute(self.workspace)
+                t = html.escape(item.compute(self.workspace) or "")
             except Exception:  # noqa: BLE001
                 t = ""
             if t:
                 texts.append(t)
-        self.workspace.words_label.setText("   ".join(texts))
+        self.workspace.words_label.setText(" • ".join(texts))
 
     # ───────────────────────────── projects ─────────────────────────────
 
@@ -410,6 +426,10 @@ class MainWindow(QMainWindow):
         self.workspace = Workspace(project, self.settings, self.colors)
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
+        self.workspace.layout_changed.connect(self._layout_changed)
+        self.workspace.collab_panel.share.connect(self.share)
+        self.workspace.collab_panel.join.connect(self.join)
+        self.workspace.collab_panel.leave.connect(self.stop_collab)
         self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
         self.workspace.saved.connect(lambda: self.registry.emit("saved", self.workspace))
         self.stack.addWidget(self.workspace)
@@ -418,6 +438,7 @@ class MainWindow(QMainWindow):
         self.settings.save()
         self._watch()
         self._sync_ui()
+        self._update_status_items()
         self.registry.emit("project-opened", self.workspace)
         if resolve_backend(project.meta.backend, project.effective_engine()) is None:
             self.flash("No TeX installation found — see Settings → Compiler.", 15000)
@@ -503,19 +524,98 @@ class MainWindow(QMainWindow):
 
     def _toggle_link(self, *_):
         on = self.a_link.isChecked()
-        self.settings.scroll_link = on
-        self.settings.save()
         if self.workspace:
-            self.workspace.set_scroll_link(on)
+            self.workspace.set_layout(2 if on else 1)
         self.flash("Scrolling linked: the PDF follows the source." if on else "Scrolling unlinked.", 3000)
 
-    def _engine_changed(self, engine: str):
+    def _layout_changed(self, mode: int):
+        if mode in (1, 2):
+            self.a_link.setChecked(mode == 2)
+            self.settings.scroll_link = mode == 2
+            self.settings.save()
+
+    def project_options(self):
         if self.workspace:
-            p = self.workspace.project
-            p.meta.engine = engine
-            p.save_meta()
-            if p.effective_engine() != p.meta.engine:
-                self.flash(f"The main file's % !TEX program comment selects {p.effective_engine()}.", 8000)
+            pop = ProjectPopover(self.workspace.project, self.settings, self.colors, self.workspace.session is not None, self)
+            pop.changed.connect(self.workspace.refresh_generated)
+            pop.changed.connect(self._sync_ui)
+            pop.show_below(self.toolbar.widgetForAction(self.a_options) or self.toolbar)
+
+    # ───────────────────────────── co-working ─────────────────────────────
+
+    def share(self, address: str):
+        ws = self.workspace
+        if not ws or ws.session or not address:
+            return
+        ws.save_all(compile_after=False)
+        try:
+            session = Host(ws.project, self.settings.collab_name, address, parent=ws)
+        except OSError as e:
+            QMessageBox.warning(self, "Co-working", f"Could not start sharing at {address}:\n{e}")
+            return
+        ws.set_session(session)
+        self._sync_ui()
+        self.flash("Sharing. Copy the invitation in the Co-working column and send it to the others.", 8000)
+
+    def join_dialog(self):
+        from PySide6.QtWidgets import QInputDialog
+
+        text, ok = QInputDialog.getText(self, "Join a co-working session", "Invitation (opentex://…):")
+        if ok and text.strip():
+            self.join(text.strip())
+
+    def join(self, invitation: str):
+        if self.guest:
+            return
+        try:
+            self.guest = Guest(invitation, self.settings.collab_name, parent=self)
+        except ValueError as e:
+            QMessageBox.warning(self, "Co-working", str(e))
+            return
+        self.guest.ready.connect(self._joined)
+        self.guest.ended.connect(self._session_ended)
+        self.flash("Joining…", 12000)
+
+    def _joined(self, info: dict):
+        guest, self.guest = self.guest, None
+        try:
+            root = unique_dir(Path(self.settings.projects_dir), f"{info.get('project') or 'Project'} - shared")
+            root.mkdir(parents=True)
+            project = Project(root)
+            m = project.meta
+            m.name = str(info.get("project") or m.name)[:120]
+            guest.settle(project)
+            if info.get("main") in guest.texts:
+                m.main = info["main"]
+            for key, field, allowed in (("engine", "engine", ENGINES), ("format", "format", FORMATS), ("bib", "bib_tool", BIB_TOOLS)):
+                if info.get(key) in allowed:
+                    setattr(m, field, info[key])
+            project.save_meta()
+        except OSError as e:
+            guest.leave()
+            QMessageBox.warning(self, "Co-working", f"Could not store the shared project:\n{e}")
+            return
+        self.open_project(str(root))
+        guest.project = self.workspace.project
+        guest.setParent(self.workspace)
+        self.workspace.set_session(guest)
+        self._sync_ui()
+        QTimer.singleShot(300, self.workspace, self.workspace.compile)
+
+    def _session_ended(self, why: str):
+        self.guest = None
+        if self.workspace and self.workspace.session and not self.workspace.session.hosting:
+            self.workspace.set_session(None)
+            self._sync_ui()
+            self.flash(f"Co-working ended. {why} Your copy of the project stays.", 12000)
+        else:
+            QMessageBox.information(self, "Co-working", f"Could not join. {why}")
+
+    def stop_collab(self):
+        ws = self.workspace
+        if ws and ws.session:
+            ws.session.leave()
+            ws.set_session(None)
             self._sync_ui()
 
     def clean_build(self):

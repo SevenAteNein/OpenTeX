@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFontDatabase
+from PySide6.QtCore import QDir, QEvent, QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont
 
 try:
     from PySide6.QtWidgets import QFileSystemModel
@@ -14,19 +14,20 @@ except ImportError:  # moved between modules across Qt 6 releases
     from PySide6.QtGui import QFileSystemModel  # type: ignore
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
+    QScrollArea,
     QSplitter,
     QStackedWidget,
     QTabBar,
     QTabWidget,
     QTextBrowser,
     QToolButton,
-    QTreeView,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -35,33 +36,61 @@ from PySide6.QtWidgets import (
 
 from opentex.core import synctex
 from opentex.core.compiler import Compiler, CompileResult
-from opentex.core.latex import analyze_latex, lint_latex, parse_bibtex
+from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import resolve_project_path
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 from opentex.core.settings import Settings
 
+from .collab import Session
+from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
+from .filetree import FileTree, Fork, GeneratedFiles
 from .pdfview import PdfView
-from .theme import Colors
+from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
 ALL_CLEAR = "The most recent compilation harboured no complications. Isn't that wonderful?"
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
 
-class _HideMeta(QSortFilterProxyModel):
+class _Sources(QSortFilterProxyModel):
+    """The project's own files: no hidden folders, nothing a compile made; the open file stands out."""
+
+    def __init__(self, root: Path, parent=None):
+        super().__init__(parent)
+        self.root = root
+        self.generated: set[str] = set()
+        self.current: str | None = None
+        self.bright, self.dim = QColor("white"), QColor("gray")
+
+    def _rel(self, source_index) -> str:
+        return self.sourceModel().filePath(source_index).removeprefix(str(self.root).replace("\\", "/")).lstrip("/")
+
     def filterAcceptsRow(self, row, parent):  # noqa: N802
         idx = self.sourceModel().index(row, 0, parent)
-        return self.sourceModel().fileName(idx) not in IGNORED_DIRS and self.sourceModel().fileName(idx) != ".DS_Store"
+        name = self.sourceModel().fileName(idx)
+        return name not in IGNORED_DIRS and name != ".DS_Store" and self._rel(idx) not in self.generated
+
+    def data(self, index, role=Qt.DisplayRole):
+        if role == Qt.DecorationRole:
+            return None
+        if role == Qt.ForegroundRole:
+            return self.bright if self._rel(self.mapToSource(index)) == self.current else self.dim
+        return super().data(index, role)
+
+    def set_generated(self, files: set[str]) -> None:
+        if files != self.generated:
+            self.generated = files
+            self.invalidateFilter()
 
 
 class _CompileWorker(QObject):
     output = Signal(str)
     finished = Signal(object)
 
-    def __init__(self, project: Project, backend: str | None):
+    def __init__(self, project: Project, backend: str | None, permits: set[str]):
         super().__init__()
-        self.compiler = Compiler(project, backend=backend, on_output=self.output.emit)
+        self.compiler = Compiler(project, backend=backend, on_output=self.output.emit, permits=permits)
 
     def run(self):
         try:
@@ -76,6 +105,7 @@ class Workspace(QWidget):
     compiled = Signal(object)
     saved = Signal()
     title_changed = Signal()
+    layout_changed = Signal(int)
 
     def __init__(self, project: Project, settings: Settings, colors: Colors, parent=None):
         super().__init__(parent)
@@ -91,24 +121,50 @@ class Workspace(QWidget):
         self._worker: _CompileWorker | None = None
         self._pending_compile = False
         self._index: dict[str, list] = {}
+        self.session: Session | None = None  # co-working
+        self._totals: dict[str, tuple] = {}  # file → (stamp, lines, words)
 
         # ── left: files + outline ──
         self.fs = QFileSystemModel(self)
         self.fs.setRootPath(str(project.root))
         self.fs.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
-        self.proxy = _HideMeta(self)
+        self.proxy = _Sources(project.root, self)
         self.proxy.setSourceModel(self.fs)
-        self.tree = QTreeView()
+        self.tree = FileTree()
         self.tree.setModel(self.proxy)
         self.tree.setRootIndex(self.proxy.mapFromSource(self.fs.index(str(project.root))))
-        for col in (1, 2, 3):
-            self.tree.hideColumn(col)
-        self.tree.header().hide()
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._tree_menu)
         self.tree.activated.connect(self._tree_open)
-        self.tree.doubleClicked.connect(self._tree_open)
-        self.tree.setDragDropMode(QTreeView.DragDrop)
+        self.tree.clicked.connect(self._tree_open)
+        self.tree.setDragDropMode(FileTree.DragDrop)
+        self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.fork = Fork()
+        self.made = GeneratedFiles()
+        self.made.hide()
+        self.made.opened.connect(self.open_file)
+        column = QWidget()
+        column.setObjectName("sidebar")
+        fl = QVBoxLayout(column)
+        fl.setContentsMargins(0, 0, 0, 12)
+        fl.setSpacing(0)
+        fl.addWidget(self.fork)
+        inset = QHBoxLayout()
+        inset.setContentsMargins(12, 0, 0, 0)
+        inset.addWidget(self.tree)
+        fl.addLayout(inset)
+        fl.addWidget(self.made)
+        fl.addStretch(1)
+        self.files_page = QScrollArea()
+        self.files_page.setWidget(column)
+        self.files_page.setWidgetResizable(True)
+        self.files_page.setFrameShape(QScrollArea.NoFrame)
+        self.files_page.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # The tree is as tall as its rows, so that the generated files follow right below.
+        self._fit_timer = QTimer(self, singleShot=True, interval=0, timeout=self._fit_tree)
+        for sig in (self.proxy.rowsInserted, self.proxy.rowsRemoved, self.proxy.modelReset, self.proxy.layoutChanged, self.tree.expanded, self.tree.collapsed):
+            sig.connect(lambda *_: self._fit_timer.start())
+        self.fs.directoryLoaded.connect(lambda _p: self._fit_timer.start())
         self.fs.setReadOnly(False)
 
         self.outline = QTreeWidget()
@@ -135,12 +191,16 @@ class Workspace(QWidget):
         self.issues = QStackedWidget()
         self.issues.addWidget(self.problems)
         self.issues.addWidget(self.all_clear)
-        for w in (self.tree, self.outline, self.issues):
+        self.collab_panel = CollabPanel(settings)
+        self.collab_panel.go_to.connect(self._go_to_peer)
+        for w in (self.files_page, self.outline, self.issues, self.collab_panel):
             self.side_stack.addWidget(w)
-        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues")])
+        self.side_tabs = Segmented([("files", "Files"), ("outline", "Outline"), ("warning", "Issues"), ("people", "Co-working")])
         self.side_tabs.changed.connect(self.side_stack.setCurrentIndex)
         strip = QWidget()
         strip.setObjectName("sidebarTabs")
+        strip.setAttribute(Qt.WA_StyledBackground, True)
+        strip.setFixedHeight(STRIP + 1)
         sl = QHBoxLayout(strip)
         sl.setContentsMargins(10, 8, 10, 8)
         sl.addStretch(1)
@@ -153,13 +213,21 @@ class Workspace(QWidget):
         ll.setSpacing(0)
         ll.addWidget(strip)
         ll.addWidget(self.side_stack, 1)
-        self.left.setMinimumWidth(190)
+        self.left.setMinimumWidth(200)
 
         # ── center: editors ──
         self.tabs = QTabWidget()
         self.tabs.setObjectName("editorTabs")
         self.tabs.setDocumentMode(True)
         self.tabs.setMovable(True)
+        self.tabs.tabBar().setObjectName("editorTabBar")
+        self.tabs.tabBar().setFixedHeight(STRIP + 1)
+        self.tabs.tabBar().setDrawBase(False)
+        self._tab_gap = QWidget()  # room for the layout switch
+        self._tab_gap.setObjectName("stripFill")
+        self._tab_gap.setAttribute(Qt.WA_StyledBackground, True)
+        self._tab_gap.setFixedHeight(STRIP + 1)
+        self.tabs.setCornerWidget(self._tab_gap, Qt.TopRightCorner)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
         self.findbar = FindBar()
@@ -183,7 +251,7 @@ class Workspace(QWidget):
         self.rawlog = QPlainTextEdit(readOnly=True)
         self.rawlog.setObjectName("plain")
         self.rawlog.setLineWrapMode(QPlainTextEdit.NoWrap)
-        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        mono = QFont(mono_family())
         self.output.setFont(mono)
         self.rawlog.setFont(mono)
         self.bottom = QTabWidget()
@@ -202,7 +270,7 @@ class Workspace(QWidget):
         self.b_warnings.clicked.connect(lambda: self.show_issues())
         self.b_log = QToolButton()
         self.b_log.setCheckable(True)
-        self.b_log.setToolTip("Show the typesetting log")
+        self.b_log.setToolTip("Show the compiler's output")
         self.b_log.toggled.connect(self.bottom.setVisible)
         self.typeset_bar = QWidget()
         self.typeset_bar.setObjectName("typesetBar")
@@ -212,10 +280,15 @@ class Workspace(QWidget):
         tb.addWidget(self.status_dot)
         tb.addWidget(self.status_text, 1)
         self.words_label = QLabel()
+        self.words_label.setObjectName("totals")
         tb.addWidget(self.words_label)
-        tb.addSpacing(8)
+        tb.addSpacing(10)
         tb.addWidget(self.b_errors)
         tb.addWidget(self.b_warnings)
+        line = QFrame()
+        line.setObjectName("barLine")
+        line.setFixedSize(1, 24)
+        tb.addWidget(line)
         tb.addWidget(self.b_log)
 
         self.hsplit = QSplitter(Qt.Horizontal)
@@ -237,20 +310,37 @@ class Workspace(QWidget):
         lay.setSpacing(0)
         lay.addWidget(self.vsplit, 1)
         lay.addWidget(self.typeset_bar)
+        # Source only · both · both, scrolling together · PDF only; it sits on the divider.
+        self.layout_ctl = Segmented(
+            [("layout-source", "Source only"), ("layout-split", "Source and PDF"),
+             ("layout-linked", "Source and PDF, scrolling together (Ctrl+Alt+L)"), ("layout-editor", "PDF only")],
+            self, bare=True,
+        )  # fmt: skip
+        self.layout_ctl.changed.connect(self.set_layout)
+        self._place_timer = QTimer(self, singleShot=True, interval=0, timeout=self._place_switch)
+        for w in (self.center, self.pdf):
+            w.installEventFilter(self)
+        self.scroll_link = bool(settings.scroll_link)
+        self.layout_ctl.set_index(2 if self.scroll_link else 1)
         self._set_status("idle", "Ready")
         self.apply_colors(colors)
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
         self._analysis_timer = QTimer(self, singleShot=True, interval=500, timeout=self._refresh_analysis)
         # Linked scrolling: which side is being followed, and short debounce timers.
-        self.scroll_link = bool(getattr(settings, "scroll_link", False))
         self._follower: str | None = None  # "pdf" or "editor" while it is being scrolled for the other side
         self._follow_reset = QTimer(self, singleShot=True, interval=180, timeout=self._end_follow)
         self._editor_sync = QTimer(self, singleShot=True, interval=30, timeout=self._sync_pdf_to_editor)
         self._pdf_sync = QTimer(self, singleShot=True, interval=30, timeout=self._sync_editor_to_pdf)
 
+        # Co-working: look for changed files, and tell the others where the caret is.
+        self._scan_timer = QTimer(self, interval=2000, timeout=lambda: self.session and self.session.scan(set(self.editors)))
+        self._presence_timer = QTimer(self, singleShot=True, interval=120, timeout=self._send_presence)
+
         self.open_file(project.meta.main)
         self.rebuild_index()
+        self.refresh_generated()
+        self.refresh_totals()
         if project.pdf_path().is_file():
             self._load_pdf(project.pdf_path(), project.synctex_path())
 
@@ -281,19 +371,20 @@ class Workspace(QWidget):
             ed = CodeEditor(self.colors, path)
             s = self.settings
             ed.apply_settings(s.editor_font, s.editor_font_size, s.word_wrap, s.tab_width, s.auto_close_brackets)
-            ed.setPlainText(path.read_text(encoding="utf-8", errors="replace"))
+            shared = self.session.texts.get(rel) if self.session else None
+            ed.setPlainText(path.read_text(encoding="utf-8", errors="replace") if shared is None else shared)
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
-            ed.textChanged.connect(self._on_text_changed)
-            ed.cursor_line_changed.connect(lambda l, c: self.status.emit(f"Ln {l}, Col {c}"))
+            ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
+            ed.cursor_line_changed.connect(lambda l, c: (self.status.emit(f"Ln {l}, Col {c}"), self._presence_timer.start()))
             ed.context_provider = self._complete
             ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self._editor_scrolled(e))
             self.editors[rel] = ed
             i = self.tabs.addTab(ed, Path(rel).name)
             close = QToolButton()
             close.setObjectName("tabClose")
-            close.setIcon(icon("close", self.colors.muted, 12))
-            close.setIconSize(QSize(12, 12))
+            close.setIcon(icon("close", self.colors.muted, 16))
+            close.setIconSize(QSize(16, 16))
             close.setToolTip("Close")
             close.clicked.connect(lambda _=False, e=ed: self.close_tab(self.tabs.indexOf(e)))
             self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
@@ -325,6 +416,11 @@ class Workspace(QWidget):
         ed = self.current_editor()
         if ed:
             self.findbar.editor = ed
+        self.proxy.current = self.made.current = self.current_rel()
+        self.tree.viewport().update()
+        self.made.update()
+        self._presence_timer.start()
+        self._show_carets()
         self._refresh_analysis()
         self.title_changed.emit()
 
@@ -334,7 +430,7 @@ class Workspace(QWidget):
     def save_editor(self, ed: CodeEditor) -> None:
         if not ed.path:
             return
-        ed.path.write_text(ed.toPlainText(), encoding="utf-8", newline="")
+        ed.path.write_text(ed.text(), encoding="utf-8", newline="")
         ed.document().setModified(False)
 
     def save_all(self, compile_after: bool | None = None) -> None:
@@ -350,7 +446,9 @@ class Workspace(QWidget):
         if compile_after if compile_after is not None else (saved and self.settings.auto_compile):
             self.compile()
 
-    def _on_text_changed(self):
+    def _on_text_changed(self, ed: CodeEditor):
+        if self.session and ed.path:
+            self.session.local_text(self.rel(ed.path), ed.text())
         if self.settings.auto_save_ms:
             self._save_timer.start(self.settings.auto_save_ms)
         self._analysis_timer.start()
@@ -459,7 +557,7 @@ class Workspace(QWidget):
         for rel in files:
             low = rel.lower()
             if low.endswith(".tex"):
-                text = self.editors[rel].toPlainText() if rel in self.editors else self.project.read_text(rel)
+                text = self.editors[rel].text() if rel in self.editors else self.project.read_text(rel)
                 a = analyze_latex(text)
                 labels += [(n, f"{rel}:{l}") for n, l in a.labels]
                 cmds += [(n, f"defined in {rel}") for n, _ in a.commands]
@@ -526,10 +624,13 @@ class Workspace(QWidget):
                 self.save_editor(ed)
         self.output.clear()
         self.status.emit("Compiling…")
-        self._set_status("busy", "Typesetting…")
+        self._set_status("busy", "Compiling…")
         backend = None if self.project.meta.backend != "auto" else self.settings.backend
         self._thread = QThread(self)
-        self._worker = _CompileWorker(self.project, backend)
+        permits = self.settings.permitted(self.project.root)
+        if self.session:  # others can edit the document: it must not run commands here
+            permits -= {"shell", "r"}
+        self._worker = _CompileWorker(self.project, backend, permits)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.output.connect(self.output.appendPlainText)
@@ -560,6 +661,8 @@ class Workspace(QWidget):
             self._load_pdf(res.pdf, res.synctex)
         for ed in self.editors.values():
             self._apply_diagnostics(ed)
+        self.refresh_generated()
+        self.refresh_totals()
         self.status.emit(res.message)
         state = "error" if (res.errors or not res.pdf) else ("warning" if res.warnings else "ok")
         self._set_status(state, res.message)
@@ -618,10 +721,10 @@ class Workspace(QWidget):
     def _update_counts(self, errors: int, warnings: int) -> None:
         c = self.colors
         self.b_errors.setText(str(errors))
-        self.b_errors.setIcon(icon("warning", c.error if errors else c.faint, 14))
+        self.b_errors.setIcon(icon("error", c.error if errors else c.faint, 16))
         self.b_errors.setToolTip(f"{errors} error{'s' if errors != 1 else ''}")
         self.b_warnings.setText(str(warnings))
-        self.b_warnings.setIcon(icon("warning", c.warning if warnings else c.faint, 14))
+        self.b_warnings.setIcon(icon("warning", c.warning if warnings else c.faint, 16))
         self.b_warnings.setToolTip(f"{warnings} warning{'s' if warnings != 1 else ''}")
 
     def _set_status(self, state: str, text: str) -> None:
@@ -630,12 +733,18 @@ class Workspace(QWidget):
         col = {"busy": c.accent, "ok": c.success, "warning": c.warning, "error": c.error}.get(state, c.faint)
         self.status_dot.setPixmap(icon("circle-fill", col, 14).pixmap(14, 14))
         self._status_msg = text
-        self.status_text.setText(text)
+        self._show_status(text)
+
+    def _show_status(self, text: str) -> None:
+        done = re.fullmatch(r"(Compiled in [\d.]+s with) (\w+)", text)
+        self.status_text.setTextFormat(Qt.RichText if done else Qt.PlainText)
+        self.status_text.setText(f"{done[1]} <span style=\"font-family:'{mono_family()}'\">{done[2]}</span>" if done else text)
+        self._shown = text
 
     def flash(self, text: str, ms: int = 5000) -> None:
         """Show a short message in the typeset bar, then return to the compile status."""
-        self.status_text.setText(text)
-        QTimer.singleShot(ms, lambda: self.status_text.setText(self._status_msg) if self.status_text.text() == text else None)
+        self._show_status(text)
+        QTimer.singleShot(ms, self, lambda: self._show_status(self._status_msg) if self._shown == text else None)
 
     def show_issues(self) -> None:
         self.left.show()
@@ -643,9 +752,126 @@ class Workspace(QWidget):
         self.side_stack.setCurrentIndex(2)
 
     def set_layout(self, mode: int) -> None:
-        """0 = editor only, 1 = editor and PDF, 2 = PDF only."""
-        self.center.setVisible(mode != 2)
+        """0 = source only, 1 = source and PDF, 2 = the same with linked scrolling, 3 = PDF only."""
+        self.layout_ctl.set_index(mode)
+        self.center.setVisible(mode != 3)
         self.pdf.setVisible(mode != 0)
+        if mode in (1, 2):
+            self.set_scroll_link(mode == 2)
+        self._place_timer.start()
+        self.layout_changed.emit(mode)
+
+    def eventFilter(self, obj, ev):  # noqa: N802
+        if ev.type() in (QEvent.Resize, QEvent.Move, QEvent.Show, QEvent.Hide):
+            self._place_timer.start()
+        return super().eventFilter(obj, ev)
+
+    def _place_switch(self) -> None:
+        """Centre the layout switch on the divider; at the pane's outer end if there is only one pane."""
+        ctl = self.layout_ctl
+        ctl.adjustSize()
+        w = ctl.width()
+        source, pdf = not self.center.isHidden(), not self.pdf.isHidden()
+        pane = self.pdf if pdf else self.center
+        x = pane.mapTo(self, pane.rect().topLeft()).x()
+        top = pane.mapTo(self, pane.rect().topLeft()).y()
+        if source and pdf:
+            left, before, after = x - w // 2, w // 2 + 8, w // 2 + 4
+        elif pdf:
+            left, before, after = x + 10, 0, w + 14
+        else:
+            left, before, after = x + pane.width() - w - 10, w + 18, 0
+        self._tab_gap.setFixedWidth(before)
+        self.pdf.reserve_left(after)
+        ctl.move(left, top + (STRIP - ctl.height()) // 2)
+        ctl.raise_()
+
+    # ───────────────────────── files column, totals ─────────────────────────
+
+    def _fit_tree(self) -> None:
+        self.tree.setFixedHeight(max(1, self.tree.content_height()))
+
+    def refresh_generated(self) -> None:
+        made = self.project.generated()
+        self.proxy.set_generated(set(made))
+        self.made.set_files(made)
+        self._fit_timer.start()
+
+    def refresh_totals(self) -> None:
+        """Lines and words of the project's documents, and the size of all its files."""
+        lines = words = size = 0
+        files = [f for f in self.project.files() if f not in self.proxy.generated]
+        for rel in files:
+            try:
+                st = (self.project.root / rel).stat()
+            except OSError:
+                continue
+            size += st.st_size
+            if not is_text_file(rel) or st.st_size > 5_000_000:
+                continue
+            stamp = (st.st_mtime_ns, st.st_size)
+            if self._totals.get(rel, (None,))[0] != stamp:
+                text = self.project.read_text(rel)
+                preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
+                n = count_words(text).words if rel.endswith((".tex", ".Rnw", ".Rtex")) and not preamble else 0
+                self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
+            lines += self._totals[rel][1]
+            words += self._totals[rel][2]
+        amount = f"{size}B" if size < 1024 else f"{size / 1024:.0f}KiB" if size < 1024**2 else f"{size / 1024**2:.1f}MiB"
+        self.totals = (
+            f"{lines:,} lines • {words:,} words • <span style=\"font-family:'{mono_family()}'\">{amount}</span>"
+            f" across {len(files)} file{'s' if len(files) != 1 else ''}"
+        )
+
+    # ───────────────────────────── co-working ─────────────────────────────
+
+    def set_session(self, session: Session | None) -> None:
+        self.session = session
+        self.collab_panel.set_session(session)
+        if session:
+            session.edited.connect(self._remote_edit)
+            session.replaced.connect(self._remote_file)
+            session.peers_changed.connect(self._peers_changed)
+            self._scan_timer.start()
+            self._presence_timer.start()
+        else:
+            self._scan_timer.stop()
+        self._show_carets()
+
+    def _remote_edit(self, rel: str, op: list) -> None:
+        ed = self.editors.get(rel)
+        if ed:
+            ed.apply_operation(op)
+        else:
+            self.session.write_text(rel)
+        self._show_carets()
+
+    def _remote_file(self, rel: str) -> None:
+        ed, text = self.editors.get(rel), self.session.texts.get(rel)
+        if ed and text is not None and ed.text() != text:
+            ed.setPlainText(text)
+        self.rebuild_index()
+
+    def _peers_changed(self) -> None:
+        self.collab_panel.refresh()
+        self._show_carets()
+        self.title_changed.emit()
+
+    def _show_carets(self) -> None:
+        here = self.current_rel()
+        for rel, ed in self.editors.items():
+            peers = self.session.others.values() if self.session and rel == here else ()
+            ed.set_carets([(p.pos, p.colour, p.name) for p in peers if p.file == rel])
+
+    def _send_presence(self) -> None:
+        ed = self.current_editor()
+        if self.session and ed and ed.path:
+            self.session.set_presence(self.rel(ed.path), ed.caret(), ed.current_line())
+
+    def _go_to_peer(self, peer_id: int) -> None:
+        p = self.session.others.get(peer_id) if self.session else None
+        if p and p.file:
+            self.open_file(p.file, p.line)
 
     def _apply_diagnostics(self, ed: CodeEditor, lint=None):
         rel = self.rel(ed.path) if ed.path else ""
@@ -752,9 +978,15 @@ class Workspace(QWidget):
     def apply_colors(self, colors: Colors) -> None:
         self.colors = colors
         self.side_tabs.set_colors(colors.muted, colors.text)
+        self.layout_ctl.set_colors(colors.muted, colors.text)
+        self.proxy.bright, self.proxy.dim = QColor(colors.text), QColor(colors.faint)
+        self.tree.colour = self.fork.colour = self.made.colour = colors.faint
+        self.made.bright = colors.text
+        for w in (self.tree.viewport(), self.fork, self.made):
+            w.update()
         self.b_log.setIcon(icon("log", colors.muted, 16))
         self.pdf.apply_colors(colors)
-        self._set_status(getattr(self, "_state", "idle"), self.status_text.text())
+        self._set_status(getattr(self, "_state", "idle"), self._status_msg)
         if self.last_result:
             self._fill_problems(self.last_result)
         else:
@@ -774,7 +1006,7 @@ class Workspace(QWidget):
             p = self.project.root / rel
             if p.is_file() and not ed.document().isModified():
                 text = p.read_text(encoding="utf-8", errors="replace")
-                if text != ed.toPlainText():
+                if text.replace("\r\n", "\n") != ed.text():
                     cur = ed.textCursor().position()
                     ed.setPlainText(text)
                     ed.document().setModified(False)
@@ -783,6 +1015,9 @@ class Workspace(QWidget):
                     ed.setTextCursor(c)
 
     def shutdown(self):
+        if self.session:
+            self.session.leave()
+            self.set_session(None)
         self.save_all(compile_after=False)
         if self._worker:
             self._worker.compiler.cancel()

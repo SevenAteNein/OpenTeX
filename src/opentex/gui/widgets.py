@@ -24,6 +24,7 @@ def _svg(name: str) -> bytes:
 
 def _render_svg(svg: bytes, size: QSize, dpr: float) -> QPixmap:
     r = QSvgRenderer(QByteArray(svg))
+    r.setAspectRatioMode(Qt.KeepAspectRatio)
     img = QImage(int(size.width() * dpr), int(size.height() * dpr), QImage.Format_ARGB32_Premultiplied)
     img.fill(Qt.transparent)
     p = QPainter(img)
@@ -35,11 +36,11 @@ def _render_svg(svg: bytes, size: QSize, dpr: float) -> QPixmap:
     return pm
 
 
-def icon(name: str, color: str, size: int = 18, dpr: float = 2.0) -> QIcon:
+def icon(name: str, color: str, size: int | QSize = 18, dpr: float = 2.0) -> QIcon:
     """A monochrome icon from data/icons in `color`."""
     svg = _svg(name).replace(b"currentColor", color.encode())
     ic = QIcon()
-    ic.addPixmap(_render_svg(svg, QSize(size, size), dpr))
+    ic.addPixmap(_render_svg(svg, size if isinstance(size, QSize) else QSize(size, size), dpr))
     return ic
 
 
@@ -77,9 +78,11 @@ class Segmented(QFrame):
 
     changed = Signal(int)
 
-    def __init__(self, items: list[tuple[str, str]], parent=None):  # (icon name, tooltip)
+    WIDE = {"people": QSize(28, 21), "layout-linked": QSize(19, 19)}
+
+    def __init__(self, items: list[tuple[str, str]], parent=None, bare: bool = False):  # (icon name, tooltip)
         super().__init__(parent)
-        self.setObjectName("segmented")
+        self.setObjectName("segmentedBare" if bare else "segmented")
         self.items = items
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
@@ -91,7 +94,8 @@ class Segmented(QFrame):
             b = QToolButton()
             b.setCheckable(True)
             b.setToolTip(tip)
-            b.setIconSize(QSize(17, 17))
+            b.setAccessibleName(tip)
+            b.setIconSize(self.WIDE.get(_name, QSize(17, 17)))
             self.group.addButton(b, i)
             lay.addWidget(b)
             self.buttons.append(b)
@@ -101,8 +105,9 @@ class Segmented(QFrame):
     def set_colors(self, normal: str, active: str) -> None:
         for (name, _), b in zip(self.items, self.buttons, strict=True):
             ic = QIcon()
-            ic.addPixmap(icon(name, normal).pixmap(17, 17), QIcon.Normal, QIcon.Off)
-            ic.addPixmap(icon(name, active).pixmap(17, 17), QIcon.Normal, QIcon.On)
+            size = b.iconSize()
+            ic.addPixmap(icon(name, normal, size).pixmap(size), QIcon.Normal, QIcon.Off)
+            ic.addPixmap(icon(name, active, size).pixmap(size), QIcon.Normal, QIcon.On)
             b.setIcon(ic)
 
     def set_index(self, i: int) -> None:
@@ -401,3 +406,21 @@ def rounded(pm: QPixmap, radius: float) -> QPixmap:
     p.drawPixmap(0, 0, pm)
     p.end()
     return out
+
+
+class FadeLine(QWidget):
+    """A hairline that fades out towards both ends."""
+
+    def __init__(self, colour: str = "#666666", parent=None):
+        super().__init__(parent)
+        self.colour = colour
+        self.setFixedHeight(1)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        g = QLinearGradient(0, 0, self.width(), 0)
+        clear = QColor(self.colour)
+        clear.setAlpha(0)
+        g.setColorAt(0, clear)
+        g.setColorAt(0.53, QColor(self.colour))
+        g.setColorAt(1, clear)
+        QPainter(self).fillRect(self.rect(), g)

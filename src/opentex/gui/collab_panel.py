@@ -1,0 +1,144 @@
+"""The Co-working column: share this project, join somebody else's, see who is here."""
+
+from __future__ import annotations
+
+import html
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
+
+from opentex.core.settings import Settings
+
+from .collab import addresses
+
+
+def _title(text: str) -> QLabel:
+    lab = QLabel(text)
+    lab.setObjectName("sectionTitle")
+    return lab
+
+
+def _note(text: str = "") -> QLabel:
+    lab = QLabel(text)
+    lab.setObjectName("muted")
+    lab.setWordWrap(True)
+    return lab
+
+
+class CollabPanel(QWidget):
+    share = Signal(str)  # address
+    join = Signal(str)  # invitation
+    leave = Signal()
+    go_to = Signal(int)  # peer id
+
+    def __init__(self, settings: Settings, parent=None):
+        super().__init__(parent)
+        self.settings = settings
+        self.session = None
+        idle = QWidget()
+        lay = QVBoxLayout(idle)
+        lay.setContentsMargins(14, 14, 14, 14)
+        lay.setSpacing(8)
+        lay.addWidget(_title("YOUR NAME"))
+        self.name = QLineEdit(settings.collab_name, placeholderText="Shown to the others")
+        self.name.setMaxLength(40)
+        self.name.editingFinished.connect(self._save_name)
+        lay.addWidget(self.name)
+        lay.addSpacing(8)
+        lay.addWidget(_title("SHARE THIS PROJECT"))
+        self.address = QComboBox()
+        self.address.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        lay.addWidget(self.address)
+        self.b_share = QPushButton("Start co-working")
+        self.b_share.setObjectName("primary")
+        self.b_share.clicked.connect(lambda: (self._save_name(), self.share.emit(self.address.currentData() or "")))
+        lay.addWidget(self.b_share)
+        lay.addWidget(_note("Whoever has the invitation can read and change every file of the project while you share it."))
+        lay.addSpacing(8)
+        lay.addWidget(_title("JOIN SOMEBODY"))
+        self.invitation = QLineEdit(placeholderText="opentex://…")
+        self.invitation.returnPressed.connect(self._join)
+        lay.addWidget(self.invitation)
+        b = QPushButton("Join")
+        b.clicked.connect(self._join)
+        lay.addWidget(b)
+        lay.addStretch(1)
+
+        live = QWidget()
+        lay = QVBoxLayout(live)
+        lay.setContentsMargins(14, 14, 14, 14)
+        lay.setSpacing(8)
+        self.state = _note()
+        self.state.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.state)
+        self.b_copy = QPushButton("Copy invitation")
+        self.b_copy.setObjectName("primary")
+        self.b_copy.clicked.connect(self._copy)
+        lay.addWidget(self.b_copy)
+        lay.addWidget(_title("HERE NOW"))
+        self.people = QTextBrowser()
+        self.people.setOpenLinks(False)
+        self.people.setFrameShape(QTextBrowser.NoFrame)
+        self.people.anchorClicked.connect(lambda u: self.go_to.emit(int(u.toString().split(":")[1])))
+        lay.addWidget(self.people, 1)
+        self.b_leave = QPushButton()
+        self.b_leave.clicked.connect(self.leave)
+        lay.addWidget(self.b_leave)
+
+        self.pages = QStackedWidget()
+        self.pages.addWidget(idle)
+        self.pages.addWidget(live)
+        out = QVBoxLayout(self)
+        out.setContentsMargins(0, 0, 0, 0)
+        out.addWidget(self.pages)
+        self.refresh_addresses()
+
+    def showEvent(self, ev):  # noqa: N802
+        self.refresh_addresses()
+        super().showEvent(ev)
+
+    def refresh_addresses(self) -> None:
+        now = self.address.currentData()
+        self.address.clear()
+        for a, what in addresses():
+            self.address.addItem(f"{a} ({what})", a)
+        self.address.setCurrentIndex(max(0, self.address.findData(now)))
+        self.b_share.setEnabled(self.address.count() > 0)
+        if not self.address.count():
+            self.address.addItem("No network", "")
+
+    def _save_name(self) -> None:
+        self.settings.collab_name = self.name.text().strip()
+        self.settings.save()
+
+    def _join(self) -> None:
+        if self.invitation.text().strip():
+            self._save_name()
+            self.join.emit(self.invitation.text().strip())
+
+    def _copy(self) -> None:
+        QGuiApplication.clipboard().setText(self.session.invitation)
+        self.b_copy.setText("Copied")
+
+    def set_session(self, session) -> None:
+        self.session = session
+        self.pages.setCurrentIndex(1 if session else 0)
+        if session:
+            self.b_copy.setText("Copy invitation")
+            self.b_copy.setVisible(session.hosting)
+            self.b_leave.setText("Stop co-working" if session.hosting else "Leave")
+            self.state.setText(f"Sharing at {session.address}" if session.hosting else f"Joined {session.address}. You keep your copy when you leave.")
+            self.refresh()
+
+    def refresh(self) -> None:
+        if not self.session:
+            return
+        rows = []
+        for p in self.session.others.values():
+            place = f"{html.escape(p.file)}, line {p.line}" if p.file else "no file open"
+            rows.append(
+                f"<p style='margin:0 0 8px 0'><a href='peer:{p.id}' style='text-decoration:none; color:{p.colour}'>● {html.escape(p.name)}</a>"
+                f"<br>{place}</p>"
+            )
+        self.people.setHtml("".join(rows) or "<p>Nobody else yet.</p>")
