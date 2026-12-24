@@ -86,7 +86,8 @@ def test_a_pause_begins_another_entry(project, monkeypatch):
     assert _texts(prov, new) == ("a\n", "b\n") and _texts(prov, old)[1] == "a\n"
 
 
-def test_files_and_the_project_as_it_was(project, tmp_path):
+def test_files_and_the_project_as_it_was(project, tmp_path, monkeypatch):
+    monkeypatch.setattr(P.time, "time", lambda: 1000.0)  # all at one moment, as with a coarse clock
     prov = Provenance(project)
     first = prov.texts["main.tex"]
     (project.root / "ch.tex").write_text("chapter\n")

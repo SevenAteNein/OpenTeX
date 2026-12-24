@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.11
+
+- Fixed: the provenance could list things done at the same moment in the wrong order, mostly on Windows.
+
 ## 0.7.10
 
 - *Version history and provenance* is a popover. Its second page lists who wrote, added, renamed or deleted what, and

@@ -236,7 +236,8 @@ class Provenance:
         """The newest first; without what was taken back again."""
         for o in self._open.values():
             self._settle(o)
-        return sorted((e for e in self.entries if any(a != b for _n, a, b in e.files)), key=lambda e: e.ended, reverse=True)
+        # Turned round afterwards: of two at the same moment (some clocks are coarse), the later one is still first.
+        return sorted((e for e in self.entries if any(a != b for _n, a, b in e.files)), key=lambda e: e.ended)[::-1]
 
     # ── the texts ──
 
