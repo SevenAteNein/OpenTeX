@@ -15,9 +15,14 @@ RX_LIBRARY = re.compile(
     r"dyld.*: (?:Library not loaded|Symbol not found)|error while loading shared libraries|version `GLIBC\S*' not found"
 )
 RX_FORMAT = re.compile(r"can't find the format file")
-RX_SCRIPT = re.compile(r"bad interpreter|env: .*No such file")
+# Each shell has its own words for it: dash, bash, and zsh.
+_TEX = r"(?:latexmk|tectonic|(?:pdf|xe|lua)(?:la)?tex)(?:\.exe)?"
+RX_SCRIPT = re.compile(
+    rf"bad interpreter|env: .*No such file|\b{_TEX}: (?:command )?not found|command not found: {_TEX}\b|cannot execute: required file not found"
+)
+RX_DENIED = re.compile(rf"\b{_TEX}: Permission denied|permission denied: \S*{_TEX}\b")
 RX_FOREIGN = re.compile(r"Exec format error|cannot execute binary file|Bad CPU type")
-SIGNS = (RX_LIBRARY, RX_FORMAT, RX_SCRIPT, RX_FOREIGN)
+SIGNS = (RX_LIBRARY, RX_FORMAT, RX_SCRIPT, RX_FOREIGN, RX_DENIED)
 WINDOWS = 0xC0000000  # from here on, Windows ended the program
 NO_LIBRARY = (0xC0000135, 0xC0000138, 0xC0000139)
 
@@ -50,7 +55,7 @@ def _cause(fault: Fault, line: str) -> str:
     e = fault.error
     if e and (e.errno in (errno.ENOEXEC, 86) or getattr(e, "winerror", None) in (193, 216)) or RX_FOREIGN.search(line):
         return tr("It was made for another kind of computer, or its file is damaged.")
-    if e and e.errno in (errno.EACCES, errno.EPERM):
+    if e and e.errno in (errno.EACCES, errno.EPERM) or RX_DENIED.search(line):
         return tr("The system does not allow it to run: its permissions are wrong, or a security program such as an antivirus blocks it.")
     if e and e.errno == errno.ENOENT or RX_SCRIPT.search(line):
         return tr("It was moved or removed, or it is a script and the program that runs it, such as Perl, is missing.")

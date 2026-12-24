@@ -4,6 +4,7 @@ import sys
 import pytest
 
 from opentex.core.compiler import Compiler
+from opentex.core.notstarted import Fault, explain, sign
 from opentex.core.project import create_project
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="its stand-ins for TeX are shell scripts")
@@ -68,3 +69,25 @@ def test_typst_too(tmp_path, tex):
     p.meta.format = "typst"
     r = Compiler(p).run()
     assert [d.code for d in r.errors] == ["no-start"] and r.message.startswith("Typst did not start.")
+
+
+@pytest.mark.parametrize(
+    "line, cause",
+    [
+        ("sh: 1: pdflatex: not found", "such as Perl"),  # dash
+        ("sh: line 1: /opt/tex/bin/xelatex: cannot execute: required file not found", "such as Perl"),  # bash 5.2
+        ("sh: /opt/tex/bin/pdflatex: /nowhere/perl: bad interpreter: No such file or directory", "such as Perl"),  # bash before it
+        ("zsh:1: command not found: lualatex", "such as Perl"),
+        ("sh: 1: pdflatex: Permission denied", "does not allow it to run"),
+        ("sh: 1: pdflatex: Exec format error", "another kind of computer"),
+        ("pdflatex: error while loading shared libraries: libz.so.1: cannot open shared object file", "library"),
+    ],
+)
+def test_the_words_of_each_shell(line, cause):
+    said = f"$ latexmk main.tex\n{line}\nLatexmk: Errors"
+    assert sign(said) == line and cause in explain(Fault("pdflatex", "/opt/tex/bin/pdflatex"), said)
+
+
+def test_what_tex_says_itself_is_no_sign():
+    for line in ("! LaTeX Error: File `none.sty' not found.", "sh: 1: biber: not found", "LaTeX Warning: Citation `a' undefined"):
+        assert not sign(line)
