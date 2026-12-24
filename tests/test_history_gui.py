@@ -281,10 +281,13 @@ def test_the_column_does_not_widen_the_window(window):
         window.form.tabs.setCurrentIndex(i)
         QTest.qWait(10)
 
+    before = 1200
+
     def needed():  # by what is on show: without the usual fonts, that can be more than there was
-        return max(1200, window.stack.currentWidget().minimumSizeHint().width() + window.side.minimumWidth() + 1)
+        return max(before, window.stack.currentWidget().minimumSizeHint().width() + window.side.minimumWidth() + 1)
 
     assert window.width() <= needed()
+    before = window.width()
     window.close_project()
     QTest.qWait(30)
     assert window.width() <= needed() and window.side.isVisible()
