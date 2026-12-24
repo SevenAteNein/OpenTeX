@@ -80,6 +80,15 @@ jobs:
           "$app" "$RUNNER_TEMP/article" & pid=$!
           sleep 20; kill -0 $pid; kill $pid
 
+  # The package with the newest stable nixpkgs, whose PySide is older than unstable's.
+  nix-stable:
+    name: Nix build (NixOS 26.05)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build .#opentex -L --override-input nixpkgs github:NixOS/nixpkgs/nixos-26.05
+
   nix:
     name: Nix build
     runs-on: ubuntu-latest
