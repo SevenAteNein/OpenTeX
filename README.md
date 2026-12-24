@@ -433,6 +433,52 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - A built-in help centre and a guided tour; interface translations (Catalan, German, Italian, Japanese,
     Portuguese, Russian, Chinese).
 
+### From TeXstudio
+
+[TeXstudio](https://www.texstudio.org/) features that OpenTeX does not have yet, beyond those the other lists name:
+
+- **Preview**
+  - A selection, formula or table compiled by itself and shown below its lines, in a tooltip, or in the PDF pane;
+    colours and images previewed on hover.
+- **Editor**
+  - Several cursors at once, and rectangular selections.
+  - Folding of sections, environments and groups, and of ranges marked with `%BEGIN_FOLD` / `%END_FOLD`.
+  - Bookmarks in the margin, numbered or not, and jumping between them.
+  - Renaming an environment in its `\begin` and `\end` at once; removing a command or environment but keeping what is in
+    it; closing whatever is still open.
+  - Completing a command around the selected text, which becomes its first argument.
+  - Pasting plain text with LaTeX's reserved characters escaped, and title case that leaves small words and acronyms
+    alone.
+  - Two files side by side.
+- **Tables, images and formulas**
+  - Commands for a table's source: add, remove, cut and paste rows and columns, add or remove `\hline`, align the `&`s,
+    and restyle the whole table after a template.
+  - Wizards for new documents, tables, arrays, `tabbing` and Beamer; one for images that opens when you drop or paste
+    one, and that edits an `\includegraphics` already there.
+  - Favourites and most-used symbols in the symbol palette, and inserting a symbol as Unicode.
+- **Checking**
+  - Unknown commands, unknown options, math commands outside math, and table rows with the wrong number of columns,
+    marked as you type.
+  - Grammar through a local [LanguageTool](https://languagetool.org/) server; repeated and imprecise words without one.
+- **Large documents**
+  - Every place a label is used, and renaming it everywhere.
+  - One table of contents across all included files, with the appendix set apart.
+- **Macros**
+  - Macros of text, environments or scripts, with their own shortcut and abbreviation, run by what you type (a regular
+    expression, if wanted only in math, comments or a given environment) or by events such as opening a file; import,
+    export, and a public collection to fetch them from.
+- **Compiling**
+  - Your own commands and chains of commands, single steps run by hand, and external PDF viewers.
+  - More magic comments: the spelling language, the encoding, the root document, and the bibliography program.
+  - Commands of your own packages described in `.cwl` files, for completion and checking.
+- **PDF viewer**
+  - A magnifier; a grid of any number of columns and rows; a laser pointer when presenting; copying the coordinates of a
+    point, for TikZ and margins.
+- **Files and settings**
+  - The open files saved as a session, to return to later.
+  - A Git panel with staging, branches and history.
+  - BibTeX entries inserted from a menu by type, with the unused fields cleaned away afterwards.
+
 ### From LyX
 
 Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can do that OpenTeX cannot yet.
