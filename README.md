@@ -66,7 +66,7 @@ licensed under the same [GNU AGPL v3.0 or later](LICENSE) as its progenitor.
 
 On macOS, <kbd>Ctrl</kbd> in the shortcuts above is <kbd>⌘</kbd>.
 
-## Install
+## How to install
 
 [Nix](#nix) · [Ubuntu, Debian](#ubuntu-and-debian) · [Fedora, RHEL](#fedora-and-rhel) · [Arch](#arch) ·
 [FreeBSD](#freebsd) · [macOS](#macos-without-nix) · [Windows](#windows) · [Prebuilt apps](#prebuilt-apps)
@@ -198,7 +198,7 @@ Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). TinyTeX is in
 so the first document compiles without a download. The apps are not signed: on macOS right-click → Open the first time; on
 Windows choose *More info → Run anyway*.
 
-## Use
+## How to use
 
 ```bash
 opentex                         # open the app
