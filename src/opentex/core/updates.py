@@ -139,7 +139,9 @@ def find_way() -> Way:
 
 
 def _pipx() -> list[str]:
-    exe = shutil.which("pipx") or next((str(p) for p in (Path("/opt/homebrew/bin/pipx"), Path("/usr/local/bin/pipx")) if p.is_file()), None)
+    # Started from the desktop, OpenTeX does not have what a shell's own settings (say, config.fish) add to PATH.
+    usual = (Path.home() / ".local/bin", Path("/opt/homebrew/bin"), Path("/home/linuxbrew/.linuxbrew/bin"), Path("/usr/local/bin"))
+    exe = shutil.which("pipx") or shutil.which("pipx", path=os.pathsep.join(map(str, usual)))
     return [exe] if exe else [getattr(sys, "_base_executable", None) or sys.executable, "-m", "pipx"]
 
 
@@ -211,8 +213,14 @@ def find_flake(chosen: str = "") -> Path | None:
     return None
 
 
+def _quoted(path: str) -> str:
+    if "'" in path and not re.search(r'["$`\\!]', path):  # Nushell does not join 'it'"'"'s'
+        return f'"{path}"'
+    return shlex.quote(path)
+
+
 def flake_script(way: Way, folder: Path) -> str:
-    """The commands, for a shell."""
+    """The commands, for any shell: sh, bash, zsh, fish and Nushell read these the same way."""
     nix = "nix --extra-experimental-features 'nix-command flakes'"
     owned = "" if os.access(folder / "flake.lock", os.W_OK) else "sudo "
     rebuild = {
@@ -220,7 +228,7 @@ def flake_script(way: Way, folder: Path) -> str:
         NIX_DARWIN: "sudo darwin-rebuild switch --flake .",
         HOME_MANAGER: "home-manager switch --flake .",
     }[way.kind]
-    return f"cd {shlex.quote(str(folder))}\n{owned}{nix} flake update {shlex.quote(flake_input(folder) or 'opentex')}\n{rebuild}"
+    return f"cd {_quoted(str(folder))}\n{owned}{nix} flake update {shlex.quote(flake_input(folder) or 'opentex')}\n{rebuild}"
 
 
 _TERMINALS = (
@@ -238,11 +246,41 @@ _TERMINALS = (
 )
 
 
+# For what is only on the PATH of the user's own shell.
+_NIX_PATH = ":".join(
+    (
+        "$PATH",
+        "/run/wrappers/bin",
+        "$HOME/.nix-profile/bin",
+        "$HOME/.local/state/nix/profile/bin",
+        "/etc/profiles/per-user/$(id -un)/bin",
+        "/run/current-system/sw/bin",
+        "/nix/var/nix/profiles/default/bin",
+    )
+)
+
+
+def terminal_script(script: str) -> str:
+    """For /bin/sh, whichever shell the user has."""
+    return f"""#!/bin/sh
+PATH="{_NIX_PATH}"
+export PATH
+(
+set -ex
+{script}
+)
+status=$?
+echo
+echo "[$status] Press Return to close."
+read -r _
+"""
+
+
 def run_in_terminal(script: str) -> bool:
     """Open a terminal that runs these commands, one after another while they succeed. False if there is none."""
     f = config_dir() / "update.command"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(f'#!/bin/sh\n(\nset -ex\n{script}\n)\necho\necho "[$?] Press Return to close."\nread -r _\n', encoding="utf-8")
+    f.write_text(terminal_script(script), encoding="utf-8")
     f.chmod(0o700)
     if sys.platform == "darwin":
         return subprocess.run(["/usr/bin/open", str(f)], check=False).returncode == 0

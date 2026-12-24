@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -98,7 +99,7 @@ def test_own_flake(tmp_path):
     (folder / "flake.lock").write_text(json.dumps(lock))
     assert u.flake_input(folder) == "tex" and u.find_flake(str(folder)) == folder.resolve()
     lines = u.flake_script(u.Way(u.NIXOS), folder).splitlines()
-    assert lines[0].startswith("cd '") and lines[1].endswith("flake update tex") and not lines[1].startswith("sudo")
+    assert lines[0].startswith("cd '") and u._quoted("/a/it's") == '"/a/it\'s"' and lines[1].endswith("flake update tex") and not lines[1].startswith("sudo")
     assert lines[2] == "sudo nixos-rebuild switch --flake ."
 
 
@@ -164,6 +165,36 @@ def test_windows_script():
     assert "Start-Process -FilePath 'C:\\a b\\python.exe' -ArgumentList '-m opentex gui \"D:\\my thesis\"'" in text
     text = u.windows_script(u.Way(u.APP, [["swap", "C:\\w\\new\\OpenTeX", "C:\\OpenTeX", "C:\\w"]]), 1, None)
     assert "Move-Item -LiteralPath 'C:\\OpenTeX' -Destination 'C:\\w\\old'" in text and "Start-Process" not in text
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no Nix there")
+@pytest.mark.parametrize("shell", ["sh", "dash", "bash", "zsh", "fish", "nu"])
+def test_commands_in_each_shell(tmp_path, shell):
+    """They are copied into whatever shell somebody uses."""
+    exe = shutil.which(shell)
+    if not exe:
+        pytest.skip(f"no {shell}")
+    folder, tools, home = tmp_path / "it's my config", tmp_path / "bin", tmp_path / "shell home"
+    for d in (folder, tools, home):
+        d.mkdir()
+    lock = {"root": "r", "nodes": {"r": {"inputs": {"tex": "t"}}, "t": {"original": {"owner": "SevenAteNein", "repo": "OpenTeX"}}}}
+    (folder / "flake.lock").write_text(json.dumps(lock))
+    for name in ("nix", "sudo"):
+        (tools / name).write_text(f'#!/bin/sh\nfor a in {name} "$PWD" "$@"; do printf "%s|" "$a"; done >> "{tmp_path}/said"\n')
+        (tools / name).chmod(0o755)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(home)}
+    # By their full paths: a shell's own settings may put the real ones first on PATH.
+    script = u.flake_script(u.Way(u.NIXOS), folder).replace("\nnix ", f"\n{tools}/nix ").replace("\nsudo ", f"\n{tools}/sudo ")
+    assert script.count(str(tools)) == 2
+    subprocess.run([exe, "-c", script], env=env, check=True, timeout=30)
+    said = (tmp_path / "said").read_text()
+    here = str(folder.resolve())
+    assert said == f"nix|{here}|--extra-experimental-features|nix-command flakes|flake|update|tex|sudo|{here}|nixos-rebuild|switch|--flake|.|"
+    if shell == "sh":  # what OpenTeX opens in a terminal
+        p = subprocess.run([exe, "-c", u.terminal_script(script)], env=env, input="\n", capture_output=True, text=True, timeout=30)
+        assert "[0] Press Return" in p.stdout and (tmp_path / "said").read_text() == said * 2
+        p = subprocess.run([exe, "-c", u.terminal_script("false\necho no")], env=env, input="\n", capture_output=True, text=True, timeout=30)
+        assert "[1] Press Return" in p.stdout and "\nno" not in p.stdout
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="needs PowerShell")

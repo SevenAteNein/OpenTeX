@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.9
+
+- The commands that update OpenTeX in your own Nix configuration work whichever shell you use, and find programs that
+  only your shell's settings know. So does the search for pipx.
+
 ## 0.7.8
 
 - OpenTeX looks for a newer version when it starts, and says so at the bottom right of the main screen. *Update now*

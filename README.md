@@ -358,6 +358,7 @@ The API (`opentex.plugins.PluginAPI`) offers `add_command`, `add_panel`, `add_st
 
 ```bash
 nix develop                      # or: python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+                                 # (in fish: . .venv/bin/activate.fish)
 pytest                           # core, CLI and a headless GUI test; TeX tests are skipped without TeX
 OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
 python packaging/make_tinytex.py                # TinyTeX with the templates' packages, for the prebuilt apps
