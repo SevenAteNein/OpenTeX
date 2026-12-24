@@ -370,7 +370,8 @@ python scripts/messages.py fr Français   # begin a language
 python scripts/messages.py               # after changing texts in the code
 ```
 
-A language appears in the settings as soon as its file is there; what it lacks is shown in English. In the code, every
+A language appears in the settings as soon as its file is there; what it lacks is shown in English. The script
+keeps the layout, comments and unfinished translations of a file. In the code, every
 text that people see stands in `tr("…")`. The messages of TeX and the other programs stay as they are.
 
 ## Roadmap

@@ -2,7 +2,7 @@
 
     python scripts/messages.py            write opentex.pot, and add new texts to every language
     python scripts/messages.py fr Français    begin another language
-    python scripts/messages.py --check    only say whether something is out of date
+    python scripts/messages.py --check    only say whether opentex.pot is out of date, and how far the languages are
 
 Texts are what stands in tr("…"), ntr("…", "…", n) and N("…"), and what the templates say about themselves."""
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -91,33 +92,72 @@ def header(code: str, name: str) -> str:
     )
 
 
-def current(found: dict) -> dict[Path, str]:
-    files = {LANGUAGES / "opentex.pot": render(header("", ""), found, {})}
-    for f in sorted(LANGUAGES.glob("*.po")):
-        old = f.read_text(encoding="utf-8")
-        texts, head = parse(old)
-        files[f] = render("".join(f"{k}: {v}\n" for k, v in head.items()), found, texts)
-    return files
+def msgid(block: str) -> str | None:
+    """What a block of a .po file is about; None for its header, comments and retired texts."""
+    m = re.search(r'^msgid ((?:"[^\n]*"\s*)+)', block, re.M)
+    return "".join(ast.literal_eval(part) for part in re.findall(r'^(?:msgid )?(".*")\s*$', m[0], re.M)) or None if m else None
+
+
+def merged(old: str, found: dict) -> str:
+    """The file with new texts added and gone ones taken out. All else stays as it is: translators and Weblate
+    have a layout, comments and unfinished translations of their own in it."""
+    blocks = re.split(r"\n\s*\n", old.strip("\n"))
+    head = "".join(f"{k}: {v}\n" for k, v in parse(old)[1].items())
+    kept, have = [], set()
+    for b in blocks:
+        text = msgid(b)
+        if text is not None:
+            plural = found.get(text, (None,))[0]
+            if text not in found or bool(plural) != ("msgid_plural" in b):
+                continue
+            have.add(text)
+        kept.append(b)
+    new = render(head, {t: w for t, w in found.items() if t not in have}, {}).rstrip("\n").split("\n\n")[1:]
+    return "\n\n".join(kept + new) + "\n"
+
+
+def differences(po: str, found: dict) -> tuple[list[str], list[str]]:
+    """(texts that the file lacks, texts that are gone from the code), whatever its layout."""
+    have = {t for b in re.split(r"\n\s*\n", po) if (t := msgid(b)) is not None}
+    return [t for t in found if t not in have], sorted(have - set(found))
 
 
 def main() -> int:
     args = sys.argv[1:]
     found = collect()
     LANGUAGES.mkdir(exist_ok=True)
-    if args and args[0] != "--check":
+    pot = LANGUAGES / "opentex.pot"
+    if args == ["--check"]:
+        lacks, gone = differences(pot.read_text(encoding="utf-8") if pot.exists() else "", found)
+        for what, texts in (("lacks", lacks), ("still has", gone)):
+            for t in texts:
+                print(f"{pot.name} {what} {t[:70]!r}")
+        if lacks or gone:
+            print("Run python scripts/messages.py")
+        report(found)
+        return bool(lacks or gone)
+    if args:
         new = LANGUAGES / f"{args[0]}.po"
         if not new.exists():
             new.write_text(render(header(args[0], " ".join(args[1:]) or args[0]), found, {}), encoding="utf-8", newline="\n")
-    stale = [f for f, text in current(found).items() if not f.exists() or f.read_text(encoding="utf-8") != text]
-    if args == ["--check"]:
-        print("\n".join(f"{f.name} is out of date: run python scripts/messages.py" for f in stale) or "All up to date.")
-        return bool(stale)
-    for f, text in current(found).items():
-        f.write_text(text, encoding="utf-8", newline="\n")
+    pot.write_text(render(header("", ""), found, {}), encoding="utf-8", newline="\n")
+    for f in LANGUAGES.glob("*.po"):
+        old = f.read_text(encoding="utf-8")
+        new_text = merged(old, found)
+        if new_text != old:
+            f.write_text(new_text, encoding="utf-8", newline="\n")
+    report(found)
+    return 0
+
+
+def report(found: dict) -> None:
+    """How far each language is. An unfinished one is no error: what it lacks appears in English."""
     for f in sorted(LANGUAGES.glob("*.po")):
         have = parse(f.read_text(encoding="utf-8"))[0]
-        print(f"{f.name}: {sum(t in have for t in found)} of {len(found)} texts")
-    return 0
+        n = sum(t in have for t in found)
+        print(f"{f.name}: {n} of {len(found)} texts")
+        if n < len(found) and os.environ.get("GITHUB_ACTIONS"):
+            print(f"::notice title=Translations::{f.name} lacks {len(found) - n} of {len(found)} texts")
 
 
 if __name__ == "__main__":

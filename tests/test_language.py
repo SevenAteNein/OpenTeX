@@ -20,7 +20,7 @@ def english():
 
 
 @pytest.mark.skipif(not (ROOT / "scripts").is_dir(), reason="the sources only")
-def test_files_are_up_to_date():
+def test_template_is_up_to_date():
     done = subprocess.run([sys.executable, str(ROOT / "scripts/messages.py"), "--check"], capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stdout + done.stderr
 
@@ -28,7 +28,7 @@ def test_files_are_up_to_date():
 @pytest.mark.parametrize("po", FILES, ids=lambda f: f.stem)
 def test_placeholders(po):
     texts, head = i18n.parse(po.read_text(encoding="utf-8"))
-    assert texts and head["Language"] == po.stem and head["X-Language-Name"]
+    assert head["Language"] == po.stem and head["X-Language-Name"]
     for text, said in texts.items():
         if "<p>" in text:  # the help pages, with TeX's braces
             continue
@@ -36,13 +36,25 @@ def test_placeholders(po):
             assert set(re.findall(r"\{\w*\}", one)) <= set(re.findall(r"\{\w*\}", text)) | {"{n}"}, text
 
 
-def test_german_is_complete():
-    pot = (ROOT / "src/opentex/data/languages/opentex.pot").read_text(encoding="utf-8")
-    wanted = {i18n.parse(b + '\nmsgstr "x"')[0].popitem()[0] for b in re.findall(r'(?ms)^(msgid .*?)\n(?:msgid_plural|msgstr)', pot)[1:]}
-    assert len(wanted) > 400 and wanted <= set(i18n.parse(FILES[0].read_text(encoding="utf-8"))[0])
+@pytest.mark.skipif(not (ROOT / "scripts").is_dir(), reason="the sources only")
+def test_updating_keeps_what_translators_wrote(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import messages
+
+    head = '# Translators: Ada\nmsgid ""\nmsgstr ""\n"Language: xx\\n"\n"X-Generator: Weblate 5\\n"\n'
+    wrapped = '#: a.py b.py\nmsgid ""\n"A long "\n"text"\nmsgstr ""\n"Ein langer "\n"Text"\n'
+    unsure = '# a remark\n#, fuzzy\n#| msgid "Opn"\nmsgid "Open"\nmsgstr "Offen"\n'
+    old = "\n".join([head, wrapped, unsure, 'msgid "Gone"\nmsgstr "Weg"\n'])
+    found = {"A long text": (None, {"a.py"}), "Open": (None, {"a.py"}), "New": (None, {"a.py"}), "{n} file": ("{n} files", {"a.py"})}
+    assert messages.differences(old, found) == (["New", "{n} file"], ["Gone"])
+    new = messages.merged(old, found)
+    assert all(part in new for part in (head, wrapped, unsure)) and "Gone" not in new
+    assert messages.differences(new, found) == ([], []) and messages.merged(new, found) == new
+    texts, _ = i18n.parse(new)
+    assert texts == {"A long text": "Ein langer Text"}  # neither the unsure nor the empty ones
 
 
-def test_translating():
+def test_translating(own_german):
     assert i18n.tr("Settings") == "Settings" and i18n.ntr("{n} error", "{n} errors", 2) == "2 errors"
     i18n.use("de")
     assert i18n.tr("Settings") == "Einstellungen" and i18n.tr("Source at {size} pt", size=14) == "Quelltext in 14 pt"

@@ -23,3 +23,26 @@ def isolated_home(tmp_path, monkeypatch):
 
 def has(tool: str) -> bool:
     return bool(which(tool)) or bool(shutil.which(tool))
+
+
+@pytest.fixture
+def own_german(tmp_path, monkeypatch):
+    """A German of the tests' own: what translators write into the real one must not matter to them."""
+    from opentex.core import i18n
+
+    folder = tmp_path / "languages"
+    folder.mkdir()
+    texts = {
+        "Settings": "Einstellungen",
+        "Settings…": "Einstellungen …",
+        "Ready": "Bereit",
+        "&File": "&Datei",
+        "Cancel": "Abbrechen",
+        "Source at {size} pt": "Quelltext in {size} pt",
+        "What is TeX and LaTeX?": "Was sind TeX und LaTeX?",
+    }
+    po = 'msgid ""\nmsgstr "Language: de\\nX-Language-Name: Deutsch\\nPlural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+    po += 'msgid "{n} warning"\nmsgid_plural "{n} warnings"\nmsgstr[0] "{n} Warnung"\nmsgstr[1] "{n} Warnungen"\n\n'
+    po += "\n".join(f'msgid "{a}"\nmsgstr "{b}"\n' for a, b in texts.items())
+    (folder / "de.po").write_text(po, encoding="utf-8")
+    monkeypatch.setattr(i18n, "_folder", lambda: folder)

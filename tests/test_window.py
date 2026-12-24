@@ -36,7 +36,7 @@ def window(tmp_path):
     app.opentex_window = None
 
 
-def test_another_language(window):
+def test_another_language(own_german, window):
     w = window[0]
     ed = w.workspace.current_editor()
     ed.go_to_line(5)
@@ -62,7 +62,7 @@ def test_another_language(window):
 
     dlg = SettingsDialog(new.settings, new.registry.plugins, new)
     assert dlg.language.currentText() == "Deutsch" and dlg.language.count() == 3
-    assert "Satzprogramm" in page("What is TeX and LaTeX?") and all("{iroh}" not in page(t) for t in TOPICS)
+    assert "Donald Knuth" in page("What is TeX and LaTeX?") and all("{iroh}" not in page(t) for t in TOPICS)
     new.settings.language = "en"
     window.append(new.reopen())
     assert window[-1].a_settings.text().startswith("Settings") and i18n.language() == "en"
