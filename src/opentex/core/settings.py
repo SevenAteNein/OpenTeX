@@ -38,6 +38,7 @@ class Settings:
     fetch_packages: bool = True  # with TinyTeX: get missing LaTeX packages from CTAN
     pdf_zoom: float = 1.0
     scroll_link: bool = False  # the PDF and the source scroll together
+    live_position: bool = False  # the PDF shows where the cursor is, all the time
     ai_provider: str = "openai-compatible"  # openai-compatible | anthropic
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"

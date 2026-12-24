@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.10
+
+- *Version history and provenance* is a popover. Its second page lists who wrote, added, renamed or deleted what, and
+  shows each entry's changes in the source or, side by side, as compiled. It begins with this version, and stays on
+  your computer.
+- The PDF can show where the cursor is all the time (<kbd>Ctrl+Alt+K</kbd>, or the button in the toolbar). While you
+  co-work, it shows everybody's place in the colour that they have in the source; pointing at one tells you the name.
+  <kbd>Ctrl+Alt+J</kbd> still jumps there once.
+- The settings and the command palette open in a column at the right edge. On macOS, *Settings…* in the menu bar still
+  opens a window.
+- Three cogs turn, with an estimate of how far it is, while a project without a PDF compiles for the first time.
+- Going back to the projects and hiding the sidebar slide. *Settings → General → Minimize animations* turns movement off.
+- The Help menu leads to feedback, the GitHub repository and Weblate, and *About OpenTeX* says how to contribute. On
+  macOS, the entry that sent feedback on OpenTeX to Apple is gone.
+- Fixed: the list of projects was not refreshed when you went back to it with the button.
+
 ## 0.7.9
 
 - The commands that update OpenTeX in your own Nix configuration work whichever shell you use, and find programs that

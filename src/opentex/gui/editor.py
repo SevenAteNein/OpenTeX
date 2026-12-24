@@ -569,28 +569,33 @@ class CodeEditor(QPlainTextEdit):
         self.carets = [(len(text[:n].encode("utf-16-le", "surrogatepass")) // 2, colour, name) for n, colour, name in carets]
         self.viewport().update()
 
+    def _caret_place(self, pos: int) -> QRect:
+        cur = QTextCursor(self.document())
+        cur.setPosition(min(pos, self.document().characterCount() - 1))
+        return self.cursorRect(cur)
+
+    def tip_at(self, at: QPoint) -> tuple[str, QRect]:
+        """Whose caret is at a point of the viewport."""
+        for pos, _colour, name in self.carets:
+            r = self._caret_place(pos)
+            place = QRect(r.left() - 5, r.top() - 6, 12, r.height() + 8)
+            if place.contains(at):
+                return name, place
+        return "", QRect()
+
     def paintEvent(self, ev):  # noqa: N802
         super().paintEvent(ev)
         if not self.carets:
             return
         p = QPainter(self.viewport())
-        f = QFont(QApplication.font())
-        f.setPointSizeF(max(7.0, self.font().pointSizeF() * 0.65))
-        p.setFont(f)
-        fm = QFontMetrics(f)
-        for pos, colour, name in self.carets:
-            cur = QTextCursor(self.document())
-            cur.setPosition(min(pos, self.document().characterCount() - 1))
-            r = self.cursorRect(cur)
-            if not self.viewport().rect().intersects(r):
-                continue
-            p.fillRect(QRect(r.left(), r.top(), 2, r.height()), QColor(colour))
-            tag = QRect(r.left(), r.top() - fm.height() + 3, fm.horizontalAdvance(name) + 6, fm.height())
-            if tag.top() < 0:
-                tag.moveTop(r.bottom())
-            p.fillRect(tag, QColor(colour))
-            p.setPen(QColor("#101010"))
-            p.drawText(tag, Qt.AlignCenter, name)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        for pos, colour, _name in self.carets:
+            r = self._caret_place(pos)
+            if self.viewport().rect().intersects(r):
+                p.fillRect(QRect(r.left(), r.top(), 2, r.height()), QColor(colour))
+                p.setBrush(QColor(colour))
+                p.drawRoundedRect(QRect(r.left() - 3, r.top() - 4, 8, 6), 2, 2)
 
     # ── navigation ──
 

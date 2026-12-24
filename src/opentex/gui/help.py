@@ -13,6 +13,9 @@ from . import net
 from .collab import MAX_FILE, MAX_GUESTS, PORT
 from .theme import Colors
 
+REPOSITORY = "https://www.github.com/SevenAteNein/OpenTeX"
+FEEDBACK = "https://github.com/SevenAteNein/OpenTeX/issues/new"
+WEBLATE = "https://hosted.weblate.org/engage/opentex/"
 COWORKING = N("Troubleshooting co-working")
 
 _TEX = N("""

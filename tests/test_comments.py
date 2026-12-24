@@ -24,7 +24,9 @@ def test_saved_and_private_apart(tmp_path):
     c, mine = _add(cs, "one two three", "two"), _add(cs, "one two three", "three", private=True)
     assert cs.apply(cs.reply(c.id, "Grace", "Because 𝔸.")) and cs.apply(cs.resolve(c.id, True))
     cs.save()
-    assert mine.id not in (p.meta_dir / SHARED).read_text(encoding="utf-8") and mine.id in (p.meta_dir / PRIVATE).read_text(encoding="utf-8")
+    assert mine.id not in (p.meta_dir / SHARED).read_text(encoding="utf-8") and mine.id in (p.meta_dir / PRIVATE).read_text(
+        encoding="utf-8"
+    )
     assert PRIVATE in (p.meta_dir / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert not [f for f in p.files() if "comment" in f]
     again = Comments(p)

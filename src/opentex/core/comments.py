@@ -112,6 +112,7 @@ class Comments:
     """A project's comments. Every change is an action (a dict), which is also what co-workers send each other."""
 
     def __init__(self, project: Project):
+        self.project = project
         self.dir = project.meta_dir
         self.all: dict[str, Comment] = {}
         for name in (SHARED, PRIVATE):
@@ -147,16 +148,10 @@ class Comments:
                 continue
             self.dir.mkdir(exist_ok=True)
             if private:
-                self._ignore(name)
+                self.project.keep_out_of_git(name)
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(entries, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             os.replace(tmp, path)
-
-    def _ignore(self, name: str) -> None:
-        gi = self.dir / ".gitignore"
-        lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else ["build/", "history/"]
-        if name not in lines:
-            gi.write_text("\n".join([*lines, name]) + "\n", encoding="utf-8")
 
     def of(self, file: str) -> list[Comment]:
         return sorted((c for c in self.all.values() if c.file == file), key=lambda c: (c.start, c.created))
@@ -165,7 +160,9 @@ class Comments:
 
     @staticmethod
     def add(file: str, start: int, end: int, quote: str, author: str, text: str, private: bool = False) -> dict:
-        c = Comment(new_id(), file, start, min(end, start + MAX_QUOTE), quote[:MAX_QUOTE], author, clean_text(text), time.time(), private=private)
+        c = Comment(
+            new_id(), file, start, min(end, start + MAX_QUOTE), quote[:MAX_QUOTE], author, clean_text(text), time.time(), private=private
+        )
         return {"do": "add", "c": asdict(c)}
 
     @staticmethod

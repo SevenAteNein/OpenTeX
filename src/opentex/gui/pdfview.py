@@ -7,14 +7,16 @@ overwrite the file on Windows, and reloading keeps the scroll position.
 
 from __future__ import annotations
 
+import difflib
 import os
+import re
+from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
     QScrollArea,
     QSizePolicy,
     QToolButton,
@@ -24,8 +26,9 @@ from PySide6.QtWidgets import (
 
 from opentex.core.i18n import tr
 
+from .cogs import Cogs
 from .theme import STRIP
-from .widgets import icon
+from .widgets import ShortLabel, icon
 
 
 class _Renderer:
@@ -123,10 +126,59 @@ class _Renderer:
                     lines.append([x0, y0, x1, y1])
         return [tuple(r) for r in lines]
 
+    def words(self, i: int) -> list[tuple[float, float, float, float, str]]:
+        """The words of a page and where they are, in reading order."""
+        if self.kind == "pymupdf":
+            return [tuple(w[:5]) for w in self._doc[i].get_text("words")]
+        out = []
+        text = self._doc.getAllText(i).text()
+        for m in re.finditer(r"\S+", text):
+            r = self._doc.getSelectionAtIndex(i, m.start(), len(m[0])).boundingRectangle()
+            out.append((r.left(), r.top(), r.right(), r.bottom(), m[0]))
+        return out
+
     def text(self) -> str:
         if self.kind == "pymupdf":
             return "\n".join(p.get_text() for p in self._doc)
         return ""
+
+
+@dataclass
+class Mark:
+    """A coloured place on a page, in PDF points."""
+
+    page: int  # 1-based
+    rect: QRectF
+    colour: str
+    name: str = ""  # shown when the mouse is over it
+    strong: bool = True
+
+
+def differences(old: _Renderer, new: _Renderer) -> tuple[list[tuple[int, QRectF]], list[tuple[int, QRectF]]]:
+    """The words that are only in the old and only in the new PDF, as (page, place), joined line by line."""
+    a, b = ([(i + 1, w) for i in range(d.page_count) for w in d.words(i)] for d in (old, new))
+    x, y = [w[4] for _p, w in a], [w[4] for _p, w in b]
+    start = 0
+    while start < min(len(x), len(y)) and x[start] == y[start]:
+        start += 1
+    end = 0
+    while end < min(len(x), len(y)) - start and x[-1 - end] == y[-1 - end]:
+        end += 1
+    x, y = x[start : len(x) - end], y[start : len(y) - end]
+    match = difflib.SequenceMatcher(None, x, y, autojunk=len(x) * len(y) > 4_000_000)
+    out: tuple[list, list] = ([], [])
+    for kind, i1, i2, j1, j2 in match.get_opcodes():
+        if kind == "equal":
+            continue
+        for words, first, last, into in ((a, i1, i2, out[0]), (b, j1, j2, out[1])):
+            for page, (x0, y0, x1, y1, _word) in words[start + first : start + last]:
+                rect = QRectF(x0, y0, x1 - x0, y1 - y0)
+                before = into[-1] if into else None
+                if before and before[0] == page and abs(before[1].top() - y0) < 2 and 0 <= x0 - before[1].right() < 12:
+                    into[-1] = (page, before[1].united(rect))
+                else:
+                    into.append((page, rect))
+    return out
 
 
 def pdf_backend_available() -> str | None:
@@ -154,6 +206,7 @@ class _Page(QWidget):
         self._img: QImage | None = None
         self._img_scale = 0.0
         self.highlights: list[QRectF] = []
+        self.marks: list[Mark] = []
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
     def sizeHint(self) -> QSize:  # noqa: N802
@@ -189,6 +242,29 @@ class _Page(QWidget):
             p.setBrush(col)
             for r in self.highlights:
                 p.drawRoundedRect(QRectF(r.x() * scale - 2, r.y() * scale - 2, r.width() * scale + 4, r.height() * scale + 4), 3, 3)
+
+        p.setRenderHint(QPainter.Antialiasing)
+        for m in self.marks:
+            col = QColor(m.colour)
+            place = self._place(m)
+            col.setAlpha(105 if m.strong else 38)
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            p.drawRoundedRect(place, 3, 3)
+            if m.strong:  # pale colours on white paper need an edge
+                p.fillRect(QRectF(place.left() + 1, place.bottom() - 1.5, place.width() - 2, 1.5), QColor(m.colour))
+
+    def _place(self, m: Mark) -> QRectF:
+        scale = self.view.zoom * self.view.base_scale
+        r = m.rect
+        return QRectF(r.x() * scale - 2, r.y() * scale - 1, r.width() * scale + 4, r.height() * scale + 2)
+
+    def tip_at(self, at: QPoint) -> tuple[str, QRect]:
+        for m in sorted(self.marks, key=lambda m: not m.strong):
+            place = self._place(m).adjusted(-3, -3, 3, 3)
+            if m.name and place.contains(QPointF(at)):
+                return m.name, place.toAlignedRect()
+        return "", QRect()
 
     def mouseDoubleClickEvent(self, ev):  # noqa: N802
         scale = self.view.zoom * self.view.base_scale
@@ -240,7 +316,7 @@ class PdfView(QWidget):
         bar.addWidget(self._left_gap)
         bar.addStretch(1)
         bar.addWidget(button("chevron-left", tr("Previous page"), lambda: self.go_to_page(self.current_page() - 1)))
-        self.info = QLabel(tr("No PDF yet · compile with Ctrl+Enter"))
+        self.info = ShortLabel(tr("No PDF yet · compile with Ctrl+Enter"))
         self.info.setAlignment(Qt.AlignCenter)
         bar.addWidget(self.info)
         bar.addWidget(button("chevron-right", tr("Next page"), lambda: self.go_to_page(self.current_page() + 1)))
@@ -267,6 +343,10 @@ class PdfView(QWidget):
         lay.setSpacing(0)
         lay.addWidget(self._bar)
         lay.addWidget(self.scroll, 1)
+        self.busy = False  # something is being compiled
+        self.cogs: Cogs | None = Cogs(colors, self) if colors else None
+        if self.cogs:
+            self.cogs.hide()
         self.scroll.setFrameShape(QScrollArea.NoFrame)
         self.scroll.viewport().setAutoFillBackground(False)
         self.container.setAutoFillBackground(False)
@@ -278,11 +358,33 @@ class PdfView(QWidget):
         """Keep the first `width` pixels of the bar free for the layout switch."""
         self._left_gap.setFixedWidth(max(0, width))
 
+    # ── while there is no PDF yet ──
+
+    def set_busy(self, on: bool, progress=None) -> None:
+        """`progress()` tells how much is done, from 0 to 1."""
+        self.busy = on
+        if self.cogs and progress:
+            self.cogs.value = progress
+        self._show_cogs()
+
+    def _show_cogs(self) -> None:
+        if self.cogs:
+            self.cogs.setGeometry(0, STRIP + 1, self.width(), max(0, self.height() - STRIP - 1))
+            self.cogs.setVisible(self.busy and not self.pages)
+
     # ── loading ──
 
     def load(self, path: Path) -> bool:
         try:
             data = Path(path).read_bytes()
+        except OSError as e:
+            self.info.setText(tr("Could not open PDF: {error}", error=e))
+            return False
+        self.path = Path(path)
+        return self.show_data(data)
+
+    def show_data(self, data: bytes) -> bool:
+        try:
             renderer = _Renderer(data)
         except Exception as e:  # noqa: BLE001 - any broken/partial PDF
             self.info.setText(tr("Could not open PDF: {error}", error=e))
@@ -292,7 +394,6 @@ class PdfView(QWidget):
         vbar = self.scroll.verticalScrollBar()
         frac = vbar.value() / max(1, vbar.maximum()) if self.renderer else 0.0
         self.renderer = renderer
-        self.path = Path(path)
         self.base_scale = self.logicalDpiX() / 72.0
         for p in self.pages:
             p.setParent(None)
@@ -307,7 +408,8 @@ class PdfView(QWidget):
             self.pages.append(pg)
         if self.fit_width:
             QTimer.singleShot(0, self.fit_to_width)
-        QTimer.singleShot(30, lambda: vbar.setValue(int(frac * vbar.maximum())))
+        self._show_cogs()
+        QTimer.singleShot(30, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
         return True
 
@@ -336,6 +438,7 @@ class PdfView(QWidget):
         self.pages = []
         self.renderer = None
         self.info.setText(tr("No PDF yet · compile with Ctrl+Enter"))
+        self._show_cogs()
 
     # ── zoom ──
 
@@ -361,6 +464,7 @@ class PdfView(QWidget):
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
+        self._show_cogs()
         if self.fit_width and self.renderer:
             QTimer.singleShot(0, self.fit_to_width)
 
@@ -391,6 +495,25 @@ class PdfView(QWidget):
             p.update()
         self._clear_timer.start()
 
+    def set_marks(self, marks: list[Mark]) -> None:
+        """Places that stay marked until the next call."""
+        for i, p in enumerate(self.pages):
+            mine = [m for m in marks if m.page == i + 1]
+            if mine != p.marks:
+                p.marks = mine
+                p.update()
+
+    def scroll_to_show(self, mark: Mark) -> int | None:
+        """Where the scroll bar has to be to have a mark in view; None if it is."""
+        if not 1 <= mark.page <= len(self.pages):
+            return None
+        top = self.pixel(mark.page, mark.rect.top())
+        bar, high = self.scroll.verticalScrollBar(), self.scroll.viewport().height()
+        margin = min(48, high // 6)
+        if bar.value() + margin <= top <= bar.value() + high - margin - mark.rect.height() * self.zoom * self.base_scale:
+            return None
+        return int(max(bar.minimum(), min(bar.maximum(), top - high * 0.4)))
+
     def _clear_highlights(self) -> None:
         for p in self.pages:
             if p.highlights:
@@ -400,6 +523,9 @@ class PdfView(QWidget):
     def apply_colors(self, colors) -> None:
         self.colors = colors
         self.accent = colors.accent
+        if self.cogs:
+            self.cogs.c = colors
+            self.cogs.update()
         for name, b in self.buttons.items():
             b.setIcon(icon(name, colors.muted))
         self.scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")

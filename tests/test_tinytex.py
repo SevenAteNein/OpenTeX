@@ -32,7 +32,11 @@ def test_what_is_missing(log, file):
 
 def test_a_good_log_misses_nothing():
     assert tinytex.missing("(./main.tex\nOutput written on main.pdf (2 pages).\nLaTeX Warning: Reference `x' undefined") == []
-    for own in ("! LaTeX Error: File `chapter1.tex' not found.", "! LaTeX Error: File `photo.png' not found.", "LaTeX Error: File `plot' not found."):
+    for own in (
+        "! LaTeX Error: File `chapter1.tex' not found.",
+        "! LaTeX Error: File `photo.png' not found.",
+        "LaTeX Error: File `plot' not found.",
+    ):
         assert tinytex.missing(own) == []
     assert tinytex.missing('Package fontspec Error: The font "x&calc|y" cannot be found') == []
     assert tinytex.missing("sh: biber: command not found") == ["=biber"]

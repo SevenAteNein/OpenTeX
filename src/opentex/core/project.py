@@ -162,6 +162,13 @@ class Project:
         if not gi.exists():
             gi.write_text("build/\nhistory/\n", encoding="utf-8")
 
+    def keep_out_of_git(self, name: str) -> None:
+        """What is only for this computer does not belong into the project's repository."""
+        gi = self.meta_dir / ".gitignore"
+        lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else ["build/", "history/"]
+        if name not in lines:
+            gi.write_text("\n".join([*lines, name]) + "\n", encoding="utf-8")
+
     @property
     def name(self) -> str:
         return self.meta.name

@@ -32,6 +32,7 @@ try:
 except ImportError:  # moved between modules across Qt 6 releases
     from PySide6.QtGui import QFileSystemModel  # type: ignore
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -57,7 +58,9 @@ from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import Diagnostic, resolve_project_path
+from opentex.core.progress import Progress
 from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text_file
+from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import Settings
 from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
 
@@ -70,6 +73,7 @@ from .linked import Linked
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
 from .pdfview import PdfView
+from .position import Position
 from .texmacs_page import TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
@@ -169,6 +173,8 @@ class Workspace(QWidget):
         self._thread: QThread | None = None
         self._worker: _CompileWorker | None = None
         self._pending_compile = False
+        self._progress = Progress()
+        self.prov = Provenance(project)
         self._index: dict[str, list] = {}
         self.session: Session | None = None  # co-working
         self.translation: _Translation | None = None  # while one runs
@@ -407,6 +413,7 @@ class Workspace(QWidget):
         for w in (self.center, self.pdf):
             w.installEventFilter(self)
         self.scroll_link = bool(settings.scroll_link)
+        self.position = Position(self)
         self.layout_ctl.set_index(2 if self.scroll_link else 1)
         self._set_status("idle", tr("Ready"))
         self.apply_colors(colors)
@@ -466,7 +473,9 @@ class Workspace(QWidget):
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
-            ed.cursor_line_changed.connect(lambda l, c: (self.status.emit(tr("Ln {l}, Col {c}", l=l, c=c)), self._presence_timer.start()))
+            ed.cursor_line_changed.connect(
+                lambda l, c: (self.status.emit(tr("Ln {l}, Col {c}", l=l, c=c)), self._presence_timer.start(), self.position.moved())
+            )
             ed.context_provider = self._complete
             ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self.linked.editor_scrolled(e))
             self.editors[rel] = ed
@@ -505,11 +514,18 @@ class Workspace(QWidget):
         w = TexmacsPage(path, self.colors, fresh)
         w.failed.connect(lambda why: self.flash(why, 10000))
         w.edited.connect(self._texmacs_edited)
-        w.saved.connect(self.refresh_totals)
+        w.saved.connect(lambda: self._texmacs_saved(path))
         w.exported.connect(self._texmacs_exported)
         w.began.connect(lambda: self._pending_compile and self.compile())
         w.stopped.connect(lambda: self._pending_compile and self.compile())
         self._add_tab(w, self.rel(path))
+
+    def _texmacs_saved(self, path: Path) -> None:
+        self.refresh_totals()
+        try:
+            self.prov.wrote(self.rel(path), path.read_text(encoding="utf-8", errors="replace"), self._me())
+        except OSError:
+            pass
 
     def texmacs_pages(self) -> list[TexmacsPage]:
         return [w for i in range(self.tabs.count()) if isinstance(w := self.tabs.widget(i), TexmacsPage)]
@@ -558,6 +574,7 @@ class Workspace(QWidget):
         ed = self.current_editor()
         if ed:
             self.findbar.editor = ed
+        self.position.moved(own=False)
         self.proxy.current = self.made.current = self.current_rel()
         self.tree.viewport().update()
         self.made.update()
@@ -574,6 +591,16 @@ class Workspace(QWidget):
             return
         ed.path.write_text(ed.text(), encoding="utf-8", newline="")
         ed.document().setModified(False)
+        self.prov.wrote(self.rel(ed.path), ed.text(), self._me())
+
+    def _me(self) -> Author:
+        return Author(self._my_name(), mine=True)
+
+    def _keep_provenance(self) -> None:
+        try:
+            self.prov.save()
+        except OSError as e:
+            self.flash(tr("Could not save the provenance: {error}", error=e))
 
     def save_all(self, compile_after: bool | None = None, wait: bool = False) -> None:
         saved = False
@@ -585,6 +612,7 @@ class Workspace(QWidget):
                 saved = True
         self.track_comments()
         self.project.save_meta()
+        self._keep_provenance()
         if saved:
             self.rebuild_index()
             self.saved.emit()
@@ -640,6 +668,7 @@ class Workspace(QWidget):
                 return
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("", encoding="utf-8")
+            self.prov.added([self.rel(p)], self._me())
             self.open_file(self.rel(p))
 
     def new_folder(self, folder: Path | None = None):
@@ -651,8 +680,12 @@ class Workspace(QWidget):
         import shutil
 
         files, _ = QFileDialog.getOpenFileNames(self, tr("Add files to the project"))
+        added = []
         for f in files:
-            shutil.copy2(f, (folder or self.project.root) / Path(f).name)
+            to = (folder or self.project.root) / Path(f).name
+            shutil.copy2(f, to)
+            added.append(self.rel(to))
+        self.prov.added(added, self._me())
         self.rebuild_index()
 
     def rename(self, target: Path):
@@ -666,7 +699,12 @@ class Workspace(QWidget):
         old_rel = self.rel(target)
         self.track_comments()
         reopen = self._close_texmacs(target)
+        inside = self._files_in(target)
+        for rel in inside:
+            if rel in self.editors:
+                self.prov.wrote(rel, self.editors[rel].text(), self._me())
         target.rename(new)
+        self.prov.renamed([(rel, self.rel(new) + rel[len(old_rel) :]) for rel in inside], self._me())
         for rel, ed in list(self.editors.items()):
             if rel == old_rel or rel.startswith(old_rel + "/"):
                 nrel = self.rel(new) + rel[len(old_rel) :]
@@ -681,6 +719,11 @@ class Workspace(QWidget):
             self.open_file(self.rel(new / path.relative_to(target)) if path != target else self.rel(new))
         self.rebuild_index()
 
+    def _files_in(self, target: Path) -> list[str]:
+        """The file itself, or all in the folder."""
+        rel = self.rel(target)
+        return [f for f in self.project.files() if f == rel or f.startswith(rel + "/")]
+
     def trash(self, target: Path):
         rel = self.rel(target)
         if QMessageBox.question(self, tr("Move to trash"), tr("Move “{rel}” to the trash?", rel=rel)) != QMessageBox.Yes:
@@ -692,7 +735,10 @@ class Workspace(QWidget):
             if r == rel or r.startswith(rel + "/"):
                 ed.document().setModified(False)
                 self.close_tab(self.tabs.indexOf(ed))
-        if not QFile.moveToTrash(str(target)):
+        gone = self._files_in(target)
+        if QFile.moveToTrash(str(target)):
+            self.prov.deleted(gone, self._me())
+        else:
             QMessageBox.warning(self, tr("Move to trash"), tr("The system trash is not available; the file was left in place."))
         self.rebuild_index()
 
@@ -815,6 +861,8 @@ class Workspace(QWidget):
         old = self.project.meta.main
         self.project.meta.main, self.project.meta.format = new.main, new.format
         self.project.save_meta()
+        if new.main not in self.prov.texts and is_text_file(new.main):
+            self.prov.added([new.main], self._me())
         self.open_file(new.main)
         self.rebuild_index()
         self.refresh_generated()
@@ -858,12 +906,18 @@ class Workspace(QWidget):
         self._worker = _CompileWorker(self.project, backend, permits)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
-        self._worker.output.connect(self.output.appendPlainText)
+        self._progress = Progress()
+        self.pdf.set_busy(True, self._progress.value)
+        self._worker.output.connect(self._compile_output)
         self._worker.finished.connect(self._compiled)
         self._worker.finished.connect(self._thread.quit)
         self._thread.finished.connect(self._thread_done)
         self._thread.start()
         self.title_changed.emit()
+
+    def _compile_output(self, line: str) -> None:
+        self.output.appendPlainText(line)
+        self._progress.feed(line)
 
     def _compile_texmacs(self, page: TexmacsPage) -> None:
         """The TeXmacs that shows the document makes its PDF, too."""
@@ -928,6 +982,7 @@ class Workspace(QWidget):
         self._fill_problems(res)
         if res.pdf:
             self._load_pdf(res.pdf, res.synctex)
+        self.pdf.set_busy(False)
         for ed in self.editors.values():
             self._apply_diagnostics(ed)
         self.refresh_generated()
@@ -953,6 +1008,8 @@ class Workspace(QWidget):
                 self._syncdata = synctex.load_synctex(syn)
             except Exception:  # noqa: BLE001
                 self._syncdata = None
+        self.position.forget()
+        self.position.moved(own=False)
 
     def _fill_problems(self, res: CompileResult):
         import html
@@ -1050,9 +1107,19 @@ class Workspace(QWidget):
     def toggle_sidebar(self) -> None:
         def do():
             self.left.setVisible(self.left.isHidden())
-            self._place_switch()
+            self.settle()
 
-        motion.change(self, do)
+        motion.drawer(self.hsplit, self.left, do, left=True)
+
+    def settle(self) -> None:
+        """Everything in its new place now, for the picture of it."""
+        self.layout().activate()
+        for split in (self.vsplit, self.hsplit):
+            split.refresh()
+        QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+        if self.pdf.fit_width:
+            self.pdf.fit_to_width()
+        self._place_switch()
 
     def _place_switch(self) -> None:
         """Centre the layout switch on the divider; at the pane's outer end if there is only one pane."""
@@ -1153,6 +1220,10 @@ class Workspace(QWidget):
     def _remote_edit(self, rel: str, op: list) -> None:
         ed = self.editors.get(rel)
         if ed:
+            self.prov.wrote(rel, ed.text(), self._me())  # what was typed since the last save
+        if not self.prov.operated(rel, op, self._them()):
+            self.prov.wrote(rel, self.session.texts[rel], self._them())
+        if ed:
             ed.apply_operation(op)
         else:
             self.session.write_text(rel)
@@ -1161,8 +1232,14 @@ class Workspace(QWidget):
                 self.notes_panel.refresh()
         self._show_carets()
 
+    def _them(self) -> Author:
+        p = self.session.author
+        return Author(p.name, colour=p.colour) if p else Author(tr("Somebody"))
+
     def _remote_file(self, rel: str) -> None:
         ed, text = self.editors.get(rel), self.session.texts.get(rel)
+        if text is not None:
+            self.prov.wrote(rel, text, self._them())
         if ed and text is not None and ed.text() != text:
             ed.setPlainText(text)
         self.rebuild_index()
@@ -1352,6 +1429,7 @@ class Workspace(QWidget):
         for rel, ed in self.editors.items():
             peers = self.session.others.values() if self.session and rel == here else ()
             ed.set_carets([(p.pos, p.colour, p.name) for p in peers if p.file == rel])
+        self.position.moved(own=False)
 
     def _send_presence(self) -> None:
         ed = self.current_editor()
@@ -1413,6 +1491,16 @@ class Workspace(QWidget):
         else:
             self.status.emit(tr("This line has no position in the PDF."))
 
+    def set_live_position(self, on: bool) -> None:
+        """Whether the PDF shows where the cursors are all the time."""
+        self.position.set_on(on)
+        if on and FAMILY[self.project.meta.format] != "tex":
+            self.flash(tr("Only TeX documents can show their position in the PDF."))
+        elif on and not self._syncdata:
+            self.flash(tr("The cursor's position shows in the PDF after the first compile."))
+        else:
+            self.flash(tr("The PDF shows where the cursor is.") if on else tr("The PDF does not follow the cursor any more."), 3000)
+
     def inverse_search(self, page: int, x: float, y: float):
         if not self._syncdata:
             return
@@ -1438,6 +1526,7 @@ class Workspace(QWidget):
         self.b_log.setIcon(icon("log", colors.muted, 16))
         self.notes_panel.set_colors(colors)
         self.pdf.apply_colors(colors)
+        self.position.moved(own=False)
         for w in self.texmacs_pages():
             w.set_colors(colors)
         self._set_status(getattr(self, "_state", "idle"), self._status_msg)
@@ -1460,6 +1549,7 @@ class Workspace(QWidget):
             ed.set_font_size(points)
 
     def reload_from_disk(self):
+        self.prov.scan({rel for rel, ed in self.editors.items() if ed.document().isModified()}, self._me())
         for rel, ed in self.editors.items():
             p = self.project.root / rel
             if p.is_file() and not ed.document().isModified():

@@ -371,10 +371,6 @@ msgid "Save version…"
 msgstr "Version sichern …"
 
 #: src/opentex/gui/app.py
-msgid "Version history…"
-msgstr "Versionen …"
-
-#: src/opentex/gui/app.py
 msgid "Project options"
 msgstr "Projektoptionen"
 
@@ -471,10 +467,6 @@ msgstr "KI-Assistent"
 #: src/opentex/gui/app.py
 msgid "AI assistant (Ctrl+Alt+A)"
 msgstr "KI-Assistent (Strg+Alt+A)"
-
-#: src/opentex/gui/app.py
-msgid "Show the cursor's position in the PDF (Ctrl+Alt+J)"
-msgstr "Stelle des Cursors im PDF zeigen (Strg+Alt+J)"
 
 #: src/opentex/gui/app.py
 msgid "Version history"
@@ -958,10 +950,6 @@ msgid "Create"
 msgstr "Anlegen"
 
 #: src/opentex/gui/dashboard.py
-msgid "Your LaTeX projects, on your computer."
-msgstr "Deine LaTeX-Projekte, auf deinem Computer."
-
-#: src/opentex/gui/dashboard.py
 msgid "Open Folder…"
 msgstr "Ordner öffnen …"
 
@@ -1056,10 +1044,6 @@ msgstr "Allgemein"
 #: src/opentex/gui/dialogs.py
 msgid "Appearance"
 msgstr "Aussehen"
-
-#: src/opentex/gui/dialogs.py
-msgid "Animate changes between tabs and views"
-msgstr "Wechsel zwischen Tabs und Ansichten animieren"
 
 #: src/opentex/gui/dialogs.py
 msgid "Motion"
@@ -1216,11 +1200,6 @@ msgid "Shell escape, R code and scripts are permitted in the popover under the s
 msgstr "Shell-Escape, R-Code und Skripte erlaubst du unter dem Knopf mit den Schiebereglern."
 
 #: src/opentex/gui/dialogs.py
-#, python-brace-format
-msgid "Versions — {name}"
-msgstr "Versionen — {name}"
-
-#: src/opentex/gui/dialogs.py
 msgid "Restore this version"
 msgstr "Diese Version wiederherstellen"
 
@@ -1236,11 +1215,6 @@ msgstr "Ein freies, quelloffenes LaTeX-Studio für Linux, macOS und Windows, das
 #: src/opentex/gui/dialogs.py
 msgid "Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"
 msgstr "Unter der GNU Affero General Public License v3.0<br>von Anton-August Macklin"
-
-#: src/opentex/gui/dialogs.py
-#, python-brace-format
-msgid "Repository accessible online at <a href='{link}'>{link}</a>"
-msgstr "Das Repository im Internet: <a href='{link}'>{link}</a>"
 
 #: src/opentex/gui/dialogs.py
 msgid "Another language applies from the next start: something is still at work here."
@@ -2757,3 +2731,173 @@ msgstr "Ver.{version} ist installiert"
 #: src/opentex/gui/updates.py
 msgid "It is there from the next start. <a href=\"restart\">Restart now</a>"
 msgstr "Sie gilt ab dem nächsten Start. <a href=\"restart\">Jetzt neu starten</a>"
+
+#: src/opentex/gui/app.py
+msgid "Follow the cursor in the PDF"
+msgstr "Dem Cursor im PDF folgen"
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/history.py
+msgid "Version history and provenance"
+msgstr "Versionsverlauf und Herkunft"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Send {app_name} feedback…"
+msgstr "Feedback zu {app_name} senden …"
+
+#: src/opentex/gui/app.py
+msgid "Visit the GitHub repository"
+msgstr "GitHub-Repository besuchen"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Help translate and localize {app_name} on Weblate"
+msgstr "{app_name} auf Weblate übersetzen helfen"
+
+#: src/opentex/gui/app.py
+msgid "Show the cursor's position in the PDF as it moves (Ctrl+Alt+K)"
+msgstr "Die Position des Cursors im PDF zeigen, während er sich bewegt (Strg+Alt+K)"
+
+#: src/opentex/gui/app.py
+msgid "Command palette"
+msgstr "Befehlspalette"
+
+#: src/opentex/gui/cogs.py
+#, python-brace-format
+msgid "Compilation underway — {percent}% complete…"
+msgstr "Kompilierung läuft — {percent} % fertig …"
+
+#: src/opentex/gui/dashboard.py
+msgid "Simple, but powerful typesetting, for all."
+msgstr "Einfacher und doch mächtiger Textsatz, für alle."
+
+#: src/opentex/gui/dialogs.py
+msgid "Minimize animations"
+msgstr "Animationen minimieren"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations at <a href='{weblate}'>Weblate</a>!"
+msgstr "Sieh dir den Quelltext auf <a href='{repository}'>{repository}</a> an oder trage dazu bei, oder hilf uns auf <a href='{weblate}'>Weblate</a> zu natürlicheren und vielfältigeren Übersetzungen!"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations <a href='{feedback}'>here</a>!"
+msgstr "Danke, dass du unsere App nutzt! Wir möchten mächtigen Textsatz so zugänglich und leicht verständlich wie möglich machen. Wenn du keine Erfahrung mit Open-Source-Projekten hast, schick uns deine Vorschläge gern <a href='{feedback}'>hier</a>!"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Edited {file}"
+msgstr "{file} bearbeitet"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Added {file}"
+msgstr "{file} hinzugefügt"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Deleted {file}"
+msgstr "{file} gelöscht"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Restored the version “{version}”"
+msgstr "Version „{version}“ wiederhergestellt"
+
+#: src/opentex/gui/history.py
+msgid "BEFORE"
+msgstr "VORHER"
+
+#: src/opentex/gui/history.py
+msgid "AFTER"
+msgstr "NACHHER"
+
+#: src/opentex/gui/history.py
+msgid "The two look the same: this change does not show in the PDF."
+msgstr "Beide sehen gleich aus: Diese Änderung zeigt sich im PDF nicht."
+
+#: src/opentex/gui/history.py
+msgid "Outside OpenTeX"
+msgstr "Außerhalb von OpenTeX"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "{file} was changed by another program"
+msgstr "{file} wurde von einem anderen Programm geändert"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Renamed {old} to {new}"
+msgstr "{old} in {new} umbenannt"
+
+#: src/opentex/gui/history.py
+msgid "Provenance"
+msgstr "Herkunft"
+
+#: src/opentex/gui/history.py
+msgid "Name of the version (optional)"
+msgstr "Name der Version (optional)"
+
+#: src/opentex/gui/history.py
+msgid "Select an entry to see what it changed."
+msgstr "Wähle einen Eintrag, um zu sehen, was sich geändert hat."
+
+#: src/opentex/gui/history.py
+msgid "Nothing yet. From now on, this lists who wrote, added, renamed or deleted what in this project."
+msgstr "Noch nichts. Von jetzt an steht hier, wer in diesem Projekt was geschrieben, hinzugefügt, umbenannt oder gelöscht hat."
+
+#: src/opentex/gui/history.py
+msgid "The text itself did not change."
+msgstr "Der Text selbst hat sich nicht geändert."
+
+#: src/opentex/gui/history.py
+msgid "There was no document to compile then."
+msgstr "Damals gab es noch kein Dokument zum Kompilieren."
+
+#: src/opentex/gui/history.py
+msgid "This state could not be compiled."
+msgstr "Dieser Stand ließ sich nicht kompilieren."
+
+#: src/opentex/gui/history.py
+msgid "In the source"
+msgstr "Im Quelltext"
+
+#: src/opentex/gui/history.py
+msgid "As compiled"
+msgstr "Kompiliert"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "{file} is not a text."
+msgstr "{file} ist kein Text."
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "The text of {file} is lost."
+msgstr "Der Text von {file} ist verloren."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not save the provenance: {error}"
+msgstr "Die Herkunft konnte nicht gespeichert werden: {error}"
+
+#: src/opentex/gui/workspace.py
+msgid "The cursor's position shows in the PDF after the first compile."
+msgstr "Die Position des Cursors erscheint nach dem ersten Kompilieren im PDF."
+
+#: src/opentex/gui/workspace.py
+msgid "The PDF shows where the cursor is."
+msgstr "Das PDF zeigt, wo der Cursor ist."
+
+#: src/opentex/gui/workspace.py
+msgid "The PDF does not follow the cursor any more."
+msgstr "Das PDF folgt dem Cursor nicht mehr."

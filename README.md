@@ -50,13 +50,16 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
 - **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
   back to the source. Recompiles keep your scroll position. Turn on
   **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
-  source follows the PDF.
+  source follows the PDF. The PDF can also show where the cursor is, all the time (<kbd>Ctrl+Alt+K</kbd>), and where the
+  others are while you co-work, each in their colour.
 - **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
   projects from **15 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
   report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
 - **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
+- **Provenance.** Who wrote, added, renamed or deleted what, with the changes shown in the source or as compiled. It is
+  kept on your computer, in the project's `.opentex` folder and out of its Git history.
 - **Optional AI assistant.** Ask about the open file, explain a selection or get help with compile errors, using a
   local model through Ollama, any OpenAI-compatible endpoint, or Anthropic. Nothing is sent until you ask.
 - **Plugins.** A small Python API for commands, panels, status-bar items, templates and events. Built-in: word count and

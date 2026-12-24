@@ -201,7 +201,20 @@ def test_garbage_is_cut_off(host):
 
 def test_names_that_may_not_cross():
     ok = ("main.tex", "chapters/one.tex", "figures/a b.png")
-    bad = ("../x.tex", "/etc/passwd", ".latexmkrc", "latexmkrc", "a/LatexmkRC", ".opentex/project.json", "a//b", "c:\\x", "a/../b", "", None, 3)
+    bad = (
+        "../x.tex",
+        "/etc/passwd",
+        ".latexmkrc",
+        "latexmkrc",
+        "a/LatexmkRC",
+        ".opentex/project.json",
+        "a//b",
+        "c:\\x",
+        "a/../b",
+        "",
+        None,
+        3,
+    )
     assert all(map(collab.shareable, ok)) and not any(map(collab.shareable, bad))
     assert collab.parse_invitation("opentex://100.100.10.10:6969/abcdEFGH_-12") == ("100.100.10.10", 6969, "abcdEFGH_-12")
     assert collab.parse_invitation("https://example.org/x") is None
@@ -255,6 +268,15 @@ def test_two_windows(tmp_path):
     # A file nobody has open here is changed on disk.
     guest.open_file("formatting.tex").insertPlainText("% hello\n")
     assert _until(lambda: "% hello" in (p.root / "formatting.tex").read_text())
+    # Both know who wrote what, and each entry holds only what that person wrote.
+    host.save_all(compile_after=False)
+    guest.save_all(compile_after=False)
+    for ws, other, theirs, own in ((host, "Grace", "from the guest", "from the host"), (guest, "Ada", "from the host", "from the guest")):
+        found = {(e.mine, e.who): e for e in ws.prov.list() if e.files and e.files[0][0] == "main.tex"}
+        assert set(found) >= {(True, ws._my_name()), (False, other)}
+        (_, before, after) = found[False, other].files[0]
+        assert theirs not in ws.prov.text(before) and theirs in ws.prov.text(after)
+        assert (own in ws.prov.text(before)) == (own in ws.prov.text(after))
 
     # Comments and chat.
     host.current_editor().select_span(*(lambda t: (t.index("from the host"), t.index("from the host") + 13))(a.text()))

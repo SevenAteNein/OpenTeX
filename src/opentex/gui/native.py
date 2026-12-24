@@ -25,6 +25,10 @@ class _Rect(ctypes.Structure):
     _fields_ = [(k, ctypes.c_double) for k in ("x", "y", "w", "h")]
 
 
+_TIMER = ctypes.CFUNCTYPE(None, c_void_p, c_void_p)
+_kept: dict = {}
+
+
 class _Point(ctypes.Structure):
     _fields_ = [(k, ctypes.c_double) for k in ("x", "y")]
 
@@ -116,6 +120,44 @@ def place_buttons(window, height: int) -> None:
         for i, b in enumerate(buttons):
             size = _send(b, "frame", returns=_Rect)
             _send(b, "setFrameOrigin:", _Point(LEFT + i * SPACING, (height - size.h) / 2), types=(_Point,), returns=None)
+    except (OSError, AttributeError, ValueError):
+        pass
+
+
+def drop_apples_feedback(title: str) -> None:
+    """macOS puts “Send … Feedback to Apple” on top of the Help menu as it opens. What people have to say about
+    OpenTeX would not reach us there, and the menu has an entry of our own."""
+    if not _native():
+        return
+
+    def drop(_timer, _info):
+        try:
+            bar = _send(_send(_class("NSApplication"), "sharedApplication"), "mainMenu")
+            item = _send(bar, "itemWithTitle:", _string(title), types=(c_void_p,))
+            menu = item and _send(item, "submenu")
+            if not menu:
+                return
+            entries = [_send(menu, "itemAtIndex:", i, types=(c_long,)) for i in range(_send(menu, "numberOfItems", returns=c_long))]
+            apples = _objc().sel_registerName(b"_openFeedbackAssistant:")
+            for i, entry in enumerate(entries):
+                if _send(entry, "action") == apples:
+                    for gone in entries[i : i + 2]:  # its line, too
+                        if gone == entry or _send(gone, "isSeparatorItem", returns=c_bool):
+                            _send(gone, "setHidden:", True, types=(c_bool,), returns=None)
+        except (OSError, AttributeError, ValueError):
+            pass
+
+    try:
+        cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+        cf.CFRunLoopGetMain.restype = cf.CFRunLoopTimerCreate.restype = c_void_p
+        cf.CFRunLoopTimerCreate.argtypes = [c_void_p, ctypes.c_double, ctypes.c_double, c_ulong, c_long, _TIMER, c_void_p]
+        cf.CFRunLoopAddTimer.argtypes = [c_void_p] * 3
+        cf.CFRelease.argtypes = [c_void_p]
+        _kept["drop"] = _TIMER(drop)  # for as long as the timer may call it
+        timer = cf.CFRunLoopTimerCreate(None, 0.0, 0.0, 0, 0, _kept["drop"], None)
+        # An open menu has a run loop mode of its own, in which Qt's timers wait.
+        cf.CFRunLoopAddTimer(cf.CFRunLoopGetMain(), timer, c_void_p.in_dll(cf, "kCFRunLoopCommonModes"))
+        cf.CFRelease(timer)
     except (OSError, AttributeError, ValueError):
         pass
 

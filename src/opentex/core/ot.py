@@ -78,6 +78,22 @@ def apply(op: Op, text: str) -> str:
     return "".join(out)
 
 
+def inverse(op: Op, text: str) -> Op:
+    """The operation that takes `op`, made on `text`, back."""
+    out: Op = []
+    i = 0
+    for s in op:
+        if isinstance(s, str):
+            _push(out, -len(s))
+        elif s > 0:
+            _push(out, s)
+            i += s
+        else:
+            _push(out, text[i : i - s])
+            i -= s
+    return out
+
+
 class _Reader:
     """Hands out an operation's steps in pieces."""
 

@@ -6,8 +6,8 @@ import html
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QCursor, QFontDatabase, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QMenuBar,
     QMessageBox,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QToolBar,
     QToolButton,
@@ -43,9 +44,11 @@ from .ai_panel import AIPanel
 from .bubble import Tips
 from .collab import Guest, Host, shareable
 from .dashboard import Dashboard, NewProjectDialog
-from .dialogs import AboutDialog, CommandPalette, HistoryDialog, PaletteEntry, ProjectSettingsDialog, SettingsDialog
-from .help import COWORKING, TOPICS, HelpDialog
+from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
+from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
+from .history import HistoryPopover
 from .popover import ProjectPopover
+from .sidepanel import CommandPalette, PaletteEntry, SidePanel
 from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .texsetup import TexNotice, has_tex
@@ -117,6 +120,14 @@ class TitleText(QWidget):
         return super().event(ev)
 
 
+class _Pages(QStackedWidget):
+    """Only as wide as the page on show needs to be, and not as the widest."""
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        page = self.currentWidget()
+        return page.minimumSizeHint() if page else super().minimumSizeHint()
+
+
 class MainWindow(QMainWindow):
     _shown = False
     joined = ""  # "cocoa" or "windows": the window's buttons are within the title row
@@ -139,7 +150,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
 
-        self.stack = QStackedWidget()
+        self.stack = _Pages()
         self.dashboard = Dashboard(settings, self.colors)
         self.dashboard.open_project.connect(self.open_project)
         self.dashboard.new_project.connect(self.new_project)
@@ -160,7 +171,19 @@ class MainWindow(QMainWindow):
         column = QVBoxLayout(middle)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        column.addWidget(self.stack, 1)
+        self.side = SidePanel(self.colors)
+        self.side.hide()
+        self.side.closing.connect(self._close_side)
+        self.form: SettingsForm | None = None  # the settings, while they are open
+        self.settings_window: SettingsDialog | None = None
+        self.split = QSplitter(Qt.Horizontal)
+        self.split.setHandleWidth(1)
+        self.split.addWidget(self.stack)
+        self.split.addWidget(self.side)
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 0)
+        self.split.setCollapsible(1, False)
+        column.addWidget(self.split, 1)
         column.addWidget(self.tex)
         self.setCentralWidget(middle)
 
@@ -203,6 +226,9 @@ class MainWindow(QMainWindow):
         self.a_compile = A(tr("Compile"), self.toggle_compile, "Ctrl+Return", tr("Compile (Ctrl+Enter)"))
         self.a_compile2 = A("Compile (alt)", self.toggle_compile, "Ctrl+Enter")
         self.a_sync = A(tr("Show position in PDF"), lambda: self.ws and self.ws.forward_search(), "Ctrl+Alt+J")
+        self.a_follow = A(tr("Follow the cursor in the PDF"), self._toggle_follow, "Ctrl+Alt+K")
+        self.a_follow.setCheckable(True)
+        self.a_follow.setChecked(self.settings.live_position)
         self.a_link = A(tr("Link PDF and source scrolling"), self._toggle_link, "Ctrl+Alt+L")
         self.a_link.setCheckable(True)
         self.a_link.setChecked(self.settings.scroll_link)
@@ -219,7 +245,7 @@ class MainWindow(QMainWindow):
         self.a_palette = A(tr("Command palette…"), self.command_palette, "Ctrl+Shift+P")
         self.a_quick = A(tr("Quick open file…"), self.quick_open, "Ctrl+P")
         self.a_version = A(tr("Save version…"), self.save_version, "Ctrl+Alt+S")
-        self.a_history = A(tr("Version history…"), self.show_history)
+        self.a_history = A(tr("Version history and provenance"), self.show_history)
         self.a_options = A(tr("Project options"), self.project_options)
         self.a_proj = A(tr("Project settings…"), self.project_settings)
         self.a_settings = A(tr("Settings…"), self.show_settings, QKeySequence.Preferences)
@@ -271,6 +297,7 @@ class MainWindow(QMainWindow):
         for a in (
             self.a_compile,
             self.a_sync,
+            self.a_follow,
             self.a_link,
             self.a_clean,
             None,
@@ -301,6 +328,13 @@ class MainWindow(QMainWindow):
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
         self.help_menu = m = mb.addMenu(tr("&Help"))
+        m.aboutToShow.connect(lambda: native.drop_apples_feedback(m.title().replace("&", "")))
+        self.a_feedback = self._act(tr("Send {app_name} feedback…", app_name=APP_NAME), lambda: self._visit(FEEDBACK))
+        self.a_github = self._act(tr("Visit the GitHub repository"), lambda: self._visit(REPOSITORY))
+        self.a_weblate = self._act(tr("Help translate and localize {app_name} on Weblate", app_name=APP_NAME), lambda: self._visit(WEBLATE))
+        for a in (self.a_feedback, self.a_github, self.a_weblate):
+            m.addAction(a)
+        m.addSeparator()
         for topic in TOPICS:
             m.addAction(self._act(tr(topic), lambda topic=topic: self.show_help(topic)))
         m.addSeparator()
@@ -322,7 +356,7 @@ class MainWindow(QMainWindow):
         self._build_titlebar()
         self.a_home = QAction(tr("All Projects"), self)
         self.a_home.setToolTip(tr("Back to all projects"))
-        self.a_home.triggered.connect(self.close_project)
+        self.a_home.triggered.connect(lambda: self.close_project())  # not with its “checked”
         self.a_toggle_files.setToolTip(tr("Show or hide the sidebar (Ctrl+Alt+B)"))
         tb.addAction(self.a_home)
         tb.addAction(self.a_toggle_files)
@@ -343,7 +377,7 @@ class MainWindow(QMainWindow):
         self.typeset_btn.clicked.connect(self.toggle_compile)
         self.typeset_btn.setToolTip(tr("Compile (Ctrl+Enter)"))
         self.typeset_act = tb.addWidget(self.typeset_btn)
-        for a in (self.a_sync, self.a_history, self.a_options):
+        for a in (self.a_follow, self.a_history, self.a_options):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
         self.a_ai = self.docks_ai_action = QAction(tr("AI assistant"), self)
@@ -351,15 +385,17 @@ class MainWindow(QMainWindow):
         self.a_ai.setToolTip(tr("AI assistant (Ctrl+Alt+A)"))
         tb.addAction(self.a_ai)
         tb.addAction(self.a_palette)
-        tb.addAction(self.a_settings)
+        self.a_settings_side = QAction(tr("Settings"), self)
+        self.a_settings_side.triggered.connect(self.toggle_settings)
+        tb.addAction(self.a_settings_side)
         edge = QWidget()  # as much room as beside the Compile button; Qt leaves 4 + 1 by itself
         edge.setFixedWidth(4)
         tb.addWidget(edge)
-        self.a_sync.setToolTip(tr("Show the cursor's position in the PDF (Ctrl+Alt+J)"))
-        self.a_history.setToolTip(tr("Version history"))
+        self.a_follow.setToolTip(tr("Show the cursor's position in the PDF as it moves (Ctrl+Alt+K)"))
+        self.a_history.setToolTip(tr("Version history and provenance"))
         self.a_options.setToolTip(tr("Project options: engine, format, citations, permissions"))
         self.a_palette.setToolTip(tr("Command palette (Ctrl+Shift+P)"))
-        self.a_settings.setToolTip(tr("Settings"))
+        self.a_settings_side.setToolTip(tr("Settings"))
         self.apply_icons()
 
     def _build_titlebar(self):
@@ -388,10 +424,16 @@ class MainWindow(QMainWindow):
 
     def apply_icons(self):
         c = self.colors
-        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_sync, "sync"),
+        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_follow, "sync"),
                         (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_ai, "sparkles"),
-                        (self.a_palette, "command"), (self.a_settings, "tools")):  # fmt: skip
+                        (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
+        for a, name in ((self.a_github, "github"), (self.a_weblate, "weblate")):
+            logo = icon(name, c.text, 16)
+            logo.setIsMask(True)  # macOS draws it in the colour of its menus
+            a.setIcon(logo)
+            a.setIconVisibleInMenu(True)
+        self.side.set_colors(c)
         self.tm_bar.colours = c
         self.title_line.colour = c.muted
         self.title_line.update()
@@ -523,6 +565,7 @@ class MainWindow(QMainWindow):
             self.a_compile,
             self.a_compile2,
             self.a_sync,
+            self.a_follow,
             self.a_link,
             self.a_clean,
             self.a_version,
@@ -647,7 +690,7 @@ class MainWindow(QMainWindow):
             self._sync_ui()
 
         if go_home:
-            motion.change(self, leave)
+            motion.leave(self, leave)
         else:
             leave()
 
@@ -723,6 +766,12 @@ class MainWindow(QMainWindow):
         if self.workspace:
             self.workspace.set_layout(2 if on else 1)
         self.flash(tr("Scrolling linked: the PDF follows the source.") if on else tr("Scrolling unlinked."), 3000)
+
+    def _toggle_follow(self, *_):
+        self.settings.live_position = self.a_follow.isChecked()
+        self.settings.save()
+        if self.workspace:
+            self.workspace.set_live_position(self.settings.live_position)
 
     def _layout_changed(self, mode: int):
         if mode in (1, 2):
@@ -888,15 +937,22 @@ class MainWindow(QMainWindow):
             self.flash(tr("Saved version {version}", version=v.label or v.id), 5000)
 
     def show_history(self):
-        if not self.workspace:
+        ws = self.workspace
+        if not ws:
             return
-        dlg = HistoryDialog(self.workspace.project, lambda: self.workspace.save_all(compile_after=False), self)
-        dlg.exec()
-        if dlg.restored:
-            for ed in self.workspace.editors.values():
-                ed.document().setModified(False)
-            self.workspace.reload_from_disk()
-            self.workspace.rebuild_index()
+        ws.save_all(compile_after=False)
+        pop = HistoryPopover(ws.project, ws.prov, lambda: ws.save_all(compile_after=False), self.colors, self)
+        pop.versions.restored.connect(self._restored)
+        pop.show_below(self.toolbar.widgetForAction(self.a_history) or self.toolbar)
+
+    def _restored(self, version: str):
+        ws = self.workspace
+        ws.prov.restored(version, ws._me())
+        for ed in ws.editors.values():
+            ed.document().setModified(False)
+        ws.reload_from_disk()
+        ws.rebuild_index()
+        self._watch()
 
     def project_settings(self):
         if not self.workspace:
@@ -906,19 +962,109 @@ class MainWindow(QMainWindow):
             dlg.apply()
             self._sync_ui()
 
-    def show_settings(self):
-        dlg = SettingsDialog(self.settings, self.registry.plugins, self)
-        if dlg.exec():
+    # The settings are open once: in a window (macOS, from the menu) or in the column at the edge. What has been
+    # entered in one goes along to the other.
+
+    def _settings_form(self) -> SettingsForm:
+        if self.form is None:
+            self.form = SettingsForm(self.settings, self.registry.plugins, self)
+            self.form.accepted.connect(lambda: self._settings_done(True))
+            self.form.rejected.connect(lambda: self._settings_done(False))
+        return self.form
+
+    def show_settings(self, *_):
+        if sys.platform != "darwin":
+            self._open_side(self._settings_form, tr("Settings"))
+            return
+        if self.settings_window is None:
+            if self.side.page is not None and self.side.page is self.form:
+                self._slide_side(lambda: (self.side.take(), self.side.hide()))
+            self.settings_window = SettingsDialog(self._settings_form(), self)
+            self.settings_window.rejected.connect(lambda: self._settings_done(False))
+        self.settings_window.show()
+        self.settings_window.raise_()
+        self.settings_window.activateWindow()
+
+    def toggle_settings(self, *_):
+        """The button in the toolbar."""
+        if self.side.page is not None and self.side.page is self.form:
+            self._settings_done(False)
+        else:
+            self._open_side(self._settings_form, tr("Settings"))
+
+    def _settings_done(self, accepted: bool) -> None:
+        form, self.form = self.form, None
+        if form is None:
+            return
+        if accepted:
             before = self.settings.language
-            dlg.apply()
-            if self.settings.language != before and self.can_reopen():
-                self.reopen()
-                return
-            motion.enabled = self.settings.animations
-            self.reapply_theme()
+            form.apply()
+        if self.side.page is form:
+            self._close_side()
+        self._drop_settings()
+        form.deleteLater()
+        if not accepted:
+            return
+        if self.settings.language != before and self.can_reopen():
+            QTimer.singleShot(0, self.reopen)  # not from within the click on a button of this window
+            return
+        motion.enabled = self.settings.animations
+        self.reapply_theme()
+        if self.workspace:
+            self.workspace.apply_settings(self.settings, self.colors)
+        self.dashboard.refresh()
+
+    def _drop_settings(self) -> None:
+        window, self.settings_window = self.settings_window, None
+        if window:
+            window.hide()
+            window.deleteLater()
+
+    # ── the column at the right edge ──
+
+    def _open_side(self, page, title: str) -> None:
+        """`page()` makes what it shows from now on."""
+        old = self.side.take() if not self.side.isHidden() else None
+        if old is not None and old is not self.form:
+            old.deleteLater()
+        new = page()
+        if new is self.form:
+            if self.settings_window:
+                new.setParent(None)
+                self._drop_settings()
+            new.set_narrow(True)
+        elif self.form is not None and self.settings_window is None:  # something else takes the settings' place
+            form, self.form = self.form, None
+            form.deleteLater()
+        self.side.put(new, title)
+        if self.side.isHidden():
+            self._slide_side(self.side.show)
+        new.setFocus()
+
+    def _close_side(self) -> None:
+        if self.side.isHidden():
+            return
+        if self.side.page is not None and self.side.page is self.form:
+            self._settings_done(False)
+            return
+        self._slide_side(self.side.hide)
+        page = self.side.take()
+        if page:
+            page.deleteLater()
+        if self.ed:
+            self.ed.setFocus()
+
+    def _slide_side(self, do) -> None:
+        def change():
+            do()
+            if not self.side.isHidden():
+                wide = max(self.side.minimumWidth(), 380)
+                self.split.setSizes([max(1, self.split.width() - wide - 1), wide])
+            QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
             if self.workspace:
-                self.workspace.apply_settings(self.settings, self.colors)
-            self.dashboard.refresh()
+                self.workspace.settle()
+
+        motion.drawer(self.split, self.side, change, left=False)
 
     def can_reopen(self) -> bool:
         """Whether another window can take over now, without cutting anything off."""
@@ -956,21 +1102,32 @@ class MainWindow(QMainWindow):
             entries.append(
                 PaletteEntry(tr("Show panel: {windowtitle}", windowtitle=d.windowTitle()), "", lambda d=d: (d.show(), d.raise_()))
             )
-        CommandPalette(entries, self).exec()
+        self._show_palette("commands", entries, tr("Command palette"), tr("Type a command…"))
+
+    def _show_palette(self, kind: str, entries: list[PaletteEntry], title: str, hint: str) -> None:
+        if isinstance(self.side.page, CommandPalette) and self.side.page.kind == kind:
+            self._close_side()
+            return
+        page = CommandPalette(entries, hint, self.colors)
+        page.kind = kind
+        page.chosen.connect(lambda e: (self._close_side(), e.run()))
+        self._open_side(lambda: page, title)
 
     def quick_open(self):
         if not self.workspace:
             return
         files = self.workspace.project.files()
         entries = [PaletteEntry(f, "", lambda f=f: self.workspace.open_file(f)) for f in files]
-        dlg = CommandPalette(entries, self)
-        dlg.query.setPlaceholderText(tr("Open a file…"))
-        dlg.exec()
+        self._show_palette("files", entries, tr("Files"), tr("Open a file…"))
 
     def show_help(self, topic: str):
         dlg = HelpDialog(topic, self.colors, self)
         dlg.setAttribute(Qt.WA_DeleteOnClose)
         dlg.show()
+
+    @staticmethod
+    def _visit(address: str) -> None:
+        QDesktopServices.openUrl(QUrl(address))
 
     def about(self):
         AboutDialog(self.colors, self).exec()
@@ -1021,6 +1178,7 @@ class MainWindow(QMainWindow):
             super().mouseDoubleClickEvent(ev)
 
     def closeEvent(self, ev):  # noqa: N802
+        self._drop_settings()
         self.tex.shutdown()
         if self.workspace:
             self.workspace.shutdown()

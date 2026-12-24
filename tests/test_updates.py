@@ -99,7 +99,12 @@ def test_own_flake(tmp_path):
     (folder / "flake.lock").write_text(json.dumps(lock))
     assert u.flake_input(folder) == "tex" and u.find_flake(str(folder)) == folder.resolve()
     lines = u.flake_script(u.Way(u.NIXOS), folder).splitlines()
-    assert lines[0].startswith("cd '") and u._quoted("/a/it's") == '"/a/it\'s"' and lines[1].endswith("flake update tex") and not lines[1].startswith("sudo")
+    assert (
+        lines[0].startswith("cd '")
+        and u._quoted("/a/it's") == '"/a/it\'s"'
+        and lines[1].endswith("flake update tex")
+        and not lines[1].startswith("sudo")
+    )
     assert lines[2] == "sudo nixos-rebuild switch --flake ."
 
 
@@ -189,11 +194,15 @@ def test_commands_in_each_shell(tmp_path, shell):
     subprocess.run([exe, "-c", script], env=env, check=True, timeout=30)
     said = (tmp_path / "said").read_text()
     here = str(folder.resolve())
-    assert said == f"nix|{here}|--extra-experimental-features|nix-command flakes|flake|update|tex|sudo|{here}|nixos-rebuild|switch|--flake|.|"
+    assert (
+        said == f"nix|{here}|--extra-experimental-features|nix-command flakes|flake|update|tex|sudo|{here}|nixos-rebuild|switch|--flake|.|"
+    )
     if shell == "sh":  # what OpenTeX opens in a terminal
         p = subprocess.run([exe, "-c", u.terminal_script(script)], env=env, input="\n", capture_output=True, text=True, timeout=30)
         assert "[0] Press Return" in p.stdout and (tmp_path / "said").read_text() == said * 2
-        p = subprocess.run([exe, "-c", u.terminal_script("false\necho no")], env=env, input="\n", capture_output=True, text=True, timeout=30)
+        p = subprocess.run(
+            [exe, "-c", u.terminal_script("false\necho no")], env=env, input="\n", capture_output=True, text=True, timeout=30
+        )
         assert "[1] Press Return" in p.stdout and "\nno" not in p.stdout
 
 

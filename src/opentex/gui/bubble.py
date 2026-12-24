@@ -133,6 +133,9 @@ class Tips(QObject):
     def _ask(w: QWidget, at: QPoint) -> tuple[str, QRect]:
         """The text, and what it is about: a tab or a row, and not the whole of them."""
         view = w.parentWidget()
+        for owner in (w, view):  # what it is about may be a part of a page or a text
+            if hasattr(owner, "tip_at") and (text := owner.tip_at(at))[0]:
+                return text
         if isinstance(w, QTabBar):
             i = w.tabAt(at)
             return (w.tabToolTip(i), w.tabRect(i)) if i >= 0 else ("", QRect())

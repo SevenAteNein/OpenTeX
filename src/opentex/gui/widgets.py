@@ -55,6 +55,25 @@ def logo_pixmap(color: str, height: int, dpr: float = 2.0) -> QPixmap:
     return _render_svg(svg, QSize(w, height), dpr)
 
 
+class ShortLabel(QLabel):
+    """One line that ends in “…” where there is no room for all of it, and never asks for more room."""
+
+    LEAST = 60
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(min(self.LEAST, super().minimumSizeHint().width()), super().minimumSizeHint().height())
+
+    def paintEvent(self, ev):  # noqa: N802
+        room = self.contentsRect()
+        if self.fontMetrics().horizontalAdvance(self.text()) <= room.width():
+            super().paintEvent(ev)
+            return
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        text = self.fontMetrics().elidedText(self.text(), Qt.ElideRight, room.width())
+        p.drawText(room, int(Qt.AlignLeft | Qt.AlignVCenter), text)
+
+
 class LogoLabel(QWidget):
     """The text logo, recoloured with the theme."""
 
@@ -96,7 +115,10 @@ class Segmented(QFrame):
         for i, (_name, tip) in enumerate(items):
             b = QToolButton()
             b.setCheckable(True)
-            b.setToolTip(tip)
+            if _name:
+                b.setToolTip(tip)
+            else:  # no icon: the text itself
+                b.setText(tip)
             b.setAccessibleName(tip)
             b.setIconSize(self.WIDE.get(_name, QSize(17, 17)))
             self.group.addButton(b, i)
@@ -127,6 +149,8 @@ class Segmented(QFrame):
 
     def set_colors(self, normal: str, active: str) -> None:
         for (name, _), b in zip(self.items, self.buttons, strict=True):
+            if not name:
+                continue
             ic = QIcon()
             size = b.iconSize()
             ic.addPixmap(icon(name, normal, size).pixmap(size), QIcon.Normal, QIcon.Off)

@@ -1,15 +1,14 @@
-"""Settings, project settings, version history and the command palette."""
+"""About, the settings and the project settings."""
 
 from __future__ import annotations
 
 import html
-import time
-from dataclasses import dataclass
-from typing import Callable
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
+    QBoxLayout,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -17,8 +16,8 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFontComboBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -26,15 +25,17 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
-    QSplitter,
+    QStackedWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from opentex import APP_NAME, __version__
 from opentex.ai import client as ai
-from opentex.core import history, i18n, tinytex
+from opentex.core import i18n, tinytex
 from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.i18n import ntr, tr
@@ -42,13 +43,14 @@ from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
-from . import updates
+from . import motion, updates
+from .help import FEEDBACK, REPOSITORY, WEBLATE
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
 from .theme import display_family, mono_family
 from .updates import Updater
-from .widgets import FadeLine, LogoLabel
+from .widgets import FadeLine, FlowLayout, LogoLabel
 
 
 def _swatch(pal, dark: bool) -> QIcon:
@@ -83,6 +85,8 @@ def _combo(values, current) -> QComboBox:
 
 
 class AboutDialog(QDialog):
+    WIDE = 480
+
     def __init__(self, colours, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("About {app_name}", app_name=APP_NAME))
@@ -90,29 +94,46 @@ class AboutDialog(QDialog):
         lay.setContentsMargins(36, 28, 36, 22)
         lay.setSpacing(12)
         lay.addWidget(LogoLabel(colours.logo, 52), 0, Qt.AlignHCenter)
-        link = "https://github.com/SevenAteNein/OpenTeX"
         texts = (
             (tr("Version {version}", version=__version__), "muted"),
             (tr("A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."), ""),
             (tr("Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"), ""),
-            (tr("Repository accessible online at <a href='{link}'>{link}</a>", link=link), "repository"),
+            (
+                tr(
+                    "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and "
+                    "diverse translations at <a href='{weblate}'>Weblate</a>!",
+                    repository=REPOSITORY,
+                    weblate=WEBLATE,
+                ),
+                "repository",
+            ),
+            (
+                tr(
+                    "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as "
+                    "possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations "
+                    "<a href='{feedback}'>here</a>!",
+                    feedback=FEEDBACK,
+                ),
+                "thanks",
+            ),
         )
         for text, name in texts:
             lab = QLabel(text)
             lab.setObjectName(name)
             lab.setOpenExternalLinks(True)
-            if name:
-                lab.setAlignment(Qt.AlignCenter)
+            lab.setWordWrap(True)
+            lab.setAlignment(Qt.AlignCenter)
             if name == "repository":
                 lay.addSpacing(2)
                 lay.addWidget(FadeLine(colours.muted))
                 lay.addSpacing(2)
             lay.addWidget(lab)
+            lab.setMinimumHeight(lab.heightForWidth(self.WIDE - 72))
         box = QDialogButtonBox(QDialogButtonBox.Ok)
         box.accepted.connect(self.accept)
         lay.addSpacing(4)
         lay.addWidget(box)
-        self.setFixedWidth(self.sizeHint().width())
+        self.setFixedWidth(self.WIDE)
 
 
 class PageTabs(SmoothTabs):
@@ -124,7 +145,6 @@ class PageTabs(SmoothTabs):
         self.setDocumentMode(True)
         self.tabBar().setDrawBase(False)  # the style's own line, above
         self.line = FadeLine(colours.muted if colours else "#808080", self)
-
         self.tabBar().installEventFilter(self)
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
@@ -161,13 +181,36 @@ class TextCheck(QWidget):
             self.box.toggle()
 
 
-class SettingsDialog(QDialog):
-    def __init__(self, settings: Settings, plugins: list, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(tr("Settings"))
-        self.resize(560, 480)
+class _Page(QScrollArea):
+    """A page of the settings: it scrolls where the window is too low for it."""
+
+    def __init__(self, inside: QWidget):
+        super().__init__()
+        self.setObjectName("plain")
+        self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setWidgetResizable(True)
+        self.setWidget(inside)
+        self.viewport().setAutoFillBackground(False)
+        inside.setAutoFillBackground(False)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width(), 120)
+
+
+class SettingsForm(QWidget):
+    """All settings, for the window as well as for the column at the window's edge. Moving it from one to the
+    other keeps what has been entered."""
+
+    accepted = Signal()
+    rejected = Signal()
+
+    def __init__(self, settings: Settings, plugins: list, window=None):
+        super().__init__()
+        parent = self.main = window
         self.s = settings
-        tabs = PageTabs(getattr(parent, "colors", None))
+        colours = getattr(parent, "colors", None)
+        tabs = self.tabs = PageTabs(colours)
 
         # General
         g = QWidget()
@@ -185,13 +228,15 @@ class SettingsDialog(QDialog):
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(settings.language)))
         f.addRow(tr("Language"), self.language)
+        self.still = QCheckBox(tr("Minimize animations"), checked=not settings.animations)
+        f.addRow(tr("Motion"), self.still)
         if parent is not None and not getattr(parent, "can_reopen", lambda: True)():
             hint = QLabel(tr("Another language applies from the next start: something is still at work here."))
             hint.setObjectName("muted")
             hint.setWordWrap(True)
             f.addRow("", hint)
         self._add_updates(f, getattr(parent, "updates", None))
-        tabs.addTab(g, tr("General"))
+        tabs.addTab(_Page(g), tr("General"))
 
         # Appearance: light/dark and where the colours come from
         ap = QWidget()
@@ -202,13 +247,11 @@ class SettingsDialog(QDialog):
             self.appearance.setItemText(i, label)
         self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
         f2.addRow(tr("Appearance"), self.appearance)
-        self.animations = QCheckBox(tr("Animate changes between tabs and views"), checked=settings.animations)
-        f2.addRow(tr("Motion"), self.animations)
-        self.auto_display = QCheckBox(tr("ABC Arizona Flare if it is installed, else the system's"), checked=not settings.display_font)
+        self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else the system's"), checked=not settings.display_font)
         self.display = QFontComboBox()
         self.display.setCurrentFont(QFont(display_family()))
         self.display.setEnabled(bool(settings.display_font))
-        self.auto_display.toggled.connect(self.display.setDisabled)
+        self.auto_display.box.toggled.connect(self.display.setDisabled)
         f2.addRow(tr("Title font"), self.auto_display)
         f2.addRow("", self.display)
         al.addLayout(f2)
@@ -224,8 +267,9 @@ class SettingsDialog(QDialog):
         al.addLayout(head)
         self.palettes = QListWidget()
         self.palettes.setIconSize(QSize(64, 16))
+        self.palettes.setMinimumHeight(170)
         al.addWidget(self.palettes, 1)
-        row2 = QHBoxLayout()
+        row2 = self.palette_row = QHBoxLayout()
         self.community_note = QLabel()
         self.community_note.setObjectName("muted")
         self.community_note.setWordWrap(True)
@@ -235,17 +279,17 @@ class SettingsDialog(QDialog):
         row2.addWidget(self.b_download)
         al.addLayout(row2)
         self._fill_palettes()
-        tabs.addTab(ap, tr("Appearance"))
+        tabs.addTab(_Page(ap), tr("Appearance"))
 
         # Editor
         e = QWidget()
         f = QFormLayout(e)
-        self.auto_font = QCheckBox(tr("Monocraft if it is installed, else the system's"), checked=not settings.editor_font)
+        self.auto_font = TextCheck(tr("Monocraft if it is installed, else the system's"), checked=not settings.editor_font)
         self.font = QFontComboBox()
         self.font.setFontFilters(QFontComboBox.MonospacedFonts)
         self.font.setCurrentFont(QFont(settings.editor_font or mono_family()))
         self.font.setEnabled(bool(settings.editor_font))
-        self.auto_font.toggled.connect(self.font.setDisabled)
+        self.auto_font.box.toggled.connect(self.font.setDisabled)
         f.addRow(tr("Font"), self.auto_font)
         f.addRow("", self.font)
         self.size = QSpinBox(minimum=8, maximum=32, value=settings.editor_font_size)
@@ -253,13 +297,13 @@ class SettingsDialog(QDialog):
         self.tabw = QSpinBox(minimum=1, maximum=8, value=settings.tab_width)
         f.addRow(tr("Indent width"), self.tabw)
         self.wrap = QCheckBox(tr("Wrap long lines"), checked=settings.word_wrap)
-        self.autoclose = QCheckBox(tr("Auto-close brackets and $"), checked=settings.auto_close_brackets)
+        self.autoclose = TextCheck(tr("Auto-close brackets and $"), checked=settings.auto_close_brackets)
         f.addRow(self.wrap)
         f.addRow(self.autoclose)
         self.autosave = QSpinBox(minimum=0, maximum=60000, singleStep=250, value=settings.auto_save_ms, suffix=" ms")
         self.autosave.setSpecialValueText(tr("off"))
         f.addRow(tr("Auto-save after typing"), self.autosave)
-        tabs.addTab(e, tr("Editor"))
+        tabs.addTab(_Page(e), tr("Editor"))
 
         # Compiler
         c = QWidget()
@@ -268,12 +312,12 @@ class SettingsDialog(QDialog):
         f.addRow(self.autocompile)
         self.backend = _combo(BACKENDS, settings.backend)
         f.addRow(tr("Default backend"), self.backend)
-        self.fetch = QCheckBox(tr("With TinyTeX, fetch missing LaTeX packages from CTAN"), checked=settings.fetch_packages)
+        self.fetch = TextCheck(tr("With TinyTeX, fetch missing LaTeX packages from CTAN"), checked=settings.fetch_packages)
         f.addRow(self.fetch)
         if parent and hasattr(parent, "offer_tex") and not has_tex() and tinytex.available():
             setup = QPushButton(tr("Set Up TeX"))
             setup.setToolTip(tr("TinyTeX: a small TeX Live, only for your user account"))
-            setup.clicked.connect(lambda: (self.accept(), parent.tex.start()))
+            setup.clicked.connect(lambda: (self.accepted.emit(), parent.tex.start()))
             f.addRow(tr("No TeX was found"), setup)
         tools = find_tools()
         lines = "\n".join(f"{'✓' if p else '✗'}  {t:<10} {p or tr('not found')}" for t, p in tools.items())
@@ -282,7 +326,7 @@ class SettingsDialog(QDialog):
         info.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         f.addRow(QLabel(tr("Detected TeX tools")))
         f.addRow(info)
-        tabs.addTab(c, tr("Compiler"))
+        tabs.addTab(_Page(c), tr("Compiler"))
 
         # AI
         a = QWidget()
@@ -307,7 +351,7 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         f.addRow(hint)
-        tabs.addTab(a, tr("AI"))
+        tabs.addTab(_Page(a), tr("AI"))
 
         # Co-working
         w = QWidget()
@@ -327,7 +371,7 @@ class SettingsDialog(QDialog):
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         f.addRow(hint)
-        tabs.addTab(w, tr("Co-working"))
+        tabs.addTab(_Page(w), tr("Co-working"))
 
         # Plugins
         p = QWidget()
@@ -347,15 +391,47 @@ class SettingsDialog(QDialog):
         note.setWordWrap(True)
         note.setObjectName("muted")
         pl.addWidget(note)
-        tabs.addTab(p, tr("Plugins"))
+        tabs.addTab(_Page(p), tr("Plugins"))
+
+        # In the narrow column, the tabs take several rows.
+        self.rows = QWidget()
+        policy = self.rows.sizePolicy()
+        policy.setHeightForWidth(True)
+        self.rows.setSizePolicy(policy)
+        flow = FlowLayout(self.rows, spacing=4)
+        group = QButtonGroup(self)
+        for i in range(tabs.count()):
+            b = QToolButton(text=tabs.tabText(i), checkable=True, checked=i == 0)
+            b.setObjectName("pageButton")
+            group.addButton(b, i)
+            flow.addWidget(b)
+        group.idClicked.connect(lambda i: motion.change(tabs.findChild(QStackedWidget), lambda: tabs.setCurrentIndex(i)))
+        tabs.currentChanged.connect(lambda i: group.button(i).setChecked(True))
+        self.rows_line = FadeLine(colours.muted if colours else "#808080")
 
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay = QVBoxLayout(self)
-        lay.addWidget(tabs)
-        self.resize(max(560, tabs.tabBar().sizeHint().width() + 32), 480)  # all tabs, in any language
-        lay.addWidget(bb)
+        bb.accepted.connect(self.accepted)
+        bb.rejected.connect(self.rejected)
+        for b in self.findChildren(QPushButton):
+            b.setAutoDefault(False)  # Return means OK, and not the first button of the page
+        self.b_ok = bb.button(QDialogButtonBox.Ok)
+        self.lay = QVBoxLayout(self)
+        self.lay.addWidget(self.rows)
+        self.lay.addWidget(self.rows_line)
+        self.lay.addWidget(tabs, 1)
+        self.lay.addWidget(bb)
+        self.set_narrow(False)
+
+    def set_narrow(self, narrow: bool) -> None:
+        self.rows.setVisible(narrow)
+        self.rows_line.setVisible(narrow)
+        self.tabs.tabBar().setVisible(not narrow)
+        self.tabs.line.setVisible(not narrow)
+        self.palette_row.setDirection(QBoxLayout.TopToBottom if narrow else QBoxLayout.LeftToRight)
+        self.lay.setContentsMargins(*((14, 12, 14, 14) if narrow else (12, 12, 12, 12)))
+        for form in self.findChildren(QFormLayout):
+            form.setRowWrapPolicy(QFormLayout.WrapAllRows if narrow else QFormLayout.DontWrapRows)
+            form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
 
     def _fill_palettes(self) -> None:
         self.palettes.clear()
@@ -425,7 +501,8 @@ class SettingsDialog(QDialog):
         self.updater = updater
         self.check_updates = TextCheck(tr("Automatically check for updates when the app launches?"), self.s.check_updates)
         self.update_on_close = TextCheck(
-            tr("Keep the app open for a short period of time after “closing” it to automatically install new updates?"), self.s.update_on_close
+            tr("Keep the app open for a short period of time after “closing” it to automatically install new updates?"),
+            self.s.update_on_close,
         )
         head = QLabel(tr("UPDATES"))
         head.setObjectName("sectionTitle")
@@ -468,9 +545,9 @@ class SettingsDialog(QDialog):
         if link == "now":
             self.updater.wanted_now(self)
         else:
-            window = self.parent()
+            window = self.main
             ws = getattr(window, "workspace", None)
-            self.reject()
+            self.rejected.emit()
             QTimer.singleShot(0, lambda: self.updater.restart(window, str(ws.project.root) if ws else ""))
 
     def apply(self) -> None:
@@ -480,7 +557,7 @@ class SettingsDialog(QDialog):
         s.projects_dir = self.projects_dir.text().strip() or s.projects_dir
         s.language = self.language.currentData()
         s.appearance = self.appearance.currentData()
-        s.animations = self.animations.isChecked()
+        s.animations = not self.still.isChecked()
         it = self.palettes.currentItem()
         if it is not None:
             s.theme_source = it.data(Qt.UserRole)
@@ -506,6 +583,24 @@ class SettingsDialog(QDialog):
             self.plugins.item(i).data(Qt.UserRole) for i in range(self.plugins.count()) if self.plugins.item(i).checkState() != Qt.Checked
         ]
         s.save()
+
+
+class SettingsDialog(QDialog):
+    """The settings in a window of their own."""
+
+    def __init__(self, form: SettingsForm, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Settings"))
+        self.form = form
+        form.set_narrow(False)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(form)
+        form.show()
+        for b in form.findChildren(QPushButton):
+            b.setAutoDefault(False)
+        form.b_ok.setDefault(True)
+        self.resize(max(560, form.tabs.tabBar().sizeHint().width() + 32), 480)  # all tabs, in any language
 
 
 class ProjectSettingsDialog(QDialog):
@@ -549,134 +644,3 @@ class ProjectSettingsDialog(QDialog):
         m.bib_tool = self.bib.currentData()
         m.backend = self.backend.currentData()
         self.p.save_meta()
-
-
-class HistoryDialog(QDialog):
-    def __init__(self, project: Project, before_restore: Callable[[], None], parent=None):
-        super().__init__(parent)
-        self.p = project
-        self.before_restore = before_restore
-        self.restored = False
-        self.setWindowTitle(tr("Versions — {name}", name=project.name))
-        self.resize(900, 560)
-        self.list = QListWidget()
-        self.diff = QPlainTextEdit(readOnly=True)
-        self.diff.setObjectName("plain")
-        self.diff.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
-        self.diff.setLineWrapMode(QPlainTextEdit.NoWrap)
-        split = QSplitter()
-        split.addWidget(self.list)
-        split.addWidget(self.diff)
-        split.setSizes([260, 640])
-        save = QPushButton(tr("Save version…"))
-        save.clicked.connect(self._save)
-        restore = QPushButton(tr("Restore this version"))
-        restore.clicked.connect(self._restore)
-        row = QHBoxLayout()
-        row.addWidget(save)
-        row.addStretch(1)
-        row.addWidget(restore)
-        lay = QVBoxLayout(self)
-        lay.addWidget(split, 1)
-        lay.addLayout(row)
-        self.list.currentRowChanged.connect(self._show)
-        self._load()
-
-    def _load(self):
-        self.list.clear()
-        self.versions = history.list_versions(self.p)
-        for v in self.versions:
-            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(v.created))
-            it = QListWidgetItem(tr("{label}\n{when} · {files} files", label=v.label or tr("Unnamed version"), when=when, files=v.files))
-            self.list.addItem(it)
-        if not self.versions:
-            self.diff.setPlainText(tr("No saved versions yet. Use “Save version…” (Ctrl+Alt+S) to keep a snapshot of the sources."))
-        else:
-            self.list.setCurrentRow(0)
-
-    def _show(self, row: int):
-        if 0 <= row < len(self.versions):
-            d = history.diff_version(self.p, self.versions[row])
-            self.diff.setPlainText(d or tr("No differences from the current sources."))
-
-    def _save(self):
-        label, ok = QInputDialog.getText(self, tr("Save version"), tr("Label (optional):"))
-        if ok:
-            self.before_restore()
-            history.save_version(self.p, label)
-            self._load()
-
-    def _restore(self):
-        row = self.list.currentRow()
-        if not (0 <= row < len(self.versions)):
-            return
-        v = self.versions[row]
-        if (
-            QMessageBox.question(
-                self,
-                tr("Restore"),
-                tr("Replace the current sources with this version?\nThe current state is saved as a version first, so you can undo this."),
-            )
-            != QMessageBox.Yes
-        ):
-            return
-        self.before_restore()
-        history.restore_version(self.p, v)
-        self.restored = True
-        self._load()
-
-
-@dataclass
-class PaletteEntry:
-    title: str
-    shortcut: str
-    run: Callable[[], object]
-
-
-class CommandPalette(QDialog):
-    def __init__(self, entries: list[PaletteEntry], parent=None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
-        self.entries = sorted(entries, key=lambda e: e.title.lower())
-        self.resize(560, 420)
-        self.query = QLineEdit(placeholderText=tr("Type a command…"))
-        self.list = QListWidget()
-        lay = QVBoxLayout(self)
-        lay.addWidget(self.query)
-        lay.addWidget(self.list)
-        self.query.textChanged.connect(self._fill)
-        self.query.returnPressed.connect(self._run)
-        self.list.itemActivated.connect(lambda _: self._run())
-        self.query.installEventFilter(self)
-        self._fill("")
-
-    def eventFilter(self, obj, ev):  # noqa: N802
-        if obj is self.query and ev.type() == ev.Type.KeyPress and ev.key() in (Qt.Key_Down, Qt.Key_Up):
-            r = self.list.currentRow() + (1 if ev.key() == Qt.Key_Down else -1)
-            self.list.setCurrentRow(max(0, min(self.list.count() - 1, r)))
-            return True
-        return super().eventFilter(obj, ev)
-
-    def _fill(self, q: str):
-        self.list.clear()
-        words = q.lower().split()
-        for e in self.entries:
-            if all(w in e.title.lower() for w in words):
-                it = QListWidgetItem(f"{e.title}" + (f"    {e.shortcut}" if e.shortcut else ""))
-                it.setData(Qt.UserRole, e)
-                self.list.addItem(it)
-        self.list.setCurrentRow(0)
-
-    def _run(self):
-        it = self.list.currentItem()
-        if it:
-            e: PaletteEntry = it.data(Qt.UserRole)
-            self.accept()
-            e.run()
-
-    def showEvent(self, ev):  # noqa: N802
-        super().showEvent(ev)
-        if self.parent():
-            pw = self.parent().window()
-            g = pw.geometry()
-            self.move(g.x() + (g.width() - self.width()) // 2, g.y() + 80)
-        self.query.setFocus()

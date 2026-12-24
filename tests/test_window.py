@@ -57,10 +57,10 @@ def test_another_language(own_german, window):
     assert box.button(QDialogButtonBox.Cancel).text().replace("&", "") == "Abbrechen"
     assert QLocale().toString(1234) == "1.234"
     assert QCoreApplication.translate("Somewhere", "Hide %1") == "Hide %1"  # what nobody translates stays
-    from opentex.gui.dialogs import SettingsDialog
+    from opentex.gui.dialogs import SettingsForm
     from opentex.gui.help import TOPICS, page
 
-    dlg = SettingsDialog(new.settings, new.registry.plugins, new)
+    dlg = SettingsForm(new.settings, new.registry.plugins, new)
     assert dlg.language.currentText() == "Deutsch" and dlg.language.count() == 3
     assert "Donald Knuth" in page("What is TeX and LaTeX?") and all("{iroh}" not in page(t) for t in TOPICS)
     new.settings.language = "en"
@@ -121,7 +121,7 @@ def test_tooltips_point_at_their_button(window):
 
     w = window[0]
     tips = w.app.findChild(Tips)
-    b = w.toolbar.widgetForAction(w.a_sync)
+    b = w.toolbar.widgetForAction(w.a_follow)
     w.app.sendEvent(b, QHelpEvent(QEvent.ToolTip, b.rect().center(), b.mapToGlobal(b.rect().center())))
     assert tips.shown and tips.shown.text.text()
     tips.hide()
@@ -138,7 +138,7 @@ def _until(what, ms=3000):
 
 def test_offer_of_an_update(window, monkeypatch):
     from opentex.core import updates as u
-    from opentex.gui.dialogs import SettingsDialog
+    from opentex.gui.dialogs import SettingsForm
 
     w = window[0]
     w.close_project()
@@ -155,7 +155,7 @@ def test_offer_of_an_update(window, monkeypatch):
     QTest.qWait(50)
     corner = notice.mapTo(w.dashboard, notice.rect().bottomRight())
     assert w.dashboard.width() - corner.x() < 40 and w.dashboard.height() - corner.y() < 40
-    dlg = SettingsDialog(w.settings, [], w)
+    dlg = SettingsForm(w.settings, [], w)
     assert dlg.check_updates.isChecked() and not dlg.update_on_close.isChecked() and dlg.update_on_close.isEnabled()
     assert "Update now" in dlg.update_state.text()
     dlg.update_on_close.box.click()

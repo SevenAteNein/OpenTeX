@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Property, QEasingCurve, QPoint, QRect, QRectF, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPixmap
+from PySide6.QtCore import Property, QCoreApplication, QEasingCurve, QEvent, QPoint, QRect, QRectF, Qt, QVariantAnimation
+from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import QStackedWidget, QTabBar, QTabWidget, QWidget
 
 from . import native
 
-PAGE, PILL, GLIDE, POPOVER = 150, 220, 260, 110  # milliseconds
+PAGE, PILL, GLIDE, POPOVER, DRAWER, LEAVE = 150, 220, 260, 110, 240, 340  # milliseconds
 enabled = True  # the setting
 
 
@@ -20,14 +20,16 @@ def on() -> bool:
 
 
 class _Veil(QWidget):
+    LONG, CURVE = PAGE, QEasingCurve.OutCubic
+
     def __init__(self, window: QWidget, place: QRect, before: QPixmap, after: QPixmap, shift: int, ground: QColor | None):
         super().__init__(window)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setGeometry(place)
         self.before, self.after, self.shift, self.ground, self.t = before, after, shift, ground, 0.0
-        self.run = QVariantAnimation(self, duration=PAGE, startValue=0.0, endValue=1.0)
-        self.run.setEasingCurve(QEasingCurve.OutCubic)
+        self.run = QVariantAnimation(self, duration=self.LONG, startValue=0.0, endValue=1.0)
+        self.run.setEasingCurve(self.CURVE)
         self.run.valueChanged.connect(self._step)
         self.run.finished.connect(self.close)
         self.show()
@@ -50,14 +52,65 @@ class _Veil(QWidget):
         p.drawPixmap(round(self.shift * (1 - self.t)), 0, self.after)
 
 
-def change(w: QWidget, do: Callable[[], None], rect: Callable[[], QRect] | None = None, shift: int = 0, ground: str | None = None) -> None:
+class _Leave(_Veil):
+    """What was there slides away to the right, and what is behind it comes forward."""
+
+    LONG, CURVE = LEAVE, QEasingCurve.InOutCubic
+    EDGE = 24
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        x = round(self.width() * self.t)
+        p.fillRect(self.rect(), self.palette().window())
+        p.drawPixmap(round(-0.12 * self.width() * (1 - self.t)), 0, self.after)
+        p.fillRect(0, 0, x, self.height(), QColor(0, 0, 0, round(110 * (1 - self.t))))
+        edge = QLinearGradient(x - self.EDGE, 0, x, 0)
+        edge.setColorAt(0, QColor(0, 0, 0, 0))
+        edge.setColorAt(1, QColor(0, 0, 0, 70))
+        p.fillRect(x - self.EDGE, 0, self.EDGE, self.height(), edge)
+        p.drawPixmap(x, 0, self.before)
+
+
+class _Drawer(_Veil):
+    """A column at one side slides in or out, and the rest makes room for it."""
+
+    LONG, CURVE = DRAWER, QEasingCurve.InOutCubic
+
+    def __init__(self, *args, wide: int, left: bool, out: bool):
+        self.wide, self.left, self.out = wide, left, out
+        super().__init__(*args)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        w, h, wide = self.width(), self.height(), self.wide
+        shown = 1 - self.t if self.out else self.t
+        full, bare = (self.before, self.after) if self.out else (self.after, self.before)
+        seen = round(wide * shown)
+        rest = QRect(seen if self.left else 0, 0, w - seen, h)
+        p.setClipRect(rest)
+        p.drawPixmap(rest.x(), 0, bare)
+        p.setOpacity(shown)
+        p.drawPixmap(rest.x() - (wide if self.left else 0), 0, full)
+        p.setOpacity(1.0)
+        p.setClipRect(QRect(0 if self.left else w - seen, 0, seen, h))
+        p.drawPixmap(seen - wide if self.left else wide - seen, 0, full)
+
+
+def change(
+    w: QWidget,
+    do: Callable[[], None],
+    rect: Callable[[], QRect] | None = None,
+    shift: int = 0,
+    ground: str | None = None,
+    veil: Callable[..., _Veil] = _Veil,
+) -> None:
     """Do something that changes how `w` (or a part of it) looks, and lead over to it."""
     window = w.window()
     if not on() or not w.isVisible() or not window.isVisible() or window.isMinimized():
         do()
         return
-    for veil in window.findChildren(_Veil, options=Qt.FindDirectChildrenOnly):
-        veil.close()  # a second click must not wait for the first
+    for old in window.findChildren(_Veil, options=Qt.FindDirectChildrenOnly):
+        old.close()  # a second click must not wait for the first
     part = rect() if rect else w.rect()
     # From the window: what has no background of its own would get the window's, and not that of what it is on.
     look = lambda: window.grab(QRect(w.mapTo(window, part.topLeft()), part.size()))  # noqa: E731
@@ -65,7 +118,30 @@ def change(w: QWidget, do: Callable[[], None], rect: Callable[[], QRect] | None 
     do()
     if w.isVisible() and part.isValid():
         after = look()
-        _Veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, after, shift, QColor(ground) if ground else None)
+        veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, after, shift, QColor(ground) if ground else None)
+
+
+def leave(w: QWidget, do: Callable[[], None]) -> None:
+    """`w` shows something else afterwards, which was behind what it shows now."""
+
+    def settled() -> None:
+        do()
+        for _ in range(3):  # each may make the next necessary
+            QCoreApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+        if w.layout():
+            w.layout().activate()
+
+    change(w, settled, veil=_Leave)
+
+
+def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool) -> None:
+    """`do` shows or hides `column` at one side of `w`."""
+    out, wide = not column.isHidden(), column.width()
+
+    def make(*args) -> _Veil:
+        return _Drawer(*args, wide=(wide if out else column.width()) + 1, left=left, out=out)
+
+    change(w, do, veil=make)
 
 
 def fade_in(popup: QWidget) -> None:

@@ -33,7 +33,7 @@ from opentex.core.zipio import export_zip
 
 from .theme import Colors
 from .updates import UpdateNotice
-from .widgets import FlowLayout, LogoLabel, TiltCard, icon
+from .widgets import FlowLayout, LogoLabel, ShortLabel, TiltCard, icon
 
 CARD = QSize(176, 228)
 
@@ -253,11 +253,12 @@ class Dashboard(QWidget):
         self.colors = colors
 
         self.logo = LogoLabel(colors.logo, 40)
-        self.tagline = QLabel(tr("Your LaTeX projects, on your computer."))
+        self.tagline = ShortLabel(tr("Simple, but powerful typesetting, for all."))
         self.tagline.setObjectName("muted")
         self.search = QLineEdit(placeholderText=tr("Search projects"))
         self.search.setObjectName("search")
-        self.search.setFixedWidth(240)
+        self.search.setMaximumWidth(240)
+        self.search.setMinimumWidth(96)
         self.search.textChanged.connect(self._filter)
         self.b_zip = QPushButton(tr("Import .zip…"))
         self.b_zip.clicked.connect(self.import_zip)
@@ -275,7 +276,7 @@ class Dashboard(QWidget):
         head.addLayout(brand)
         head.addStretch(1)
         for w in (self.search, self.b_zip, self.b_open, self.b_new):
-            head.addWidget(w, 0, Qt.AlignBottom)
+            head.addWidget(w, 3 if w is self.search else 0, Qt.AlignBottom)
 
         self.section = QLabel(tr("PROJECTS"))
         self.section.setObjectName("sectionTitle")
@@ -283,7 +284,8 @@ class Dashboard(QWidget):
         self.empty = QLabel(tr("No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip."))
         self.empty.setObjectName("muted")
         self.empty.setAlignment(Qt.AlignCenter)
-        self.where = QLabel()
+        self.empty.setWordWrap(True)
+        self.where = ShortLabel()
         self.where.setObjectName("muted")
         self.where.setTextInteractionFlags(Qt.TextSelectableByMouse)
 

@@ -245,6 +245,7 @@ class Session(QObject):
 
     edited = Signal(str, list)  # file, operation: somebody else changed a text
     replaced = Signal(str)  # file: its content in `texts` or on disk is new as a whole
+    author: Peer | None = None  # who did what `edited` or `replaced` is just telling
     peers_changed = Signal()
     ended = Signal(str)
     noted = Signal(dict)  # somebody else's change to the comments (core/comments.py)
@@ -582,14 +583,14 @@ class Host(Session):
         self.others[g.peer.id] = g.peer
         self._tell_peers()
 
-    def _send_file(self, g: _Guest, rel: str, content: dict | None = None) -> None:
+    def _send_file(self, g: _Guest, rel: str, content: dict | None = None, by: int = 0) -> None:
         if rel in self.texts:
             g.epochs[rel] = g.epochs.get(rel, 0) + 1
-            g.link.send(t="file", f=rel, text=self.texts[rel], rev=len(self.history.get(rel, [])), epoch=g.epochs[rel])
+            g.link.send(t="file", f=rel, text=self.texts[rel], rev=len(self.history.get(rel, [])), epoch=g.epochs[rel], by=by)
         else:
             content = content or self._read_file(rel)
             if content:
-                g.link.send(t="file", f=rel, **content)
+                g.link.send(t="file", f=rel, by=by, **content)
 
     # ── edits ──
 
@@ -627,6 +628,7 @@ class Host(Session):
         except ot.OpError:
             self._send_file(g, rel)  # start this file afresh
             return
+        self.author = g.peer
         self.edited.emit(rel, op)
 
     def _guest_file(self, g: _Guest, m: dict) -> None:
@@ -640,7 +642,8 @@ class Host(Session):
             return
         for other in self._active():
             if other is not g or rel in self.texts:
-                self._send_file(other, rel)
+                self._send_file(other, rel, by=g.peer.id)
+        self.author = g.peer
         self.replaced.emit(rel)
 
     def _share_file(self, rel: str, content: dict) -> None:
@@ -800,6 +803,7 @@ class Guest(Session):
         elif self.project is None:
             self.blobs[rel] = base64.b64decode(m["b64"])
         if self.project is not None:
+            self.author = self.others.get(int(m.get("by", 0)))
             self.replaced.emit(rel)
 
     def _send(self, rel: str, d: _Doc) -> None:
@@ -822,6 +826,7 @@ class Guest(Session):
             return
         d.rev += 1
         self._shift_carets(rel, op, int(m.get("by", 0)))
+        self.author = self.others.get(int(m.get("by", 0)))
         self.edited.emit(rel, op)
 
     def _ack(self, m: dict) -> None:

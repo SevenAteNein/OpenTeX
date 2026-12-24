@@ -297,6 +297,13 @@ def stylesheet(c: Colors) -> str:
     QTreeView#fileTree::item:hover, QTreeView#fileTree::item:selected {{ background: transparent; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
 
+    /* the column at the right edge */
+    QWidget#sidePanel {{ background: {c.bg}; }}
+    QLabel#sidePanelTitle {{ font-family: '{display}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QToolButton#pageButton {{ border-radius: 7px; padding: 5px 11px; color: {c.muted}; }}
+    QToolButton#pageButton:checked {{ background: {c.surface2}; color: {c.text}; }}
+    QListWidget#palette::item {{ padding: 0; }}
+
     /* editor tabs */
     QTabWidget#editorTabs::pane {{ border: none; }}
     QTabBar {{ background: transparent; }}
