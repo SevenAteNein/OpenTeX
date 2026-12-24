@@ -1119,7 +1119,7 @@ class Workspace(QWidget):
             i = len(self._problem_targets)
             self._problem_targets.append((d.file, d.line))
             loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
-            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message))
+            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message)).replace("\n", "<br>")
             parts.append(
                 f"<p style='margin: 0 0 9px 0'><span style='color:{tint.get(d.severity, c.muted)}; font-weight:600'>"
                 f"{label.get(d.severity, '')}</span><br><a href='issue:{i}'>{msg}</a>"

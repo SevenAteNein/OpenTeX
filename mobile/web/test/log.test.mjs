@@ -49,3 +49,13 @@ test("a bibliography that biber encoded twice", async () => {
   const twice = (s) => String.fromCharCode(...new TextEncoder().encode(s));
   assert.equal(self.once(`Erd${twice("o\u030b")}s ${twice("ß – ł ø")} Größe «É» Erdős`), "Erdős ß – ł ø Größe «É» Erdős");
 });
+
+test("a part of TeX that cannot be loaded is reported", async () => {
+  const self = {};
+  const said = [];
+  const source = (await readFile(new URL("../src/worker.js", import.meta.url), "utf8")).replace(/^importScripts.*$/m, "");
+  runInNewContext(source, { self, Object, String, BusytexBiber: class { run() {} }, postMessage: (m) => said.push(m.exception) });
+  self.onunhandledrejection({ reason: new Error("404: busytex.wasm") });
+  self.onunhandledrejection({ reason: "no memory" });
+  assert.deepEqual(said, ["404: busytex.wasm", "no memory"]);
+});

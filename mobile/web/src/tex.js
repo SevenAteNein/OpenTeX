@@ -1,8 +1,10 @@
 import { bytes } from "./host.js";
+import { NotStarted } from "./trouble.js";
 
 // LaTeX in a worker. It is large: it is loaded on the first compilation and kept.
 const DRIVERS = { pdflatex: "pdftex_bibtex8", xelatex: "xetex_bibtex8_dvipdfmx", lualatex: "luahbtex_bibtex8" };
 const url = (name) => new URL(`tex/${name}`, location.href).href;
+const PATIENCE = 180_000; // ms; a slow tablet takes a while to read 370 MB
 let ready = null;
 let more = null;
 
@@ -20,10 +22,19 @@ function start(say) {
   say("Starting TeX…");
   return new Promise((done, failed) => {
     const worker = new Worker(url("worker.js"));
-    worker.onerror = (e) => failed(new Error(e.message || "TeX did not start."));
+    const fail = (why) => {
+      clearTimeout(late);
+      worker.terminate(); // or it would keep its memory
+      failed(new NotStarted(why));
+    };
+    const late = setTimeout(() => fail(`No answer after ${PATIENCE / 1000} seconds.`), PATIENCE);
+    worker.onerror = (e) => fail(e.message || "The file worker.js could not be loaded.");
     worker.onmessage = ({ data }) => {
-      if (data.initialized) done(worker);
-      if (data.exception) failed(new Error(data.exception));
+      if (data.exception) fail(data.exception);
+      else if (data.initialized) {
+        clearTimeout(late);
+        done(worker);
+      }
     };
     worker.postMessage({
       busytex_js: url("busytex.js"),

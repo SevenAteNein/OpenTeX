@@ -1,0 +1,70 @@
+import os
+import sys
+
+import pytest
+
+from opentex.core.compiler import Compiler
+from opentex.core.project import create_project
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="its stand-ins for TeX are shell scripts")
+LATEXMK = "#!/bin/sh\nfor a; do :; done\npdflatex $a\nexit 12\n"
+KINDS = {
+    "foreign": (b"\x7fELF\x02\x01\x01" + b"\0" * 200, "another kind of computer"),
+    "script": (b"#!/nowhere/perl\n", "such as Perl"),
+    "library": (b"#!/bin/sh\necho 'dyld[7]: Library not loaded: @rpath/libz.dylib'\nkill -6 $$\n", "library"),
+    "killed": (b"#!/bin/sh\nkill -9 $$\n", "ended it at once"),
+    "format": (b"#!/bin/sh\necho \"I can't find the format file \\`pdflatex.fmt'!\"\nexit 1\n", "format file"),
+}
+
+
+@pytest.fixture
+def tex(tmp_path, monkeypatch):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    monkeypatch.setenv("OPENTEX_ONLY_PATH", "1")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(bin_), "/bin", "/usr/bin"]))
+
+    def put(name, data):
+        (bin_ / name).write_bytes(data if isinstance(data, bytes) else data.encode())
+        (bin_ / name).chmod(0o755)
+
+    return put
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_says_why_tex_did_not_start(tmp_path, tex, kind):
+    data, cause = KINDS[kind]
+    tex("pdflatex", data)
+    p = create_project(tmp_path, "p", "blank")
+    old = p.build_dir / "main.log"
+    old.parent.mkdir(exist_ok=True)
+    old.write_text("! Undefined control sequence.\nl.3 \\old\n")  # an earlier run's: it says nothing about this one
+    r = Compiler(p, backend="engine", packages=False).run()
+    assert not r.ok and [d.code for d in r.errors] == ["no-start"]
+    text = r.errors[0].message
+    assert cause in text and "--version" in text and "not a mistake in your document" in text
+    assert r.message.startswith("TeX did not start.")
+
+
+def test_says_so_through_latexmk(tmp_path, tex):
+    tex("pdflatex", b"#!/nowhere/perl\n")
+    tex("latexmk", LATEXMK)
+    r = Compiler(create_project(tmp_path, "p", "blank"), backend="latexmk", packages=False).run()
+    assert r.backend == "latexmk" and [d.code for d in r.errors] == ["no-start"]
+
+
+def test_other_failures_are_not_blamed_on_the_start(tmp_path, tex):
+    crash = "#!/bin/sh\nfor a; do case $a in -output-directory=*) d=${a#*=};; esac; done\necho '! Emergency stop.' >$d/main.log\n%s\n"
+    p = create_project(tmp_path, "p", "blank")
+    for end in ("kill -11 $$", "exit 1"):
+        tex("pdflatex", crash % end)
+        r = Compiler(p, backend="engine", packages=False).run()
+        assert not r.ok and "no-start" not in [d.code for d in r.diagnostics]
+
+
+def test_typst_too(tmp_path, tex):
+    tex("typst", b"#!/nowhere/typst\n")
+    p = create_project(tmp_path, "p", "blank")
+    p.meta.format = "typst"
+    r = Compiler(p).run()
+    assert [d.code for d in r.errors] == ["no-start"] and r.message.startswith("Typst did not start.")

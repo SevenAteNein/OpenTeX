@@ -26,7 +26,8 @@ msgid "No TeX installation found. Let OpenTeX set one up (Settings → Compiler,
 msgstr ""
 
 #: src/opentex/core/compiler.py
-msgid "No PDF was produced. See the problems and the raw log."
+#, python-brace-format
+msgid "{name} did not start. The problems say why, and what to do."
 msgstr ""
 
 #: src/opentex/core/compiler.py
@@ -49,16 +50,7 @@ msgid "{name} made no PDF. See the output."
 msgstr ""
 
 #: src/opentex/core/compiler.py
-#, python-brace-format
-msgid "Compiled with {n} error."
-msgid_plural "Compiled with {n} errors."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/opentex/core/compiler.py
-#: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "Compiled in {seconds}s with {tool}"
+msgid "No PDF was produced. See the problems and the raw log."
 msgstr ""
 
 #: src/opentex/core/compiler.py
@@ -81,7 +73,97 @@ msgstr ""
 
 #: src/opentex/core/compiler.py
 #, python-brace-format
+msgid "Compiled with {n} error."
+msgid_plural "Compiled with {n} errors."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/compiler.py
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Compiled in {seconds}s with {tool}"
+msgstr ""
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
 msgid "A LaTeX package is missing and could not be fetched. {why}"
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "It ended at once, before it had read your document."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "It was made for another kind of computer, or its file is damaged."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "The system does not allow it to run: its permissions are wrong, or a security program such as an antivirus blocks it."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "It was moved or removed, or it is a script and the program that runs it, such as Perl, is missing."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "A library that it needs is missing, or it needs a newer version of your system."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "Its installation is incomplete: the format file, which TeX loads first, is missing."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "The system ended it at once: its file may be damaged or not trusted, or there was too little memory."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "Compile again. An update or a virus scan may have been in the way."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid ""
+"Open a terminal and run: {command} --version\n"
+"If that fails too, the problem is {name}, not OpenTeX."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "Set TeX up anew: delete the folder {folder}, then compile. OpenTeX will offer to install it again."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "Update {name}, or install it again."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "Until then, choose another backend in Settings → Compiler, if you have one."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "{name} did not start."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "{name} is the program that turns your source into a PDF. It is installed, but your computer could not run it ({tool}), so nothing was compiled. The cause is not a mistake in your document."
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "Likely cause: {cause}"
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "If you ask for help, include this: {said}"
+msgstr ""
+
+#: src/opentex/core/notstarted.py
+msgid "What you can do:"
 msgstr ""
 
 #: src/opentex/core/tinytex.py

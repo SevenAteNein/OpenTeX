@@ -35,6 +35,7 @@ from . import tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
 from .logparser import Diagnostic, parse_latex_log
+from .notstarted import NAMES, Fault, ended_at_once, explain, sign
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project
 from .scripts import find_scripts, scripts_supported
 from .settings import Settings
@@ -56,6 +57,7 @@ TOOLS = (
     "pandoc",
     "texmacs",
 )
+MAKERS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "pdftex", "xetex", "luatex", "typst", "texmacs")  # of the PDF
 PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex"}
 RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|warning): (?P<text>.*)$")
 RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
@@ -213,6 +215,7 @@ class Compiler:
         self._output: list[str] = []
         self.packages = Settings.load().fetch_packages if packages is None else packages
         self._again = False
+        self._fault: Fault | None = None  # the first program for the PDF that did not run
         self._last_run = 0
         self.live = live  # someone is typing: a single run of TeX will do, if there has been a whole one
 
@@ -255,6 +258,7 @@ class Compiler:
             )
         except OSError as e:
             self._emit(tr("Could not start {args}: {error}", args=args[0], error=e))
+            self._blame(Fault(args[0], exe, error=e))
             return -1
         timer = threading.Timer(self.timeout, self.cancel)
         timer.start()
@@ -262,9 +266,24 @@ class Compiler:
             assert self._proc.stdout is not None
             for line in self._proc.stdout:
                 self._emit(line.rstrip("\n"))
-            return self._proc.wait()
+            code = self._proc.wait()
+            if ended_at_once(code):
+                self._blame(Fault(args[0], exe, code=code))
+            return code
         finally:
             timer.cancel()
+
+    def _blame(self, fault: Fault) -> None:
+        if fault.tool in MAKERS and not self._cancel.is_set():
+            self._fault = self._fault or fault
+
+    def _not_started(self, tool: str) -> list[Diagnostic]:
+        """To be asked when there is neither a new PDF nor a new log."""
+        said = "\n".join(self._output)
+        if self._cancel.is_set() or not (self._fault or sign(said)):
+            return []
+        fault = self._fault or Fault(tool, which(tool) or tool)
+        return [Diagnostic("error", explain(fault, said), code="no-start")]
 
     def _tex_env(self) -> dict:
         env = tool_env()
@@ -507,6 +526,8 @@ class Compiler:
         self._scripts("pre", build, pdf)
         diags = getattr(self, "_" + fmt)(build, pdf)
         fresh = pdf.is_file() and pdf.stat().st_mtime_ns != old
+        if not fresh and self._fault:
+            diags = self._not_started(fmt)
         errors = any(d.severity == "error" for d in diags)
         if not fresh and not errors and not self._cancel.is_set():
             diags.append(
@@ -521,6 +542,8 @@ class Compiler:
         )  # fmt: skip
         if res.cancelled:
             res.message = tr("Compile cancelled.")
+        elif any(d.code == "no-start" for d in res.diagnostics):
+            res.message = tr("{name} did not start. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
         elif not fresh:
             res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:
@@ -530,6 +553,10 @@ class Compiler:
                 "Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool="TeXmacs" if fmt == "texmacs" else fmt
             )
         return res
+
+    @staticmethod
+    def _stamp(p: Path) -> int | None:
+        return p.stat().st_mtime_ns if p.is_file() else None
 
     @staticmethod
     def _read(p: Path) -> str:
@@ -561,6 +588,7 @@ class Compiler:
         self._scripts("pre", build, pdf)
         self._knit(build)
         asked: set[str] = set()
+        old_log = self._stamp(build / f"{stem}.log")
         hurried = self._can_hurry(build, backend)
         old = pdf.stat().st_mtime_ns if hurried else 0
         unsettled = self._hurry(build) if hurried else False
@@ -583,6 +611,9 @@ class Compiler:
         fresh = pdf.is_file() and (pdf.stat().st_mtime_ns != old if hurried else pdf.stat().st_mtime >= t0 - 1)
         if backend == "latexmk" and not hurried and pdf.is_file():  # nothing has changed since it was made
             fresh |= any(line.startswith("Latexmk: All targets") and line.endswith("are up-to-date") for line in self._output)
+        dead = not fresh and self._stamp(build / f"{stem}.log") == old_log and self._not_started(backend if backend == "tectonic" else self._exe())
+        if dead:  # what the log says is from an earlier run
+            diags, log = self._notes + dead, "\n".join(self._output)
         syn = build / f"{stem}.synctex.gz"
         res = CompileResult(
             ok=fresh and not any(d.severity == "error" for d in diags) and not self._cancel.is_set(),
@@ -598,6 +629,8 @@ class Compiler:
         )
         if res.cancelled:
             res.message = tr("Compile cancelled.")
+        elif any(d.code == "no-start" for d in res.diagnostics):
+            res.message = tr("{name} did not start. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
         elif not fresh:
             res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:

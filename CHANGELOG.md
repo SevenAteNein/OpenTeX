@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1
+
+- When TeX is installed but does not start, the problems say so, with the likely cause and what to do. Until now they
+  were empty, or showed those of an earlier compile. The same goes for Typst and TeXmacs.
+- On tablets, *TeX did not start* explains what that means and how to go on. It also appears where a part of TeX cannot be
+  loaded, which left the app at *Starting TeX…* for ever.
+
 ## 0.10.0
 
 - Import an Overleaf template by its address, from the chevron beside *Import custom template*. Overleaf shows the public only

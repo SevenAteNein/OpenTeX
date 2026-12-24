@@ -86,6 +86,13 @@ dialog::backdrop { background: #0008; }
 #ask { width: min(420px, 90vw); }
 #ask input { width: 100%; margin-top: 14px; background: var(--bg); }
 .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+#trouble { width: min(560px, 92vw); line-height: 1.45; }
+#trouble h1 { margin: 0 0 10px; font-size: 20px; outline: none; }
+#trouble h2 { margin: 16px 0 6px; padding: 0; font-size: 15px; }
+#trouble p { margin: 0; }
+#trouble ol { margin: 0 0 16px; padding-left: 22px; }
+#trouble li + li { margin-top: 6px; }
+#trouble pre { margin: 8px 0 16px; padding: 10px 12px; max-height: 120px; overflow: auto; border-radius: 10px; background: var(--bg); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #menu { padding: 8px; min-width: 240px; }
 #menu-items { outline: none; }
 #menu button { display: block; width: 100%; border: 0; background: none; text-align: left; }

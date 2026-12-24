@@ -9,6 +9,7 @@ import { files, pick, share } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import * as P from "./project.js";
 import { compile } from "./tex.js";
+import { MEANING, NotStarted, REPORT, STEPS } from "./trouble.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
 const $ = (id) => document.getElementById(id);
@@ -39,6 +40,14 @@ function tell(e) {
   const said = ask(e?.message ?? String(e));
   $("ask-no").hidden = true;
   return said;
+}
+function explain(e) {
+  $("trouble-title").textContent = e.message;
+  $("trouble-meaning").textContent = MEANING;
+  $("trouble-steps").replaceChildren(...STEPS.map((s) => el("li", { textContent: s })));
+  $("trouble-report").textContent = REPORT.replace("https://", "");
+  $("trouble-detail").textContent = e.detail;
+  $("trouble").showModal();
 }
 function choose(options) {
   const menu = $("menu");
@@ -271,8 +280,15 @@ async function run() {
     await files.write(`${id}/${P.PDF}`, pdf);
     await draw(pdf);
   } catch (e) {
-    say("Not compiled");
-    throw e;
+    if (!(e instanceof NotStarted)) {
+      say("Not compiled");
+      throw e;
+    }
+    console.error(e.message, e.detail);
+    say(e.message);
+    $("issues").replaceChildren(el("li", { className: "error" }, el("button", { textContent: `${e.message} What to do…`, onclick: () => explain(e) })));
+    $("panes").classList.remove("no-side");
+    explain(e);
   } finally {
     busy = false;
     $("compile").disabled = false;

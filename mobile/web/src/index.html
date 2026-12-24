@@ -73,6 +73,17 @@
         <div class="row"><button value="" id="ask-no">Cancel</button><button value="yes" class="primary" id="ask-yes">OK</button></div>
       </form>
     </dialog>
+    <dialog id="trouble" aria-labelledby="trouble-title">
+      <form method="dialog">
+        <h1 id="trouble-title" tabindex="-1" autofocus></h1>
+        <p id="trouble-meaning"></p>
+        <h2>What you can do</h2>
+        <ol id="trouble-steps"></ol>
+        <p class="muted">Still stuck? Report it at <span id="trouble-report"></span> with this text:</p>
+        <pre id="trouble-detail"></pre>
+        <div class="row"><button value="yes" class="primary">OK</button></div>
+      </form>
+    </dialog>
     <dialog id="menu"><div id="menu-items" tabindex="-1" autofocus></div></dialog>
   </body>
 </html>
