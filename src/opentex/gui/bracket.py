@@ -63,6 +63,7 @@ class Brackets(QWidget):
         self.rows, self.c = rows, colours
         self.spans: list[Span] = []
         self._lines: list[list[str]] = []
+        self._high = 0
         self.setMouseTracking(True)
         rows.verticalScrollBar().valueChanged.connect(self.update)
         rows.verticalScrollBar().rangeChanged.connect(self.update)
@@ -82,18 +83,32 @@ class Brackets(QWidget):
 
     def set_spans(self, spans: list[Span], high: int) -> None:
         """`high`: of an entry as a rule."""
-        self.spans = spans
+        self.spans, self._high = spans, high
+        self._wrap()
+        self.setVisible(bool(spans))
+        self.update()
+
+    def _wrap(self) -> None:
+        """As few lines as fit beside the bracket, and into the view."""
         fm = QFontMetricsF(self._font())
+        view = self.height() if self.isVisible() else 10000
         self._lines = []
-        for s in spans:
+        for s in self.spans:
             n = s.last - s.first + 1
-            room = n * (high + self.stretch(n, high)) - 12
+            room = min(n * (self._high + self.stretch(n, self._high)), view) - 12
             ways = [wrapped(s.text, fm, k) for k in (1, 2, 3)]
             self._lines.append(next((w for w in ways if max(map(fm.horizontalAdvance, w)) <= room), ways[-1]))
         most = max(map(len, self._lines), default=0)
         self.setFixedWidth(round(most * fm.height() + 2 * GAP + POINT + ARM + 2))
-        self.setVisible(bool(spans))
-        self.update()
+
+    def resizeEvent(self, ev):  # noqa: N802
+        if ev.size().height() != ev.oldSize().height():
+            self._wrap()
+        super().resizeEvent(ev)
+
+    def showEvent(self, ev):  # noqa: N802
+        self._wrap()
+        super().showEvent(ev)
 
     def _ends(self, s: Span) -> tuple[float, float]:
         off = self.rows.viewport().mapTo(self.rows, self.rows.viewport().rect().topLeft()).y()

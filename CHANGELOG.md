@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.15
+
+- The label of a bracket in the provenance takes two or three lines where one would be longer than the list is high.
+
 ## 0.7.14
 
 - On Windows, a change made at the very moment a project was first shared could be passed on by *Sync*, and changes made

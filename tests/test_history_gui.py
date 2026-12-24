@@ -323,14 +323,24 @@ def test_going_home_slides(window):
     assert _until(lambda: not window.findChildren(_Leave))
 
 
-def test_brackets_stay_in_view(window, monkeypatch):
+@pytest.mark.parametrize("size", [11, 26])  # the larger one is longer than the view in one line
+def test_brackets_stay_in_view(window, monkeypatch, size):
     import time
 
     from PySide6.QtGui import QFontMetricsF
 
     from opentex.core import provenance as P
     from opentex.core.attendance import Attendance
-    from opentex.gui.bracket import resting, wrapped
+    from opentex.gui.bracket import Brackets, resting, wrapped
+
+    usual = Brackets._font
+
+    def font(self):
+        f = usual(self)
+        f.setPixelSize(size)
+        return f
+
+    monkeypatch.setattr(Brackets, "_font", font)
 
     # The label: in the middle of the view, until an end of the bracket comes.
     assert resting(0, 2000, 100, 500) == resting(-900, 1100, 100, 500) == 250
@@ -353,6 +363,8 @@ def test_brackets_stay_in_view(window, monkeypatch):
     assert page.sync_bar.isHidden() and b.isVisible() and [(s.first, s.last) for s in b.spans] == [(0, 29), (30, 30)]
     left, back = (time.strftime("%d.%m.%y@%H:%M", time.localtime(t)) for t in (now - 7000, now - 100))
     assert b.spans[0].text == f"Changes in absentia from {left} to {back}"
+    assert max(map(QFontMetricsF(b._font()).horizontalAdvance, b._lines[0])) < b.height()
+    assert size == 11 or len(b._lines[0]) > 1
     bar = page.list.verticalScrollBar()
     assert bar.maximum() > 500
     places = []
