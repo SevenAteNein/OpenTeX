@@ -34,7 +34,7 @@ def pytest_sessionfinish(exitstatus):
 @pytest.hookimpl(trylast=True)
 def pytest_unconfigure():
     """Qt now and then crashes when Python takes it down piece by piece: end at once, the results are out."""
-    if "PySide6" in sys.modules:
+    if "PySide6" in sys.modules and sys.platform != "win32":  # there it is this that crashes, with Qt 5
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(_status)
