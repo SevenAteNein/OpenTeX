@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.13
+
+- The brackets in the provenance say “from … to …”.
+
 ## 0.7.12
 
 - While somebody is connected, *Provenance* has a *Sync* button. Everybody then has the same list, with what each of them

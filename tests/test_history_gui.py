@@ -352,7 +352,7 @@ def test_brackets_stay_in_view(window, monkeypatch):
     b = page.brackets
     assert page.sync_bar.isHidden() and b.isVisible() and [(s.first, s.last) for s in b.spans] == [(0, 29), (30, 30)]
     left, back = (time.strftime("%d.%m.%y@%H:%M", time.localtime(t)) for t in (now - 7000, now - 100))
-    assert b.spans[0].text == f"Changes in absentia from {left}-{back}"
+    assert b.spans[0].text == f"Changes in absentia from {left} to {back}"
     bar = page.list.verticalScrollBar()
     assert bar.maximum() > 500
     places = []
@@ -363,5 +363,5 @@ def test_brackets_stay_in_view(window, monkeypatch):
     # One entry alone has room for its label, too.
     top, bottom = b._ends(b.spans[1])
     assert bottom - top >= max(map(QFontMetricsF(b._font()).horizontalAdvance, b._lines[1]))
-    assert " ".join(wrapped(b.spans[0].text, QFontMetricsF(b._font()), 3)).replace("- ", "-") == b.spans[0].text
+    assert " ".join(wrapped(b.spans[0].text, QFontMetricsF(b._font()), 3)) == b.spans[0].text
     pop.close()

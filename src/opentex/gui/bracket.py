@@ -31,12 +31,12 @@ class Span:
 
     @property
     def text(self) -> str:
-        return tr("Changes in absentia from {start}-{end}", start=stamp(self.left), end=stamp(self.back))
+        return tr("Changes in absentia from {start} to {end}", start=stamp(self.left), end=stamp(self.back))
 
 
 def wrapped(text: str, fm: QFontMetricsF, lines: int) -> list[str]:
-    """In at most so many lines, the longest as short as possible. A line may also end after the dash in the middle."""
-    words = text.replace("-", "-\0").replace(" ", " \0").split("\0")
+    """In at most so many lines, the longest as short as possible."""
+    words = text.replace(" ", " \0").split("\0")
 
     def best(ws: list[str], n: int) -> list[str]:
         whole = ["".join(ws).strip()]
