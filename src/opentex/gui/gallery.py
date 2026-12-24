@@ -509,7 +509,7 @@ class NewProjectDialog(QDialog):
             a = sub.addAction(tr(c["label"]).replace("&", "&&"))
             a.setCheckable(True)
             a.setChecked(c["id"] in t.categories)
-            a.triggered.connect(lambda on, cid=c["id"]: self._put(t, cid, on))
+            a.toggled.connect(lambda on, cid=c["id"]: self._put(t, cid, on))
         if t.custom:
             m.addSeparator()
             m.addAction(tr("Remove template…"), lambda: self._remove(card))
