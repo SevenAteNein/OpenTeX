@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.14
+
+- On Windows, a change made at the very moment a project was first shared could be passed on by *Sync*, and changes made
+  at the same moment could be listed in the wrong order.
+
 ## 0.7.13
 
 - The brackets in the provenance say “from … to …”.

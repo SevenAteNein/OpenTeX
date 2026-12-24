@@ -119,6 +119,7 @@ class Provenance:
         self._new: dict[str, str] = {}  # texts that are not stored yet
         self._offered: dict[str, str | None] = {}  # what the others may ask for; the text where it could go meanwhile
         self._wanted: set[str] = set()
+        self._last = 0.0
         self._ahead: list[tuple[Entry, str]] = []
         self._changed = False
         self.share, self.since = self._shared()
@@ -160,7 +161,7 @@ class Provenance:
         return True
 
     def _grow(self, rel: str, op: ot.Op, text: str, by: Author, action: str) -> None:
-        now, mine = time.time(), (by.name, by.mine, action, rel)
+        now, mine = self._now(), (by.name, by.mine, action, rel)
         for key, o in list(self._open.items()):
             if key[-1] != rel:
                 continue
@@ -243,7 +244,7 @@ class Provenance:
     # ── entries ──
 
     def _begin(self, action: str, by: Author, rows: list[list]) -> Entry:
-        now = time.time()
+        now = self._now()
         e = Entry(secrets.token_hex(6), by.name, by.mine, by.colour, action, now, now, rows, person=by.person)
         self.entries.append(e)
         self._changed = True
@@ -269,6 +270,14 @@ class Provenance:
         for key in [k for k in self._open if k[-1] == rel]:
             self._close(key)
 
+    def _now(self) -> float:
+        """Never the same twice: some clocks are coarse, and what came first must stay first."""
+        now = time.time()
+        if 0 <= self._last - now < 1:
+            now = self._last + 1e-6
+        self._last = now
+        return now
+
     def list(self) -> list[Entry]:
         """The newest first; without what was taken back again."""
         for o in self._open.values():
@@ -291,7 +300,7 @@ class Provenance:
             return self.share
         for key in list(self._open):  # what comes is an entry of its own: this one began before
             self._close(key)
-        self.share, self.since = (share, 0.0) if share else (secrets.token_hex(8), time.time())
+        self.share, self.since = (share, 0.0) if share else (secrets.token_hex(8), self._now())
         self.dir.mkdir(parents=True, exist_ok=True)
         self.p.keep_out_of_git("provenance/")
         (self.dir / "share.json").write_text(json.dumps({"id": self.share, "since": self.since}) + "\n", encoding="utf-8")
@@ -325,7 +334,7 @@ class Provenance:
 
         The host knows of all that was written here. What it is not told are deletions and new names."""
         entries: dict[str, Entry] = {}
-        for d in found[:KEEP]:
+        for d in reversed(found[:KEEP]):  # the newest comes first
             try:
                 e = _foreign(d, may, later)
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
@@ -342,9 +351,8 @@ class Provenance:
         for rel, text in list(self.texts.items()):  # what was typed here while the log was on its way
             h = last.get(rel)
             if h not in (None, OTHER, _hash(text)):
-                e = Entry(
-                    secrets.token_hex(6), me.name, True, "", EDITED, time.time(), time.time(), [[rel, h, self._put(text)]], person=me.person
-                )
+                now = self._now()
+                e = Entry(secrets.token_hex(6), me.name, True, "", EDITED, now, now, [[rel, h, self._put(text)]], person=me.person)
                 self._ahead.append((e, text))
         hashes = {h for e in entries.values() for _n, *pair in e.files for h in pair if h not in (None, OTHER)}
         self._wanted = {h for h in hashes if h not in self._new and not self._object(h).exists()}

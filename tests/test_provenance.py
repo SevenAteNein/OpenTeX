@@ -1,6 +1,7 @@
 """Who did what: the entries, their authors, and the project as it was."""
 
 import random
+import time
 
 import pytest
 
@@ -167,7 +168,11 @@ def _sync(host, guest, me, later=0.0):
         guest.receive(h, host.offered(h))
 
 
-def test_syncing(project, tmp_path):
+@pytest.mark.parametrize("tick", [0, 0.016, 0.5])
+def test_syncing(project, tmp_path, monkeypatch, tick):
+    if tick:  # Windows' clock moves in steps
+        clock = time.time
+        monkeypatch.setattr("opentex.core.provenance.time.time", lambda: clock() // tick * tick)
     host = Provenance(project)
     start = host.texts["main.tex"]
     host.wrote("main.tex", start + "a secret\n", ME)
