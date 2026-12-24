@@ -89,7 +89,8 @@ class _Renderer:
             import pymupdf  # type: ignore
 
             pix = self._doc[i].get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
-            img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888)
+            pixels = pix.samples  # QImage only borrows them: they have to outlive the copy
+            img = QImage(pixels, pix.width, pix.height, pix.stride, QImage.Format_RGB888)
             return img.copy()
         w, h = self._sizes[i]
         page = self._doc.render(i, QSize(int(w * scale), int(h * scale)))
