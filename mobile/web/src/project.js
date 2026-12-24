@@ -7,6 +7,7 @@ const HIDDEN = /(^|\/)(\.opentex|\.tmp|\.git|__MACOSX|_minted)(\/|$)|(^|\/)\.DS_
 const TEXT = /\.(tex|ltx|latex|sty|cls|bib|bst|bbx|cbx|def|cfg|clo|txt|md|csv|tsv|dat|tikz|pgf|lua|json|ya?ml|ist)$/i;
 export const isText = (path) => TEXT.test(path);
 export const PDF = ".tmp/main.pdf";
+export const SYNCTEX = ".tmp/main.synctex.gz";
 
 export function tidy(name) {
   return name.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "").replace(/^[.\s]+/, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
@@ -72,6 +73,25 @@ export async function fromZip({ name, data }) {
   if (!entries.some(([p]) => p.endsWith(".tex"))) throw new Error("There is no .tex file in this archive.");
   const id = await free(name.replace(/\.zip$/i, ""));
   for (const [p, d] of entries) await files.write(`${id}/${p}`, d);
+  return id;
+}
+
+/** As the desktop app's detect_engine() */
+export function engineOf(text) {
+  const asked = /^%\s*!\s*T[Ee]X\s+(?:TS-)?program\s*=\s*(\w+)/im.exec(text)?.[1].toLowerCase();
+  if (["pdflatex", "xelatex", "lualatex"].includes(asked)) return asked;
+  if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\b(?:fontspec|unicode-math|polyglossia|xeCJK)\b/.test(text)) return "xelatex";
+  if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\bluacode|\\directlua/.test(text)) return "lualatex";
+  return "pdflatex";
+}
+
+/** A project of its own for a single .tex file that somebody opens with OpenTeX. */
+export async function fromTex({ name, data }) {
+  const file = tidy(name);
+  const title = file.replace(/\.\w+$/, "");
+  const id = await free(title);
+  await files.write(`${id}/${file}`, data);
+  await remember(id, { name: title, main: file, engine: engineOf(new TextDecoder().decode(data)), format: "latex", created: Date.now() / 1000 });
   return id;
 }
 

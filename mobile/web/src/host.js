@@ -32,6 +32,21 @@ function browser({ op, path, to, data }) {
       const a = Object.assign(document.createElement("a"), { href: "data:application/octet-stream;base64," + data, download: path });
       return a.click();
     }
+    case "incoming":
+      return null;
+    case "visit":
+      return void open(path, "_blank", "noopener");
+    case "folder":
+      return new Promise((done, failed) => {
+        const f = Object.assign(document.createElement("input"), { type: "file", webkitdirectory: true });
+        f.onchange = async () => {
+          if (![...f.files].some((one) => one.name.endsWith(".tex"))) return failed(new Error("There is no .tex file in this folder."));
+          for (const one of f.files) browser({ op: "write", path: one.webkitRelativePath, data: base64(new Uint8Array(await one.arrayBuffer())) });
+          done(f.files[0]?.webkitRelativePath.split("/")[0] ?? null);
+        };
+        f.oncancel = () => done(null);
+        f.click();
+      });
     case "pick":
       return new Promise((done) => {
         const f = Object.assign(document.createElement("input"), { type: "file" });
@@ -77,3 +92,12 @@ export async function pick() {
   const f = await call("pick");
   return f && { name: f.name, data: bytes(f.data) };
 }
+/** Lets somebody choose a folder, copies it among the projects, and returns the project's id. */
+export const pickFolder = () => call("folder");
+/** What the app was opened with: { path } of a file that is in a project already, { name, data } of another, or null. */
+export async function incoming() {
+  const f = await call("incoming");
+  return f?.data ? { name: f.name, data: bytes(f.data) } : f;
+}
+export const visit = (address) => call("visit", { path: address });
+export const WHERE = ios ? "On My iPad → OpenTeX, in the Files app" : android ? "inside the app, on this tablet" : "in this page, until it is closed";

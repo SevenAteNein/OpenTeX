@@ -60,6 +60,7 @@ from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import Diagnostic, resolve_project_path
+from opentex.core.notstarted import NAMES as PROGRAMS
 from opentex.core.progress import Progress
 from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text_file
 from opentex.core.provenance import Author, Provenance
@@ -71,6 +72,7 @@ from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .filetree import FileTree, Fork, GeneratedFiles
+from .launchreport import launch_report
 from .linked import Linked
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
@@ -80,6 +82,7 @@ from .texmacs_page import TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
+LINK = "<a href='issues'"  # in a status message
 TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|typst|texmacs|TeXmacs"
 ALL_CLEAR = N("The most recent compilation harboured no complications. Isn't that wonderful?")
 NOTES = 4  # the comments' place among the sidebar's tabs
@@ -370,7 +373,8 @@ class Workspace(QWidget):
         self.bottom.hide()
 
         self.status_dot = QLabel()
-        self.status_text = QLabel(tr("Ready"))
+        self.status_text = QLabel(tr("Ready to compile when you are!"))
+        self.status_text.linkActivated.connect(lambda _to: self.show_issues())
         self.b_errors = QToolButton()
         self.b_errors.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.b_errors.clicked.connect(lambda: self.show_issues())
@@ -433,7 +437,7 @@ class Workspace(QWidget):
         self.scroll_link = bool(settings.scroll_link)
         self.position = Position(self)
         self.layout_ctl.set_index(2 if self.scroll_link else 1)
-        self._set_status("idle", tr("Ready"))
+        self._set_status("idle", tr("Ready to compile when you are!"))
         self.apply_colors(colors)
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
@@ -927,7 +931,7 @@ class Workspace(QWidget):
     def _translated(self, fmt: str, result: Outcome | TranslateError) -> None:
         self.translation.deleteLater()
         self.translation = None
-        self._set_status("idle", tr("Ready"))
+        self._set_status("idle", tr("Ready to compile when you are!"))
         if isinstance(result, TranslateError):
             self.not_translated.emit(fmt, str(result))
             return
@@ -1072,7 +1076,7 @@ class Workspace(QWidget):
         self._measure(res)
         if self._unsettled and state == "warning":
             state = "busy"  # a whole compile follows, and may well find that all is fine
-        self._set_status(state, res.message)
+        self._set_status(state, self._launch_status(res) or res.message)
         if (res.errors or not res.pdf) and not self._quiet:
             self.show_issues()
         self.compiled.emit(res)
@@ -1119,7 +1123,10 @@ class Workspace(QWidget):
             i = len(self._problem_targets)
             self._problem_targets.append((d.file, d.line))
             loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
-            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message)).replace("\n", "<br>")
+            if d.code == "no-start":
+                parts.append(launch_report(d.message, f"<span style='color:{c.error}; font-weight:600'>{label['error']}</span>"))
+                continue
+            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message))
             parts.append(
                 f"<p style='margin: 0 0 9px 0'><span style='color:{tint.get(d.severity, c.muted)}; font-weight:600'>"
                 f"{label.get(d.severity, '')}</span><br><a href='issue:{i}'>{msg}</a>"
@@ -1157,7 +1164,19 @@ class Workspace(QWidget):
         self._status_msg = text
         self._show_status(text)
 
+    def _launch_status(self, res: CompileResult) -> str:
+        if not any(d.code == "no-start" for d in res.diagnostics):
+            return ""
+        issues = f"{LINK} style='color:{self.colors.accent}'>{html.escape(tr('issues'))}</a>"
+        name = PROGRAMS.get(res.backend, "TeX")
+        return tr("{name} failed to launch; check the {issues} tab for more information.", name=name, issues=issues)
+
     def _show_status(self, text: str) -> None:
+        if LINK in text:
+            self.status_text.setTextFormat(Qt.RichText)
+            self.status_text.setText(text)
+            self._shown = text
+            return
         # The program's name in the message of a finished run
         tool = self.last_result and self._state != "busy" and text == self.last_result.message and re.search(rf"\b({TOOLS})\b", text)
         self.status_text.setTextFormat(Qt.RichText if tool else Qt.PlainText)

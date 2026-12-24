@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { fileOf, issues, unwrap } from "../src/log.js";
-import { tidy, unpack } from "../src/project.js";
+import { engineOf, tidy, unpack } from "../src/project.js";
+import { find, parse } from "../src/synctex.js";
 
 const LOG = `This is pdfTeX
 ! Undefined control sequence.
@@ -58,4 +59,66 @@ test("a part of TeX that cannot be loaded is reported", async () => {
   self.onunhandledrejection({ reason: new Error("404: busytex.wasm") });
   self.onunhandledrejection({ reason: "no memory" });
   assert.deepEqual(said, ["404: busytex.wasm", "no memory"]);
+});
+
+test("where a line is in the PDF", () => {
+  const sync = `SyncTeX Version:1
+Input:1:/home/web_user/project_dir/./main.tex
+Input:2:/home/web_user/project_dir/./parts/one.tex
+Output:pdf
+Magnification:1000
+Unit:1
+X Offset:0
+Y Offset:0
+Content:
+!100
+{1
+[1,30:0,50000000:30000000,50000000,0
+(1,10:6578176,13156352:19734528,657817,0
+x1,10:7000000,13156352
+(2,3:6578176,13156352:657817,657817,0
+)
+)
+(2,7:6578176,26312704:19734528,657817,0
+)
+]
+}1
+{2
+(1,20:6578176,6578176:19734528,657817,0
+)
+}2
+Postamble:
+`;
+  const data = parse(strToU8(sync));
+  const round = (p) => p && [p.page, ...[p.x, p.y, p.width, p.height].map(Math.round)];
+  assert.deepEqual(round(find(data, "main.tex", 10)), [1, 100, 190, 300, 10]);
+  assert.deepEqual(round(find(data, "main.tex", 18)), [2, 100, 90, 300, 10]); // the nearest
+  assert.deepEqual(round(find(data, "parts/one.tex", 3)), [1, 100, 190, 300, 10]); // the whole line it is in
+  assert.deepEqual(round(find(data, "parts/one.tex", 7)), [1, 100, 390, 300, 10]);
+  assert.equal(find(data, "other.tex", 1), null);
+});
+
+test("versions carry their label as the desktop app writes it", async () => {
+  const { comment, stamp, withComment } = await import("../src/versions.js");
+  const zip = withComment(zipSync({ "main.tex": strToU8("x") }), '{"label": "Größe"}');
+  assert.equal(comment(zip), '{"label": "Größe"}');
+  assert.equal(comment(withComment(zip, "")), "");
+  assert.deepEqual(Object.keys(unzipSync(zip)), ["main.tex"]);
+  assert.equal(stamp(new Date(2026, 0, 2, 3, 4, 5, 6)), "20260102-030405-006");
+});
+
+test("updates", async () => {
+  const { isNewer, newer } = await import("../src/updates.js");
+  assert.ok(isNewer("0.10.2", "0.9.9") && isNewer("v1.0", "0.99") && !isNewer("0.10.2", "0.10.2") && !isNewer("0.10", "0.10.0"));
+  const says = (ok, tag_name) => async () => ({ ok, json: async () => ({ tag_name }) });
+  assert.equal(await newer(says(true, "v9.1.0")), "9.1.0");
+  assert.equal(await newer(says(true, "<b>9</b>")), null);
+  assert.equal(await newer(says(false)), null);
+  assert.equal(await newer(async () => { throw new Error("offline"); }), null);
+});
+
+test("the engine a file asks for", () => {
+  assert.equal(engineOf("% !TEX program = lualatex\n\\documentclass{article}"), "lualatex");
+  assert.equal(engineOf("\\usepackage[x]{amsmath, fontspec}"), "xelatex");
+  assert.equal(engineOf("\\documentclass{article}"), "pdflatex");
 });

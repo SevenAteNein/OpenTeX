@@ -1,9 +1,16 @@
 import SwiftUI
 import WebKit
 
+/// A file that somebody opens with this app; the same one twice is two times.
+struct Opened: Equatable {
+    let id = UUID()
+    let url: URL
+}
+
 /// The pages of mobile/web in a web view that knows nothing but this app: no other address opens in it.
 struct Pages: UIViewRepresentable {
     static let scheme = "opentex-app"
+    var opened: Opened?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -25,10 +32,16 @@ struct Pages: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_: WKWebView, context _: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard let opened, opened != context.coordinator.last else { return }
+        context.coordinator.last = opened
+        context.coordinator.bridge.incoming = opened.url
+        view.evaluateJavaScript("globalThis.opentexIncoming?.()") // pages that aren't there yet ask by themselves
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         let bridge = Bridge()
+        var last: Opened?
 
         func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             action.request.url?.scheme == Pages.scheme ? .allow : .cancel
@@ -58,9 +71,11 @@ final class Page: WKWebView {
     func tellCorner(again: Bool = false) {
         #if compiler(>=6.2)
             guard #available(iOS 26.0, *) else { return }
-            let beside = edgeInsets(for: .safeArea(cornerAdaptation: .horizontal)).left - safeAreaInsets.left
+            let asked = edgeInsets(for: .safeArea(cornerAdaptation: .horizontal)).left - safeAreaInsets.left
+            // Some points are always asked for; only a window's buttons need real room.
+            let beside = asked > 20 ? asked : 0
             let below = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top - safeAreaInsets.top
-            let css = "--beside: \(max(0, beside))px; --below: \(max(0, below))px"
+            let css = "--beside: \(beside)px; --below: \(max(0, below))px"
             guard again || css != told else { return }
             told = css
             evaluateJavaScript("document.documentElement.style.cssText = '\(css)'")

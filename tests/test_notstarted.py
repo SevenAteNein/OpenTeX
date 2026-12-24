@@ -8,7 +8,8 @@ from opentex.core.notstarted import Fault, explain, sign
 from opentex.core.project import create_project
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="its stand-ins for TeX are shell scripts")
-LATEXMK = "#!/bin/sh\nfor a; do :; done\npdflatex $a\nexit 12\n"
+# By its path: a shell that cannot run the first pdflatex of the PATH takes the next, a real one.
+LATEXMK = '#!/bin/sh\nfor a; do :; done\n"${0%/*}/pdflatex" $a\nexit 12\n'
 KINDS = {
     "foreign": (b"\x7fELF\x02\x01\x01" + b"\0" * 200, "another kind of computer"),
     "script": (b"#!/nowhere/perl\n", "such as Perl"),
@@ -44,7 +45,7 @@ def test_says_why_tex_did_not_start(tmp_path, tex, kind):
     assert not r.ok and [d.code for d in r.errors] == ["no-start"]
     text = r.errors[0].message
     assert cause in text and "--version" in text and "not a mistake in your document" in text
-    assert r.message.startswith("TeX did not start.")
+    assert r.message.startswith("TeX failed to launch.")
 
 
 def test_says_so_through_latexmk(tmp_path, tex):
@@ -68,7 +69,7 @@ def test_typst_too(tmp_path, tex):
     p = create_project(tmp_path, "p", "blank")
     p.meta.format = "typst"
     r = Compiler(p).run()
-    assert [d.code for d in r.errors] == ["no-start"] and r.message.startswith("Typst did not start.")
+    assert [d.code for d in r.errors] == ["no-start"] and r.message.startswith("Typst failed to launch.")
 
 
 @pytest.mark.parametrize(
@@ -91,3 +92,15 @@ def test_the_words_of_each_shell(line, cause):
 def test_what_tex_says_itself_is_no_sign():
     for line in ("! LaTeX Error: File `none.sty' not found.", "sh: 1: biber: not found", "LaTeX Warning: Citation `a' undefined"):
         assert not sign(line)
+
+
+def test_the_report_in_the_issues_tab():
+    pytest.importorskip("PySide6")
+    from opentex.gui.launchreport import launch_report
+
+    shown = launch_report(
+        "TeX failed to launch…\n\nRun `a <b> * c *`\nor see *Settings → Compiler*.\n\nInclude this:\n`dyld: x`", "<b>Error</b>"
+    )
+    assert "<b>Error</b>" in shown and "align='center'" in shown and shown.count("align='right'") == 1
+    assert ">a &lt;b&gt; * c *</span>" in shown and "<i>Settings → Compiler</i>" in shown
+    assert shown.index("align='right'") < shown.index("Include this:")

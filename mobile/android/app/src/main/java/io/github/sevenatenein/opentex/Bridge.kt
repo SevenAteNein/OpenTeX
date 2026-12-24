@@ -3,6 +3,8 @@ package io.github.sevenatenein.opentex
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -25,19 +27,34 @@ class Bridge(private val activity: ComponentActivity) {
     private val picker = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val id = picking ?: return@registerForActivityResult
         picking = null
-        answer(id) { uri?.let(::picked) }
+        answer(id) { uri?.let { picked(it, "project.zip") } }
     }
+    private val folderPicker = activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val id = picking ?: return@registerForActivityResult
+        picking = null
+        answer(id) { uri?.let(::adopt) }
+    }
+    @Volatile var incoming: Uri? = null // a file that this app was opened with
 
     @JavascriptInterface
     fun call(id: Int, text: String) {
         val what = JSONObject(text)
-        if (what.getString("op") == "pick") {
-            activity.runOnUiThread {
+        when (what.getString("op")) {
+            "pick" -> activity.runOnUiThread {
                 picking = id
                 picker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
             }
-        } else {
-            answer(id) { files(what) }
+            "folder" -> activity.runOnUiThread {
+                picking = id
+                folderPicker.launch(null)
+            }
+            "incoming" -> answer(id) { incoming?.let { incoming = null; picked(it, "document.tex") } }
+            "visit" -> {
+                val url = Uri.parse(what.getString("path"))
+                if (url.scheme == "https" && url.host == "github.com") activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url)) } }
+                answer(id) { null }
+            }
+            else -> answer(id) { files(what) }
         }
     }
 
@@ -98,9 +115,45 @@ class Bridge(private val activity: ComponentActivity) {
         activity.runOnUiThread { activity.startActivity(Intent.createChooser(send, null)) }
     }
 
-    private fun picked(uri: Uri): JSONObject {
-        val name = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    /** Copies a folder among the projects and returns its name there. */
+    private fun adopt(tree: Uri): String {
+        val top = DocumentsContract.getTreeDocumentId(tree)
+        val found = mutableListOf<Pair<String, Uri>>()
+        var size = 0L
+        fun look(id: String, path: String) {
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+            activity.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), columns, null, null, null)?.use {
+                while (it.moveToNext()) {
+                    val name = it.getString(1).replace('/', '_')
+                    if (name == ".git" || name == ".." || name == ".") continue
+                    if (it.getString(2) == Document.MIME_TYPE_DIR) {
+                        look(it.getString(0), "$path$name/")
+                    } else {
+                        size += it.getLong(3)
+                        check(size <= 500_000_000) { "This folder is larger than 500 MB. Choose the folder of a single project." }
+                        found += "$path$name" to DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0))
+                    }
+                }
+            }
+        }
+        look(top, "")
+        check(found.any { it.first.endsWith(".tex", ignoreCase = true) }) { "There is no .tex file in this folder." }
+        val title = name(DocumentsContract.buildDocumentUriUsingTree(tree, top))?.replace('/', '_')?.trim('.', ' ')?.ifEmpty { null } ?: "Project"
+        val names = generateSequence(1) { it + 1 }.map { if (it == 1) title else "$title $it" }
+        val root = names.map { place(it) }.first { !it.exists() }
+        for ((path, uri) in found) {
+            val to = place("${root.name}/$path")
+            to.parentFile!!.mkdirs()
+            activity.contentResolver.openInputStream(uri)!!.use { from -> to.outputStream().use { from.copyTo(it) } }
+        }
+        return root.name
+    }
+
+    private fun name(uri: Uri): String? =
+        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+    private fun picked(uri: Uri, otherwise: String): JSONObject {
         val data = activity.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        return JSONObject().put("name", name ?: "project.zip").put("data", Base64.encodeToString(data, Base64.NO_WRAP))
+        return JSONObject().put("name", name(uri) ?: otherwise).put("data", Base64.encodeToString(data, Base64.NO_WRAP))
     }
 }

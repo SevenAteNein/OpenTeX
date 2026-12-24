@@ -1,7 +1,7 @@
 /** TeX could not be loaded. `detail` is what the system said, for whoever is asked for help. */
 export class NotStarted extends Error {
   constructor(detail) {
-    super("TeX did not start.");
+    super("TeX failed to launch…");
     this.detail = String(detail || "The system gave no reason.").trim();
   }
 }

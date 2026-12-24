@@ -37,20 +37,20 @@ exe = EXE(  # noqa: F821
     name="OpenTeX",
     console=False,
     icon=icon,
-    argv_emulation=sys.platform == "darwin",
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="OpenTeX")  # noqa: F821
 if sys.platform == "darwin":
+    sys.path.insert(0, str(src))
+    from opentex.core.macapp import DOCUMENTS
+
     app = BUNDLE(  # noqa: F821
         coll,
         name="OpenTeX.app",
         bundle_identifier="io.github.sevenatenein.OpenTeX",
         icon=icon,
         info_plist={
-            "CFBundleShortVersionString": "0.10.1",
+            "CFBundleShortVersionString": "0.10.2",
             "NSHighResolutionCapable": True,
-            "CFBundleDocumentTypes": [
-                {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSItemContentTypes": ["org.tug.tex"], "CFBundleTypeExtensions": ["tex"]}
-            ],
+            **DOCUMENTS,
         },
     )

@@ -1,0 +1,22 @@
+// The one thing the app asks the internet for, and only if the settings allow it: whether there is a newer version.
+export const VERSION = globalThis.OPENTEX_VERSION ?? "0"; // filled in by build.mjs
+const LATEST = "https://api.github.com/repos/SevenAteNein/OpenTeX/releases/latest";
+export const PAGE = "https://github.com/SevenAteNein/OpenTeX/releases/latest";
+
+export function isNewer(a, b) {
+  const [x, y] = [a, b].map((v) => v.replace(/^v/, "").split(".").map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}
+
+/** The newer version's number, or null: also when nothing was published yet or the tablet is offline. */
+export async function newer(ask = fetch) {
+  try {
+    const answer = await ask(LATEST, { headers: { Accept: "application/vnd.github+json" }, credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!answer.ok) return null;
+    const tag = String((await answer.json()).tag_name ?? "");
+    return /^v?\d+(\.\d+)+$/.test(tag) && isNewer(tag, VERSION) ? tag.replace(/^v/, "") : null;
+  } catch {
+    return null;
+  }
+}

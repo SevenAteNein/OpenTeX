@@ -50,7 +50,7 @@ function start(say) {
   });
 }
 
-/** sources: [{ path, contents }]; → { pdf: Uint8Array | null, log } */
+/** sources: [{ path, contents }]; → { pdf: Uint8Array | null, synctex: Uint8Array | null, log } */
 export async function compile(sources, main, engine, say) {
   ready ??= start(say);
   let worker;
@@ -75,7 +75,7 @@ export async function compile(sources, main, engine, say) {
       if (data.exception) stop(new Error(data.exception));
       else if ("exit_code" in data) {
         const run = [...data.logs].reverse().find((l) => l.log);
-        done({ pdf: data.pdf?.length ? data.pdf : null, log: run?.log ?? data.log });
+        done({ pdf: data.pdf?.length ? data.pdf : null, synctex: data.synctex?.length ? data.synctex : null, log: run?.log ?? data.log });
       }
     };
     worker.postMessage({ files: all, main_tex_path: main, bibtex, biber: biblatex, makeindex: null, rerun: true, verbose: "silent", driver: DRIVERS[engine] ?? DRIVERS.pdflatex });

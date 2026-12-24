@@ -54,7 +54,7 @@ def own_german(tmp_path, monkeypatch):
     texts = {
         "Settings": "Einstellungen",
         "Settings…": "Einstellungen …",
-        "Ready": "Bereit",
+        "Ready to compile when you are!": "Bereit",
         "&File": "&Datei",
         "Cancel": "Abbrechen",
         "Source at {size} pt": "Quelltext in {size} pt",

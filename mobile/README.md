@@ -4,15 +4,17 @@ Previews for iPad (iPadOS 17 and later) and Android tablets (Android 10 and late
 
 Neither system lets an app start other programs, such as a TeX distribution, and Qt for Python does not run on iPads. So
 the tablets get an app of their own, `web/`, inside two thin shells, `ios/` and `android/`. TeX is in it: TeX Live 2026
-compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). Everything happens on the tablet; the
-app never goes online, and on Android it doesn't even have the permission to.
+compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). Everything happens on the tablet. The
+app goes online for one thing only: when it starts it asks GitHub for a newer version, which *Settings* can turn off.
 
 | It can | It can't yet |
 |---|---|
-| Start projects from the 15 templates, or import a .zip (from Overleaf, too) | Typst, TeXmacs, custom templates |
-| Edit with syntax colours and undo, saving as you type | Linked scrolling, completion, spell checking of its own |
+| Start projects from the 15 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
+| Open a .tex file from another app with *Open with* | The AI assistant |
+| Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
 | Compile with pdfLaTeX, XeLaTeX and LuaLaTeX, with BibTeX, Biber and an index | Co-working, comments, provenance |
-| Show the PDF, list errors and warnings, and go to their lines | Languages other than English in its interface |
+| Show the PDF, list errors and warnings, go to their lines, and follow the cursor | Languages other than English in its interface |
+| Keep versions, which the desktop app shows, too | Compile while you type |
 | Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
 
 It has the packages of TeX Live's *latexextra* and *fontsrecommended* collections, IEEEtran, and Babel for 14 more

@@ -27,7 +27,7 @@ msgstr ""
 
 #: src/opentex/core/compiler.py
 #, python-brace-format
-msgid "{name} did not start. The problems say why, and what to do."
+msgid "{name} failed to launch. The problems say why, and what to do."
 msgstr ""
 
 #: src/opentex/core/compiler.py
@@ -124,7 +124,7 @@ msgstr ""
 #: src/opentex/core/notstarted.py
 #, python-brace-format
 msgid ""
-"Open a terminal and run: {command} --version\n"
+"Open a terminal and run: {command}\n"
 "If that fails too, the problem is {name}, not OpenTeX."
 msgstr ""
 
@@ -139,12 +139,12 @@ msgid "Update {name}, or install it again."
 msgstr ""
 
 #: src/opentex/core/notstarted.py
-msgid "Until then, choose another backend in Settings → Compiler, if you have one."
+msgid "Until then, choose another backend in *Settings → Compiler*, if you have one."
 msgstr ""
 
 #: src/opentex/core/notstarted.py
 #, python-brace-format
-msgid "{name} did not start."
+msgid "{name} failed to launch…"
 msgstr ""
 
 #: src/opentex/core/notstarted.py
@@ -158,8 +158,7 @@ msgid "Likely cause: {cause}"
 msgstr ""
 
 #: src/opentex/core/notstarted.py
-#, python-brace-format
-msgid "If you ask for help, include this: {said}"
+msgid "If you ask for help, include this:"
 msgstr ""
 
 #: src/opentex/core/notstarted.py
@@ -817,6 +816,20 @@ msgstr ""
 #: src/opentex/gui/app.py
 #, python-brace-format
 msgid "“{name}” is now among your custom templates."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Give “{name}” a project of its own?"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "OpenTeX works with folders, and “{folder}” holds more than this document. It can copy the file into a new project; the original stays as it is. Pictures and other files that belong to it are not copied."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Copy into a New Project"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -2801,6 +2814,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
+msgid "{name} failed to launch; check the {issues} tab for more information."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
 msgid "{lines} lines • {words} words • {size} across {n} file"
 msgid_plural "{lines} lines • {words} words • {size} across {n} files"
 msgstr[0] ""
@@ -2815,7 +2833,7 @@ msgid "Raw log"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-msgid "Ready"
+msgid "Ready to compile when you are!"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -3023,6 +3041,10 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "{name} was changed elsewhere, too. What is written here will replace it."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "issues"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

@@ -69,13 +69,14 @@ def _cause(fault: Fault, line: str) -> str:
 
 
 def explain(fault: Fault, output: str) -> str:
+    """Paragraphs, the first being the title and the last what to pass on. `Commands` and *menus* are marked."""
     line = sign(output)
     name = NAMES.get(fault.tool, "TeX")
-    command = f'"{fault.path}"' if " " in fault.path else fault.path
+    command = "`" + (f'"{fault.path}"' if " " in fault.path else fault.path) + " --version`"
     steps = [
         tr("Compile again. An update or a virus scan may have been in the way."),
         tr(
-            "Open a terminal and run: {command} --version\nIf that fails too, the problem is {name}, not OpenTeX.",
+            "Open a terminal and run: {command}\nIf that fails too, the problem is {name}, not OpenTeX.",
             command=command,
             name=name,
         ),
@@ -87,18 +88,18 @@ def explain(fault: Fault, output: str) -> str:
     else:
         steps.append(tr("Update {name}, or install it again.", name=name))
     if name == "TeX":
-        steps.append(tr("Until then, choose another backend in Settings → Compiler, if you have one."))
+        steps.append(tr("Until then, choose another backend in *Settings → Compiler*, if you have one."))
     return "\n\n".join(
         [
-            tr("{name} did not start.", name=name),
+            tr("{name} failed to launch…", name=name),
             tr(
                 "{name} is the program that turns your source into a PDF. It is installed, but your computer could not run it ({tool}), "
                 "so nothing was compiled. The cause is not a mistake in your document.",
                 name=name,
-                tool=Path(fault.path).name,
+                tool=f"`{Path(fault.path).name}`",
             ),
             tr("Likely cause: {cause}", cause=_cause(fault, line)),
             tr("What you can do:") + "\n" + "\n".join(f"{n}. {s}" for n, s in enumerate(steps, 1)),
-            tr("If you ask for help, include this: {said}", said=line or fault.said),
+            tr("If you ask for help, include this:") + f"\n`{line or fault.said}`",
         ]
     )

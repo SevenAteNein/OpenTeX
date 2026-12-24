@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.github.com"
     />
     <title>OpenTeX</title>
     <link rel="stylesheet" href="style.css" />
@@ -20,16 +20,25 @@
         </div>
         <span class="grow"></span>
         <button id="import">Import .zip…</button>
+        <button id="folder">Open Folder…</button>
         <button id="new" class="primary">New Project</button>
       </header>
       <div id="projects" class="cards"></div>
-      <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, or import a .zip.</p>
+      <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, open a folder of .tex files, or import a .zip.</p>
+      <footer>
+        <span id="where" class="muted"></span>
+        <span class="grow"></span>
+        <button id="update" hidden></button>
+      </footer>
     </main>
 
     <main id="work" hidden>
       <header>
         <button id="back" class="icon" style="--i: url(icons/back.svg)" aria-label="All projects"></button>
         <button id="side" class="icon" style="--i: url(icons/sidebar-left.svg)" aria-label="Files and issues"></button>
+        <i class="line"></i>
+        <button id="undo" class="icon" style="--i: url(icons/undo.svg)" aria-label="Undo"></button>
+        <button id="redo" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
         <strong id="title"></strong>
         <span id="status" class="muted" role="status"></span>
         <span class="grow"></span>
@@ -43,8 +52,9 @@
           <option value="xelatex">XeLaTeX</option>
           <option value="lualatex">LuaLaTeX</option>
         </select>
-        <button id="share" class="icon" style="--i: url(icons/export.svg)" aria-label="Share"></button>
         <button id="compile" class="primary">Compile</button>
+        <button id="share" class="icon" style="--i: url(icons/export.svg)" aria-label="Share"></button>
+        <button id="nine" class="icon" style="--i: url(icons/grid.svg)" aria-label="More" aria-haspopup="dialog"></button>
       </header>
       <div id="panes">
         <aside>
@@ -72,6 +82,15 @@
         <input id="ask-field" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <div class="row"><button value="" id="ask-no">Cancel</button><button value="yes" class="primary" id="ask-yes">OK</button></div>
       </form>
+    </dialog>
+    <dialog id="more" aria-label="More"><div id="more-items" tabindex="-1" autofocus></div></dialog>
+    <dialog id="panel" aria-labelledby="panel-title">
+      <header>
+        <h1 id="panel-title" tabindex="-1" autofocus></h1>
+        <span class="grow"></span>
+        <button id="panel-close" type="button" class="icon" style="--i: url(icons/close.svg)" aria-label="Close"></button>
+      </header>
+      <div id="panel-body"></div>
     </dialog>
     <dialog id="trouble" aria-labelledby="trouble-title">
       <form method="dialog">

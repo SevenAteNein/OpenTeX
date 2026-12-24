@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.2
+
+- *Open with* OpenTeX: a .tex file opens in its project, or its folder becomes one. A file that lies loose in Downloads,
+  Documents, the home folder or on the desktop can be copied into a new project instead. The Windows app now appears in
+  Explorer's *Open with*, and on macOS a file reaches OpenTeX when it is running already, too.
+- *TeX failed to launch…* is easier to read, with commands in the source font, and the status bar leads to it.
+- The status bar says *Ready to compile when you are!*
+- On tablets:
+  - Nine dots beside *Compile* open what the desktop app has in its toolbar: follow the cursor in the PDF, versions,
+    project options, commands and settings. The AI assistant is only in the desktop app so far.
+  - Undo and redo are in the toolbar, and *Share* is to the right of *Compile*.
+  - The main page opens folders, says where the projects are, and tells when there is a new version. For this it asks
+    GitHub when it starts; *Settings* can turn that off.
+  - *Open with* OpenTeX works for .tex files.
+
 ## 0.10.1
 
 - When TeX is installed but does not start, the problems say so, with the likely cause and what to do. Until now they

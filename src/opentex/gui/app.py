@@ -6,7 +6,7 @@ import html
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import history, relaunch, templates
+from opentex.core import history, opening, relaunch, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.i18n import ntr, tr
@@ -36,6 +36,7 @@ from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, un
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 from opentex.core.translate import start_empty
+from opentex.core.winassoc import ensure_registered
 from opentex.core.zipio import export_zip, import_zip
 from opentex.plugins import Registry, load_plugins
 
@@ -808,6 +809,50 @@ class MainWindow(QMainWindow):
         if t:
             self.flash(tr("“{name}” is now among your custom templates.", name=t.name), 6000)
 
+    def open_path(self, path: str) -> None:
+        """What somebody opens with OpenTeX: a project's folder, a file of one, a single file, or a .zip."""
+        p = Path(path)
+        try:
+            if p.is_file() and p.suffix.lower() == ".zip":
+                self.open_project(str(import_zip(p, self.settings.projects_dir).root))
+            elif p.is_file():
+                self._open_single(p)
+            else:
+                self.open_project(str(p))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=e))
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _open_single(self, file: Path) -> None:
+        places = (QStandardPaths.HomeLocation, QStandardPaths.DesktopLocation, QStandardPaths.DownloadLocation,
+                  QStandardPaths.DocumentsLocation, QStandardPaths.TempLocation)  # fmt: skip
+        common = [Path(d) for place in places if (d := QStandardPaths.writableLocation(place))]
+        if opening.home_of(file) is None and opening.is_crowded(file.parent, common):
+            box = QMessageBox(QMessageBox.Question, APP_NAME, tr("Give “{name}” a project of its own?", name=file.name), parent=self)
+            box.setInformativeText(
+                tr(
+                    "OpenTeX works with folders, and “{folder}” holds more than this document. It can copy the file into a new project; "
+                    "the original stays as it is. Pictures and other files that belong to it are not copied.",
+                    folder=file.parent.name or str(file.parent),
+                )
+            )
+            copy = box.addButton(tr("Copy into a New Project"), QMessageBox.AcceptRole)
+            box.addButton(QMessageBox.Cancel)
+            box.setDefaultButton(copy)
+            box.exec()
+            if box.clickedButton() is not copy:
+                return
+            root, name = opening.copy_into_project(file, self.settings.projects_dir)
+        else:
+            root, name = opening.settle(file)
+        if not (self.workspace and self.workspace.project.root == root):
+            self.open_project(str(root))
+        if self.workspace:
+            self.workspace.open_file(name)
+
     def open_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Open a folder with LaTeX files"), self.settings.projects_dir)
         if d:
@@ -1276,6 +1321,33 @@ class MainWindow(QMainWindow):
         super().closeEvent(ev)
 
 
+class Application(QApplication):
+    """macOS doesn't start a program with the file to open, but tells the one that runs."""
+
+    def __init__(self, argv):
+        super().__init__(argv)
+        self._waiting: list[str] | None = []  # until there is a window
+
+    def event(self, ev) -> bool:
+        if ev.type() == QEvent.FileOpen and ev.file():
+            if self._waiting is None:
+                self._open(ev.file())
+            else:
+                self._waiting.append(ev.file())
+            return True
+        return super().event(ev)
+
+    def ready(self) -> None:
+        waiting, self._waiting = self._waiting or [], None
+        for path in waiting:
+            self._open(path)
+
+    def _open(self, path: str) -> None:
+        window = getattr(self, "opentex_window", None)
+        if window:
+            QTimer.singleShot(0, window, lambda: window.open_path(path))
+
+
 def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
     # Name the process "opentex" (X11's WM_CLASS) rather than the interpreter's,
@@ -1288,8 +1360,9 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     QGuiApplication.setDesktopFileName(DESKTOP_ID)
     ensure_desktop_entry()
     ensure_app()
+    ensure_registered()
     native.name_app(APP_NAME)
-    app = QApplication.instance() or QApplication(argv)
+    app = QApplication.instance() or Application(argv)
     icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
     if icon.is_file():
         app.setWindowIcon(QIcon(str(icon)))
@@ -1304,13 +1377,9 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
     QTimer.singleShot(300, win.offer_tex)
     if open_path:
-        p = Path(open_path)
-        if p.is_file() and p.suffix.lower() == ".zip":
-            QTimer.singleShot(0, lambda: win.open_project(str(import_zip(p, settings.projects_dir).root)))
-        elif p.is_file():
-            QTimer.singleShot(0, lambda: (win.open_project(str(p.parent)), win.workspace and win.workspace.open_file(p.name)))
-        else:
-            QTimer.singleShot(0, lambda: win.open_project(str(p)))
+        QTimer.singleShot(0, lambda: win.open_path(open_path))
+    if isinstance(app, Application):
+        app.ready()
     while True:
         code = app.exec()
         if not updates.after_closing():

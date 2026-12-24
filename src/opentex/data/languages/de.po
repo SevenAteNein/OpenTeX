@@ -2091,10 +2091,6 @@ msgid "Raw log"
 msgstr "Rohes Protokoll"
 
 #: src/opentex/gui/workspace.py
-msgid "Ready"
-msgstr "Bereit"
-
-#: src/opentex/gui/workspace.py
 msgid "Show the compiler's output"
 msgstr "Ausgabe des Compilers zeigen"
 
@@ -3320,11 +3316,6 @@ msgstr "Beginne mit einer Vorlage, öffne einen Ordner mit .tex-Dateien oder imp
 msgid "No projects yet."
 msgstr "Noch keine Projekte."
 
-#: src/opentex/core/compiler.py
-#, python-brace-format
-msgid "{name} did not start. The problems say why, and what to do."
-msgstr "{name} ist nicht gestartet. Bei den Problemen steht, warum und was hilft."
-
 #: src/opentex/core/notstarted.py
 msgid "It ended at once, before it had read your document."
 msgstr "Es hat sich sofort beendet, noch bevor es dein Dokument gelesen hat."
@@ -3359,15 +3350,6 @@ msgstr "Kompiliere noch einmal. Vielleicht war ein Update oder ein Virenscan im 
 
 #: src/opentex/core/notstarted.py
 #, python-brace-format
-msgid ""
-"Open a terminal and run: {command} --version\n"
-"If that fails too, the problem is {name}, not OpenTeX."
-msgstr ""
-"Öffne ein Terminal und führe aus: {command} --version\n"
-"Scheitert auch das, liegt es an {name} und nicht an OpenTeX."
-
-#: src/opentex/core/notstarted.py
-#, python-brace-format
 msgid "Set TeX up anew: delete the folder {folder}, then compile. OpenTeX will offer to install it again."
 msgstr "Richte TeX neu ein: Lösche den Ordner {folder} und kompiliere dann. OpenTeX bietet dir an, es wieder zu installieren."
 
@@ -3375,15 +3357,6 @@ msgstr "Richte TeX neu ein: Lösche den Ordner {folder} und kompiliere dann. Ope
 #, python-brace-format
 msgid "Update {name}, or install it again."
 msgstr "Aktualisiere {name} oder installiere es neu."
-
-#: src/opentex/core/notstarted.py
-msgid "Until then, choose another backend in Settings → Compiler, if you have one."
-msgstr "Bis dahin kannst du unter Einstellungen → Compiler bei „Kompilieren mit“ etwas anderes wählen, falls du es hast."
-
-#: src/opentex/core/notstarted.py
-#, python-brace-format
-msgid "{name} did not start."
-msgstr "{name} ist nicht gestartet."
 
 #: src/opentex/core/notstarted.py
 #, python-brace-format
@@ -3396,10 +3369,59 @@ msgid "Likely cause: {cause}"
 msgstr "Wahrscheinliche Ursache: {cause}"
 
 #: src/opentex/core/notstarted.py
-#, python-brace-format
-msgid "If you ask for help, include this: {said}"
-msgstr "Wenn du um Hilfe bittest, gib das hier mit an: {said}"
-
-#: src/opentex/core/notstarted.py
 msgid "What you can do:"
 msgstr "Das kannst du tun:"
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "{name} failed to launch. The problems say why, and what to do."
+msgstr "{name} konnte nicht gestartet werden. Bei den Problemen steht, warum und was hilft."
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid ""
+"Open a terminal and run: {command}\n"
+"If that fails too, the problem is {name}, not OpenTeX."
+msgstr ""
+"Öffne ein Terminal und führe aus: {command}\n"
+"Scheitert auch das, liegt es an {name} und nicht an OpenTeX."
+
+#: src/opentex/core/notstarted.py
+msgid "Until then, choose another backend in *Settings → Compiler*, if you have one."
+msgstr "Bis dahin kannst du unter *Einstellungen → Compiler* bei „Kompilieren mit“ etwas anderes wählen, falls du es hast."
+
+#: src/opentex/core/notstarted.py
+#, python-brace-format
+msgid "{name} failed to launch…"
+msgstr "{name} konnte nicht gestartet werden …"
+
+#: src/opentex/core/notstarted.py
+msgid "If you ask for help, include this:"
+msgstr "Wenn du um Hilfe bittest, gib das hier mit an:"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Give “{name}” a project of its own?"
+msgstr "Soll „{name}“ ein eigenes Projekt bekommen?"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "OpenTeX works with folders, and “{folder}” holds more than this document. It can copy the file into a new project; the original stays as it is. Pictures and other files that belong to it are not copied."
+msgstr "OpenTeX arbeitet mit Ordnern, und in „{folder}“ liegt mehr als dieses Dokument. Es kann die Datei in ein neues Projekt kopieren; das Original bleibt, wie es ist. Bilder und andere Dateien, die dazugehören, werden nicht mitkopiert."
+
+#: src/opentex/gui/app.py
+msgid "Copy into a New Project"
+msgstr "In ein neues Projekt kopieren"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} failed to launch; check the {issues} tab for more information."
+msgstr "{name} konnte nicht gestartet werden; mehr dazu im Tab {issues}."
+
+#: src/opentex/gui/workspace.py
+msgid "Ready to compile when you are!"
+msgstr "Bereit zum Kompilieren, sobald du es bist!"
+
+#: src/opentex/gui/workspace.py
+msgid "issues"
+msgstr "Probleme"

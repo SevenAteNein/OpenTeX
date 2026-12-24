@@ -9,6 +9,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
     private let folder = URL.documentsDirectory.resolvingSymlinksInPath()
     private let queue = DispatchQueue(label: "files")
     private var picked: ((Any?, String?) -> Void)?
+    private var wantsFolder = false
+    var incoming: URL?
 
     private struct Refused: LocalizedError {
         let errorDescription: String?
@@ -21,15 +23,70 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         else { return reply(nil, "Not understood") }
         let path = body["path"] as? String ?? "", data = body["data"] as? String ?? ""
         switch op {
-        case "pick": pick(reply)
+        case "pick": pick(.zip, reply)
+        case "folder": pick(.folder, reply)
+        case "visit":
+            if let url = URL(string: path), url.scheme == "https", url.host() == "github.com" { UIApplication.shared.open(url) }
+            reply(nil, nil)
+        case "incoming":
+            guard let url = incoming else { return reply(nil, nil) }
+            incoming = nil
+            answer(reply) { try self.take(url) }
         case "share": share(name: path, data: data, reply)
         default:
-            queue.async { [self] in // one after another, so that a file read after it was written is the new one
-                let answer: (Any?, String?)
-                do { answer = (try files(op, path, to: body["to"] as? String ?? "", data), nil) } catch { answer = (nil, error.localizedDescription) }
-                DispatchQueue.main.async { reply(answer.0, answer.1) }
-            }
+            answer(reply) { try self.files(op, path, to: body["to"] as? String ?? "", data) }
         }
+    }
+
+    /// One after another, so that a file read after it was written is the new one
+    private func answer(_ reply: @escaping (Any?, String?) -> Void, _ work: @escaping () throws -> Any?) {
+        queue.async {
+            let answer: (Any?, String?)
+            do { answer = (try work(), nil) } catch { answer = (nil, error.localizedDescription) }
+            DispatchQueue.main.async { reply(answer.0, answer.1) }
+        }
+    }
+
+    /// Where a file or folder is in this app's own folder, if it is there
+    private func own(_ url: URL) -> String? {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        return path.hasPrefix(folder.path + "/") ? String(path.dropFirst(folder.path.count + 1)) : nil
+    }
+
+    /// A file that this app was opened with: its place in a project, or what is in it
+    private func take(_ url: URL) throws -> Any? {
+        let allowed = url.startAccessingSecurityScopedResource()
+        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+        let path = own(url)
+        if let path, path.contains("/"), !path.hasPrefix("Inbox/") { return ["path": path] }
+        let data = try Data(contentsOf: url)
+        if let path, path.hasPrefix("Inbox/") { try? FileManager.default.removeItem(at: url) } // iPadOS made this copy for us
+        return ["name": url.lastPathComponent, "data": data.base64EncodedString()]
+    }
+
+    /// Copies a folder among the projects; one that is there already is only named.
+    private func adopt(_ url: URL) throws -> String {
+        if let path = own(url) { return String(path.split(separator: "/")[0]) }
+        let allowed = url.startAccessingSecurityScopedResource()
+        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+        let fm = FileManager.default
+        var size = 0, tex = false
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        for case let f as URL in fm.enumerator(at: url, includingPropertiesForKeys: Array(keys)) ?? .init() {
+            let v = try f.resourceValues(forKeys: keys)
+            guard v.isRegularFile == true else { continue }
+            tex = tex || f.pathExtension.lowercased() == "tex"
+            size += v.fileSize ?? 0
+            if size > 500_000_000 { throw Refused("This folder is larger than 500 MB. Choose the folder of a single project.") }
+        }
+        guard tex else { throw Refused("There is no .tex file in this folder.") }
+        var name = url.lastPathComponent, n = 2
+        while fm.fileExists(atPath: folder.appendingPathComponent(name).path) {
+            name = "\(url.lastPathComponent) \(n)"
+            n += 1
+        }
+        try fm.copyItem(at: url, to: folder.appendingPathComponent(name))
+        return name
     }
 
     /// Nothing outside the app's folder, nor the folder itself
@@ -91,23 +148,25 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
         if let view {
             sheet.popoverPresentationController?.sourceView = view
-            sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.maxX - 150, y: view.safeAreaInsets.top + 50, width: 1, height: 1)
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.maxX - 78, y: view.safeAreaInsets.top + 50, width: 1, height: 1)
         }
         controller?.present(sheet, animated: true)
         reply(nil, nil)
     }
 
-    private func pick(_ reply: @escaping (Any?, String?) -> Void) {
+    private func pick(_ type: UTType, _ reply: @escaping (Any?, String?) -> Void) {
         picked?(nil, nil)
         picked = reply
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.zip], asCopy: true)
+        wantsFolder = type == .folder
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: !wantsFolder)
         picker.delegate = self
         controller?.present(picker, animated: true)
     }
 
     func documentPicker(_: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         defer { picked = nil }
-        guard let url = urls.first else { picked?(nil, nil); return }
+        guard let url = urls.first, let reply = picked else { picked?(nil, nil); return }
+        if wantsFolder { return answer(reply) { try self.adopt(url) } }
         do { try picked?(["name": url.lastPathComponent, "data": Data(contentsOf: url).base64EncodedString()], nil) } catch { picked?(nil, error.localizedDescription) }
         try? FileManager.default.removeItem(at: url) // it was a copy
     }

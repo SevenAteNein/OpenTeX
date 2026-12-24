@@ -24,6 +24,22 @@ MARK = "OpenTeXLauncher"  # in Info.plist: this one is ours to renew
 FLAKE = "github:SevenAteNein/OpenTeX"
 
 
+# What Finder needs to offer OpenTeX under "Open With". macOS doesn't know TeX by itself.
+DOCUMENTS = {
+    "CFBundleDocumentTypes": [
+        {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Alternate", "LSItemContentTypes": ["org.tug.tex"]}
+    ],
+    "UTImportedTypeDeclarations": [
+        {
+            "UTTypeIdentifier": "org.tug.tex",
+            "UTTypeDescription": "TeX document",
+            "UTTypeConformsTo": ["public.plain-text"],
+            "UTTypeTagSpecification": {"public.filename-extension": ["tex"], "public.mime-type": ["text/x-tex", "application/x-tex"]},
+        }
+    ],
+}
+
+
 def write_bundle(app: Path, command: list[str], otherwise: str = "") -> Path:
     """Make `app`, which runs `command`. `otherwise` is shell for when the command is gone."""
     info = {
@@ -38,9 +54,7 @@ def write_bundle(app: Path, command: list[str], otherwise: str = "") -> Path:
         "LSMinimumSystemVersion": "12.0",
         "LSArchitecturePriority": [os.uname().machine],  # it is a script: no Rosetta for it
         "NSHighResolutionCapable": True,
-        "CFBundleDocumentTypes": [
-            {"CFBundleTypeName": "TeX document", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Alternate", "CFBundleTypeExtensions": ["tex"]}
-        ],
+        **DOCUMENTS,
         MARK: True,
     }
     run = " ".join(shlex.quote(c) for c in command)

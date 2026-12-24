@@ -1,6 +1,7 @@
 package io.github.sevenatenein.opentex
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.RenderProcessGoneDetail
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(state)
         enableEdgeToEdge()
         bridge = Bridge(this)
+        if (state == null) opened(intent)
         start()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -35,17 +37,33 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        opened(intent)
+        view.evaluateJavascript("globalThis.opentexIncoming?.()", null)
+    }
+
+    /** The pages ask for it when they are ready. */
+    private fun opened(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW || intent?.action == Intent.ACTION_EDIT) bridge.incoming = intent.data
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun start() {
         val assets = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         view = WebView(this)
         view.setBackgroundColor(getColor(R.color.window))
         view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true // for what is chosen in the settings
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                if (request.url.host == HOST) assets.shouldInterceptRequest(request.url) else WebResourceResponse(null, null, null)
+                when (request.url.host) {
+                    HOST -> assets.shouldInterceptRequest(request.url)
+                    GITHUB -> null // goes online: the only address that may
+                    else -> WebResourceResponse(null, null, null)
+                }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.host != HOST
 
@@ -74,5 +92,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val HOST = "appassets.androidplatform.net" // Google's name for an app's own files; nothing is fetched there
+        const val GITHUB = "api.github.com"
     }
 }

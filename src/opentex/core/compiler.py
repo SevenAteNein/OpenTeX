@@ -543,7 +543,7 @@ class Compiler:
         if res.cancelled:
             res.message = tr("Compile cancelled.")
         elif any(d.code == "no-start" for d in res.diagnostics):
-            res.message = tr("{name} did not start. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
+            res.message = tr("{name} failed to launch. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
         elif not fresh:
             res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:
@@ -630,7 +630,7 @@ class Compiler:
         if res.cancelled:
             res.message = tr("Compile cancelled.")
         elif any(d.code == "no-start" for d in res.diagnostics):
-            res.message = tr("{name} did not start. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
+            res.message = tr("{name} failed to launch. The problems say why, and what to do.", name=NAMES.get(res.backend, "TeX"))
         elif not fresh:
             res.message = tr("No PDF was produced. See the problems and the raw log.")
         elif res.errors:
