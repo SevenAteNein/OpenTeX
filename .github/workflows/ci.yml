@@ -3,8 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: [README.md]  # a commit that changes nothing else has nothing to test
   pull_request:
   workflow_dispatch:
+
+# A newer commit on the same branch or pull request replaces the run of the one before.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
