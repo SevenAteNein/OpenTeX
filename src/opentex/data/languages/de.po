@@ -2901,3 +2901,38 @@ msgstr "Das PDF zeigt, wo der Cursor ist."
 #: src/opentex/gui/workspace.py
 msgid "The PDF does not follow the cursor any more."
 msgstr "Das PDF folgt dem Cursor nicht mehr."
+
+#: src/opentex/gui/bracket.py
+#, python-brace-format
+msgid "Changes in absentia from {start}-{end}"
+msgstr "Änderungen in absentia vom {start}-{end}"
+
+#: src/opentex/gui/history.py
+msgid "Sync"
+msgstr "Abgleichen"
+
+#: src/opentex/gui/history.py
+msgid "Gives everybody who is connected the same provenance, with what each of you did"
+msgstr "Gibt allen Verbundenen dieselbe Herkunft, mit dem, was jeder von euch getan hat"
+
+#: src/opentex/gui/history.py
+msgid "The other side needs a newer OpenTeX for this."
+msgstr "Dafür braucht die andere Seite ein neueres OpenTeX."
+
+#: src/opentex/gui/history.py
+msgid "Syncing…"
+msgstr "Wird abgeglichen …"
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Synced at {time}"
+msgstr "Abgeglichen um {time}"
+
+#: src/opentex/gui/history.py
+msgid "The other side did not answer."
+msgstr "Die andere Seite hat nicht geantwortet."
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "with {names}"
+msgstr "mit {names}"

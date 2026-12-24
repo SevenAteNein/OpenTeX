@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -47,6 +48,7 @@ class Settings:
     # Kept here and not in the project, so a downloaded project cannot grant itself anything.
     permits: dict[str, list[str]] = field(default_factory=dict)
     collab_name: str = ""  # shown to the people you co-work with
+    person: str = ""  # a random id by which the others' computers know whose changes are whose
     collab_relay: str = ""  # an iroh relay of one's own; empty = the public ones
     window_geometry: str = ""
     window_state: str = ""
@@ -69,6 +71,12 @@ class Settings:
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+
+    def who(self) -> str:
+        if not self.person:
+            self.person = secrets.token_hex(8)
+            self.save()
+        return self.person
 
     def permitted(self, root: str | Path) -> set[str]:
         return set(self.permits.get(str(root), ()))

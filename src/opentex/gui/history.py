@@ -13,7 +13,7 @@ import zlib
 from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QObject, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -32,17 +32,19 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import history, provenance
+from opentex.core.attendance import Attendance, missed
 from opentex.core.compiler import Compiler
 from opentex.core.i18n import ntr, tr
 from opentex.core.progress import Progress
 from opentex.core.provenance import Entry, Provenance
 
+from .bracket import Brackets, Span
 from .cogs import Cogs
 from .collab import COLOURS
 from .dialogs import PageTabs
 from .pdfview import Mark, PdfView, differences
 from .popover import Popover
-from .widgets import Segmented
+from .widgets import Segmented, icon
 
 MAX_LINES = 4000  # of a diff that is shown
 RX_PART = re.compile(r"\w+|\s+|[^\w\s]")
@@ -427,12 +429,18 @@ def said(entry: Entry) -> tuple[str, str]:
 class _Rows(QStyledItemDelegate):
     """Name, action, time; and a line in the colour of whoever it was."""
 
+    EXTRA = Qt.UserRole + 1  # height beyond the usual
+
     def __init__(self, colours, parent=None):
         super().__init__(parent)
         self.c = colours
 
-    def sizeHint(self, option, _index) -> QSize:  # noqa: N802
-        return QSize(120, 3 * option.fontMetrics.height() + 14)
+    def sizeHint(self, option, index) -> QSize:  # noqa: N802
+        return QSize(120, self.high(option.fontMetrics) + (index.data(self.EXTRA) or 0))
+
+    @staticmethod
+    def high(fm) -> int:
+        return 3 * fm.height() + 14
 
     def paint(self, p: QPainter, option, index) -> None:
         e: Entry = index.data(Qt.UserRole)
@@ -450,7 +458,7 @@ class _Rows(QStyledItemDelegate):
         p.drawRoundedRect(QRect(r.left() + 7, r.top() + 7, 3, r.height() - 14), 1.5, 1.5)
         who, what = said(e)
         fm, high = option.fontMetrics, option.fontMetrics.height()
-        row = QRect(r.left() + 18, r.top() + 5, r.width() - 26, high)
+        row = QRect(r.left() + 18, r.top() + (r.height() - 3 * high) // 2, r.width() - 26, high)
         bold = option.font
         normal = type(bold)(bold)
         bold.setBold(True)
@@ -469,23 +477,30 @@ class _Rows(QStyledItemDelegate):
 
 
 class ProvenancePage(QWidget):
-    def __init__(self, prov: Provenance, colours):
+    def __init__(self, prov: Provenance, colours, ws=None):
         super().__init__()
-        self.prov, self.c = prov, colours
-        self.entries = prov.list()
+        self.prov, self.c, self.ws = prov, colours, ws
+        self.session = None  # the one whose signals come here
+        self.entries: list[Entry] = []
         self.list = QListWidget()
+        self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.list.setItemDelegate(_Rows(colours, self.list))
         self.list.setMouseTracking(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        for e in self.entries:
-            it = QListWidgetItem()
-            it.setData(Qt.UserRole, e)
-            it.setData(Qt.AccessibleTextRole, ", ".join((*said(e), _when(e.ended))))
-            files = "".join(f"<br>{html.escape(name)}" for name, _a, _b in e.files[:12])
-            it.setToolTip(
-                f"<qt><b>{html.escape(said(e)[1])}</b>{files if len(e.files) > 1 else ''}<br>{_when(e.began)} – {_when(e.ended)}</qt>"
-            )
-            self.list.addItem(it)
+        self.brackets = Brackets(self.list, colours)
+        self.b_sync = QPushButton(icon("refresh", colours.text, 16), tr("Sync"))
+        self.b_sync.setToolTip(tr("Gives everybody who is connected the same provenance, with what each of you did"))
+        self.b_sync.clicked.connect(self.sync)
+        self.sync_note = QLabel()
+        self.sync_note.setObjectName("muted")
+        self.sync_note.setWordWrap(True)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(0, 0, 8, 0)
+        bar.addWidget(self.b_sync)
+        bar.addWidget(self.sync_note, 1)
+        self.sync_bar = QWidget()
+        self.sync_bar.setLayout(bar)
+        self._late = QTimer(self, singleShot=True, interval=15000, timeout=lambda: self._synced(False))
         self.switch = Segmented([("", tr("In the source")), ("", tr("As compiled"))])
         self.switch.changed.connect(lambda _i: self._show())
         self.about = QLabel()
@@ -508,21 +523,108 @@ class ProvenancePage(QWidget):
         column.addWidget(self.head)
         column.addWidget(self.views, 1)
         split = QSplitter()
-        split.addWidget(self.list)
+        both = QHBoxLayout()
+        both.setSpacing(2)
+        both.addWidget(self.brackets)
+        both.addWidget(self.list, 1)
+        left = QWidget()
+        side = QVBoxLayout(left)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(8)
+        side.addWidget(self.sync_bar)
+        side.addLayout(both, 1)
+        split.addWidget(left)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
-        split.setSizes([260, 640])
+        split.setSizes([290, 640])
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 6, 0, 0)
         lay.addWidget(split)
         self.head.hide()  # until there is an entry to look at
         self.list.currentRowChanged.connect(lambda _r: self._show())
+        self.fill()
+        self._connection()
+
+    def fill(self) -> None:
+        """All entries afresh; the one that was selected stays so."""
+        old, at = self.entry(), self.list.verticalScrollBar().value()
+        self.entries = self.prov.list()
+        self.list.blockSignals(True)
+        self.list.clear()
+        for e in self.entries:
+            it = QListWidgetItem()
+            it.setData(Qt.UserRole, e)
+            it.setData(Qt.AccessibleTextRole, ", ".join((*said(e), _when(e.ended))))
+            files = "".join(f"<br>{html.escape(name)}" for name, _a, _b in e.files[:12])
+            it.setToolTip(
+                f"<qt><b>{html.escape(said(e)[1])}</b>{files if len(e.files) > 1 else ''}<br>{_when(e.began)} – {_when(e.ended)}</qt>"
+            )
+            self.list.addItem(it)
+        self._bracket()
+        row = next((i for i, e in enumerate(self.entries) if old and e.id == old.id), -1)
+        self.list.setCurrentRow(row)
+        self.list.blockSignals(False)
+        self.list.verticalScrollBar().setValue(at)
+        if row >= 0:
+            self._show()
+            return
+        self.head.hide()
+        self.compiled.stop()
+        self.views.setCurrentIndex(0)
         self.source.show_diff(
             "",
             tr("Select an entry to see what it changed.")
             if self.entries
             else tr("Nothing yet. From now on, this lists who wrote, added, renamed or deleted what in this project."),
         )
+
+    def _bracket(self) -> None:
+        visits = Attendance(self.prov.share, self.ws.settings.person).visits() if self.ws and self.prov.share else []
+        spans = [Span(*found) for found in missed(self.entries, visits)]
+        high = _Rows.high(self.list.fontMetrics())
+        self.brackets.set_spans(spans, high)
+        for s in spans:
+            extra = self.brackets.stretch(s.last - s.first + 1, high)
+            for i in range(s.first, s.last + 1):
+                it = self.list.item(i)
+                it.setData(_Rows.EXTRA, extra)
+                it.setData(Qt.AccessibleTextRole, f"{it.data(Qt.AccessibleTextRole)}, {s.text}")
+
+    # ── syncing ──
+
+    def _connection(self) -> None:
+        """The button is there while somebody is connected."""
+        now = self.ws.session if self.ws else None
+        if now is not self.session:
+            self.session = now
+            if now:
+                now.peers_changed.connect(self._connection)
+                now.ended.connect(self._connection, Qt.QueuedConnection)
+                now.synced.connect(self._synced)
+        self.sync_bar.setVisible(bool(now and now.others))
+        if not now or self._late.isActive():
+            return
+        able = bool(now.share) and (not now.hosting or any(p.person for p in now.others.values()))
+        self.b_sync.setEnabled(able)
+        if not able:
+            self.sync_note.setText(tr("The other side needs a newer OpenTeX for this."))
+        elif not self.sync_note.text() or not self.sync_note.property("result"):
+            self.sync_note.setText(tr("with {names}", names=", ".join(p.name for p in now.others.values())))
+
+    def sync(self) -> None:
+        if self.session:
+            self.b_sync.setEnabled(False)
+            self.sync_note.setText(tr("Syncing…"))
+            self._late.start()
+            self.session.sync()
+
+    def _synced(self, good: bool = True) -> None:
+        self._late.stop()
+        self.b_sync.setEnabled(True)
+        self.sync_note.setProperty("result", True)
+        self.sync_note.setText(tr("Synced at {time}", time=time.strftime("%H:%M")) if good else tr("The other side did not answer."))
+        if good:
+            self.fill()
 
     def entry(self) -> Entry | None:
         row = self.list.currentRow()
@@ -561,12 +663,12 @@ class ProvenancePage(QWidget):
 class HistoryPopover(Popover):
     WIDE, HIGH = 1120, 700
 
-    def __init__(self, project, prov: Provenance, before: callable, colours, parent=None):
+    def __init__(self, project, prov: Provenance, before: callable, colours, parent=None, ws=None):
         super().__init__(colours, parent)
         self.setAccessibleName(tr("Version history and provenance"))
         self.tabs = PageTabs(colours)
         self.versions = VersionsPage(project, before, colours)
-        self.provenance = ProvenancePage(prov, colours)
+        self.provenance = ProvenancePage(prov, colours, ws)
         self.tabs.addTab(self.versions, tr("Version history"))
         self.tabs.addTab(self.provenance, tr("Provenance"))
         lay = QVBoxLayout(self)

@@ -59,7 +59,8 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
   report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
 - **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
 - **Provenance.** Who wrote, added, renamed or deleted what, with the changes shown in the source or as compiled. It is
-  kept on your computer, in the project's `.opentex` folder and out of its Git history.
+  kept on your computer, in the project's `.opentex` folder and out of its Git history. People who co-work can sync it, and
+  see what they missed between two sessions.
 - **Optional AI assistant.** Ask about the open file, explain a selection or get help with compile errors, using a
   local model through Ollama, any OpenAI-compatible endpoint, or Anthropic. Nothing is sent until you ask.
 - **Plugins.** A small Python API for commands, panels, status-bar items, templates and events. Built-in: word count and
@@ -301,6 +302,8 @@ their own machine, and keeps the copy afterwards. There are no accounts and no p
   not.
 - Whoever has the invitation can read and change every file of the project until you stop, so send it privately. Each
   session has its own. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
+- *Sync*, under the clock → Provenance, gives everybody the host's list of who did what since the project was first
+  shared, with the texts before and after each change. That includes what was written and deleted between sessions.
 - Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
 
 iroh is not published for Intel Macs, Windows on ARM and 32-bit systems. OpenTeX works there, but shares and joins only

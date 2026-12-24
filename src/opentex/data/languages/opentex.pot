@@ -796,6 +796,11 @@ msgstr ""
 msgid "Project"
 msgstr ""
 
+#: src/opentex/gui/bracket.py
+#, python-brace-format
+msgid "Changes in absentia from {start}-{end}"
+msgstr ""
+
 #: src/opentex/gui/cogs.py
 #, python-brace-format
 msgid "Compilation underway — {percent}% complete…"
@@ -1685,6 +1690,14 @@ msgid "Renamed {old} to {new}"
 msgstr ""
 
 #: src/opentex/gui/history.py
+msgid "Sync"
+msgstr ""
+
+#: src/opentex/gui/history.py
+msgid "Gives everybody who is connected the same provenance, with what each of you did"
+msgstr ""
+
+#: src/opentex/gui/history.py
 msgid "Version history"
 msgstr ""
 
@@ -1717,6 +1730,23 @@ msgid "Nothing yet. From now on, this lists who wrote, added, renamed or deleted
 msgstr ""
 
 #: src/opentex/gui/history.py
+msgid "The other side needs a newer OpenTeX for this."
+msgstr ""
+
+#: src/opentex/gui/history.py
+msgid "Syncing…"
+msgstr ""
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "Synced at {time}"
+msgstr ""
+
+#: src/opentex/gui/history.py
+msgid "The other side did not answer."
+msgstr ""
+
+#: src/opentex/gui/history.py
 msgid "The text itself did not change."
 msgstr ""
 
@@ -1741,6 +1771,11 @@ msgstr ""
 
 #: src/opentex/gui/history.py
 msgid "As compiled"
+msgstr ""
+
+#: src/opentex/gui/history.py
+#, python-brace-format
+msgid "with {names}"
 msgstr ""
 
 #: src/opentex/gui/history.py

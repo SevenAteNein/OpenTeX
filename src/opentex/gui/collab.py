@@ -24,6 +24,7 @@ import ipaddress
 import json
 import re
 import secrets
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import time
@@ -35,6 +36,7 @@ from opentex.core import ot
 from opentex.core.comments import clean_text
 from opentex.core.i18n import N, tr
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
+from opentex.core.provenance import LARGEST, is_id
 
 from . import net
 
@@ -220,6 +222,7 @@ class Peer:
     file: str = ""
     pos: int = 0
     line: int = 0
+    person: str = ""  # Settings.person; the host knows it, if their OpenTeX can sync
 
     @property
     def colour(self) -> str:
@@ -250,6 +253,7 @@ class Session(QObject):
     ended = Signal(str)
     noted = Signal(dict)  # somebody else's change to the comments (core/comments.py)
     said = Signal()  # there is a new message in `chat`
+    synced = Signal()  # everybody's provenance is here, or was sent
     reachable = Signal()  # hosting: the invitation is ready
 
     hosting = False
@@ -262,6 +266,8 @@ class Session(QObject):
         self.others: dict[int, Peer] = {}
         self.address = ""
         self.chat: list[Said] = []
+        self.person = ""
+        self.share = ""  # the project's id (core/provenance.py); empty: the host's OpenTeX cannot sync
         self.node: net.Node | None = None  # with iroh
         self._stamps: dict[str, tuple] = {}
         self._over = False
@@ -365,6 +371,10 @@ class Session(QObject):
     def say(self, text: str) -> None:
         raise NotImplementedError
 
+    def sync(self) -> None:
+        """Everybody gets the host's provenance, which has what everybody did."""
+        raise NotImplementedError
+
     def route(self, peer_id: int) -> str:
         """How this machine reaches that peer: "direct", "relayed" or ""."""
         return ""
@@ -419,7 +429,10 @@ class Host(Session):
         # The workspace, which keeps the comments, fills these in.
         self.comments = lambda: []  # what a new guest gets to see
         self.author_of = lambda _id: None  # who wrote a comment that guests can see
+        self.log = lambda: []  # the provenance for the others, and the texts in it
+        self.past = lambda _hash: None
         self.accept = lambda _action: False  # carry out a guest's action; whether it was in order
+        self._sync_timer = QTimer(self, interval=300, singleShot=True, timeout=self.sync)  # two who press at once
         self.invitation = ""
         self.server: QTcpServer | None = None
         if address == ANYWHERE:
@@ -526,6 +539,18 @@ class Host(Session):
             self.peers_changed.emit()
         elif kind == "note":
             self._guest_note(g, m.get("a"))
+        elif kind == "who" and is_id(m.get("id")):
+            g.peer.person = m["id"]
+            self.peers_changed.emit()
+        elif kind == "sync":
+            if not self._sync_timer.isActive():
+                self._sync_timer.start()
+        elif kind == "want":
+            for h in m["h"][:MAX_FILES]:
+                text = self.past(h)
+                if text is not None:
+                    g.link.send(t="past", h=h, z=base64.b64encode(zlib.compress(text.encode("utf-8", "replace"))).decode())
+            g.link.send(t="logged")
         elif kind == "say":
             text = clean_text(m.get("text"), MAX_SAID).strip()
             if text:
@@ -563,6 +588,15 @@ class Host(Session):
             self._pass_on(None, t="say", by=0, text=text)
             self._hear(None, text)
 
+    def sync(self) -> None:
+        if self._over:
+            return
+        log = self.log()
+        for g in self._active():
+            if g.peer.person:
+                g.link.send(t="log", now=time(), log=log)
+        self.synced.emit()
+
     def route(self, peer_id: int) -> str:
         return next((g.link.wire.route() for g in self._active() if g.peer.id == peer_id), "")
 
@@ -571,7 +605,7 @@ class Host(Session):
         meta = self.project.meta
         g.link.send(
             t="welcome", mac=_mac(self.code, "host", nonce, g.nonce), project=meta.name, main=meta.main, engine=meta.engine,
-            format=meta.format, bib=meta.bib_tool,
+            format=meta.format, bib=meta.bib_tool, share=self.share,
         )  # fmt: skip
         self.scan(self.texts)  # anything new on disk
         for rel in self._files():
@@ -681,11 +715,14 @@ class _Doc:
 class Guest(Session):
     ready = Signal(dict)  # everything has arrived: the project's details
 
-    def __init__(self, invitation: str, name: str, relay: str = "", direct: list[str] = (), parent=None):
+    def __init__(self, invitation: str, name: str, relay: str = "", direct: list[str] = (), parent=None, person: str = ""):
         super().__init__(name, parent)
+        self.person = person or secrets.token_hex(8)
         near, far = parse_invitation(invitation), net.parse_anywhere(invitation)
         if not near and not far:
             raise ValueError(tr("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."))
+        self.adopt = lambda _log, _later: []  # take the host's provenance; returns the texts that are missing
+        self.receive = lambda _hash, _text: None
         self.notes: list[dict] = []  # the comments there were when we joined
         self.docs: dict[str, _Doc] = {}
         self.blobs: dict[str, bytes] = {}  # files that arrive before the project folder exists
@@ -763,6 +800,9 @@ class Guest(Session):
                     return
                 self.link.limit = MAX_FRAME
                 self.info = m
+                if is_id(m.get("share")):
+                    self.share = m["share"]
+                    self.link.send(t="who", id=self.person)
         elif kind == "notes":
             self.notes = [n for n in m["notes"] if isinstance(n, dict) and shareable(n.get("file"))]
         elif kind == "note":
@@ -773,6 +813,19 @@ class Guest(Session):
             text = clean_text(m.get("text"), MAX_SAID).strip()
             if text:
                 self._hear(self.others.get(int(m["by"])) or Peer(0, tr("Somebody")), text)
+        elif kind == "log":
+            if self.project is not None and isinstance(m["log"], list):
+                self.link.send(t="want", h=self.adopt(m["log"], time() - float(m["now"])))
+        elif kind == "past":
+            opened = zlib.decompressobj()
+            try:
+                data = opened.decompress(base64.b64decode(m["z"], validate=True), 4 * LARGEST)
+            except (binascii.Error, zlib.error):
+                return
+            if opened.eof:
+                self.receive(str(m["h"]), data.decode("utf-8", "replace"))
+        elif kind == "logged":
+            self.synced.emit()
         elif kind == "synced":
             self.ready.emit(self.info)
         elif kind == "file":
@@ -856,6 +909,9 @@ class Guest(Session):
 
     def _share_file(self, rel: str, content: dict) -> None:
         self.link.send(t="file", f=rel, **content)  # the host answers with the agreed text
+
+    def sync(self) -> None:
+        self.link.send(t="sync")
 
     def set_presence(self, rel: str, pos: int, line: int) -> None:
         self.link.send(t="at", file=rel, pos=pos, line=line)

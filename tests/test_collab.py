@@ -278,6 +278,25 @@ def test_two_windows(tmp_path):
         assert theirs not in ws.prov.text(before) and theirs in ws.prov.text(after)
         assert (own in ws.prov.text(before)) == (own in ws.prov.text(after))
 
+    # Syncing: both have the same list then, each with their own as their own.
+    from opentex.core.attendance import Attendance
+    from opentex.gui.history import HistoryPopover
+
+    assert guest.prov.share == host.prov.share and one.settings.person != two.settings.person
+    assert _until(lambda: any(q.person == two.settings.person for q in host.session.others.values()))
+    two.show_history()
+    pop = two.findChildren(HistoryPopover)[-1]
+    pop.tabs.setCurrentIndex(1)
+    page = pop.provenance
+    assert not page.sync_bar.isHidden() and page.b_sync.isEnabled() and "Ada" in page.sync_note.text()
+    page.b_sync.click()
+    assert _until(lambda: "Synced" in page.sync_note.text())
+    lists = [[(e.id, e.who, e.action, e.files) for e in ws.prov.list()] for ws in (host, guest)]
+    assert lists[0] == lists[1] and {who for _i, who, *_ in lists[0]} == {"Ada", "Grace"}
+    assert all(e.mine == (e.who == "Grace") and guest.prov.text(e.files[0][2]) is not None for e in guest.prov.list())
+    assert Attendance(host.prov.share, two.settings.person).visits() and len(page.entries) == len(lists[0])
+    pop.close()
+
     # Comments and chat.
     host.current_editor().select_span(*(lambda t: (t.index("from the host"), t.index("from the host") + 13))(a.text()))
     host.begin_comment()

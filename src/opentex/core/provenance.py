@@ -4,7 +4,9 @@
 file without a long pause is one entry. Where several people write at once, each entry has only its author's changes:
 it keeps the operation that takes them back (core/ot.py), and what the others write moves that operation along.
 
-This stays on the computer it was made on. It knows what happened while the project was open here.
+This stays on the computer it was made on, and knows what happened while the project was open here. People who co-work
+can sync: the host's log, which has everybody's changes, then replaces what the others noted down themselves. Only what
+happened since the project was first shared is passed on (`share.json`): what was deleted before is nobody's business.
 """
 
 from __future__ import annotations
@@ -12,10 +14,13 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import math
 import os
+import re
 import secrets
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -35,6 +40,7 @@ class Author:
     name: str  # "" if the user of this computer has not given one
     mine: bool = False
     colour: str = ""
+    person: str = ""  # Settings.person of somebody else
 
 
 @dataclass
@@ -50,6 +56,8 @@ class Entry:
     added: int = 0  # characters
     removed: int = 0
     note: str = ""
+    person: str = ""
+    synced: bool = False  # from the log of the host
 
 
 @dataclass
@@ -75,6 +83,31 @@ def _entry(d: dict) -> Entry:
     return e
 
 
+RX_HASH, RX_COLOUR, RX_ID = re.compile(r"[0-9a-f]{32}"), re.compile(r"#[0-9a-fA-F]{6}"), re.compile(r"[0-9a-f]{8,32}")
+
+
+def is_id(value) -> bool:
+    return isinstance(value, str) and bool(RX_ID.fullmatch(value))
+
+
+def _foreign(d: dict, may: Callable[[str], bool], later: float) -> Entry:
+    """An entry that came over the network, or an error."""
+    rows = []
+    for name, *pair in d["files"]:
+        if not may(name) or len(pair) != 2 or not all(h in (None, OTHER) or RX_HASH.fullmatch(h) for h in pair):
+            raise ValueError(name)
+        rows.append([name, *pair])
+    began, ended = float(d["began"]) + later, float(d["ended"]) + later
+    ended = max(began, ended) if ended > began - 1 else ended  # 0.7.11 could be off by a moment
+    if d["action"] not in ACTIONS or not rows or not is_id(d["id"]) or not (math.isfinite(began) and 0 < began <= ended < 1e11):
+        raise ValueError(d["action"])
+    line = lambda s, n: re.sub(r"[\x00-\x1f\x7f]", "", str(s or ""))[:n]  # noqa: E731
+    return Entry(
+        d["id"], line(d["who"], 40), False, d["colour"] if RX_COLOUR.fullmatch(d["colour"]) else "", d["action"], began, ended, rows,
+        max(0, int(d["added"])), max(0, int(d["removed"])), line(d["note"], 200), d["person"] if is_id(d["person"]) else "", True,
+    )  # fmt: skip
+
+
 class Provenance:
     def __init__(self, project: Project):
         self.p = project
@@ -84,7 +117,11 @@ class Provenance:
         self._stamps: dict[str, tuple] = {}
         self._open: dict[tuple, _Open] = {}
         self._new: dict[str, str] = {}  # texts that are not stored yet
+        self._offered: dict[str, str | None] = {}  # what the others may ask for; the text where it could go meanwhile
+        self._wanted: set[str] = set()
+        self._ahead: list[tuple[Entry, str]] = []
         self._changed = False
+        self.share, self.since = self._shared()
         self._load()
         known = {name: after for e in self.entries for name, _before, after in e.files}
         for rel in self._files():
@@ -136,7 +173,7 @@ class Provenance:
             old = self.texts[rel]
             o = self._open[mine] = _Open(self._begin(action, by, [[rel, None, None]]), [len(old)] if old else [])
         o.undo = ot.compose(ot.inverse(op, self.texts[rel]), o.undo)
-        o.entry.ended = now
+        o.entry.ended = max(now, o.entry.began)
         self.texts[rel] = text
         self._changed = True
 
@@ -207,7 +244,7 @@ class Provenance:
 
     def _begin(self, action: str, by: Author, rows: list[list]) -> Entry:
         now = time.time()
-        e = Entry(secrets.token_hex(6), by.name, by.mine, by.colour, action, now, now, rows)
+        e = Entry(secrets.token_hex(6), by.name, by.mine, by.colour, action, now, now, rows, person=by.person)
         self.entries.append(e)
         self._changed = True
         return e
@@ -238,6 +275,101 @@ class Provenance:
             self._settle(o)
         # Turned round afterwards: of two at the same moment (some clocks are coarse), the later one is still first.
         return sorted((e for e in self.entries if any(a != b for _n, a, b in e.files)), key=lambda e: e.ended)[::-1]
+
+    # ── syncing ──
+
+    def _shared(self) -> tuple[str, float]:
+        try:
+            d = json.loads((self.dir / "share.json").read_text(encoding="utf-8"))
+            return (d["id"], float(d["since"])) if is_id(d["id"]) else ("", 0.0)
+        except (OSError, ValueError, KeyError, TypeError):
+            return "", 0.0
+
+    def shared_as(self, share: str = "") -> str:
+        """The project's id among those who share it. The host makes it once, the others get it."""
+        if self.share and share in ("", self.share):
+            return self.share
+        for key in list(self._open):  # what comes is an entry of its own: this one began before
+            self._close(key)
+        self.share, self.since = (share, 0.0) if share else (secrets.token_hex(8), time.time())
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.p.keep_out_of_git("provenance/")
+        (self.dir / "share.json").write_text(json.dumps({"id": self.share, "since": self.since}) + "\n", encoding="utf-8")
+        return self.share
+
+    def offer(self, name: str, person: str, colour: str, may: Callable[[str], bool]) -> list[dict]:
+        """The log for the others. `name`, `person`, `colour`: whom they know the user of this computer as."""
+        out, hashes = [], set()
+        growing = {h for o in self._open.values() for h in (self._settle(o) or o.entry.files[0][1:])}
+        for e in self.list():
+            rows = [row for row in e.files if may(row[0])]
+            if e.began < self.since or not rows:
+                continue
+            d = {**asdict(e), "files": rows}
+            if e.mine:
+                d.update(who=name, person=person, colour=colour)
+            del d["mine"], d["synced"]
+            out.append(d)
+            hashes |= {h for _n, *pair in rows for h in pair if h not in (None, OTHER)}
+        self._offered = {h: self.text(h) if h in growing else None for h in hashes}
+        return out
+
+    def offered(self, h) -> str | None:
+        if not isinstance(h, str) or h not in self._offered:
+            return None
+        text = self._offered[h]
+        return self.text(h) if text is None else text
+
+    def adopt(self, found: list, me: Author, may: Callable[[str], bool], later: float = 0.0) -> list[str]:
+        """Take the host's log. `later`: how far this computer's clock is ahead. Returns the texts that are missing.
+
+        The host knows of all that was written here. What it is not told are deletions and new names."""
+        entries: dict[str, Entry] = {}
+        for d in found[:KEEP]:
+            try:
+                e = _foreign(d, may, later)
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+                continue
+            e.mine = bool(me.person) and e.person == me.person
+            entries[e.id] = e
+        for key in list(self._open):
+            self._close(key)
+        own = [e for e in self.entries if not e.synced and e.action in (DELETED, RENAMED) and e.id not in entries]
+        self.entries = sorted([*own, *entries.values()], key=lambda e: e.began)
+        self._changed = True
+        self._ahead.clear()
+        last = {name: h for e in sorted(self.entries, key=lambda e: e.ended) for name, _before, h in e.files}
+        for rel, text in list(self.texts.items()):  # what was typed here while the log was on its way
+            h = last.get(rel)
+            if h not in (None, OTHER, _hash(text)):
+                e = Entry(
+                    secrets.token_hex(6), me.name, True, "", EDITED, time.time(), time.time(), [[rel, h, self._put(text)]], person=me.person
+                )
+                self._ahead.append((e, text))
+        hashes = {h for e in entries.values() for _n, *pair in e.files for h in pair if h not in (None, OTHER)}
+        self._wanted = {h for h in hashes if h not in self._new and not self._object(h).exists()}
+        self._catch_up()
+        return sorted(self._wanted)
+
+    def _catch_up(self) -> None:
+        """Note what was typed meanwhile, as soon as the text it was typed into is here."""
+        for item in list(self._ahead):
+            e, text = item
+            was = self.text(e.files[0][1])
+            if was is not None:
+                self._ahead.remove(item)
+                op = ot.diff(was, text)
+                e.added = sum(len(x) for x in op if isinstance(x, str))
+                e.removed = sum(-x for x in op if isinstance(x, int) and x < 0)
+                self.entries.append(e)
+                self._changed = True
+
+    def receive(self, h: str, text: str) -> None:
+        if h in self._wanted and len(text) <= LARGEST and _hash(text) == h:
+            self._wanted.discard(h)
+            self._new[h] = text
+            self._changed = True
+            self._catch_up()
 
     # ── the texts ──
 

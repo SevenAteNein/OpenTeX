@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.12
+
+- While somebody is connected, *Provenance* has a *Sync* button. Everybody then has the same list, with what each of them
+  did since the project was first shared. What was deleted before that stays with the host.
+- A bracket marks what the others did between two of your sessions, and says from when to when. Its label stays in view
+  while you scroll.
+- Everybody needs this version to sync. With older ones, co-working goes on as before.
+
 ## 0.7.11
 
 - Fixed: the provenance could list things done at the same moment in the wrong order, mostly on Windows.

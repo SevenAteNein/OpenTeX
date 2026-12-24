@@ -321,3 +321,47 @@ def test_going_home_slides(window):
     assert window.workspace is None and window.stack.currentWidget() is window.dashboard
     assert len(window.findChildren(_Leave)) == 1
     assert _until(lambda: not window.findChildren(_Leave))
+
+
+def test_brackets_stay_in_view(window, monkeypatch):
+    import time
+
+    from PySide6.QtGui import QFontMetricsF
+
+    from opentex.core import provenance as P
+    from opentex.core.attendance import Attendance
+    from opentex.gui.bracket import resting, wrapped
+
+    # The label: in the middle of the view, until an end of the bracket comes.
+    assert resting(0, 2000, 100, 500) == resting(-900, 1100, 100, 500) == 250
+    assert resting(-1800, 200, 100, 500) == 100 and resting(-1900, 100, 100, 500) == 0
+    assert resting(100, 400, 100, 500) == 250 and resting(-100, 200, 100, 500) == 100
+
+    ws, now = window.workspace, time.time()
+    ws.prov.shared_as("d" * 16)
+    entry = lambda i, ended: P.Entry(
+        f"{i:012x}", "Ada", False, "#4cc9f0", P.EDITED, ended - 1, ended, [["main.tex", None, "0" * 32]], synced=True
+    )  # noqa: E731,E501
+    ws.prov.entries = [entry(i, now - 4000 + i) for i in range(30)] + [entry(99, now - 9000)]
+    ws.settings.person = "e" * 16
+    monkeypatch.setattr(Attendance, "visits", lambda _s: [(now - 9900, now - 9800), (now - 8000, now - 7000), (now - 100, now)])
+    pop = _history(window)
+    pop.tabs.setCurrentIndex(1)
+    page = pop.provenance
+    QTest.qWait(50)
+    b = page.brackets
+    assert page.sync_bar.isHidden() and b.isVisible() and [(s.first, s.last) for s in b.spans] == [(0, 29), (30, 30)]
+    left, back = (time.strftime("%d.%m.%y@%H:%M", time.localtime(t)) for t in (now - 7000, now - 100))
+    assert b.spans[0].text == f"Changes in absentia from {left}-{back}"
+    bar = page.list.verticalScrollBar()
+    assert bar.maximum() > 500
+    places = []
+    for at in (0, 60, 200, bar.maximum()):
+        bar.setValue(at)
+        places.append(b.middle(0))
+    assert places[0] == places[1] == places[2] == b.height() / 2 and places[3] <= places[0]
+    # One entry alone has room for its label, too.
+    top, bottom = b._ends(b.spans[1])
+    assert bottom - top >= max(map(QFontMetricsF(b._font()).horizontalAdvance, b._lines[1]))
+    assert " ".join(wrapped(b.spans[0].text, QFontMetricsF(b._font()), 3)).replace("- ", "-") == b.spans[0].text
+    pop.close()

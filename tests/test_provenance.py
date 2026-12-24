@@ -6,9 +6,10 @@ import pytest
 
 from opentex.core import ot
 from opentex.core import provenance as P
+from opentex.core.attendance import Attendance, missed
 from opentex.core.progress import Progress
-from opentex.core.project import create_project
-from opentex.core.provenance import Author, Provenance
+from opentex.core.project import Project, create_project
+from opentex.core.provenance import Author, Entry, Provenance
 
 ME, ADA = Author("Me", mine=True), Author("Ada", colour="#4cc9f0")
 
@@ -155,3 +156,96 @@ def test_progress_only_rises():
     clock[0] += 3600
     seen.append(p.value())
     assert seen == sorted(seen) and seen[0] < 0.01 and 0.9 < seen[-1] < 1
+
+
+ADAS, GRACES = "a" * 16, "b" * 16
+ALL = lambda _name: True  # noqa: E731
+
+
+def _sync(host, guest, me, later=0.0):
+    for h in guest.adopt(host.offer("Ada", ADAS, "#ff7a90", ALL), me, ALL, later):
+        guest.receive(h, host.offered(h))
+
+
+def test_syncing(project, tmp_path):
+    host = Provenance(project)
+    start = host.texts["main.tex"]
+    host.wrote("main.tex", start + "a secret\n", ME)
+    host.wrote("main.tex", start + "shared\n", ME)
+    share = host.shared_as()
+    assert host.shared_as() == share and Provenance(project).share == share
+    secret, now = P._hash(start + "a secret\n"), host.texts["main.tex"]
+
+    root = tmp_path / "copy"
+    root.mkdir()
+    (root / "main.tex").write_text(now)
+    guest, grace = Provenance(Project(root)), Author("Grace", mine=True, person=GRACES)
+    guest.shared_as(share)
+    host.wrote("main.tex", now + "Ada wrote\n", ME)
+    guest.wrote("main.tex", now + "Ada wrote\n", ADA)
+    text = "Grace wrote\n" + now + "Ada wrote\n"
+    guest.wrote("main.tex", text, grace)
+    host.wrote("main.tex", text, Author("Grace", colour="#4cc9f0", person=GRACES))
+    guest.wrote("main.tex", text + "!", grace)  # the host has not heard of this one yet
+    _sync(host, guest, grace)
+    found = {(e.who, e.mine, e.synced): _texts(guest, e) for e in guest.list()}
+    assert found["Ada", False, True][1].endswith("Ada wrote\n") and found["Grace", True, True][1].startswith("Grace wrote")
+    assert found["Grace", True, False] == (text, text + "!") and len(found) == 3
+    # What was there before it was shared stays here.
+    assert host.offered(secret) is None and all(e["began"] >= host.since for e in host.offer("Ada", ADAS, "", ALL))
+    # Again, and after a restart: nothing twice.
+    host.wrote("main.tex", text + "!", Author("Grace", colour="#4cc9f0", person=GRACES))
+    _sync(host, guest, grace)
+    guest.save()
+    (root / "main.tex").write_text(text + "!")
+    again = Provenance(Project(root))
+    assert again.share == share and [e.who for e in again.list()] == ["Grace", "Ada"]
+    assert _texts(again, again.list()[0])[1] == text + "!"
+    # Another clock.
+    _sync(host, guest, grace, later=3600)
+    assert abs(guest.list()[0].ended - host.list()[0].ended - 3600) < 1
+
+
+def test_what_a_stranger_sends_is_checked(project):
+    prov = Provenance(project)
+    good = dict(id="c" * 12, who="Eve\n", colour="#123456", action="edited", began=5.0, ended=6.0, added=1, removed=0, note="", person="",
+                files=[["main.tex", "0" * 32, "1" * 32]])  # fmt: skip
+    bad = [{"files": [["main.tex", "../../x", None]]}, {"files": [["../x", None, None]]}, {"files": []}, {"action": "evil"}, {"id": "../x"},
+           {"began": float("nan")}, {"ended": 1.0}, {"colour": 3}, {"added": "x"}, {"files": 3}]  # fmt: skip
+    may = lambda name: ".." not in name  # noqa: E731
+    wanted = prov.adopt([{**good, **b, **({} if "id" in b else {"id": f"{i:012x}"})} for i, b in enumerate(bad)] + [3, good], ME, may)
+    assert [e.who for e in prov.entries if e.synced] == ["Eve"] and wanted == ["0" * 32, "1" * 32]
+    prov.receive("0" * 32, "something else")
+    assert prov.text("0" * 32) is None
+
+
+def test_what_was_missed():
+    def entry(i, ended, mine=False, synced=True):
+        return Entry(str(i), "Ada", mine, "", P.EDITED, ended - 1, ended, synced=synced)
+
+    visits = [(100.0, 200.0), (500.0, 600.0), (900.0, 1000.0)]
+    entries = [
+        entry(0, 950),
+        entry(1, 800),
+        entry(2, 700, mine=True),
+        entry(3, 650),
+        entry(4, 550),
+        entry(5, 300),
+        entry(6, 150),
+        entry(7, 50),
+    ]
+    assert missed(entries, visits) == [(1, 3, 600.0, 900.0), (5, 5, 200.0, 500.0)]
+    assert missed([entry(0, 300, synced=False)], visits) == [] and missed(entries, visits[:1]) == []
+
+
+def test_visits_are_remembered(monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr("opentex.core.attendance.time.time", lambda: clock[0])
+    first = Attendance("s" * 8, "p")
+    first.here()
+    clock[0] = 150.0
+    first.here()
+    clock[0] = 400.0
+    second = Attendance("s" * 8, "p")
+    second.here()
+    assert second.visits() == [(100.0, 150.0), (400.0, 400.0)] and Attendance("t" * 8, "p").visits() == []

@@ -858,7 +858,9 @@ class MainWindow(QMainWindow):
         if self.guest:
             return
         try:
-            self.guest = Guest(invitation, self.settings.collab_name, relay=self.settings.collab_relay, parent=self)
+            self.guest = Guest(
+                invitation, self.settings.collab_name, relay=self.settings.collab_relay, parent=self, person=self.settings.who()
+            )
         except ValueError as e:
             QMessageBox.warning(self, tr("Co-working"), str(e))
             return
@@ -941,7 +943,7 @@ class MainWindow(QMainWindow):
         if not ws:
             return
         ws.save_all(compile_after=False)
-        pop = HistoryPopover(ws.project, ws.prov, lambda: ws.save_all(compile_after=False), self.colors, self)
+        pop = HistoryPopover(ws.project, ws.prov, lambda: ws.save_all(compile_after=False), self.colors, self, ws)
         pop.versions.restored.connect(self._restored)
         pop.show_below(self.toolbar.widgetForAction(self.a_history) or self.toolbar)
 

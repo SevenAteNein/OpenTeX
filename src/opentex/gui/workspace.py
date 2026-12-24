@@ -54,6 +54,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import synctex
+from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
@@ -65,7 +66,7 @@ from opentex.core.settings import Settings
 from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
 
 from . import motion
-from .collab import Session, normal, shareable
+from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .filetree import FileTree, Fork, GeneratedFiles
@@ -177,6 +178,8 @@ class Workspace(QWidget):
         self.prov = Provenance(project)
         self._index: dict[str, list] = {}
         self.session: Session | None = None  # co-working
+        self.attendance: Attendance | None = None  # what is remembered of when one was there
+        self._visit_timer = QTimer(self, interval=60000, timeout=lambda: self.attendance and self.attendance.here())
         self.translation: _Translation | None = None  # while one runs
         self._main_stamp: tuple = ()  # of the main document when it was last compiled
         self._began = 0.0
@@ -594,7 +597,7 @@ class Workspace(QWidget):
         self.prov.wrote(self.rel(ed.path), ed.text(), self._me())
 
     def _me(self) -> Author:
-        return Author(self._my_name(), mine=True)
+        return Author(self._my_name(), mine=True, person=self.settings.person)
 
     def _keep_provenance(self) -> None:
         try:
@@ -1194,7 +1197,13 @@ class Workspace(QWidget):
     # ───────────────────────────── co-working ─────────────────────────────
 
     def set_session(self, session: Session | None) -> None:
+        if self.attendance:
+            self.attendance.here()  # until now
+            self.attendance = None
+            self._visit_timer.stop()
         self.session = session
+        if session:
+            self._attend(session)
         self.collab_panel.set_session(session)
         self.notes_panel.set_session(session)
         if session:
@@ -1217,6 +1226,34 @@ class Workspace(QWidget):
             self._scan_timer.stop()
         self._show_carets()
 
+    def _attend(self, session: Session) -> None:
+        """What syncing the provenance needs."""
+        session.person = self.settings.who()
+        if session.hosting:
+            self._note_typing()
+            session.share = self.prov.shared_as()
+            session.log = self._log_to_share
+            session.past = self.prov.offered
+        elif session.share:
+            self.prov.shared_as(session.share)
+            session.adopt = lambda log, later: self.prov.adopt(log, self._me(), shareable, later)
+            session.receive = self.prov.receive
+        else:
+            return
+        self.attendance = Attendance(session.share, session.person)
+        self.attendance.here()
+        self._visit_timer.start()
+
+    def _note_typing(self) -> None:
+        for rel, ed in self.editors.items():
+            if self.session:
+                self.session.local_text(rel, ed.text())
+            self.prov.wrote(rel, ed.text(), self._me())
+
+    def _log_to_share(self) -> list[dict]:
+        self._note_typing()
+        return self.prov.offer(self.session.name, self.session.person, COLOURS[0], shareable)
+
     def _remote_edit(self, rel: str, op: list) -> None:
         ed = self.editors.get(rel)
         if ed:
@@ -1234,7 +1271,7 @@ class Workspace(QWidget):
 
     def _them(self) -> Author:
         p = self.session.author
-        return Author(p.name, colour=p.colour) if p else Author(tr("Somebody"))
+        return Author(p.name, colour=p.colour, person=p.person) if p else Author(tr("Somebody"))
 
     def _remote_file(self, rel: str) -> None:
         ed, text = self.editors.get(rel), self.session.texts.get(rel)
