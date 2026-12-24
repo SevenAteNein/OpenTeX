@@ -65,7 +65,8 @@ def test_the_button_makes_room_for_the_status(window, monkeypatch, tmp_path):
     assert st.state == "ok"
     w.resize(800, 600)
     QTest.qWait(10)
-    assert st.compact and st.width() < 40
+    if w.width() < 860:  # with Qt 5 on Windows it doesn't get that narrow
+        assert st.compact and st.width() < 40
 
 
 def test_when_it_compiles(window, monkeypatch):
