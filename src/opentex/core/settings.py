@@ -9,10 +9,15 @@ from pathlib import Path
 
 from .paths import config_dir, default_projects_dir
 
+LIVE = 1.5  # seconds: what one run may take for compiling while someone types
+
 
 @dataclass
 class Settings:
     projects_dir: str = field(default_factory=lambda: str(default_projects_dir()))
+    autosaves_dir: str = ""  # copies of the open project; empty = "autosaves" in the projects folder
+    autosave_minutes: int = 15  # how often such a copy is made (0 = never)
+    autosaves_kept: int = 3  # per project
     language: str = ""  # of the interface: a code such as "de"; empty = the system's
     check_updates: bool = True  # when OpenTeX starts
     update_on_close: bool = False  # install a newer version after the window has closed
@@ -32,7 +37,8 @@ class Settings:
     animations: bool = True
     show_line_numbers: bool = True
     auto_close_brackets: bool = True
-    auto_compile: bool = True  # compile after saving
+    auto_compile: bool = True  # compile by itself after edits
+    live_compile: bool = False  # and while typing, where one run of TeX is quick enough
     auto_save_ms: int = 1500  # save this long after the last keystroke (0 = off)
     backend: str = "auto"  # default backend for projects that say "auto"
     tex_declined: bool = False  # no TeX, and no wish to be asked at every start

@@ -350,6 +350,10 @@ msgid "Save"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Save as a custom template…"
+msgstr ""
+
+#: src/opentex/gui/app.py
 #: src/opentex/gui/workspace.py
 msgid "New file…"
 msgstr ""
@@ -540,6 +544,14 @@ msgid "Show or hide the sidebar (Ctrl+Alt+B)"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Undo (Ctrl+Z). Hold it down for the history."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Redo (Ctrl+Shift+Z). Hold it down for the history."
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "AI assistant"
 msgstr ""
 
@@ -566,6 +578,10 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Compile!"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Save as a custom template"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -660,6 +676,11 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 #, python-brace-format
+msgid "“{name}” is now among your custom templates."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
 msgid "Exported to {dest}"
 msgstr ""
 
@@ -712,6 +733,14 @@ msgstr ""
 #: src/opentex/gui/app.py
 #, python-brace-format
 msgid "Saved version {version}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Undo"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Redo"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -794,6 +823,34 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Project"
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation is active"
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation is underway…"
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation found some snags…"
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation has hit a bump…"
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to see the problems."
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to stop."
+msgstr ""
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to compile now (Ctrl+Enter)."
 msgstr ""
 
 #: src/opentex/gui/bracket.py
@@ -1009,39 +1066,16 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/opentex/gui/dashboard.py
-msgid "New Project"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "Choose a template"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "CATEGORIES"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "All templates"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-#: src/opentex/gui/history.py
-#: src/opentex/gui/language.py
-#: src/opentex/gui/notes_panel.py
-#: src/opentex/gui/texsetup.py
-msgid "Cancel"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "Create"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "Simple, but powerful typesetting, for all."
+msgid "Simple but powerful typesetting for all."
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
 msgid "Open Folder…"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/gallery.py
+msgid "New Project"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
@@ -1088,18 +1122,6 @@ msgid "Zip archive (*.zip)"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
-msgid "Search templates"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "Project name"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
-msgid "Untitled"
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
 msgid "Search projects"
 msgstr ""
 
@@ -1109,15 +1131,16 @@ msgid "Move the project folder “{name}” to the trash?"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
+#: src/opentex/gui/gallery.py
 msgid "The system trash is not available; the folder was left in place."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Browse…"
+msgid "never"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Projects folder"
+msgid "FUNCTIONALITY"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1134,6 +1157,18 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Motion"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "FILE STORAGE"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Browse…"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Projects folder"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1198,7 +1233,13 @@ msgid "Editor"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Compile after saving"
+#: src/opentex/gui/popover.py
+msgid "Automatically compile following edits"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/popover.py
+msgid "Use live compilation when available"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1266,6 +1307,26 @@ msgid "Downloading…"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+msgid "Autosaves folder"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Autosave interval"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Projects are always saved upon compilation, including when compilation is set to occur live or automatically."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Of each project. The oldest makes room for a new one."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Amount of autosaves retained"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
 msgid "Automatically check for updates when the app launches?"
 msgstr ""
 
@@ -1287,6 +1348,7 @@ msgid "Project settings — {name}"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+#: src/opentex/gui/gallery.py
 msgid "Name"
 msgstr ""
 
@@ -1332,6 +1394,13 @@ msgstr ""
 #, python-brace-format
 msgid "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations <a href='{feedback}'>here</a>!"
 msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "every {n} minute"
+msgid_plural "every {n} minutes"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Another language applies from the next start: something is still at work here."
@@ -1478,6 +1547,125 @@ msgstr ""
 msgid ""
 "\n"
 "Package: {package}"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "The folder is too large for a template: more than {files} files or {size} MB."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "There is no document in this folder: no .tex, .typ or .tm file to begin with."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Import a custom template"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "Move the template “{name}” to the trash? Projects that were made from it stay as they are."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Preferred TeX engine"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Description"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Categories"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Choose a template"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "CATEGORIES"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "This project will be named:"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#: src/opentex/gui/history.py
+#: src/opentex/gui/language.py
+#: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/texsetup.py
+msgid "Cancel"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Create"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "All templates"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Built-in templates"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Custom templates"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Optional"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Search templates"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Project name"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "All templates in “{category}”"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Built-ins only"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Customs only"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "No template matches your search."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Remove template…"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Remove template"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Untitled"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "There are none yet. Import a folder, or save an open project as one from the File menu."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "None of your own templates is in this category yet. Right-click one to put it here."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "No templates here."
 msgstr ""
 
 #: src/opentex/gui/help.py
@@ -2043,6 +2231,11 @@ msgid "Off while co-working: the others can edit this document."
 msgstr ""
 
 #: src/opentex/gui/popover.py
+#, python-brace-format
+msgid "Compiles while you type, if a run takes no more than {seconds} seconds. Otherwise it waits for a pause."
+msgstr ""
+
+#: src/opentex/gui/popover.py
 msgid "Document format:"
 msgstr ""
 
@@ -2055,17 +2248,25 @@ msgid "Citation engine:"
 msgstr ""
 
 #: src/opentex/gui/popover.py
+msgid "Automatically compile following edits?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
+msgid "Use live compilation when available?"
+msgstr ""
+
+#: src/opentex/gui/popover.py
 #, python-brace-format
 msgid "Hide temporary files inside a {mono} folder?"
 msgstr ""
 
 #: src/opentex/gui/popover.py
-#, python-brace-format
-msgid "Permit the use of<br>{mono}<br>and {mono2}?"
+msgid "Compile embedded R&nbsp;code?"
 msgstr ""
 
 #: src/opentex/gui/popover.py
-msgid "Compile embedded R&nbsp;code?"
+#, python-brace-format
+msgid "Permit the use of<br>{mono}<br>and {mono2}?"
 msgstr ""
 
 #: src/opentex/gui/popover.py
@@ -2082,11 +2283,11 @@ msgid "Off while co-working."
 msgstr ""
 
 #: src/opentex/gui/popover.py
-msgid "Open scripts folder"
+msgid "Only for TeX documents"
 msgstr ""
 
 #: src/opentex/gui/popover.py
-msgid "Only for TeX documents"
+msgid "Open scripts folder"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
@@ -2246,6 +2447,26 @@ msgstr ""
 msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."
 msgstr ""
 
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Replaced “{old}” with “{new}”"
+msgstr ""
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Deleted “{text}”"
+msgstr ""
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Added “{text}”"
+msgstr ""
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Line {n}"
+msgstr ""
+
 #: src/opentex/gui/updates.py
 msgid "You can also change settings related to updates in <a href=\"settings\">Settings &gt; General</a>"
 msgstr ""
@@ -2307,7 +2528,7 @@ msgid "The flake in {folder} does not have OpenTeX among its inputs."
 msgstr ""
 
 #: src/opentex/gui/updates.py
-msgid "Once the terminal is done, start OpenTeX again."
+msgid "Once the terminal is done, it asks whether to restart OpenTeX."
 msgstr ""
 
 #: src/opentex/gui/updates.py
@@ -2360,6 +2581,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "Show the compiler's output"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "The autosave could not be made: {error}"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

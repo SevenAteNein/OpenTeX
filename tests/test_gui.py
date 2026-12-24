@@ -56,7 +56,7 @@ def test_open_edit_compile(tmp_path):
 def test_gallery_previews_and_tilt(tmp_path):
     from PySide6.QtCore import QPointF
 
-    from opentex.gui.dashboard import NewProjectDialog
+    from opentex.gui.gallery import NewProjectDialog
     from opentex.gui.theme import apply_theme
 
     app = QApplication.instance() or QApplication([])

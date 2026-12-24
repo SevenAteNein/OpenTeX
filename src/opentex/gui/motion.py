@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QStackedWidget, QTabBar, QTabWidget, QWidget
 
 from . import native
 
-PAGE, PILL, GLIDE, POPOVER, DRAWER, LEAVE = 150, 220, 260, 110, 240, 340  # milliseconds
+PAGE, PILL, GLIDE, POPOVER, SWIPE, DRAWER, LEAVE = 150, 220, 260, 110, 260, 240, 340  # milliseconds
 enabled = True  # the setting
 
 
@@ -22,13 +22,13 @@ def on() -> bool:
 class _Veil(QWidget):
     LONG, CURVE = PAGE, QEasingCurve.OutCubic
 
-    def __init__(self, window: QWidget, place: QRect, before: QPixmap, after: QPixmap, shift: int, ground: QColor | None):
+    def __init__(self, window: QWidget, place: QRect, before: QPixmap, after: QPixmap, shift: int, ground: QColor | None, long=0):
         super().__init__(window)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setGeometry(place)
         self.before, self.after, self.shift, self.ground, self.t = before, after, shift, ground, 0.0
-        self.run = QVariantAnimation(self, duration=self.LONG, startValue=0.0, endValue=1.0)
+        self.run = QVariantAnimation(self, duration=long or self.LONG, startValue=0.0, endValue=1.0)
         self.run.setEasingCurve(self.CURVE)
         self.run.valueChanged.connect(self._step)
         self.run.finished.connect(self.close)
@@ -103,6 +103,7 @@ def change(
     shift: int = 0,
     ground: str | None = None,
     veil: Callable[..., _Veil] = _Veil,
+    long: int = 0,
 ) -> None:
     """Do something that changes how `w` (or a part of it) looks, and lead over to it."""
     window = w.window()
@@ -118,7 +119,7 @@ def change(
     do()
     if w.isVisible() and part.isValid():
         after = look()
-        veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, after, shift, QColor(ground) if ground else None)
+        veil(window, QRect(w.mapTo(window, part.topLeft()), part.size()), before, after, shift, QColor(ground) if ground else None, long)
 
 
 def leave(w: QWidget, do: Callable[[], None]) -> None:

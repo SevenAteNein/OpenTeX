@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import history
+from opentex.core import history, relaunch, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.i18n import ntr, tr
@@ -41,10 +41,13 @@ from opentex.plugins import Registry, load_plugins
 
 from . import language, motion, native
 from .ai_panel import AIPanel
+from .autostatus import AutoStatus
 from .bubble import Tips
 from .collab import Guest, Host, shareable
-from .dashboard import Dashboard, NewProjectDialog
+from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
+from .editor import CodeEditor
+from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
 from .popover import ProjectPopover
@@ -53,6 +56,7 @@ from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .texsetup import TexNotice, has_tex
 from .theme import apply_theme, mono_family, set_fonts
+from .undo import HoldButton, StepsPopover
 from .updates import Updater
 from .widgets import FadeLine, icon
 from .workspace import Workspace
@@ -222,6 +226,7 @@ class MainWindow(QMainWindow):
         self.a_export = A(tr("Export .zip…"), self.export_zip)
         self.a_close = A(tr("Close project"), self.close_project, "Ctrl+Shift+W")
         self.a_save = A(tr("Save"), lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
+        self.a_as_template = A(tr("Save as a custom template…"), self.save_as_template)
         self.a_new_file = A(tr("New file…"), lambda: self.ws and self.ws.new_file(), "Ctrl+N")
         self.a_compile = A(tr("Compile"), self.toggle_compile, "Ctrl+Return", tr("Compile (Ctrl+Enter)"))
         self.a_compile2 = A("Compile (alt)", self.toggle_compile, "Ctrl+Enter")
@@ -271,6 +276,7 @@ class MainWindow(QMainWindow):
             None,
             self.a_new_file,
             self.a_save,
+            self.a_as_template,
             None,
             self.a_export,
             self.a_close,
@@ -360,6 +366,13 @@ class MainWindow(QMainWindow):
         self.a_toggle_files.setToolTip(tr("Show or hide the sidebar (Ctrl+Alt+B)"))
         tb.addAction(self.a_home)
         tb.addAction(self.a_toggle_files)
+        tb.addSeparator()
+        self.b_undo = HoldButton(tr("Undo (Ctrl+Z). Hold it down for the history."))
+        self.b_redo = HoldButton(tr("Redo (Ctrl+Shift+Z). Hold it down for the history."))
+        for b, way in ((self.b_undo, -1), (self.b_redo, 1)):
+            b.clicked.connect(lambda _=False, way=way: self._step(way))
+            b.held.connect(lambda way=way: self._show_steps(way))
+            tb.addWidget(b)
 
         def spacer() -> QWidget:
             w = QWidget()
@@ -370,13 +383,17 @@ class MainWindow(QMainWindow):
         self.tm_bar = TexmacsBar(self.colors)
         self.tm_act = tb.addWidget(self.tm_bar)
         self.tm_act.setVisible(False)
-        self.tm_bar.shown.connect(lambda on: (self.tm_act.setVisible(on), self.space_act.setVisible(not on)))
+        self.tm_bar.shown.connect(self._make_way)
         self.typeset_btn = QToolButton()
         self.typeset_btn.setObjectName("typeset")
         self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.typeset_btn.clicked.connect(self.toggle_compile)
         self.typeset_btn.setToolTip(tr("Compile (Ctrl+Enter)"))
         self.typeset_act = tb.addWidget(self.typeset_btn)
+        self.auto_status = AutoStatus(self.colors)
+        self.auto_status.clicked.connect(self._auto_clicked)
+        self.auto_act = tb.addWidget(self.auto_status)
+        self.auto_act.setVisible(False)
         for a in (self.a_follow, self.a_history, self.a_options):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
@@ -428,11 +445,13 @@ class MainWindow(QMainWindow):
                         (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_ai, "sparkles"),
                         (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
-        for a, name in ((self.a_github, "github"), (self.a_weblate, "weblate")):
+        for a, name in ((self.a_feedback, "feedback"), (self.a_github, "github"), (self.a_weblate, "weblate")):
             logo = icon(name, c.text, 16)
             logo.setIsMask(True)  # macOS draws it in the colour of its menus
             a.setIcon(logo)
             a.setIconVisibleInMenu(True)
+        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo")):
+            b.setIcon(icon(name, c.text))
         self.side.set_colors(c)
         self.tm_bar.colours = c
         self.title_line.colour = c.muted
@@ -441,6 +460,51 @@ class MainWindow(QMainWindow):
         self.typeset_btn.setText(tr("Compile!"))
         self.typeset_btn.setFixedWidth(self.typeset_btn.sizeHint().width())  # "Stop" must not move what is beside it
         self.typeset_btn.setText(tr("Stop") if compiling else tr("Compile!"))
+        self._show_automatic()
+
+    def _show_automatic(self) -> None:
+        """What compiles by itself needs no button, but says how it goes. Where there is no room, a dot does."""
+        auto = bool(self.workspace and self.workspace.automatic)
+        self.typeset_act.setVisible(not auto)
+        self.auto_act.setVisible(auto)
+        self.auto_status.refresh(self.colors, self.width() < 860 or self.tm_act.isVisible())
+
+    def _make_way(self, texmacs: bool) -> None:
+        self.tm_act.setVisible(texmacs)
+        self.space_act.setVisible(not texmacs)
+        self._show_automatic()
+
+    def _auto_clicked(self) -> None:
+        if self.workspace and not self.workspace.compiling and self.auto_status.state in ("warning", "error"):
+            self.workspace.show_issues()
+        else:
+            self.toggle_compile()
+
+    # ── undo and redo ──
+
+    def _step(self, way: int, steps: int = 1) -> None:
+        w = self.workspace.tabs.currentWidget() if self.workspace else None
+        if isinstance(w, TexmacsPage):
+            w.do("undo" if way < 0 else "redo")
+        elif self.ed:
+            self.ed.back(steps) if way < 0 else self.ed.forth(steps)
+            self.ed.setFocus()
+
+    def _show_steps(self, way: int) -> None:
+        if not self.ed:
+            return
+        steps = self.ed.steps.undoable() if way < 0 else self.ed.steps.redoable()
+        if steps:
+            pop = StepsPopover(steps, self.colors, tr("Undo") if way < 0 else tr("Redo"), self)
+            pop.chosen.connect(lambda n: self._step(way, n))
+            pop.show_below(self.b_undo if way < 0 else self.b_redo)
+
+    def _show_undo(self) -> None:
+        w = self.workspace.tabs.currentWidget() if self.workspace else None
+        doc = w.document() if isinstance(w, CodeEditor) else None
+        page = isinstance(w, TexmacsPage)  # its engine knows, and does nothing if there is nothing
+        self.b_undo.setEnabled(page or bool(doc and doc.isUndoAvailable()))
+        self.b_redo.setEnabled(page or bool(doc and doc.isRedoAvailable()))
 
     def _build_docks(self):
         self.docks: list[QDockWidget] = []
@@ -561,6 +625,7 @@ class MainWindow(QMainWindow):
             self.a_export,
             self.a_close,
             self.a_save,
+            self.a_as_template,
             self.a_new_file,
             self.a_compile,
             self.a_compile2,
@@ -596,6 +661,7 @@ class MainWindow(QMainWindow):
         self.titlebar.setMinimumHeight(native.ROW if has else 0)
         self._place_buttons()
         self.apply_icons()
+        self._show_undo()
 
     def _subtitle(self) -> str:
         root, home = str(self.workspace.project.root), str(Path.home().resolve())
@@ -640,6 +706,9 @@ class MainWindow(QMainWindow):
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
         self.workspace.layout_changed.connect(self._layout_changed)
+        self.workspace.undo_changed.connect(self._show_undo)
+        self.auto_status.set_state("ok")
+        self.workspace.state_changed.connect(self.auto_status.set_state)
         self.workspace.not_translated.connect(self._not_translated)
         self.workspace.compiled.connect(lambda _r: self._watch())  # new files, too
         self.workspace.collab_panel.share.connect(self.share)
@@ -724,6 +793,16 @@ class MainWindow(QMainWindow):
             self.open_project(str(p.root))
             QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
 
+    def save_as_template(self):
+        if not self.workspace:
+            return
+        p = self.workspace.project
+        self.workspace.save_all(compile_after=False, wait=True)
+        source = templates.get_template(p.meta.template or "")
+        t = import_folder(p.root, self, tr("Save as a custom template"), p.name, source.categories if source else [])
+        if t:
+            self.flash(tr("“{name}” is now among your custom templates.", name=t.name), 6000)
+
     def open_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Open a folder with LaTeX files"), self.settings.projects_dir)
         if d:
@@ -784,6 +863,7 @@ class MainWindow(QMainWindow):
             pop = ProjectPopover(self.workspace.project, self.settings, self.colors, self.workspace.session is not None, self)
             pop.changed.connect(self.workspace.refresh_generated)
             pop.changed.connect(self._sync_ui)
+            pop.changed.connect(self.workspace.options_changed)
             pop.format_wanted.connect(self.change_format)
             pop.format.setEnabled(self.workspace.translation is None)
             pop.show_below(self.toolbar.widgetForAction(self.a_options) or self.toolbar)
@@ -1151,6 +1231,8 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         self._place_buttons()
+        if hasattr(self, "auto_status"):
+            self._show_automatic()
 
     def changeEvent(self, ev):  # noqa: N802
         super().changeEvent(ev)
@@ -1213,6 +1295,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
         QTimer.singleShot(1500, updates.check)
     win = app.opentex_window = MainWindow(settings, app)
     win.show()
+    updates.listen()
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
     QTimer.singleShot(300, win.offer_tex)
     if open_path:
@@ -1226,6 +1309,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     while True:
         code = app.exec()
         if not updates.after_closing():
+            relaunch.gone()
             return code
         app.opentex_window = MainWindow(settings, app)  # the Dock was clicked meanwhile
         app.opentex_window.show()

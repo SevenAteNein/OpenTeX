@@ -16,7 +16,7 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/templates.png" alt="Template gallery"><p align="center"><sub><b>New project</b> · every template with a preview of its compiled first page</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/templates.png" alt="Template gallery"><p align="center"><sub><b>New project</b> · every template, your own too, with a preview of its first page</sub></p></td>
     <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Projects"><p align="center"><sub><b>Projects</b> · pages tilt towards the pointer</sub></p></td>
   </tr>
   <tr>
@@ -37,11 +37,18 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
 - **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
   pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
+- **Templates of your own.** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
+  project. Right-click a template to choose its categories, or to remove one of yours.
 - **Compiles on your machine.** Uses the TeX you already have, or sets up a small one and gets the packages your
   document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. Plain TeX and R chunks (knitr) work too. Build files go to a hidden `.tmp`
   folder, so your sources stay clean, or beside them if you prefer.
+- **Compiles by itself.** After every pause, or live while you type: then a single run of TeX does, with a whole compile
+  once references or the contents need one. Where a run takes longer than 1.5 seconds, live waits for a pause as well. A
+  dot in the toolbar says how it goes: green, blinking yellow while it runs, yellow for warnings, red for errors. Both
+  choices are in the popover under the sliders button.
+- **Undo to any point.** Hold down the undo or redo button for the list of changes, and pick how far to go.
 - **Typst and GNU TeXmacs, too.** Change a project's document format in the popover under the sliders button, and it is
   translated into a new file (see [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
@@ -58,6 +65,9 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
   projects from **15 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
   report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
 - **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
+- **Autosaves.** While a project is open, a copy of its sources goes into the *autosaves* folder every 15 minutes, if
+  something changed. Three are kept of each project; *Settings → General* has the folder, the interval and the number.
+  They are `.zip` files, and *Import .zip* opens one.
 - **Provenance.** Who wrote, added, renamed or deleted what, with the changes shown in the source or as compiled. It is
   kept on your computer, in the project's `.opentex` folder and out of its Git history. People who co-work can sync it, and
   see what they missed between two sessions.
@@ -216,6 +226,9 @@ what fits the way that you installed it, and so does `opentex update` in a termi
 | Prebuilt app | downloads the newest [release](https://github.com/SevenAteNein/OpenTeX/releases), compares its checksum, and takes the old app's place |
 | A clone of this repository, or a distribution's package | says so; `git pull` or the package manager updates it |
 
+After an update in a terminal, OpenTeX asks there whether to restart: it saves your open documents, closes, and the new
+version opens with the same project. `opentex relaunch` asks the same at any time.
+
 *Settings → General* turns the search off, starts one, and has a second choice that is off at first: OpenTeX stays for up
 to five minutes after you close it, without a window, and installs what is new. Looking for updates is one request to
 GitHub that contains nothing about you or your computer except what every request does, its IP address.
@@ -229,6 +242,7 @@ opentex new "My paper" -t ieee  # create a project from a template
 opentex templates               # list templates
 opentex compile ~/Papers/thesis # compile and print problems (add --json for tools)
 opentex import overleaf.zip     # import an Overleaf "Download → Source" archive
+opentex update                  # install the newest version, then offer to restart
 opentex doctor                  # show which TeX tools were found
 opentex install-tex             # set up TinyTeX, for those without a TeX
 opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, BSD; pip installs)
@@ -237,7 +251,7 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Action | Shortcut |
 |---|---|
 | Compile / stop | <kbd>Ctrl+Enter</kbd> |
-| Save (compiles if *Compile after saving* is on) | <kbd>Ctrl+S</kbd> |
+| Save (compiles, too, if that goes by itself) | <kbd>Ctrl+S</kbd> |
 | Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click |
 | Link PDF and source scrolling (on / off) | <kbd>Ctrl+Alt+L</kbd> |
 | Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
@@ -403,8 +417,8 @@ text that people see stands in `tr("…")`. The messages of TeX and the other pr
 
 ### Next
 
-- **0.8.0** — linked scrolling between a Typst source and its PDF.
-- **0.9.0** — comments in TeXmacs documents.
+- **0.10.0** — linked scrolling between a Typst source and its PDF.
+- **0.11.0** — comments in TeXmacs documents.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,
@@ -429,7 +443,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - Shell escape on a per-use prompt ("ask when first needed") as well as on / off.
   - Notifications when a typeset finishes; a power-saving policy on battery.
 - **Editor**
-  - A snippet manager (add and edit snippets, with a hotkey), editable autocompletion lists and user templates.
+  - A snippet manager (add and edit snippets, with a hotkey) and editable autocompletion lists.
   - Spelling and grammar checking as you type.
   - Editor themes chosen separately from the interface colours.
   - Soft wrap with a hanging indent, and a hard 80-column wrap.
@@ -514,7 +528,6 @@ most of what it has is here already or in the lists above. What is left:
 - Selecting, commenting out or deleting a whole section, figure or table from the outline, and opening the file or image
   an entry there refers to.
 - PDFs by way of DVI and PostScript (`latex`, `dvips`, `ps2pdf`), and DVI or PostScript as the result.
-- A template made from the document that is open.
 - Cleaning up build files by itself when a document is closed, with a list of what counts as one.
 - A backup copy of each file as it was before saving; a document moved to a window of its own.
 - A setting for how many letters it takes until completion opens.

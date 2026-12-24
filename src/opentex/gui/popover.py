@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QAbstractButton,
     QComboBox,
     QGraphicsOpacityEffect,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -19,7 +18,7 @@ from PySide6.QtWidgets import (
 from opentex.core.i18n import N, tr
 from opentex.core.project import Project
 from opentex.core.scripts import scripts_dir, scripts_supported
-from opentex.core.settings import Settings
+from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY
 
 from .bubble import BELOW, outline
@@ -106,9 +105,9 @@ class ProjectPopover(Popover):
         c = colours
         self.setStyleSheet(
             f"QLabel {{ color: {c.text}; font-family: '{display_family()}'; }}"
-            f"QLabel#title {{ font-size: 16px; }} QLabel#option {{ font-size: 12px; }} QLabel#note {{ font-size: 10px; color: {c.muted}; }}"
-            f"QComboBox {{ background: {c.hover}; border: 1px solid transparent; border-radius: 6px; padding: 4px 10px; min-width: 88px;"
-            f" font-family: '{mono_family()}'; font-size: 13px; }} QComboBox:focus {{ border-color: {c.accent}; }}"
+            f"QLabel#title {{ font-size: 14px; }} QLabel#option {{ font-size: 12px; }} QLabel#note {{ font-size: 10px; color: {c.muted}; }}"
+            f"QComboBox {{ background: {c.hover}; border: 1px solid transparent; border-radius: 6px; padding: 2px 9px; min-width: 80px;"
+            f" font-family: '{mono_family()}'; font-size: 12px; }} QComboBox:focus {{ border-color: {c.accent}; }}"
             f"QComboBox:disabled {{ color: {c.faint}; }}"
             "QComboBox::drop-down { width: 0; border: none; }"
             f"QPushButton {{ background: {c.accent}; color: {c.on_accent}; border: none; border-radius: 8px; padding: 2px 12px;"
@@ -134,8 +133,8 @@ class ProjectPopover(Popover):
         ):
             holder = self.fold if box is self.engine else QWidget()
             column = QVBoxLayout(holder)
-            column.setContentsMargins(0, 0 if box is self.format else 12, 0, 0)
-            column.setSpacing(12)
+            column.setContentsMargins(0, 0 if box is self.format else 9, 0, 0)
+            column.setSpacing(9)
             heads.addWidget(holder)
             row = QHBoxLayout()
             lab = QLabel(text)
@@ -162,11 +161,8 @@ class ProjectPopover(Popover):
 
         mono = f"<nobr><span style=\"font-family:'{mono_family()}'\">%s</span></nobr>"
         granted = settings.permitted(project.root)
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(10)
-        for col in (1, 3):
-            grid.setColumnStretch(col, 1)
+        self.auto = CrossBox(settings.auto_compile, c, tr("Automatically compile following edits"))
+        self.live = CrossBox(settings.live_compile, c, tr("Use live compilation when available"))
         self.hide_temp = CrossBox(m.hide_temp, c, tr("Hide temporary files inside a .tmp folder"))
         self.shell = CrossBox("shell" in granted, c, tr("Permit the use of --shell-escape and \\write18"))
         self.r = CrossBox("r" in granted, c, tr("Compile embedded R code"))
@@ -174,32 +170,55 @@ class ProjectPopover(Popover):
         warn = tr("This can potentially leave your system’s shell open to compromise!")
         if sharing:
             warn = tr("Off while co-working: the others can edit this document.")
-        cells = (
+        left = (
+            (self.auto, tr("Automatically compile following edits?"), None),
+            (self.live, tr("Use live compilation when available?"), None),
             (self.hide_temp, tr("Hide temporary files inside a {mono} folder?", mono=mono % ".tmp"), None),
+            (self.r, tr("Compile embedded R&nbsp;code?"), tr("Off while co-working.") if sharing else None),
+        )
+        right = (
             (
                 self.shell,
                 tr("Permit the use of<br>{mono}<br>and {mono2}?", mono=mono % "--shell-escape", mono2=mono % (chr(92) + "write18")),
                 warn,
             ),
-            (self.r, tr("Compile embedded R&nbsp;code?"), tr("Off while co-working.") if sharing else None),
             (self.scripts, tr("Permit custom *nix bash&nbsp;scripts?"), None),
         )
-        for i, (box, text, note) in enumerate(cells):
-            cell = QVBoxLayout()
-            cell.setSpacing(4)
-            cell.addWidget(self._label(text, "option"))
-            if note:
-                cell.addWidget(self._label(note, "note"))
-            if box is self.scripts:
-                self.b_scripts = QPushButton(tr("Open scripts folder"))
-                self.b_scripts.setCursor(Qt.PointingHandCursor)
-                self.b_scripts.clicked.connect(self._open_scripts)
-                cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
-            cell.addStretch(1)
-            grid.addWidget(box, i // 2, i % 2 * 2, Qt.AlignTop)
-            grid.addLayout(cell, i // 2, i % 2 * 2 + 1)
-            box.toggled.connect(self._apply)
-        lay.addLayout(grid)
+        self._options: list[QLabel] = []
+        self._entries: list[QWidget] = []
+        columns = QHBoxLayout()
+        columns.setSpacing(12)
+        for cells in (left, right):
+            column = QVBoxLayout()
+            column.setSpacing(0)
+            for i, (box, text, note) in enumerate(cells):
+                if i:  # the same space between all of a column, whatever the other one needs
+                    column.addSpacing(12)
+                    column.addStretch(1)
+                cell = QVBoxLayout()
+                cell.setSpacing(4)
+                for words, kind in ((text, "option"), (note, "note")):
+                    if words:
+                        self._options.append(lab := self._label(words, kind))
+                        cell.addWidget(lab)
+                if box is self.scripts:
+                    self.b_scripts = QPushButton(tr("Open scripts folder"))
+                    self.b_scripts.setCursor(Qt.PointingHandCursor)
+                    self.b_scripts.clicked.connect(self._open_scripts)
+                    cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
+                self._entries.append(entry := QWidget())
+                row = QHBoxLayout(entry)
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setSpacing(8)
+                row.addWidget(box, 0, Qt.AlignTop)
+                row.addLayout(cell, 1)
+                column.addWidget(entry)
+                box.toggled.connect(self._apply)
+            columns.addLayout(column, 1)
+        self.live.setToolTip(
+            tr("Compiles while you type, if a run takes no more than {seconds} seconds. Otherwise it waits for a pause.", seconds=LIVE)
+        )
+        lay.addLayout(columns)
         for box in (self.shell, self.r):
             box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
@@ -282,9 +301,18 @@ class ProjectPopover(Popover):
             lab.setFixedWidth(half)
             box.setFixedWidth(half)
         self.setFixedWidth(2 * half + 40)
+        for lab in self._options:  # a wrapped text has its height from its width
+            lab.setFixedWidth(half - 6 - 26 - 8)
+            lab.setMinimumHeight(0)  # else the answer would not be less than last time
+            lab.setFixedHeight(lab.heightForWidth(lab.width()))
+        for entry in self._entries:
+            entry.layout().invalidate()
+            entry.setFixedHeight(entry.layout().totalSizeHint().height())
 
     def showEvent(self, ev):  # noqa: N802
         self._halve()  # again: some systems only know the font's real width now
+        self.layout().activate()
+        self.adjustSize()
         super().showEvent(ev)
 
     @staticmethod
@@ -317,6 +345,7 @@ class ProjectPopover(Popover):
         self.p.save_meta()
         for what, box in (("shell", self.shell), ("r", self.r), ("scripts", self.scripts)):
             self.s.permit(self.p.root, what, box.isChecked())
+        self.s.auto_compile, self.s.live_compile = self.auto.isChecked(), self.live.isChecked()
         self.s.save()
         self.changed.emit()
 

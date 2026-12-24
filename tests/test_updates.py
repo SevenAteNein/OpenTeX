@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -198,12 +199,19 @@ def test_commands_in_each_shell(tmp_path, shell):
         said == f"nix|{here}|--extra-experimental-features|nix-command flakes|flake|update|tex|sudo|{here}|nixos-rebuild|switch|--flake|.|"
     )
     if shell == "sh":  # what OpenTeX opens in a terminal
-        p = subprocess.run([exe, "-c", u.terminal_script(script)], env=env, input="\n", capture_output=True, text=True, timeout=30)
+        p = subprocess.run([exe, "-c", u.terminal_script(script, "no-such-program")], env=env, input="\n", capture_output=True, text=True, timeout=30)
         assert "[0] Press Return" in p.stdout and (tmp_path / "said").read_text() == said * 2
         p = subprocess.run(
-            [exe, "-c", u.terminal_script("false\necho no")], env=env, input="\n", capture_output=True, text=True, timeout=30
+            [exe, "-c", u.terminal_script("false\necho no", "no-such-program")], env=env, input="\n", capture_output=True, text=True, timeout=30
         )
         assert "[1] Press Return" in p.stdout and "\nno" not in p.stdout
+        new = tmp_path / "opentex new"
+        new.write_text('#!/bin/sh\necho "asked: $*"\n')
+        new.chmod(0o755)
+        for script, asked in (("true", True), ("false", False)):  # only a new version offers to start
+            text = u.terminal_script(script, shlex.quote(str(new)))
+            p = subprocess.run([exe, "-c", text], env=env, input="\n", capture_output=True, text=True, timeout=30)
+            assert ("asked: relaunch" in p.stdout) == asked
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="needs PowerShell")

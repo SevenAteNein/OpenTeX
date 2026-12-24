@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.0
+
+- Live compilation, if you choose it: while you type, a single run of TeX (or Typst) shows the result, and a whole compile
+  follows when references, the contents or the bibliography need one. It is for documents that take 1.5 seconds or less;
+  others compile at a pause.
+- Where compiling goes by itself, a status with a coloured dot takes the place of the *Compile!* button. A click compiles,
+  stops, or shows the problems. The choice is now in the popover under the sliders button, too.
+- Undo and redo buttons in the toolbar. Held down, they list the changes, to jump to any of them.
+- The cogs of the first compile are smaller, and white takes the place of blue.
+- Compiling a document in which nothing has changed no longer says that no PDF was produced.
+- The settings say that compiling saves, and the line below their tabs has as much room above as below. The titles and
+  boxes in the project popover are smaller, and its choices evenly spaced.
+
+## 0.8.0
+
+- Templates of your own: import a folder in the *New Project* window, or save the open project as one from the *File*
+  menu, with a name, a preferred engine, a description and categories. They are kept in `templates/custom` beside the
+  settings. A right click chooses the categories of any template, and removes one of yours.
+- The *New Project* window has *Built-in templates* and *Custom templates* below *All templates*, and within a category
+  it can show only the one or the other. It has no title bar on macOS, and says what the box for the name is for.
+- Autosaves: copies of the open project's sources, every 15 minutes, in a folder of their own; three are kept. The folder,
+  the interval and the number are in *Settings → General*, which now has the sections *Functionality*, *File storage*
+  and *Updates*.
+- After an update in a terminal, OpenTeX offers to restart. It saves all open documents before it closes, and the new
+  version opens the same project. `opentex relaunch` does the same.
+- *Send OpenTeX feedback…* in the *Help* menu has an icon.
+
 ## 0.7.15
 
 - The label of a bracket in the provenance takes two or three lines where one would be longer than the list is high.

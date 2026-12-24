@@ -240,6 +240,7 @@ def stylesheet(c: Colors) -> str:
     QToolBar#titlebar {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; padding: 0; spacing: 0; }}
     QToolBar#titlebar[joined="true"] {{ border-top: none; }}
     QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 7px 14px; spacing: 7px; }}
+    QToolBar#unified::separator {{ background: {c.faint}; width: 1px; margin: 5px 6px; }}
     QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
     QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
@@ -290,11 +291,13 @@ def stylesheet(c: Colors) -> str:
     QTreeView::item, QTreeWidget::item, QListWidget::item {{ padding: 3px 4px; border-radius: 6px; }}
     QTreeView::item:hover, QTreeWidget::item:hover, QListWidget::item:hover {{ background: {c.hover}; }}
     QTreeView::item:selected, QTreeWidget::item:selected, QListWidget::item:selected {{ background: {c.accent_soft}; color: {c.text}; }}
+    QListWidget::item:disabled {{ color: {c.faint}; background: transparent; }}
     QTreeWidget#outline {{ padding-top: 8px; }}
     QHeaderView::section {{ background: {c.bg}; color: {c.muted}; border: none; border-bottom: 1px solid {c.border}; padding: 4px 6px; }}
     QTreeView#fileTree {{ selection-background-color: transparent; show-decoration-selected: 0; }}
     QTreeView#fileTree::item {{ padding: 3px 2px; border-radius: 0; }}
     QTreeView#fileTree::item:hover, QTreeView#fileTree::item:selected {{ background: transparent; }}
+    QLabel#smallNote {{ color: {c.muted}; font-size: 11px; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
 
     /* the column at the right edge */
@@ -318,7 +321,7 @@ def stylesheet(c: Colors) -> str:
     QTabWidget::pane {{ border: none; }}
     QToolButton#tabClose {{ padding: 1px; border-radius: 4px; }}
     QToolButton#tabClose:hover {{ background: {c.pressed}; }}
-    QTabWidget#prefs QTabBar::tab {{ padding: 6px 16px; }}
+    QTabWidget#prefs QTabBar::tab, QTabBar#galleryTabs::tab {{ padding: 6px 16px; }}
     QTabWidget#prefs::pane {{ margin-top: 9px; }}
 
     /* splitters, scrollbars */

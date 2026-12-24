@@ -39,6 +39,7 @@ from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
 from .theme import Colors, mono_family
+from .undo import Steps
 
 # ───────────────────────────── highlighting ─────────────────────────────
 
@@ -249,6 +250,7 @@ class CodeEditor(QPlainTextEdit):
         self.typst = path is not None and path.suffix == ".typ"
         self.highlighter = (TypstHighlighter if self.typst else LatexHighlighter)(self.document(), colors)
         # Commented passages: comment → (start, end, tool tip). The cursors move along with every edit.
+        self.steps = Steps(self.document())
         self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
         self._entered = ""
         self.gutter = _Gutter(self)
@@ -445,6 +447,7 @@ class CodeEditor(QPlainTextEdit):
 
     def setPlainText(self, text: str) -> None:  # noqa: N802
         super().setPlainText(text)
+        self.steps.forget()
         self._marks = {}
         self.text_replaced.emit()
 
@@ -529,6 +532,17 @@ class CodeEditor(QPlainTextEdit):
         menu.deleteLater()
 
     # ── co-working ──
+
+    def back(self, steps: int = 1) -> None:
+        """Undo so many steps."""
+        for _ in range(steps):
+            self.undo()
+        self.ensureCursorVisible()
+
+    def forth(self, steps: int = 1) -> None:
+        for _ in range(steps):
+            self.redo()
+        self.ensureCursorVisible()
 
     def text(self) -> str:
         """The document as it is: toPlainText() would turn no-break spaces into spaces."""

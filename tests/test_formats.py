@@ -384,7 +384,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     doc = root / "main.tm"
     doc.write_text("<TeXmacs|2.1.5>\n\n<style|generic>\n\n<\\body>\n  First words.\n</body>\n", encoding="ascii")
     (root / "notes.tex").write_text("Notes\n", encoding="ascii")
-    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0), app)
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0, auto_compile=False), app)
     w.resize(1500, 900)
     w.show()
     w.open_project(str(root))

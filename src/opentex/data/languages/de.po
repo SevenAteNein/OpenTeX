@@ -1103,10 +1103,6 @@ msgid "Editor"
 msgstr "Editor"
 
 #: src/opentex/gui/dialogs.py
-msgid "Compile after saving"
-msgstr "Nach dem Speichern kompilieren"
-
-#: src/opentex/gui/dialogs.py
 msgid "Default backend"
 msgstr "Kompilieren mit"
 
@@ -2704,10 +2700,6 @@ msgid "The flake in {folder} does not have OpenTeX among its inputs."
 msgstr "Die Flake in {folder} hat OpenTeX nicht unter ihren Inputs."
 
 #: src/opentex/gui/updates.py
-msgid "Once the terminal is done, start OpenTeX again."
-msgstr "Starte OpenTeX neu, sobald das Terminal fertig ist."
-
-#: src/opentex/gui/updates.py
 msgid "No terminal was found. The commands are on the clipboard."
 msgstr "Kein Terminal gefunden. Die Befehle sind in der Zwischenablage."
 
@@ -2767,10 +2759,6 @@ msgstr "Befehlspalette"
 #, python-brace-format
 msgid "Compilation underway — {percent}% complete…"
 msgstr "Kompilierung läuft — {percent} % fertig …"
-
-#: src/opentex/gui/dashboard.py
-msgid "Simple, but powerful typesetting, for all."
-msgstr "Einfacher und doch mächtiger Textsatz, für alle."
 
 #: src/opentex/gui/dialogs.py
 msgid "Minimize animations"
@@ -2936,3 +2924,238 @@ msgstr "mit {names}"
 #, python-brace-format
 msgid "Changes in absentia from {start} to {end}"
 msgstr "Änderungen in absentia vom {start} bis {end}"
+
+#: src/opentex/gui/app.py
+msgid "Save as a custom template…"
+msgstr "Als eigene Vorlage sichern …"
+
+#: src/opentex/gui/app.py
+msgid "Save as a custom template"
+msgstr "Als eigene Vorlage sichern"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "“{name}” is now among your custom templates."
+msgstr "„{name}“ ist jetzt eine deiner eigenen Vorlagen."
+
+#: src/opentex/gui/dashboard.py
+msgid "Simple but powerful typesetting for all."
+msgstr "Einfacher und doch mächtiger Textsatz für alle."
+
+#: src/opentex/gui/dialogs.py
+msgid "never"
+msgstr "nie"
+
+#: src/opentex/gui/dialogs.py
+msgid "Autosaves folder"
+msgstr "Ordner für Sicherungen"
+
+#: src/opentex/gui/dialogs.py
+msgid "Autosave interval"
+msgstr "Automatisch sichern"
+
+#: src/opentex/gui/dialogs.py
+msgid "Of each project. The oldest makes room for a new one."
+msgstr "Von jedem Projekt. Die älteste macht einer neuen Platz."
+
+#: src/opentex/gui/dialogs.py
+msgid "Amount of autosaves retained"
+msgstr "Behaltene Sicherungen"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "every {n} minute"
+msgid_plural "every {n} minutes"
+msgstr[0] "jede {n} Minute"
+msgstr[1] "alle {n} Minuten"
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "The folder is too large for a template: more than {files} files or {size} MB."
+msgstr "Der Ordner ist zu groß für eine Vorlage: mehr als {files} Dateien oder {size} MB."
+
+#: src/opentex/gui/gallery.py
+msgid "There is no document in this folder: no .tex, .typ or .tm file to begin with."
+msgstr "In diesem Ordner ist kein Dokument: keine .tex-, .typ- oder .tm-Datei, mit der es losgeht."
+
+#: src/opentex/gui/gallery.py
+msgid "Import a custom template"
+msgstr "Eigene Vorlage importieren"
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "Move the template “{name}” to the trash? Projects that were made from it stay as they are."
+msgstr "Die Vorlage „{name}“ in den Papierkorb legen? Projekte, die daraus entstanden sind, bleiben, wie sie sind."
+
+#: src/opentex/gui/gallery.py
+msgid "Preferred TeX engine"
+msgstr "Bevorzugte TeX-Engine"
+
+#: src/opentex/gui/gallery.py
+msgid "Description"
+msgstr "Beschreibung"
+
+#: src/opentex/gui/gallery.py
+msgid "Categories"
+msgstr "Kategorien"
+
+#: src/opentex/gui/gallery.py
+msgid "This project will be named:"
+msgstr "So wird das Projekt heißen:"
+
+#: src/opentex/gui/gallery.py
+msgid "Built-in templates"
+msgstr "Mitgelieferte Vorlagen"
+
+#: src/opentex/gui/gallery.py
+msgid "Custom templates"
+msgstr "Eigene Vorlagen"
+
+#: src/opentex/gui/gallery.py
+msgid "Optional"
+msgstr "Optional"
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "All templates in “{category}”"
+msgstr "Alle Vorlagen in „{category}“"
+
+#: src/opentex/gui/gallery.py
+msgid "Built-ins only"
+msgstr "Nur mitgelieferte"
+
+#: src/opentex/gui/gallery.py
+msgid "Customs only"
+msgstr "Nur eigene"
+
+#: src/opentex/gui/gallery.py
+msgid "No template matches your search."
+msgstr "Keine Vorlage passt zu deiner Suche."
+
+#: src/opentex/gui/gallery.py
+msgid "Remove template…"
+msgstr "Vorlage entfernen …"
+
+#: src/opentex/gui/gallery.py
+msgid "Remove template"
+msgstr "Vorlage entfernen"
+
+#: src/opentex/gui/gallery.py
+msgid "There are none yet. Import a folder, or save an open project as one from the File menu."
+msgstr "Es gibt noch keine. Importiere einen Ordner, oder sichere ein offenes Projekt im Menü „Datei“ als Vorlage."
+
+#: src/opentex/gui/gallery.py
+msgid "None of your own templates is in this category yet. Right-click one to put it here."
+msgstr "In dieser Kategorie ist noch keine deiner eigenen Vorlagen. Mit einem Rechtsklick auf eine Vorlage ordnest du sie hier ein."
+
+#: src/opentex/gui/gallery.py
+msgid "No templates here."
+msgstr "Hier sind keine Vorlagen."
+
+#: src/opentex/gui/updates.py
+msgid "Once the terminal is done, it asks whether to restart OpenTeX."
+msgstr "Wenn das Terminal fertig ist, fragt es, ob OpenTeX neu starten soll."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "The autosave could not be made: {error}"
+msgstr "Die automatische Sicherung ist nicht gelungen: {error}"
+
+#: src/opentex/gui/dialogs.py
+msgid "FUNCTIONALITY"
+msgstr "FUNKTIONALITÄT"
+
+#: src/opentex/gui/dialogs.py
+msgid "FILE STORAGE"
+msgstr "DATEIABLAGE"
+
+#: src/opentex/gui/app.py
+msgid "Undo (Ctrl+Z). Hold it down for the history."
+msgstr "Rückgängig (Strg+Z). Gedrückt halten zeigt den Verlauf."
+
+#: src/opentex/gui/app.py
+msgid "Redo (Ctrl+Shift+Z). Hold it down for the history."
+msgstr "Wiederholen (Strg+Umschalt+Z). Gedrückt halten zeigt den Verlauf."
+
+#: src/opentex/gui/app.py
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: src/opentex/gui/app.py
+msgid "Redo"
+msgstr "Wiederholen"
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation is active"
+msgstr "Automatisches Kompilieren ist aktiv"
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation is underway…"
+msgstr "Automatisches Kompilieren läuft …"
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation found some snags…"
+msgstr "Beim automatischen Kompilieren hakt es ein wenig …"
+
+#: src/opentex/gui/autostatus.py
+msgid "Automatic compilation has hit a bump…"
+msgstr "Automatisches Kompilieren ist gestolpert …"
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to see the problems."
+msgstr "Klicke, um die Probleme zu sehen."
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to stop."
+msgstr "Klicke, um es anzuhalten."
+
+#: src/opentex/gui/autostatus.py
+msgid "Click to compile now (Ctrl+Enter)."
+msgstr "Klicke, um jetzt zu kompilieren (Strg+Eingabe)."
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/popover.py
+msgid "Automatically compile following edits"
+msgstr "Nach Änderungen automatisch kompilieren"
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/popover.py
+msgid "Use live compilation when available"
+msgstr "Live kompilieren, wenn möglich"
+
+#: src/opentex/gui/dialogs.py
+msgid "Projects are always saved upon compilation, including when compilation is set to occur live or automatically."
+msgstr "Projekte werden bei jedem Kompilieren gesichert, auch wenn es live oder automatisch geschieht."
+
+#: src/opentex/gui/popover.py
+#, python-brace-format
+msgid "Compiles while you type, if a run takes no more than {seconds} seconds. Otherwise it waits for a pause."
+msgstr "Kompiliert, während du schreibst, wenn ein Durchlauf höchstens {seconds} Sekunden dauert. Sonst wartet es auf eine Pause."
+
+#: src/opentex/gui/popover.py
+msgid "Automatically compile following edits?"
+msgstr "Nach Änderungen automatisch kompilieren?"
+
+#: src/opentex/gui/popover.py
+msgid "Use live compilation when available?"
+msgstr "Live kompilieren, wenn möglich?"
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Replaced “{old}” with “{new}”"
+msgstr "„{old}“ durch „{new}“ ersetzt"
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Deleted “{text}”"
+msgstr "„{text}“ gelöscht"
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Added “{text}”"
+msgstr "„{text}“ eingefügt"
+
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Line {n}"
+msgstr "Zeile {n}"

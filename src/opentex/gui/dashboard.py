@@ -1,4 +1,4 @@
-"""Start screen (your projects) and the template gallery."""
+"""Start screen: your projects."""
 
 from __future__ import annotations
 
@@ -8,15 +8,12 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -105,137 +102,6 @@ class _Grid(QWidget):
         self.cards.append(card)
 
 
-# ───────────────────────────── template gallery ─────────────────────────────
-
-
-class NewProjectDialog(QDialog):
-    """Choose a template: categories on the left, live previews on the right."""
-
-    def __init__(self, colors: Colors, parent=None):
-        super().__init__(parent)
-        self.setObjectName("sheet")
-        self.setWindowTitle(tr("New Project"))
-        self.resize(1080, 720)
-        self.colors = colors
-        self.selected: tpl.Template | None = None
-
-        # header
-        logo = LogoLabel(colors.logo, 30)
-        title = QLabel(tr("Choose a template"))
-        title.setObjectName("h2")
-        head = QHBoxLayout()
-        head.setContentsMargins(24, 18, 24, 10)
-        head.addWidget(logo)
-        head.addSpacing(16)
-        head.addWidget(title)
-        head.addStretch(1)
-        self.search = QLineEdit(placeholderText=tr("Search templates"))
-        self.search.setObjectName("search")
-        self.search.setFixedWidth(260)
-        self.search.addAction(icon("search", colors.muted), QLineEdit.LeadingPosition)
-        self.search.textChanged.connect(self._filter)
-        head.addWidget(self.search)
-
-        # sidebar: categories
-        side = QWidget()
-        side.setObjectName("sidebar")
-        side.setFixedWidth(200)
-        sl = QVBoxLayout(side)
-        sl.setContentsMargins(10, 12, 10, 12)
-        lab = QLabel(tr("CATEGORIES"))
-        lab.setObjectName("sectionTitle")
-        sl.addWidget(lab)
-        self.cats = QListWidget()
-        sl.addWidget(self.cats, 1)
-        it = QListWidgetItem(tr("All templates"))
-        it.setData(Qt.UserRole, "")
-        self.cats.addItem(it)
-        used = {t.category for t in tpl.list_templates()}
-        for c in tpl.categories():
-            if c["id"] in used:
-                it = QListWidgetItem(tr(c["label"]))
-                it.setData(Qt.UserRole, c["id"])
-                self.cats.addItem(it)
-        self.cats.currentRowChanged.connect(lambda _r: self._filter())
-
-        # grid of previews
-        self.grid = _Grid()
-        for t in tpl.list_templates():
-            card = TiltCard(template_pixmap(t), tr(t.name), t.engine, colors, CARD)
-            card.template = t
-            card.activated.connect(lambda c=card: self._select(c))
-            self.grid.add(card)
-
-        # footer: description, name, buttons
-        self.desc = QLabel()
-        self.desc.setObjectName("muted")
-        self.desc.setWordWrap(True)
-        self.name = QLineEdit(placeholderText=tr("Project name"))
-        self.name.setFixedWidth(260)
-        cancel = QPushButton(tr("Cancel"))
-        cancel.clicked.connect(self.reject)
-        self.create = QPushButton(tr("Create"))
-        self.create.setObjectName("primary")
-        self.create.setDefault(True)
-        self.create.clicked.connect(self.accept)
-        foot = QHBoxLayout()
-        foot.setContentsMargins(24, 12, 24, 18)
-        foot.addWidget(self.desc, 1)
-        foot.addSpacing(16)
-        foot.addWidget(self.name)
-        foot.addWidget(cancel)
-        foot.addWidget(self.create)
-
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(0)
-        body.addWidget(side)
-        body.addWidget(_scroll(self.grid), 1)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        lay.addLayout(head)
-        sep = QFrame()
-        sep.setFixedHeight(1)
-        sep.setStyleSheet(f"background: {colors.border};")
-        lay.addWidget(sep)
-        lay.addLayout(body, 1)
-        sep2 = QFrame()
-        sep2.setFixedHeight(1)
-        sep2.setStyleSheet(f"background: {colors.border};")
-        lay.addWidget(sep2)
-        lay.addLayout(foot)
-
-        self.cats.setCurrentRow(0)
-        first = next((c for c in self.grid.cards if c.template.id == "article"), self.grid.cards[0])
-        self._select(first)
-
-    def _select(self, card: TiltCard) -> None:
-        if self.selected is card.template:  # second click: create
-            self.accept()
-            return
-        for c in self.grid.cards:
-            c.set_selected(c is card)
-        t = card.template
-        self.selected = t
-        self.desc.setText(f"<b>{tr(t.name)}</b> · {t.engine}<br>{tr(t.description)}")
-        if not self.name.isModified():
-            self.name.setText(tr(t.name) if t.id != "blank" else tr("Untitled"))
-
-    def _filter(self, *_):
-        row = self.cats.currentRow()
-        cat = self.cats.item(row).data(Qt.UserRole) if row >= 0 else ""
-        q = self.search.text().lower().strip()
-        for c in self.grid.cards:
-            t = c.template
-            hay = f"{t.name} {tr(t.name)} {t.description} {tr(t.description)} {' '.join(t.tags)}".lower()
-            c.setVisible((not cat or t.category == cat) and (not q or q in hay))
-        self.grid.flow.invalidate()
-
-    def result_value(self) -> tuple[str, str]:
-        return (self.name.text().strip() or tr("Untitled"), self.selected.id if self.selected else "blank")
-
-
 # ───────────────────────────── dashboard ─────────────────────────────
 
 
@@ -253,7 +119,7 @@ class Dashboard(QWidget):
         self.colors = colors
 
         self.logo = LogoLabel(colors.logo, 40)
-        self.tagline = ShortLabel(tr("Simple, but powerful typesetting, for all."))
+        self.tagline = ShortLabel(tr("Simple but powerful typesetting for all."))
         self.tagline.setObjectName("muted")
         self.search = QLineEdit(placeholderText=tr("Search projects"))
         self.search.setObjectName("search")

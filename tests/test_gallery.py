@@ -1,0 +1,139 @@
+"""The user's own templates, and the window that they are in."""
+
+import os
+
+import pytest
+
+from opentex.core import templates as tpl
+from opentex.core.project import create_project
+
+TEX = "% !TEX program = xelatex\n\\documentclass{article}\n\\begin{document}\nHello\n\\end{document}\n"
+
+
+def _folder(at, name="Lab notes"):
+    d = at / name
+    (d / "figures").mkdir(parents=True)
+    (d / "main.tex").write_text(TEX, encoding="utf-8")
+    (d / "figures" / "a.txt").write_text("a", encoding="utf-8")
+    (d / ".git").mkdir()
+    (d / ".git" / "config").write_text("x", encoding="utf-8")
+    (d / ".DS_Store").write_text("x", encoding="utf-8")
+    return d
+
+
+def test_import_use_and_sort(tmp_path):
+    d = _folder(tmp_path)
+    t = tpl.add_custom(d, "Größe & Co: <b>", "lualatex", "Mine", ["basic", "letter"])
+    assert t.custom and t.folder.parent == tpl.custom_dir() and t.categories == ["basic", "letter"]
+    again = tpl.add_custom(d, "Größe & Co: <b>", "pdflatex")
+    assert again.id != t.id and len(tpl.custom_templates()) == 2
+    p = create_project(tmp_path / "out", "New", t.id)
+    assert sorted(f for f in p.files()) == ["figures/a.txt", "main.tex"]
+    assert p.effective_engine() == "lualatex"  # what was chosen, not what the document said
+    assert (d / "main.tex").read_text(encoding="utf-8") == TEX  # the original is as it was
+    tpl.set_categories(t, ["cv"])
+    assert tpl.get_template(t.id).categories == ["cv"]
+    article = tpl.get_template("article")
+    tpl.set_categories(article, ["basic", "academic"])
+    assert tpl.get_template("article").categories == ["basic", "academic"]
+    tpl.set_categories(article, [article.category])
+    assert tpl._moved() == {}
+
+
+def test_what_is_not_a_template(tmp_path, monkeypatch):
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "text").mkdir()
+    (tmp_path / "text" / "a.txt").write_text("a")
+    for name, what in (("empty", "empty"), ("text", "no-document")):
+        with pytest.raises(tpl.TemplateError) as e:
+            tpl.survey(tmp_path / name)
+        assert e.value.what == what
+    monkeypatch.setattr(tpl, "MOST_FILES", 1)
+    with pytest.raises(tpl.TemplateError) as e:
+        tpl.survey(_folder(tmp_path))
+    assert e.value.what == "large"
+    broken = tpl.custom_dir() / "broken"
+    broken.mkdir(parents=True)
+    (broken / "template.json").write_text("[1", encoding="utf-8")
+    assert tpl.custom_templates() == []
+
+
+def test_other_formats_keep_theirs(tmp_path):
+    d = tmp_path / "t"
+    d.mkdir()
+    (d / "main.typ").write_text("= Hello", encoding="utf-8")
+    t = tpl.add_custom(d, "Notes", "pdflatex")
+    assert t.format == "typst" and create_project(tmp_path / "out", "N", t.id).meta.format == "typst"
+
+
+@pytest.fixture
+def gallery(tmp_path, monkeypatch):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui import gallery as g
+    from opentex.gui.theme import apply_theme
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(g.Previews, "make", lambda self, t, pdf=None: None)
+    d = g.NewProjectDialog(apply_theme(app, "opentex", "dark"))
+    d.show()
+    yield d
+    d.close()
+
+
+def _row(d, key):
+    from PySide6.QtCore import Qt
+
+    return next(i for i in range(d.cats.count()) if d.cats.item(i).data(Qt.UserRole) == key)
+
+
+def _seen(d):
+    return {c.template.id for c in d.grid.cards if not c.isHidden()}
+
+
+def test_window(gallery, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from opentex.gui import gallery as g
+
+    d = gallery
+    assert not d.cats.item(_row(d, g.CUSTOM)).flags() & Qt.ItemIsEnabled and d.tab_row.isHidden()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a: str(_folder(tmp_path)))
+
+    def fill(form):
+        assert form.name.text() == "Lab notes" and form.engine.currentData() == "xelatex"
+        form.about.setText("Mine")
+        form.boxes["basic"].setChecked(True)
+        return True
+
+    monkeypatch.setattr(g.TemplateForm, "exec", fill)
+    d.b_import.click()
+    assert d.category() == g.CUSTOM and d.selected.name == "Lab notes" and d.name.text() == "Lab notes"
+    assert _seen(d) == {d.selected.id} and d.tab_row.isHidden()
+
+    d.cats.setCurrentRow(_row(d, "basic"))
+    everything = _seen(d)
+    assert not d.tab_row.isHidden() and "“" in d.tabs.tabText(0) and d.selected.id in everything
+    d.tabs.setCurrentIndex(1)
+    assert _seen(d) == everything - {d.selected.id}
+    d.tabs.setCurrentIndex(2)
+    assert _seen(d) == {d.selected.id}
+
+    card = d.card(d.selected.id)
+    m = d.menu(card)
+    sub = m.actions()[0].menu()
+    next(a for a in sub.actions() if a.isChecked()).trigger()  # out of "Basic"
+    assert _seen(d) == set() and not d.none.isHidden()
+    built_in = d.menu(d.card("article"))
+    assert not any("Remove" in a.text() for a in built_in.actions())
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    gone = []
+    monkeypatch.setattr(g.QFile, "moveToTrash", lambda path: gone.append(path) or True)
+    d.cats.setCurrentRow(_row(d, g.CUSTOM))
+    d._remove(card)
+    assert gone and d.category() == g.ALL and not d.cats.item(_row(d, g.CUSTOM)).flags() & Qt.ItemIsEnabled
+    assert d.selected.id == "article"

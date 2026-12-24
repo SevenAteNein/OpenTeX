@@ -13,7 +13,7 @@ from opentex.core.i18n import tr
 from . import motion
 from .theme import Colors, display_family
 
-TEETH = (18, 11, 14)
+TEETH = (18, 14, 11)
 TURN = 0.55  # radians a second, of the first
 # Where the second is from the first, and the third from the second. The first and the third must not touch:
 # three cogs in a ring lock each other.
@@ -108,14 +108,13 @@ class Cogs(QWidget):
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        size = max(5.0, min(9.0, self.width() / 46, self.height() / 50))
+        size = max(4.0, min(6.5, self.width() / 62, self.height() / 68))
         if size != self._size:
             self._size, self._paths = size, [cog(t, size) for t in TEETH]
         middle = QPointF(self.width() / 2, self.height() / 2 - 24)
         p.setPen(Qt.NoPen)
-        for path, at, turn, colour in zip(
-            self._paths, centres(size), phases(self._angle), (self.c.accent, self.c.muted, self.c.environment), strict=True
-        ):
+        colours = (self.c.accent, "#ffffff" if self.c.dark else self.c.text, self.c.muted)  # white is nothing on white
+        for path, at, turn, colour in zip(self._paths, centres(size), phases(self._angle), colours, strict=True):
             p.save()
             p.translate(middle + at)
             p.rotate(math.degrees(turn))

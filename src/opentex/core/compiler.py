@@ -19,6 +19,7 @@ the user's settings for that folder, never in the project.
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
 import re
 import shutil
@@ -172,6 +173,7 @@ class CompileResult:
     duration: float = 0.0
     cancelled: bool = False
     message: str = ""
+    unsettled: bool = False  # a quick run, after which references or the contents want a whole one
 
     @property
     def errors(self) -> list[Diagnostic]:
@@ -194,6 +196,7 @@ class Compiler:
         timeout: float = 600,
         permits: set[str] | None = None,
         packages: bool | None = None,
+        live: bool = False,
     ):
         self.project = project
         self.engine = engine or project.effective_engine()
@@ -211,6 +214,7 @@ class Compiler:
         self.packages = Settings.load().fetch_packages if packages is None else packages
         self._again = False
         self._last_run = 0
+        self.live = live  # someone is typing: a single run of TeX will do, if there has been a whole one
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -419,6 +423,38 @@ class Compiler:
             if i >= 1:
                 ran_bib = False
 
+    # ── while typing ──
+
+    def _can_hurry(self, build: Path, backend: str) -> bool:
+        stem = Path(self.project.meta.main).stem
+        whole = all((build / f"{stem}.{x}").is_file() for x in ("aux", "pdf"))
+        return self.live and whole and backend in ("latexmk", "engine") and self._source == self.project.meta.main and bool(which(self._exe()))
+
+    def _exe(self) -> str:
+        return PLAIN.get(self.engine, "pdftex") if self.plain else self.engine
+
+    def _hurry(self, build: Path) -> bool:
+        """One run. True if it leaves something to a whole compile: references, the contents, the bibliography."""
+        before = self._traces(build)
+        args = [self._exe(), "-synctex=1", "-interaction=nonstopmode", "-file-line-error", f"-output-directory={build}"]
+        if "shell" in self.permits:
+            args.append("-shell-escape")
+        self._run([*args, self._source], self.project.root, self._tex_env())
+        return self._traces(build) != before
+
+    @staticmethod
+    def _traces(build: Path) -> dict[str, bytes]:
+        """What TeX writes down for its next run."""
+        kinds = {".aux", ".toc", ".lof", ".lot", ".out", ".idx", ".bcf", ".nav"}
+        found = {}
+        for f in build.rglob("*"):
+            if f.suffix in kinds:
+                try:
+                    found[str(f)] = hashlib.sha256(f.read_bytes()).digest()
+                except OSError:
+                    pass
+        return found
+
     # ── not TeX ──
 
     def _typst(self, build: Path, pdf: Path) -> list[Diagnostic]:
@@ -525,7 +561,10 @@ class Compiler:
         self._scripts("pre", build, pdf)
         self._knit(build)
         asked: set[str] = set()
-        while True:
+        hurried = self._can_hurry(build, backend)
+        old = pdf.stat().st_mtime_ns if hurried else 0
+        unsettled = self._hurry(build) if hurried else False
+        while not hurried:
             self._last_run = len(self._output)
             getattr(self, "_" + backend)(build)
             if len(asked) > 200 or not self._fetch_missing(build, asked):
@@ -541,7 +580,9 @@ class Compiler:
         files = self.project.files()
         diags = parse_latex_log(log + ("\n" + extra if extra else ""), files, self.project.meta.main)
         diags = self._notes + diags
-        fresh = pdf.is_file() and pdf.stat().st_mtime >= t0 - 1
+        fresh = pdf.is_file() and (pdf.stat().st_mtime_ns != old if hurried else pdf.stat().st_mtime >= t0 - 1)
+        if backend == "latexmk" and not hurried and pdf.is_file():  # nothing has changed since it was made
+            fresh |= any(line.startswith("Latexmk: All targets") and line.endswith("are up-to-date") for line in self._output)
         syn = build / f"{stem}.synctex.gz"
         res = CompileResult(
             ok=fresh and not any(d.severity == "error" for d in diags) and not self._cancel.is_set(),
@@ -553,6 +594,7 @@ class Compiler:
             diagnostics=diags,
             duration=time.time() - t0,
             cancelled=self._cancel.is_set(),
+            unsettled=unsettled,
         )
         if res.cancelled:
             res.message = tr("Compile cancelled.")
@@ -561,7 +603,7 @@ class Compiler:
         elif res.errors:
             res.message = ntr("Compiled with {n} error.", "Compiled with {n} errors.", len(res.errors))
         else:
-            tool = PLAIN.get(self.engine, "pdftex") if self.plain else self.engine if backend == "engine" else backend
+            tool = self._exe() if self.plain or hurried or backend == "engine" else backend
             res.message = tr("Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool=tool)
         if not res.cancelled:
             self._scripts("post", build, pdf, res.ok)

@@ -8,9 +8,10 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop, QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEventLoop, QFileSystemWatcher, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox, QVBoxLayout, QWidget
 
+from opentex.core import relaunch
 from opentex.core import updates as u
 from opentex.core.i18n import tr
 from opentex.core.settings import Settings
@@ -156,12 +157,33 @@ class Updater(QObject):
             QApplication.clipboard().setText(script)
         elif box.clickedButton() is run:
             if u.run_in_terminal(script):
-                self._set(AVAILABLE, tr("Once the terminal is done, start OpenTeX again."))
+                self._set(AVAILABLE, tr("Once the terminal is done, it asks whether to restart OpenTeX."))
             else:
                 QApplication.clipboard().setText(script)
                 QMessageBox.information(window, tr("Updates"), tr("No terminal was found. The commands are on the clipboard."))
 
     # ── the end of the program ──
+
+    def listen(self) -> None:
+        """An update in a terminal may ask this OpenTeX to close, so that the new one can start."""
+        try:
+            relaunch.announce()
+        except OSError:
+            return
+        self._ear = QFileSystemWatcher([str(relaunch.folder())], self)
+        self._ear.directoryChanged.connect(lambda _d: relaunch.asked() and QTimer.singleShot(0, self.make_way))
+
+    def make_way(self) -> None:
+        app = QApplication.instance()
+        window, project = getattr(app, "opentex_window", None), ""
+        if window and window.isVisible():
+            if window.workspace:
+                project = str(window.workspace.project.root)
+                window.workspace.save_all(compile_after=False, wait=True)
+            window.close()
+        relaunch.answer(project)
+        self._over = True
+        app.quit()
 
     def restart(self, window: QWidget, project: str = "") -> None:
         """Close, and start the new version."""

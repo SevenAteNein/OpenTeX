@@ -260,8 +260,8 @@ _NIX_PATH = ":".join(
 )
 
 
-def terminal_script(script: str) -> str:
-    """For /bin/sh, whichever shell the user has."""
+def terminal_script(script: str, command: str = "opentex") -> str:
+    """For /bin/sh, whichever shell the user has. Afterwards, the new `command` offers to take the old one's place."""
     return f"""#!/bin/sh
 PATH="{_NIX_PATH}"
 export PATH
@@ -271,6 +271,10 @@ set -ex
 )
 status=$?
 echo
+if [ "$status" -eq 0 ] && command -v {command} >/dev/null; then
+  {command} relaunch
+  echo
+fi
 echo "[$status] Press Return to close."
 read -r _
 """

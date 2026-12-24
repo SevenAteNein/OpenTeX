@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
@@ -35,7 +36,7 @@ from PySide6.QtWidgets import (
 
 from opentex import APP_NAME, __version__
 from opentex.ai import client as ai
-from opentex.core import i18n, tinytex
+from opentex.core import autosave, i18n, tinytex
 from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.i18n import ntr, tr
@@ -139,6 +140,8 @@ class AboutDialog(QDialog):
 class PageTabs(SmoothTabs):
     """Tabs with a line below them that fades out towards its ends."""
 
+    BELOW = 8  # the line is halfway between the tabs and the first words of a page
+
     def __init__(self, colours=None):
         super().__init__()
         self.setObjectName("prefs")
@@ -149,7 +152,7 @@ class PageTabs(SmoothTabs):
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         if obj is self.tabBar() and ev.type() in (QEvent.Resize, QEvent.Move):
-            self.line.setGeometry(0, obj.geometry().bottom() + 1, self.width(), 1)
+            self.line.setGeometry(0, obj.geometry().bottom() + 1 + self.BELOW, self.width(), 1)
             self.line.raise_()
         return super().eventFilter(obj, ev)
 
@@ -181,6 +184,21 @@ class TextCheck(QWidget):
             self.box.toggle()
 
 
+class _Minutes(QSpinBox):
+    """ “every 15 minutes” """
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.setSpecialValueText(tr("never"))
+        self.valueChanged.connect(self._name)
+        self._name(self.value())
+
+    def _name(self, n: int) -> None:
+        before, _, after = ntr("every {n} minute", "every {n} minutes", n).partition(str(n))
+        self.setPrefix(before)
+        self.setSuffix(after)
+
+
 class _Page(QScrollArea):
     """A page of the settings: it scrolls where the window is too low for it."""
 
@@ -196,6 +214,13 @@ class _Page(QScrollArea):
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         return QSize(self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width(), 120)
+
+
+def _section(form: QFormLayout, title: str, first: bool = False) -> None:
+    head = QLabel(title)
+    head.setObjectName("sectionTitle")
+    head.setContentsMargins(0, 0 if first else 14, 0, 2)
+    form.addRow(head)
 
 
 class SettingsForm(QWidget):
@@ -215,13 +240,7 @@ class SettingsForm(QWidget):
         # General
         g = QWidget()
         f = QFormLayout(g)
-        self.projects_dir = QLineEdit(settings.projects_dir)
-        browse = QPushButton(tr("Browse…"))
-        browse.clicked.connect(self._browse)
-        row = QHBoxLayout()
-        row.addWidget(self.projects_dir, 1)
-        row.addWidget(browse)
-        f.addRow(tr("Projects folder"), row)
+        _section(f, tr("FUNCTIONALITY"), first=True)
         self.language = QComboBox()
         self.language.addItem(tr("The system's"), "")
         for code, name in i18n.languages().items():
@@ -235,6 +254,15 @@ class SettingsForm(QWidget):
             hint.setObjectName("muted")
             hint.setWordWrap(True)
             f.addRow("", hint)
+        _section(f, tr("FILE STORAGE"))
+        self.projects_dir = QLineEdit(settings.projects_dir)
+        browse = QPushButton(tr("Browse…"))
+        browse.clicked.connect(self._browse)
+        row = QHBoxLayout()
+        row.addWidget(self.projects_dir, 1)
+        row.addWidget(browse)
+        f.addRow(tr("Projects folder"), row)
+        self._add_autosaves(f)
         self._add_updates(f, getattr(parent, "updates", None))
         tabs.addTab(_Page(g), tr("General"))
 
@@ -308,8 +336,10 @@ class SettingsForm(QWidget):
         # Compiler
         c = QWidget()
         f = QFormLayout(c)
-        self.autocompile = QCheckBox(tr("Compile after saving"), checked=settings.auto_compile)
+        self.autocompile = TextCheck(tr("Automatically compile following edits"), checked=settings.auto_compile)
         f.addRow(self.autocompile)
+        self.live = TextCheck(tr("Use live compilation when available"), checked=settings.live_compile)
+        f.addRow(self.live)
         self.backend = _combo(BACKENDS, settings.backend)
         f.addRow(tr("Default backend"), self.backend)
         self.fetch = TextCheck(tr("With TinyTeX, fetch missing LaTeX packages from CTAN"), checked=settings.fetch_packages)
@@ -497,6 +527,39 @@ class SettingsForm(QWidget):
         if d:
             self.projects_dir.setText(d)
 
+    def _add_autosaves(self, form: QFormLayout) -> None:
+        self.autosaves_dir = QLineEdit(str(autosave.folder(self.s)))
+        self._usual = not self.s.autosaves_dir  # it is within the projects folder, and moves along with that
+        self.projects_dir.textChanged.connect(self._projects_moved)
+        self.autosaves_dir.textEdited.connect(lambda _t: setattr(self, "_usual", False))
+        browse = QPushButton(tr("Browse…"))
+        browse.clicked.connect(self._browse_autosaves)
+        row = QHBoxLayout()
+        row.addWidget(self.autosaves_dir, 1)
+        row.addWidget(browse)
+        form.addRow(tr("Autosaves folder"), row)
+        self.minutes = _Minutes(minimum=0, maximum=240, value=self.s.autosave_minutes)
+        form.addRow(tr("Autosave interval"), self.minutes)
+        note = QLabel(
+            tr("Projects are always saved upon compilation, including when compilation is set to occur live or automatically.")
+        )
+        note.setObjectName("smallNote")
+        note.setWordWrap(True)
+        form.addRow(note)
+        self.kept = QSpinBox(minimum=1, maximum=99, value=self.s.autosaves_kept)
+        self.kept.setToolTip(tr("Of each project. The oldest makes room for a new one."))
+        form.addRow(tr("Amount of autosaves retained"), self.kept)
+
+    def _projects_moved(self, folder: str) -> None:
+        if self._usual:
+            self.autosaves_dir.setText(str(Path(folder.strip() or self.s.projects_dir) / "autosaves"))
+
+    def _browse_autosaves(self) -> None:
+        d = QFileDialog.getExistingDirectory(self, tr("Autosaves folder"), self.autosaves_dir.text())
+        if d:
+            self._usual = False
+            self.autosaves_dir.setText(d)
+
     def _add_updates(self, form: QFormLayout, updater: Updater | None) -> None:
         self.updater = updater
         self.check_updates = TextCheck(tr("Automatically check for updates when the app launches?"), self.s.check_updates)
@@ -504,10 +567,7 @@ class SettingsForm(QWidget):
             tr("Keep the app open for a short period of time after “closing” it to automatically install new updates?"),
             self.s.update_on_close,
         )
-        head = QLabel(tr("UPDATES"))
-        head.setObjectName("sectionTitle")
-        head.setContentsMargins(0, 14, 0, 2)
-        form.addRow(head)
+        _section(form, tr("UPDATES"))
         form.addRow(self.check_updates)
         form.addRow(self.update_on_close)
         self.b_check = QPushButton(tr("Manually check for any new updates"))
@@ -555,6 +615,10 @@ class SettingsForm(QWidget):
         s.check_updates = self.check_updates.isChecked()
         s.update_on_close = self.update_on_close.isChecked()
         s.projects_dir = self.projects_dir.text().strip() or s.projects_dir
+        folder = self.autosaves_dir.text().strip()
+        s.autosaves_dir = "" if not folder or Path(folder) == Path(s.projects_dir) / "autosaves" else folder
+        s.autosave_minutes = self.minutes.value()
+        s.autosaves_kept = self.kept.value()
         s.language = self.language.currentData()
         s.appearance = self.appearance.currentData()
         s.animations = not self.still.isChecked()
@@ -569,6 +633,7 @@ class SettingsForm(QWidget):
         s.auto_close_brackets = self.autoclose.isChecked()
         s.auto_save_ms = self.autosave.value()
         s.auto_compile = self.autocompile.isChecked()
+        s.live_compile = self.live.isChecked()
         s.fetch_packages = self.fetch.isChecked()
         s.backend = self.backend.currentData()
         s.collab_name = self.collab_name.text().strip()

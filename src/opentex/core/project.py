@@ -326,7 +326,7 @@ def create_project(parent: str | Path, name: str, template: str | Template = "bl
     root.mkdir()
     write_template(t, root)
     proj = Project(root)
-    proj.meta = ProjectMeta(name=name, main=t.main, engine=t.engine, template=t.id, tags=list(t.tags[:3]))
+    proj.meta = ProjectMeta(name=name, main=t.main, engine=t.engine, template=t.id, tags=list(t.tags[:3]), format=t.format, bib_tool=t.bib_tool)
     proj.save_meta()
     return proj
 

@@ -6,6 +6,7 @@ opentex templates                  list templates
 opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex update                     install the newest version
+opentex relaunch                   save, close and start OpenTeX again, after asking
 opentex export [PATH] -o OUT.zip   export a project's sources
 opentex doctor                     show the TeX tools OpenTeX can use
 opentex install-tex                set up TinyTeX, for those without a TeX
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update")
+_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -172,6 +173,7 @@ def cmd_install_desktop_entry(_a) -> int:
 
 
 def cmd_update(a) -> int:
+    from opentex.core import relaunch
     from opentex.core import updates as u
     from opentex.core.settings import Settings
 
@@ -200,17 +202,34 @@ def cmd_update(a) -> int:
                 said[0] = text
 
         if sys.platform == "win32":  # this very program is in the way
+            question = f"{APP_NAME} has to close for it. Save all open documents, close it, and start it again afterwards?"
+            again, projects = relaunch.yes(question if relaunch.open_ones() else f"Start {APP_NAME} afterwards?"), []
             if way.kind == u.APP:
                 u.install(way, version, say)
-            u.finish_on_windows(way)
+            if again:
+                projects = relaunch.close_all()
+            restart = [*u.restart_command(way), *(["gui", projects[0]] if projects and projects[0] else [])]
+            u.finish_on_windows(way, restart if again else None)
             print(f"It goes on once this command has ended. The log: {u.log_file()}")
             return 0
-        u.install(way, version, say)
+        command = u.install(way, version, say)
         print(f"{APP_NAME} {version} is installed.")
+        relaunch.offer(command)
         return 0
+    except relaunch.StillOpen:
+        print(f"{APP_NAME} is still open. Close it, then try again.", file=sys.stderr)
+        return 1
     except u.UpdateError as e:
         print(e, file=sys.stderr)
         return 1
+
+
+def cmd_relaunch(_a) -> int:
+    from opentex.core import relaunch
+    from opentex.core.macapp import _command
+
+    relaunch.offer([sys.executable] if getattr(sys, "frozen", False) else _command())
+    return 0
 
 
 def cmd_gui(a) -> int:
@@ -255,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="check the TeX installation")
     p = sub.add_parser("update", help="install the newest version of OpenTeX")
     p.add_argument("--check", action="store_true", help="only say whether there is one")
+    sub.add_parser("relaunch", help="save what is open, close OpenTeX and start it again, after asking")
     sub.add_parser("install-tex", help="set up TinyTeX, a small TeX Live, in your own folders")
     sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)")
     return ap
@@ -279,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         "gui": cmd_gui,
         "install-tex": cmd_install_tex,
         "update": cmd_update,
+        "relaunch": cmd_relaunch,
         "install-desktop-entry": cmd_install_desktop_entry,
         None: cmd_gui,
     }

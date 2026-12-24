@@ -124,6 +124,22 @@ def place_buttons(window, height: int) -> None:
         pass
 
 
+def hide_bar(window) -> None:
+    """macOS: a window without its title and its three buttons, which still has round corners, a shadow and edges to
+    pull at. For every change of its size or state, as with `place_buttons`."""
+    if not _native():
+        return
+    try:
+        win = _send(int(window.winId()), "window")
+        _send(win, "setTitlebarAppearsTransparent:", True, types=(c_bool,), returns=None)
+        _send(win, "setTitleVisibility:", TITLE_HIDDEN, types=(c_long,), returns=None)
+        button = _send(win, "standardWindowButton:", 0, types=(c_ulong,))
+        if button:  # what holds them would take the clicks on what is below
+            _send(_send(_send(button, "superview"), "superview"), "setHidden:", True, types=(c_bool,), returns=None)
+    except (OSError, AttributeError, ValueError):
+        pass
+
+
 def drop_apples_feedback(title: str) -> None:
     """macOS puts “Send … Feedback to Apple” on top of the Help menu as it opens. What people have to say about
     OpenTeX would not reach us there, and the menu has an entry of our own."""

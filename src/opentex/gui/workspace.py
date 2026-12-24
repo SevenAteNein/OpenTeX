@@ -6,6 +6,7 @@ import html
 import re
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -53,7 +54,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import synctex
+from opentex.core import autosave, synctex
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import Compiler, CompileResult
@@ -62,7 +63,7 @@ from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.progress import Progress
 from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text_file
 from opentex.core.provenance import Author, Provenance
-from opentex.core.settings import Settings
+from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
 
 from . import motion
@@ -120,9 +121,10 @@ class _CompileWorker(QObject):
     output = Signal(str)
     finished = Signal(object)
 
-    def __init__(self, project: Project, backend: str | None, permits: set[str]):
+    def __init__(self, project: Project, backend: str | None, permits: set[str], live: bool = False):
         super().__init__()
-        self.compiler = Compiler(project, backend=backend, on_output=self.output.emit, permits=permits)
+        # What is half typed may well never end: not much patience with it
+        self.compiler = Compiler(project, backend=backend, on_output=self.output.emit, permits=permits, live=live, timeout=15 if live else 600)
 
     def run(self):
         try:
@@ -159,6 +161,9 @@ class Workspace(QWidget):
     saved = Signal()
     title_changed = Signal()
     layout_changed = Signal(int)
+    undo_changed = Signal()
+    state_changed = Signal(str)  # of compiling: busy, ok, warning, error
+    _copy_failed = Signal(str)
     not_translated = Signal(str, str)  # format, why
 
     def __init__(self, project: Project, settings: Settings, colors: Colors, parent=None):
@@ -174,6 +179,12 @@ class Workspace(QWidget):
         self._thread: QThread | None = None
         self._worker: _CompileWorker | None = None
         self._pending_compile = False
+        self._pending_live = False
+        self._live = self._quiet = False  # what is compiling: a run while typing; one nobody asked for
+        self._unsettled = False  # such runs have left something to a whole compile
+        self._slow = 0  # runs in a row that took too long for it
+        self._typing_since = 0.0
+        self._settle_timer = QTimer(self, singleShot=True, interval=2500, timeout=lambda: self.compile(quiet=True))
         self._progress = Progress()
         self.prov = Provenance(project)
         self._index: dict[str, list] = {}
@@ -425,6 +436,11 @@ class Workspace(QWidget):
         self._analysis_timer = QTimer(self, singleShot=True, interval=500, timeout=self._refresh_analysis)
         self.linked = Linked(self)
 
+        self._copy_timer = QTimer(self, timeout=self.make_copy)
+        self._copying: threading.Thread | None = None
+        self._copy_failed.connect(self._say_copy_failed, Qt.QueuedConnection)
+        self._time_copies()
+
         # Co-working: look for changed files, and tell the others where the caret is.
         self._scan_timer = QTimer(self, interval=2000, timeout=lambda: self.session and self.session.scan(set(self.editors)))
         self._presence_timer = QTimer(self, singleShot=True, interval=120, timeout=self._send_presence)
@@ -476,6 +492,8 @@ class Workspace(QWidget):
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
+            ed.document().undoAvailable.connect(lambda _on: self.undo_changed.emit())
+            ed.document().redoAvailable.connect(lambda _on: self.undo_changed.emit())
             ed.cursor_line_changed.connect(
                 lambda l, c: (self.status.emit(tr("Ln {l}, Col {c}", l=l, c=c)), self._presence_timer.start(), self.position.moved())
             )
@@ -605,7 +623,21 @@ class Workspace(QWidget):
         except OSError as e:
             self.flash(tr("Could not save the provenance: {error}", error=e))
 
-    def save_all(self, compile_after: bool | None = None, wait: bool = False) -> None:
+    @property
+    def automatic(self) -> bool:
+        """Compiling goes by itself."""
+        return self.settings.auto_compile or self.settings.live_compile
+
+    def can_be_live(self) -> bool:
+        """Whether a compile can keep up with the typing, as far as is known."""
+        s = self.settings
+        quiet = not {"scripts", "r"} & s.permitted(self.project.root)  # those may do anything, and as often as this
+        return s.live_compile and self.project.meta.format != "texmacs" and quiet and self._slow < 2
+
+    def options_changed(self) -> None:
+        self._slow = 0
+
+    def save_all(self, compile_after: bool | None = None, wait: bool = False, live: bool = False) -> None:
         saved = False
         for w in self.texmacs_pages():
             w.save(wait)
@@ -619,20 +651,57 @@ class Workspace(QWidget):
         if saved:
             self.rebuild_index()
             self.saved.emit()
-        if compile_after if compile_after is not None else (saved and self.settings.auto_compile):
-            self.compile()
+        if compile_after if compile_after is not None else (saved and self.automatic):
+            self.compile(live=live)
 
     def _on_text_changed(self, ed: CodeEditor):
         if self.session and ed.path:
             self.session.local_text(self.rel(ed.path), ed.text())
-        if self.settings.auto_save_ms:
-            self._save_timer.start(self.settings.auto_save_ms)
+        self._settle_timer.stop()
+        if self.can_be_live():
+            now = time.monotonic()
+            if not self._save_timer.isActive():
+                self._typing_since = now
+            # At the next short pause, and every so often for those who make none
+            self._save_timer.start(round(min(350, max(0, 1500 - (now - self._typing_since) * 1000))))
+        elif self.settings.auto_save_ms or self.automatic:
+            self._save_timer.start(self.settings.auto_save_ms or 1500)
         self._analysis_timer.start()
         if self.comments.all:
             self._comment_timer.start()
 
     def _autosave(self):
-        self.save_all()
+        self.save_all(live=self.can_be_live())
+
+    # ── autosaves: copies in a folder of their own ──
+
+    def _time_copies(self) -> None:
+        every = self.settings.autosave_minutes * 60000
+        if not every:
+            self._copy_timer.stop()
+        elif self._copy_timer.interval() != every or not self._copy_timer.isActive():
+            self._copy_timer.start(every)
+
+    def make_copy(self) -> None:
+        if self._copying and self._copying.is_alive():
+            return
+        texts = {rel: ed.text() for rel, ed in self.editors.items() if ed.document().isModified()}
+        project, settings = self.project, replace(self.settings)
+
+        def work() -> None:
+            try:
+                autosave.make(project, settings, texts)
+            except (OSError, ValueError) as e:
+                try:
+                    self._copy_failed.emit(str(e))
+                except RuntimeError:  # the project was closed meanwhile
+                    pass
+
+        self._copying = threading.Thread(target=work, daemon=True)
+        self._copying.start()
+
+    def _say_copy_failed(self, why: str) -> None:
+        self.flash(tr("The autosave could not be made: {error}", error=why), 8000)
 
     # ── tree actions ──
 
@@ -884,12 +953,16 @@ class Workspace(QWidget):
     def compiling(self) -> bool:
         return self._thread is not None
 
-    def compile(self):
+    def compile(self, live: bool = False, quiet: bool = False):
+        """`live`: one quick run while someone types. `quiet`: do not bring the problems to the front."""
         if self._over:
             return
         if self.compiling:
+            self._pending_live = live and (self._pending_live or not self._pending_compile)
             self._pending_compile = True
             return
+        self._settle_timer.stop()
+        self._live, self._quiet = live, live or quiet
         for ed in self.editors.values():
             if ed.document().isModified():
                 self.save_editor(ed)
@@ -906,7 +979,7 @@ class Workspace(QWidget):
         permits = self.settings.permitted(self.project.root)
         if self.session:  # others can edit the document: it must not run commands here
             permits -= {"shell", "r"}
-        self._worker = _CompileWorker(self.project, backend, permits)
+        self._worker = _CompileWorker(self.project, backend, permits, live)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._progress = Progress()
@@ -963,7 +1036,7 @@ class Workspace(QWidget):
         if any(w.path == self.project.main_path and not w.engine.over for w in self.texmacs_pages()):
             return
         now = self._stamp_of_main()
-        if self.project.meta.format == "texmacs" and now and now != self._main_stamp and self.settings.auto_compile:
+        if self.project.meta.format == "texmacs" and now and now != self._main_stamp and self.automatic:
             self.compile()
 
     def stop_compile(self):
@@ -977,7 +1050,7 @@ class Workspace(QWidget):
         self.title_changed.emit()
         if self._pending_compile:
             self._pending_compile = False
-            self.compile()
+            self.compile(live=self._pending_live)
 
     def _compiled(self, res: CompileResult):
         self.last_result = res
@@ -992,10 +1065,25 @@ class Workspace(QWidget):
         self.refresh_totals()
         self.status.emit(res.message)
         state = "error" if (res.errors or not res.pdf) else ("warning" if res.warnings else "ok")
+        self._measure(res)
+        if self._unsettled and state == "warning":
+            state = "busy"  # a whole compile follows, and may well find that all is fine
         self._set_status(state, res.message)
-        if res.errors or not res.pdf:
+        if (res.errors or not res.pdf) and not self._quiet:
             self.show_issues()
         self.compiled.emit(res)
+
+    def _measure(self, res: CompileResult) -> None:
+        """Can live compiling keep up? And does it have to be followed by a whole one?"""
+        if self._live:
+            self._slow = self._slow + 1 if res.duration > LIVE else 0
+            self._unsettled |= res.unsettled
+            if self._unsettled and not self._save_timer.isActive():
+                self._settle_timer.start()
+        else:
+            self._unsettled = False
+            if res.ok and res.duration <= LIVE:
+                self._slow = 0
 
     def _load_pdf(self, pdf: Path, syn: Path | None):
         if self.scroll_link:
@@ -1058,6 +1146,7 @@ class Workspace(QWidget):
 
     def _set_status(self, state: str, text: str) -> None:
         self._state = state
+        self.state_changed.emit(state)
         c = self.colors
         col = {"busy": c.accent, "ok": c.success, "warning": c.warning, "error": c.error}.get(state, c.faint)
         self.status_dot.setPixmap(icon("circle-fill", col, 14).pixmap(14, 14))
@@ -1574,6 +1663,7 @@ class Workspace(QWidget):
 
     def apply_settings(self, settings: Settings, colors: Colors):
         self.settings = settings
+        self._time_copies()
         self.apply_colors(colors)
         for ed in self.editors.values():
             ed.apply_settings(

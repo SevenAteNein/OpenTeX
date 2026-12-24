@@ -1,5 +1,6 @@
 """The window's own pieces: its language, tooltips, the popover's boxes and the size of the source."""
 
+import json
 import os
 
 import pytest
@@ -95,7 +96,16 @@ def test_popover_boxes_are_aligned(window, words, monkeypatch):
     pop.show()
     QTest.qWait(20)
     boxes = [(b.mapTo(pop, QPoint(0, 0)).x(), b.width()) for b in (pop.format, pop.engine, pop.bib)]
+    clipped = []
+    for lab in pop._options:
+        high = lab.height()
+        lab.setMinimumHeight(0)
+        clipped += [lab.text()] * (high != lab.heightForWidth(lab.width()))
+    ends = [(e.y(), e.y() + e.height()) for e in pop._entries]
     pop.close()
+    assert not clipped
+    gaps = [b[0] - a[1] for a, b in zip(ends[:4], ends[1:4], strict=False)]
+    assert max(gaps) - min(gaps) <= 1 and min(gaps) >= 12
     assert len(set(boxes)) == 1 and abs(boxes[0][0] - pop.width() / 2) <= 2
 
 
@@ -183,3 +193,56 @@ def test_update_after_closing(window, monkeypatch):
     done.clear()
     up.state, up._way = "idle", u.Way(u.NIXOS)
     assert not up.after_closing() and not done
+
+
+def test_autosaves_in_the_settings_and_a_template_from_a_project(tmp_path, monkeypatch):
+    from opentex.core import autosave, relaunch, templates
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui import gallery
+    from opentex.gui.app import MainWindow
+    from opentex.gui.dialogs import SettingsForm
+
+    app = QApplication.instance() or QApplication([])
+    s = Settings(projects_dir=str(tmp_path / "work"), auto_compile=False, tex_declined=True, check_updates=False)
+    p = create_project(tmp_path / "work", "Paper", "article")
+    w = MainWindow(s, app)
+    w.show()
+    w.open_project(str(p.root))
+    ws = w.workspace
+    assert ws._copy_timer.interval() == 15 * 60000 and ws._copy_timer.isActive()
+    ws.current_editor().selectAll()
+    ws.current_editor().insertPlainText("new")
+    ws.make_copy()
+    ws._copying.join(10)
+    assert len(autosave.copies(autosave.place(p.root, s))) == 1
+
+    monkeypatch.setattr(gallery.TemplateForm, "exec", lambda form: True)
+    monkeypatch.setattr(gallery.Previews, "make", lambda *a: None)
+    w.a_as_template.trigger()
+    (t,) = templates.custom_templates()
+    assert (t.folder / "files" / "main.tex").read_text(encoding="utf-8").strip() == "new"  # it was saved before
+
+    form = SettingsForm(s, [], w)
+    assert form.minutes.text() == "every 15 minutes" and form.kept.value() == 3
+    assert form.autosaves_dir.text() == str(tmp_path / "work" / "autosaves")
+    form.projects_dir.setText(str(tmp_path / "other"))
+    assert form.autosaves_dir.text() == str(tmp_path / "other" / "autosaves")
+    form.minutes.setValue(1)
+    assert form.minutes.text() == "every 1 minute"
+    form.minutes.setValue(0)
+    form.apply()
+    assert s.autosaves_dir == "" and s.autosave_minutes == 0
+    ws.apply_settings(s, w.colors)
+    assert not ws._copy_timer.isActive()
+
+    # an update in a terminal wants its place
+    ws.current_editor().selectAll()
+    ws.current_editor().insertPlainText("newer")
+    quit_ = []
+    monkeypatch.setattr(app, "quit", lambda: quit_.append(1), raising=False)
+    app.opentex_window = w
+    relaunch.announce()
+    w.updates.make_way()
+    assert (p.root / "main.tex").read_text(encoding="utf-8").strip() == "newer"
+    assert json.loads((relaunch.folder() / f"{os.getpid()}.closed").read_text(encoding="utf-8")) == str(p.root) and quit_
