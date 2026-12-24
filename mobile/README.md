@@ -16,7 +16,7 @@ app never goes online, and on Android it doesn't even have the permission to.
 | Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
 
 It has the packages of TeX Live's *latexextra* and *fontsrecommended* collections, IEEEtran, and Babel for 14 more
-languages. pdfLaTeX and XeLaTeX know hyphenation for English only; put `\hyphenation{…}` or `\-` where it matters.
+languages.
 
 ## Building
 
@@ -72,5 +72,5 @@ This needs the [Apple Developer Program](https://developer.apple.com/programs/),
   publishing. TestFlight passes through Apple as well. Google Play and F-Droid have no such conflict.
 - **Google Play** takes 200 MB in an app's base; TeX has to move into an
   [install-time asset pack](https://developer.android.com/guide/playcore/asset-delivery). An APK has no such limit.
-- **Memory.** TeX holds about 400 MB while the app is open. Try it on the smallest tablet you want to support: the simulator
+- **Memory.** With TeX loaded, the app takes about 1.2 GB, measured in the iPad simulator. Try it on the smallest tablet you want to support: the simulator
   sets no limit.
