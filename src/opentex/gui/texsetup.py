@@ -72,7 +72,7 @@ class TexNotice(QFrame):
         else:
             said = tr(
                 "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>"
-                'How to install it: <a href="https://github.com/SevenAteNein/OpenTeX#install">the README</a>.'
+                'How to install it: <a href="https://github.com/SevenAteNein/OpenTeX#how-to-install">the README</a>.'
             )
         self.text.setText(said)
         self.go.setText(tr("Try Again") if why else tr("Set Up TeX"))

@@ -126,8 +126,7 @@ class ProjectPopover(Popover):
         lay.addLayout(heads)
         # The TeX distribution folds away for documents that are not TeX.
         self.fold = QWidget()
-        half = (self.WIDE - 40) // 2  # more where the words are longer: another language, or a wide font
-        titles = []
+        self._titles: list[tuple[QLabel, QComboBox]] = []
         for text, box in (
             (tr("Document format:"), self.format),
             (tr("TeX distribution:"), self.engine),
@@ -148,7 +147,7 @@ class ProjectPopover(Popover):
             column.addLayout(row)
             box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
         for box in (self.format, self.engine, self.bib):
-            titles.append((lab, box))
+            self._titles.append((lab, box))
         magic = project.effective_engine()
         if magic != m.engine:
             self.fold.layout().addWidget(
@@ -205,12 +204,7 @@ class ProjectPopover(Popover):
             box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
             w.setEnabled(scripts_supported())
-        for lab, _ in titles:
-            lab.ensurePolished()
-            half = max(half, lab.sizeHint().width() + 8)
-        for _, box in titles:
-            box.setFixedWidth(half)
-        self.setFixedWidth(2 * half + 40)
+        self._halve()
         self._sharing = sharing
         self._veil = QGraphicsOpacityEffect(self.fold)
         self._veil.setEnabled(False)
@@ -277,6 +271,21 @@ class ProjectPopover(Popover):
         self.fold.setVisible(shown)
         self.layout().activate()
         self.adjustSize()
+
+    def _halve(self) -> None:
+        """The boxes begin in the middle. The window is wider where the words are longer: another language, or a wide font."""
+        half = (self.WIDE - 40) // 2
+        for lab, _ in self._titles:
+            lab.ensurePolished()
+            half = max(half, lab.sizeHint().width() + 8)
+        for lab, box in self._titles:
+            lab.setFixedWidth(half)
+            box.setFixedWidth(half)
+        self.setFixedWidth(2 * half + 40)
+
+    def showEvent(self, ev):  # noqa: N802
+        self._halve()  # again: some systems only know the font's real width now
+        super().showEvent(ev)
 
     @staticmethod
     def _label(text: str, kind: str) -> QLabel:

@@ -2095,8 +2095,8 @@ msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none 
 msgstr "<b>OpenTeX braucht TeX, um aus deinen Dokumenten PDFs zu machen, und auf diesem Computer ist noch keines.</b><br>Es kann TinyTeX für dich einrichten: ein Download von {size} MB, nur für dein Benutzerkonto."
 
 #: src/opentex/gui/texsetup.py
-msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#install\">the README</a>."
-msgstr "<b>OpenTeX braucht TeX, um aus deinen Dokumenten PDFs zu machen, und auf diesem Computer ist noch keines.</b><br>So wird es installiert: <a href=\"https://github.com/SevenAteNein/OpenTeX#install\">README</a> (englisch)."
+msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#how-to-install\">the README</a>."
+msgstr "<b>OpenTeX braucht TeX, um aus deinen Dokumenten PDFs zu machen, und auf diesem Computer ist noch keines.</b><br>So wird es installiert: <a href=\"https://github.com/SevenAteNein/OpenTeX#how-to-install\">README</a> (englisch)."
 
 #: src/opentex/gui/texsetup.py
 msgid "Try Again"

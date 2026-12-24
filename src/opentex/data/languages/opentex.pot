@@ -1967,7 +1967,7 @@ msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none 
 msgstr ""
 
 #: src/opentex/gui/texsetup.py
-msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#install\">the README</a>."
+msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#how-to-install\">the README</a>."
 msgstr ""
 
 #: src/opentex/gui/texsetup.py
