@@ -295,7 +295,7 @@ class MainWindow(QMainWindow):
         for cmd in self.registry.commands.values():
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
-        m = mb.addMenu(tr("&Help"))
+        self.help_menu = m = mb.addMenu(tr("&Help"))
         for topic in TOPICS:
             m.addAction(self._act(tr(topic), lambda topic=topic: self.show_help(topic)))
         m.addSeparator()

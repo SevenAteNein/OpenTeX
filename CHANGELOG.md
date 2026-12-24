@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the Nix package did not build with the PySide of NixOS 26.05, because of a test.
+
 ## 0.7.7
 
 - The interface speaks German, too: *Settings → General → Language*. It follows the system's language at first. Other

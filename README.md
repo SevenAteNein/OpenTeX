@@ -478,6 +478,22 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - A Git panel with staging, branches and history.
   - BibTeX entries inserted from a menu by type, with the unused fields cleaned away afterwards.
 
+### From Enter TeX
+
+[Enter TeX](https://gitlab.gnome.org/World/gedit/enter-tex) (once LaTeXila, then GNOME LaTeX) is a small editor, and
+most of what it has is here already or in the lists above. What is left:
+
+- Menus of the usual LaTeX commands by kind (sections, lists, environments, fonts and sizes, accents, spaces,
+  delimiters, slides), each with its plain name beside the command.
+- A LaTeX reference to look things up in, offline.
+- Selecting, commenting out or deleting a whole section, figure or table from the outline, and opening the file or image
+  an entry there refers to.
+- PDFs by way of DVI and PostScript (`latex`, `dvips`, `ps2pdf`), and DVI or PostScript as the result.
+- A template made from the document that is open.
+- Cleaning up build files by itself when a document is closed, with a list of what counts as one.
+- A backup copy of each file as it was before saving; a document moved to a window of its own.
+- A setting for how many letters it takes until completion opens.
+
 ### From LyX
 
 Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can do that OpenTeX cannot yet.

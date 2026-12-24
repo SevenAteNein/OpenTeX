@@ -122,7 +122,8 @@ def test_iroh(tmp_path):
         h.local_text("main.tex", h.texts["main.tex"] + f"h{i}")
     assert _until(lambda: g.texts == h.texts and not g.docs["main.tex"].sent)
     assert g.texts["main.tex"].startswith("g49") and "h49" in g.texts["main.tex"]
-    assert g.route(0) == "direct" and h.route(1) == "direct"
+    # iroh may take a moment to say which way a connection goes.
+    assert _until(lambda: g.route(0) == "direct" and h.route(1) == "direct")
 
     # An invitation with another code gets nothing.
     eve = collab.Guest(h.invitation[:-4] + "AAAA", "Eve", relay=net.NO_RELAY, direct=h.near)

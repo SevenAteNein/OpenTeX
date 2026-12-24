@@ -209,7 +209,7 @@ def test_window(tmp_path, monkeypatch, copying):
     ed.toggle_comment()
     assert ed.text().splitlines()[2] == "// == Two"
 
-    topics = [a.text() for a in w.menuBar().actions()[-1].menu().actions() if a.text()]
+    topics = [a.text() for a in w.help_menu.actions() if a.text()]
     assert topics[:4] == list(pages.TOPICS)
     for t in pages.TOPICS:
         w.show_help(t)
