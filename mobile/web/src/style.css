@@ -87,5 +87,6 @@ dialog::backdrop { background: #0008; }
 #ask input { width: 100%; margin-top: 14px; background: var(--bg); }
 .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 #menu { padding: 8px; min-width: 240px; }
+#menu-items { outline: none; }
 #menu button { display: block; width: 100%; border: 0; background: none; text-align: left; }
 #menu .danger { color: var(--error); }

@@ -41,12 +41,14 @@ function tell(e) {
   return said;
 }
 function choose(options) {
-  $("menu-items").replaceChildren(...options.map(([text, , danger], i) => el("button", { value: String(i), textContent: text, className: danger ? "danger" : "" })));
-  $("menu").returnValue = "";
-  $("menu").showModal();
-  $("menu").onclose = () => $("menu").returnValue && guard(options[+$("menu").returnValue][1])();
+  const menu = $("menu");
+  // Closed by hand: iPadOS doesn't submit a form of buttons made just now.
+  const button = ([text, do_, danger]) =>
+    el("button", { type: "button", textContent: text, className: danger ? "danger" : "", onclick: () => (menu.close(), guard(do_)()) });
+  $("menu-items").replaceChildren(...options.map(button));
+  menu.showModal();
 }
-$("menu").onclick = (e) => e.target === $("menu") && $("menu").close("");
+$("menu").onclick = (e) => e.target === $("menu") && $("menu").close();
 const guard = (do_) => async (...a) => {
   try {
     await do_(...a);
@@ -80,7 +82,7 @@ async function home() {
         const meta = await P.about(p.id, [...p.files]);
         const t = templates.find((t) => t.id === meta.template);
         const sheet = t ? el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "" }) : el("div", { className: "sheet" });
-        const card = el("button", { className: "card" }, sheet, el("b", { textContent: meta.name }), el("span", { textContent: new Date(p.time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }));
+        const card = el("button", { className: "card" }, sheet, el("b", { textContent: meta.name }), el("span", { textContent: new Date(p.time * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) }));
         card.onclick = guard(() => show(p.id));
         held(card, () =>
           choose([
