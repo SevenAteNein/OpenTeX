@@ -231,7 +231,11 @@ async function run() {
   if (busy) return;
   busy = true;
   $("compile").disabled = true;
-  const say = (t) => ($("status").textContent = t);
+  const say = (t) => {
+    $("status").textContent = t;
+    const none = $("pdf").querySelector("p"); // no PDF yet
+    if (none) none.textContent = t;
+  };
   try {
     await save();
     const { id, meta } = open;

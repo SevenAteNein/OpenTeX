@@ -25,7 +25,8 @@ p { margin: 0; }
 
 main { position: relative; height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 main > header, dialog > header { display: flex; align-items: center; gap: 10px; }
-#home > header { padding: 30px 32px 20px; align-items: flex-end; }
+/* --beside and --below: the room of a window's own buttons (Pages.swift) */
+#home > header { padding: calc(30px + var(--below, 0px)) 32px 20px; align-items: flex-end; flex-wrap: wrap; }
 .logo { width: 170px; height: 50px; margin-bottom: 4px; background: var(--text); -webkit-mask: url(logo.svg) left / contain no-repeat; mask: url(logo.svg) left / contain no-repeat; }
 #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 24px; padding: 12px 32px 32px; overflow: auto; align-content: start; }
@@ -34,7 +35,7 @@ main > header, dialog > header { display: flex; align-items: center; gap: 10px; 
 .card b, .card span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card span { font-size: 13px; color: var(--muted); }
 
-#work > header { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--side); }
+#work > header { padding: 8px 12px 8px calc(12px + var(--beside, 0px)); border-bottom: 1px solid var(--line); background: var(--side); }
 #title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .segments { display: flex; background: var(--bg); border-radius: 10px; }
@@ -63,6 +64,11 @@ li.warning button { color: var(--warning); }
   #panes[data-view="split"].no-side { grid-template-columns: 1fr; }
   #panes[data-view="split"] #pdf { border-left: 0; border-top: 1px solid var(--line); }
 }
+@media (max-width: 720px) { /* a narrow window */
+  #title { display: none; }
+  aside { width: 160px; }
+}
+@media (max-width: 580px) { #engine { width: 44px; flex: none; } }
 .cm-editor { height: 100%; font-size: 15px; background: var(--bg); color: var(--text); }
 .cm-editor.cm-focused { outline: none; }
 .cm-editor .cm-scroller { font-family: ui-monospace, "SF Mono", Menlo, monospace; line-height: 1.55; }
@@ -74,7 +80,8 @@ dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--s
 dialog::backdrop { background: #0008; }
 #gallery { width: min(900px, 92vw); height: 86vh; flex-direction: column; }
 #gallery[open] { display: flex; }
-#templates { overflow: auto; margin-top: 12px; }
+#templates { overflow: auto; margin-top: 12px; outline: none; }
+#templates h2 { padding: 0; }
 #templates .cards { padding: 4px 0 20px; }
 #ask { width: min(420px, 90vw); }
 #ask input { width: 100%; margin-top: 14px; background: var(--bg); }

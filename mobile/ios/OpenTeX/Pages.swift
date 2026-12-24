@@ -11,7 +11,7 @@ struct Pages: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(Bundled(), forURLScheme: Self.scheme)
         config.userContentController.addScriptMessageHandler(context.coordinator.bridge, contentWorld: .page, name: "opentex")
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = Page(frame: .zero, configuration: config)
         view.isOpaque = false
         view.backgroundColor = UIColor(named: "Launch")
         view.scrollView.isScrollEnabled = false
@@ -34,8 +34,37 @@ struct Pages: UIViewRepresentable {
             action.request.url?.scheme == Pages.scheme ? .allow : .cancel
         }
 
+        func webView(_ webView: WKWebView, didFinish _: WKNavigation!) { (webView as? Page)?.tellCorner(again: true) }
+
         /// iPadOS ends the pages when memory is short. The files are saved; start over.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    }
+}
+
+/// Tells the pages how much room the buttons of a window take in its corner: CSS only knows the edges.
+final class Page: WKWebView {
+    private var told = ""
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        tellCorner()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        tellCorner()
+    }
+
+    func tellCorner(again: Bool = false) {
+        #if compiler(>=6.2)
+            guard #available(iOS 26.0, *) else { return }
+            let beside = edgeInsets(for: .safeArea(cornerAdaptation: .horizontal)).left - safeAreaInsets.left
+            let below = edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top - safeAreaInsets.top
+            let css = "--beside: \(max(0, beside))px; --below: \(max(0, below))px"
+            guard again || css != told else { return }
+            told = css
+            evaluateJavaScript("document.documentElement.style.cssText = '\(css)'")
+        #endif
     }
 }
 

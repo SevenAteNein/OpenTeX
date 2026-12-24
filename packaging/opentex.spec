@@ -22,9 +22,12 @@ a = Analysis(  # noqa: F821
     datas=[(str(src / "opentex" / "data"), "opentex/data")] + ([(str(tinytex), ".")] if tinytex.is_file() else []),
     hiddenimports=["opentex.plugins.builtin.wordcount", "opentex.plugins.builtin.symbols", "pymupdf"] + (["iroh", "iroh.iroh_ffi"] if find_spec("iroh") else [])
     + ([f"{q}.{m}" for q in ("PySide2", "PySide6") for m in ("QtCore", "QtGui", "QtWidgets", "QtSvg", "QtNetwork")] + ["PySide6._patch"] if legacy else []),
+    hookspath=[str(legacy / "hooks")] if legacy else [],
     runtime_hooks=[str(legacy / "sitecustomize.py")] if legacy else [],
     excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.Qt3DCore", "PySide6.QtQuick", "PySide6.QtQml"],
 )
+if legacy:  # the hook at the start refuses two Qts, too
+    a.scripts = [s for s in a.scripts if s[0] != "pyi_rth_pyside6"]
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
     pyz,
