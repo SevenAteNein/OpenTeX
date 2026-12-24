@@ -68,9 +68,56 @@ jobs:
           name: OpenTeX-${{ matrix.name }}
           path: OpenTeX-${{ matrix.name }}.*
 
+  # For Windows 7 and 8: packaging/legacy/README.md
+  legacy:
+    name: windows7-${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+    env:
+      PYTHONPATH: src;packaging/legacy
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install -r packaging/legacy/requirements.txt
+      - run: python packaging/make_icons.py
+      - name: TinyTeX
+        if: matrix.arch == 'x64'
+        run: python packaging/make_tinytex.py
+      - run: pyinstaller --noconfirm packaging/opentex.spec
+      - name: Would Windows 7 load it?
+        run: python packaging/legacy/check.py dist/OpenTeX
+      - name: Try it
+        shell: bash
+        env:
+          PYTHONPATH: ""
+        run: |
+          app=dist/OpenTeX/OpenTeX.exe
+          "$app" new article -t article -d "$RUNNER_TEMP"
+          test -s "$RUNNER_TEMP/article/main.tex"
+          if [ "${{ matrix.arch }}" = x64 ]; then
+            "$app" install-tex
+            "$app" compile --offline "$RUNNER_TEMP/article"
+            test -s "$RUNNER_TEMP/article/.tmp/main.pdf"
+          fi
+          # The window: it has to be there still after a while.
+          "$app" "$RUNNER_TEMP/article" & pid=$!
+          sleep 20; kill -0 $pid; kill $pid
+      - run: Compress-Archive -Path dist/OpenTeX -DestinationPath OpenTeX-windows7-${{ matrix.arch }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTeX-windows7-${{ matrix.arch }}
+          path: OpenTeX-windows7-${{ matrix.arch }}.zip
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, legacy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

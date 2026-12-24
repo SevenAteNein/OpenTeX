@@ -1141,10 +1141,6 @@ msgid "PROJECTS"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
-msgid "No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
-msgstr ""
-
-#: src/opentex/gui/dashboard.py
 #, python-brace-format
 msgid "Projects folder: {projects_dir}"
 msgstr ""
@@ -1184,6 +1180,10 @@ msgid "Search projects"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
+msgid "Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
 #, python-brace-format
 msgid "Move the project folder “{name}” to the trash?"
 msgstr ""
@@ -1191,6 +1191,10 @@ msgstr ""
 #: src/opentex/gui/dashboard.py
 #: src/opentex/gui/gallery.py
 msgid "The system trash is not available; the folder was left in place."
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "No projects yet."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py

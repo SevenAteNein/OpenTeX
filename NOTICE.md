@@ -31,6 +31,16 @@ TinyTeX (github.com/rstudio/tinytex-releases) is a small TeX Live put together b
 with the CTAN packages that OpenTeX's templates need added; elsewhere OpenTeX downloads it when asked to. It is a separate
 work of many authors, all of it free software: each package keeps its own licence, see `LICENSE.TL` and `LICENSE.CTAN` in it.
 
+The descriptions of packages in `src/opentex/data/packages.json.gz` come from CTAN (ctan.org) and the TeX Live package
+database, whose catalogue is written by many volunteers; `scripts/build_packages.py` puts them together.
+
+The app for tablets (`mobile/`) carries TeX Live 2026 compiled to WebAssembly by TeXlyre
+(github.com/TeXlyre/texlyre-busytex, AGPL-3.0-or-later), of which each part keeps its own licence, a few packages from TeX
+Live itself, CodeMirror (MIT), PDF.js (Apache-2.0) and fflate (MIT). None of them are in this repository: they are fetched
+when it is built.
+
+The version for Windows 7 is built with PySide2 (LGPL-3.0) and Qt 5.15.
+
 Co-working uses iroh (github.com/n0-computer/iroh-ffi, Apache-2.0 or MIT), installed as a separate package.
 
 OpenTeX as a whole is distributed under the same license, the GNU Affero

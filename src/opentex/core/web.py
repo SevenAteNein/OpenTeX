@@ -32,5 +32,5 @@ def fetch(url: str, timeout: float = 30, accept: str = ""):
     """The open answer to a request that says nothing but "OpenTeX"."""
     if not url.startswith("https://"):
         raise ValueError(url)
-    headers = {"User-Agent": "OpenTeX"} | ({"Accept": accept} if accept else {})
+    headers = {"User-Agent": "OpenTeX", **({"Accept": accept} if accept else {})}
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout, context=_context())

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QUrl, Signal
+from PySide6.QtCore import QRect, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -147,7 +147,9 @@ class Dashboard(QWidget):
         self.section = QLabel(tr("PROJECTS"))
         self.section.setObjectName("sectionTitle")
         self.grid = _Grid()
-        self.empty = QLabel(tr("No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip."))
+        # In the middle of the whole page, so in no layout.
+        self.empty = QLabel(tr("No projects yet.") + "\n" + tr("Create one from a template, open a folder of .tex files, or import an Overleaf .zip."), self)
+        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.empty.setObjectName("muted")
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setWordWrap(True)
@@ -162,7 +164,6 @@ class Dashboard(QWidget):
         lay.addSpacing(10)
         lay.addWidget(self.section)
         lay.addWidget(_scroll(self.grid), 1)
-        lay.addWidget(self.empty)
         self.updates = UpdateNotice()
         foot = QHBoxLayout()
         foot.setSpacing(24)
@@ -195,6 +196,16 @@ class Dashboard(QWidget):
         out.sort(key=lambda p: p.meta.updated, reverse=True)
         return out
 
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self._centre()
+
+    def _centre(self) -> None:
+        width = max(0, self.width() - 64)
+        box = QRect(0, 0, width, max(self.empty.heightForWidth(width), 0))
+        box.moveCenter(self.rect().center())
+        self.empty.setGeometry(box)
+
     def refresh(self):
         if not self.search.actions():
             self.search.addAction(icon("search", self.colors.muted), QLineEdit.LeadingPosition)
@@ -210,6 +221,8 @@ class Dashboard(QWidget):
             card.context_requested.connect(lambda pos, r=p.root: self._menu(r, pos))
             self.grid.add(card)
         self.empty.setVisible(not projects)
+        self.empty.raise_()
+        self._centre()
         self.section.setVisible(bool(projects))
         self.where.setText(tr("Projects folder: {projects_dir}", projects_dir=self.settings.projects_dir))
         self._filter(self.search.text())

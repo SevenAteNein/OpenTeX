@@ -1,0 +1,7 @@
+# The last versions of each for Python 3.8, itself the last Python for Windows 7
+PySide2==5.15.2.1
+PyMuPDF==1.24.11
+keyring==25.5.0
+pyinstaller==5.13.2
+pefile==2023.2.7
+pytest>=7,<9

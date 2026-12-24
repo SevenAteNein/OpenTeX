@@ -1,0 +1,40 @@
+{
+  "about": "TeX Live 2026 in WebAssembly, by TeXlyre (AGPL-3.0-or-later): https://github.com/TeXlyre/texlyre-busytex",
+  "url": "https://github.com/TeXlyre/texlyre-busytex/releases/download/assets-v1.4.1/busytex-assets.tar.gz",
+  "sha256": "4f63731fe4ec9238d877846074ab424350add6f6e956944def389e6752d2c78b",
+  "files": [
+    "busytex.js",
+    "busytex.wasm",
+    "busytex_biber.js",
+    "busytex_pipeline.js",
+    "busytex_worker.js",
+    "biber.js",
+    "biber.wasm",
+    "biber.data",
+    "texlive-extra.js",
+    "texlive-extra.data",
+    "versions.txt"
+  ],
+  "more": {
+    "about": "What the package set lacks: IEEEtran and Babel's larger languages, from the final TeX Live 2025",
+    "url": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2025/tlnet-final/archive",
+    "packages": {
+      "babel-czech": "32f57457af647f8a6934138c01e95a8a785b29f66cd58febcc00526d9dbe1cc7",
+      "babel-danish": "198c092893e97324ba772e4d758725b6d6280db63724e560bc77a784468e615e",
+      "babel-dutch": "a879716ebbb28dabed329a4ee06bcee4ea7e641956366f0863fcd7d3126da316",
+      "babel-finnish": "6a92f472095f9dfde93b1347caac2441fc2c734be3c7cf38aa7eaf5d5b3509a6",
+      "babel-french": "edf87e3c89b40d88344c4a0b12470308dec0996e92c30e7c88c47d82fa6d1e32",
+      "babel-german": "5c2fca9aca377940235ce8a7addba42e211b4cfaa591bb64d644455e45731f37",
+      "babel-hungarian": "9c144f0533838cbf4903e7af8de44413bab3756e3ef6ecd8d54f630687e09c25",
+      "babel-italian": "ac5573b2ac94a89c252bf221faf8acc9719023393ad54b2353c6667ab7418dbd",
+      "babel-norsk": "dc340e43c08d65afa7ac9128e745be2619c253de9150b1a62a50e28d04d91949",
+      "babel-polish": "2320247acb462e3f4e0550ef8ad696de5a8ea1b1ce552ed55ee4b5624ccede0b",
+      "babel-portuges": "b15940bd25836cd79a489278cdc49e49bc108c3c77dbe2cd1d21dd71263242b1",
+      "babel-romanian": "d9c9a8f4c4b49940658321ade76b88e5f3a26824269057d93b7d9d1e97c21cc1",
+      "babel-spanish": "b38dc187daa5e3f855fd5a76a9e8f212009047fc914f385415a496861a0e64f0",
+      "babel-swedish": "a44d0ae75c47df36e42d1905dc335231462a146f8aaaef5cdce394eae20cd00c",
+      "babel-turkish": "817228c913a735acce183fedc6039eed08fbb496f99b2d68c33298b77526c1e6",
+      "ieeetran": "04b2045aa69f52ce4cee3fae8657e6666d48bbf74c0792a7f776717c75cdc97b"
+    }
+  }
+}

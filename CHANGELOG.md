@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0
+
+- Import an Overleaf template by its address, from the chevron beside *Import custom template*. Overleaf shows the public only
+  a template's main file and PDF; where more belongs to it, OpenTeX says what is missing and takes the .zip instead.
+- Hovering over an imported package's name shows what it is and does, from CTAN. The descriptions of 3738 packages come with
+  OpenTeX, so nothing is looked up online. A right click opens the package's page.
+- *Settings → Appearance* has fonts for the titles, the interface, its secondary texts, and source text.
+- The engine chosen for a template of your own is explained beside it, with a link. In the project popover, a small “i”
+  does the same for the document format, the TeX distribution and the citation engine. The popover has one column.
+- *Books & Theses* are now *Theses* and *Books*. Templates of your own that were in it are in *Books*.
+- The provenance information is a box with rounded corners, evenly spaced, and a line marks where it scrolls.
+- The cogs have six, five and four spokes, and gray and white have changed places. The issues tab has the sidebar's colour.
+  *No projects yet* is in the middle of its page. The About window thanks TexIt last.
+- Builds for Windows 7 and 8 (`packaging/legacy`), not yet tried on a real Windows 7.
+- Previews for iPad and Android tablets (`mobile`), with TeX Live inside.
+
 ## 0.9.0
 
 - Live compilation, if you choose it: while you type, a single run of TeX (or Typst) shows the result, and a whole compile

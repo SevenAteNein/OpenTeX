@@ -1,0 +1,8 @@
+node_modules/
+web/cache/
+web/dist/
+ios/Local.xcconfig
+xcuserdata/
+*.xcworkspace/
+android/.gradle/
+android/local.properties

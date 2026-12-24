@@ -46,7 +46,7 @@ KEYS = {
     Qt.Key_Home: "home", Qt.Key_End: "end", Qt.Key_PageUp: "pageup", Qt.Key_PageDown: "pagedown", Qt.Key_Insert: "insert",
     Qt.Key_Space: "space",
 }  # fmt: skip
-KEYS |= {getattr(Qt, f"Key_F{i}"): f"F{i}" for i in range(1, 13)}
+KEYS.update({getattr(Qt, f"Key_F{i}"): f"F{i}" for i in range(1, 13)})
 MOVES = {"left", "right", "up", "down", "home", "end", "pageup", "pagedown", "escape"}
 MODIFIERS = {
     int(Qt.Key_Shift), int(Qt.Key_Control), int(Qt.Key_Alt), int(Qt.Key_Meta), int(Qt.Key_AltGr), int(Qt.Key_CapsLock),

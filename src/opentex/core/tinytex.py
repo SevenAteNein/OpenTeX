@@ -19,9 +19,9 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from collections.abc import Callable, Iterable
 from importlib import resources
 from pathlib import Path
+from typing import Callable, Iterable
 
 from .i18n import tr
 from .web import fetch
@@ -88,7 +88,7 @@ def asset() -> dict | None:
     if sys.platform == "darwin":
         key = "darwin"
     elif sys.platform == "win32":
-        key = "windows"
+        key = "windows" if machine != "x86" else ""  # its programs are 64-bit ones
     elif sys.platform.startswith("linux") and not Path("/etc/NIXOS").exists():  # NixOS cannot run its programs
         key = "linux-arm64" if machine in ("aarch64", "arm64") else "linux-x86_64" if machine in ("x86_64", "amd64") else ""
     else:

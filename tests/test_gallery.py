@@ -124,7 +124,8 @@ def test_window(gallery, tmp_path, monkeypatch):
 
     card = d.card(d.selected.id)
     m = d.menu(card)
-    sub = m.actions()[0].menu()
+    first = m.actions()[0]
+    sub = first.menu()
     next(a for a in sub.actions() if a.isChecked()).trigger()  # out of "Basic"
     assert _seen(d) == set() and not d.none.isHidden()
     built_in = d.menu(d.card("article"))

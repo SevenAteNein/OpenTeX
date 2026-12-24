@@ -97,7 +97,8 @@ class _Sources(QSortFilterProxyModel):
         self.bright, self.dim = QColor("white"), QColor("gray")
 
     def _rel(self, source_index) -> str:
-        return self.sourceModel().filePath(source_index).removeprefix(str(self.root).replace("\\", "/")).lstrip("/")
+        path, root = self.sourceModel().filePath(source_index), str(self.root).replace("\\", "/")
+        return path[len(root) if path.startswith(root) else 0 :].lstrip("/")
 
     def filterAcceptsRow(self, row, parent):  # noqa: N802
         idx = self.sourceModel().index(row, 0, parent)

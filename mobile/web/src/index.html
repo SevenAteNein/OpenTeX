@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:"
+    />
+    <title>OpenTeX</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main id="home">
+      <header>
+        <div>
+          <div class="logo" role="img" aria-label="OpenTeX"></div>
+          <p class="muted">Simple but powerful typesetting for all.</p>
+        </div>
+        <span class="grow"></span>
+        <button id="import">Import .zip…</button>
+        <button id="new" class="primary">New Project</button>
+      </header>
+      <div id="projects" class="cards"></div>
+      <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, or import a .zip.</p>
+    </main>
+
+    <main id="work" hidden>
+      <header>
+        <button id="back" class="icon" style="--i: url(icons/back.svg)" aria-label="All projects"></button>
+        <button id="side" class="icon" style="--i: url(icons/sidebar-left.svg)" aria-label="Files and issues"></button>
+        <strong id="title"></strong>
+        <span id="status" class="muted" role="status"></span>
+        <span class="grow"></span>
+        <div id="view" class="segments" role="group" aria-label="Layout">
+          <button class="icon" data-view="source" style="--i: url(icons/layout-source.svg)" aria-label="Source"></button>
+          <button class="icon" data-view="split" style="--i: url(icons/layout-split.svg)" aria-label="Source and PDF"></button>
+          <button class="icon" data-view="pdf" style="--i: url(icons/layout-pdf.svg)" aria-label="PDF"></button>
+        </div>
+        <select id="engine" aria-label="TeX engine">
+          <option value="pdflatex">pdfLaTeX</option>
+          <option value="xelatex">XeLaTeX</option>
+          <option value="lualatex">LuaLaTeX</option>
+        </select>
+        <button id="share" class="icon" style="--i: url(icons/export.svg)" aria-label="Share"></button>
+        <button id="compile" class="primary">Compile</button>
+      </header>
+      <div id="panes">
+        <aside>
+          <h2>Files <button id="add" class="icon" style="--i: url(icons/plus.svg)" aria-label="New file"></button></h2>
+          <ul id="files"></ul>
+          <h2>Issues</h2>
+          <ul id="issues"></ul>
+        </aside>
+        <section id="source"></section>
+        <section id="pdf" aria-label="PDF"><p class="muted">Compile to see the PDF.</p></section>
+      </div>
+    </main>
+
+    <dialog id="gallery">
+      <header>
+        <h1>New Project</h1>
+        <span class="grow"></span>
+        <button value="close" class="icon" style="--i: url(icons/close.svg)" aria-label="Close"></button>
+      </header>
+      <div id="templates"></div>
+    </dialog>
+    <dialog id="ask">
+      <form method="dialog">
+        <p id="ask-text"></p>
+        <input id="ask-field" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <div class="row"><button value="" id="ask-no">Cancel</button><button value="yes" class="primary" id="ask-yes">OK</button></div>
+      </form>
+    </dialog>
+    <dialog id="menu"><form method="dialog" id="menu-items"></form></dialog>
+  </body>
+</html>

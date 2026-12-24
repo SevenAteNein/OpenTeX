@@ -47,6 +47,39 @@ jobs:
       - name: Test
         run: pytest -q -rs
 
+  # What the version for Windows 7 is made of, on a newer Windows: there is no other here.
+  legacy:
+    name: Windows 7 parts (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+    env:
+      PYTHONPATH: src;packaging/legacy
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install -r packaging/legacy/requirements.txt
+      - run: python -m pytest -q -rs
+      - run: python packaging/make_icons.py
+      - run: pyinstaller --noconfirm packaging/opentex.spec
+      - run: python packaging/legacy/check.py dist/OpenTeX
+      - name: Start it
+        shell: bash
+        env:
+          PYTHONPATH: ""
+        run: |
+          app=dist/OpenTeX/OpenTeX.exe
+          "$app" new article -t article -d "$RUNNER_TEMP"
+          test -s "$RUNNER_TEMP/article/main.tex"
+          "$app" "$RUNNER_TEMP/article" & pid=$!
+          sleep 20; kill -0 $pid; kill $pid
+
   nix:
     name: Nix build
     runs-on: ubuntu-latest

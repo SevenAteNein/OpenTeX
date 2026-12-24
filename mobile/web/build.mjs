@@ -1,0 +1,51 @@
+// The app's pages into dist/, with the desktop app's templates and symbols. TeX itself comes from tex.mjs.
+import { build } from "esbuild";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, "dist");
+const data = join(here, "../../src/opentex/data");
+const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder"];
+
+await mkdir(dist, { recursive: true });
+await build({
+  entryPoints: { app: join(here, "src/app.js"), "pdf.worker": join(here, "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs") },
+  outdir: dist,
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: ["safari17", "chrome111"],
+  legalComments: "linked",
+});
+for (const f of ["index.html", "style.css"]) await cp(join(here, "src", f), join(dist, f));
+await mkdir(join(dist, "tex"), { recursive: true });
+await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
+await cp(join(data, "text_logo.svg"), join(dist, "logo.svg"));
+await mkdir(join(dist, "icons"), { recursive: true });
+for (const i of ICONS) await cp(join(data, "icons", `${i}.svg`), join(dist, "icons", `${i}.svg`));
+await cp(join(here, "node_modules/pdfjs-dist/standard_fonts"), join(dist, "standard_fonts"), { recursive: true });
+await cp(join(here, "node_modules/pdfjs-dist/cmaps"), join(dist, "cmaps"), { recursive: true });
+
+async function all(dir, base = dir) {
+  const found = [];
+  for (const e of await readdir(dir, { withFileTypes: true }))
+    if (e.isDirectory()) found.push(...(await all(join(dir, e.name), base)));
+    else found.push(relative(base, join(dir, e.name)).replaceAll("\\", "/"));
+  return found.sort();
+}
+
+const from = join(data, "templates");
+const index = JSON.parse(await readFile(join(from, "index.json"), "utf8"));
+const templates = [];
+for (const id of index.order) {
+  const about = JSON.parse(await readFile(join(from, id, "template.json"), "utf8"));
+  if ((about.format ?? "latex") !== "latex") continue; // no Typst or TeXmacs on tablets yet
+  await cp(join(from, id, "files"), join(dist, "templates", id, "files"), { recursive: true });
+  await cp(join(from, id, "preview.png"), join(dist, "templates", id, "preview.png"));
+  const { name, description, category, engine, main, tags } = about;
+  templates.push({ id, name, description, category, engine, main, tags, files: await all(join(from, id, "files")) });
+}
+await writeFile(join(dist, "templates/index.json"), JSON.stringify({ categories: index.categories, templates }));
+console.log(`${templates.length} templates; the app is in ${dist}`);

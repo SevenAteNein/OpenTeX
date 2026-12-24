@@ -1,0 +1,90 @@
+import SwiftUI
+import WebKit
+
+/// The pages of mobile/web in a web view that knows nothing but this app: no other address opens in it.
+struct Pages: UIViewRepresentable {
+    static let scheme = "opentex-app"
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(Bundled(), forURLScheme: Self.scheme)
+        config.userContentController.addScriptMessageHandler(context.coordinator.bridge, contentWorld: .page, name: "opentex")
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.isOpaque = false
+        view.backgroundColor = UIColor(named: "Launch")
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.navigationDelegate = context.coordinator
+        #if DEBUG
+            view.isInspectable = true
+        #endif
+        context.coordinator.bridge.view = view
+        view.load(URLRequest(url: URL(string: "\(Self.scheme)://app/index.html")!))
+        return view
+    }
+
+    func updateUIView(_: WKWebView, context _: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let bridge = Bridge()
+
+        func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            action.request.url?.scheme == Pages.scheme ? .allow : .cancel
+        }
+
+        /// iPadOS ends the pages when memory is short. The files are saved; start over.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    }
+}
+
+/// Serves the folder `dist` in the app, in pieces: TeX's packages are 340 MB in one file.
+final class Bundled: NSObject, WKURLSchemeHandler {
+    private let root = Bundle.main.resourceURL!.appendingPathComponent("dist").standardizedFileURL
+    private let queue = DispatchQueue(label: "pages", attributes: .concurrent)
+    private var running = Set<ObjectIdentifier>() // only touched on the main thread
+
+    private static let types = [
+        "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
+        "json": "application/json", "svg": "image/svg+xml", "png": "image/png", "wasm": "application/wasm",
+    ]
+
+    func webView(_: WKWebView, start task: WKURLSchemeTask) {
+        let id = ObjectIdentifier(task)
+        let url = task.request.url!
+        let file = root.appendingPathComponent(url.path).standardizedFileURL
+        guard file.path.hasPrefix(root.path + "/"), let handle = try? FileHandle(forReadingFrom: file),
+              let size = try? handle.seekToEnd(), (try? handle.seek(toOffset: 0)) != nil
+        else {
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
+            task.didFinish()
+            return
+        }
+        running.insert(id)
+        let type = Self.types[file.pathExtension.lowercased()] ?? "application/octet-stream"
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                        headerFields: ["Content-Type": type, "Content-Length": String(size)])!)
+        queue.async { [self] in
+            var more = true
+            while more {
+                autoreleasepool {
+                    let piece = (try? handle.read(upToCount: 1 << 22)) ?? nil
+                    more = DispatchQueue.main.sync {
+                        guard running.contains(id) else { return false }
+                        if let piece, !piece.isEmpty {
+                            task.didReceive(piece)
+                            return true
+                        }
+                        running.remove(id)
+                        task.didFinish()
+                        return false
+                    }
+                }
+            }
+            try? handle.close()
+        }
+    }
+
+    func webView(_: WKWebView, stop task: WKURLSchemeTask) { running.remove(ObjectIdentifier(task)) }
+}

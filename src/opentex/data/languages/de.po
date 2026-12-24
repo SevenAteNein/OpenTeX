@@ -958,10 +958,6 @@ msgid "PROJECTS"
 msgstr "PROJEKTE"
 
 #: src/opentex/gui/dashboard.py
-msgid "No projects yet. Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
-msgstr "Noch keine Projekte. Beginne mit einer Vorlage, öffne einen Ordner mit .tex-Dateien oder importiere ein .zip aus Overleaf."
-
-#: src/opentex/gui/dashboard.py
 #, python-brace-format
 msgid "Projects folder: {projects_dir}"
 msgstr "Projektordner: {projects_dir}"
@@ -3315,3 +3311,11 @@ msgstr "Abschlussarbeiten"
 #: src/opentex/data/templates/index.json
 msgid "Books"
 msgstr "Bücher"
+
+#: src/opentex/gui/dashboard.py
+msgid "Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
+msgstr "Beginne mit einer Vorlage, öffne einen Ordner mit .tex-Dateien oder importiere ein .zip aus Overleaf."
+
+#: src/opentex/gui/dashboard.py
+msgid "No projects yet."
+msgstr "Noch keine Projekte."

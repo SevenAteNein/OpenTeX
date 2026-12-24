@@ -1,0 +1,2 @@
+// Whose app it is stays out of the repository: put `DEVELOPMENT_TEAM = …` into Local.xcconfig (see ../README.md).
+#include? "Local.xcconfig"

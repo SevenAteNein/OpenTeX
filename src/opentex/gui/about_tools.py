@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
@@ -73,7 +74,7 @@ def about(key: str) -> tuple[str, str]:
 
 
 def host(page: str) -> str:
-    return (urlsplit(page).hostname or "").removeprefix("www.")
+    return re.sub(r"^www\.", "", urlsplit(page).hostname or "")
 
 
 class InfoDot(QAbstractButton):

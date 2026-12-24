@@ -18,10 +18,10 @@ import tarfile
 import tempfile
 import time
 import urllib.error
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
+from typing import Callable
 
 from opentex import __version__
 
@@ -361,7 +361,7 @@ def restart_command(way: Way) -> list[str]:
 
 
 def _version_of(command: list[str]) -> str:
-    env = outside_env() | {"QT_QPA_PLATFORM": "offscreen"}
+    env = {**outside_env(), "QT_QPA_PLATFORM": "offscreen"}
     try:
         p = subprocess.run([*command, "--version"], capture_output=True, text=True, timeout=90, env=env, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
@@ -398,7 +398,10 @@ def _asset_name() -> str:
     arm = (os.uname().machine if hasattr(os, "uname") else "") in ("arm64", "aarch64")
     if sys.platform == "darwin":
         return f"OpenTeX-macos-{'arm64' if arm else 'x86_64'}.zip"
-    return "OpenTeX-windows-x64.zip" if sys.platform == "win32" else "OpenTeX-linux-x86_64.tar.gz"
+    if sys.platform == "win32":
+        old = "7" if sys.version_info < (3, 10) else ""  # packaging/legacy
+        return f"OpenTeX-windows{old}-{'x64' if sys.maxsize > 2**32 else 'x86'}.zip"
+    return "OpenTeX-linux-x86_64.tar.gz"
 
 
 def replaceable(place: Path | None) -> bool:

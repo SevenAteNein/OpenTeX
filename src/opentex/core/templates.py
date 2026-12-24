@@ -243,7 +243,7 @@ def _moved() -> dict[str, list[str]]:
 def set_categories(t: Template, into: list[str]) -> None:
     if t.custom:
         f = t.folder / "template.json"
-        about = json.loads(f.read_text(encoding="utf-8")) | {"categories": into}
+        about = {**json.loads(f.read_text(encoding="utf-8")), "categories": into}
         t.more = list(into)
     else:
         f, about = _own() / "categories.json", _moved()

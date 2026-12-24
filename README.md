@@ -38,7 +38,8 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
 - **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
   pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
 - **Templates of your own.** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
-  project. Right-click a template to choose its categories, or to remove one of yours.
+  project. Right-click a template to choose its categories, or to remove one of yours. The chevron beside the import
+  button takes the address of an [Overleaf template](https://www.overleaf.com/latex/templates) instead.
 - **Compiles on your machine.** Uses the TeX you already have, or sets up a small one and gets the packages your
   document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
@@ -53,7 +54,8 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
   translated into a new file (see [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
-  keys, images and files in your project. Hover a command for its description; find and replace with regular expressions.
+  keys, images and files in your project. Hover a command for its description, or an imported package for what it is and
+  does, in CTAN's words; find and replace with regular expressions.
 - **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
   back to the source. Recompiles keep your scroll position. Turn on
   **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
@@ -211,6 +213,15 @@ The [Desktop builds](.github/workflows/release.yml) workflow makes apps that nee
 Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). TinyTeX is in them, with the packages of all templates,
 so the first document compiles without a download. The apps are not signed: on macOS right-click → Open the first time; on
 Windows choose *More info → Run anyway*.
+
+**Windows 7 and 8** get builds of their own, in 64 and 32 bits, on the last Python and Qt that run there. They have not been
+tried on a real Windows 7 yet; [packaging/legacy](packaging/legacy/README.md) says what differs. Windows XP is out of
+reach: no Qt or Python that OpenTeX could use runs on it.
+
+### Tablets
+
+Previews for iPad and Android tablets are in [mobile](mobile/README.md): LaTeX with TeX Live inside the app, no internet
+needed. They are not in any store yet, but can be built and tried from there.
 
 ### Updating
 
@@ -383,6 +394,7 @@ pytest                           # core, CLI and a headless GUI test; TeX tests 
 OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
 python packaging/make_tinytex.py                # TinyTeX with the templates' packages, for the prebuilt apps
 python scripts/build_previews.py                # re-render the template previews after changing a template
+python scripts/build_packages.py                # what CTAN says about each package, for the tooltips
 python -m opentex                # run from the source tree
 ```
 
@@ -394,6 +406,8 @@ src/opentex/
 ├── ai/          chat clients (standard library only)
 ├── data/        templates, LaTeX catalog, icon
 └── cli.py       the `opentex` command
+packaging/legacy/   what lets the same source run on Windows 7
+mobile/             the app for iPad and Android tablets
 ```
 
 PDF pages are rendered with [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL), or with Qt's QtPdf where PyMuPDF is
@@ -417,8 +431,9 @@ text that people see stands in `tr("…")`. The messages of TeX and the other pr
 
 ### Next
 
-- **0.10.0** — linked scrolling between a Typst source and its PDF.
-- **0.11.0** — comments in TeXmacs documents.
+- **0.11.0** — linked scrolling between a Typst source and its PDF.
+- **0.12.0** — comments in TeXmacs documents.
+- **Tablets** — linked scrolling, Typst and the interface's other languages on iPad and Android, then their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,
