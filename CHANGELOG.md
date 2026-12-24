@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.3
+
+- The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer and the file managers of Linux. A folder
+  that you chose yourself, or one that has an icon already, stays as it is, and OpenTeX sets it only once.
+- On tablets:
+  - The sidebar has the desktop app's five tabs: files, outline, issues, co-working, and comments and chat.
+  - Co-working, with the desktop app and between tablets. Share a project from the co-working tab, or join somebody there or
+    from *Join…* on the main page. Everybody sees the others' carets, comments and messages. Keep the app in front while
+    you do: a tablet pauses what is in the background.
+  - Comments on passages, in the same files as the desktop app's.
+  - Messages about compiling and the rest are at the bottom of the page, with the project's lines, words and size and the
+    numbers of errors and warnings. The buttons at the top left are closer together, and *Settings* is spaced evenly.
+  - A folder that is opened finds its main document by itself. The app's own folder is refused, since it holds all projects.
+
 ## 0.10.2
 
 - *Open with* OpenTeX: a .tex file opens in its project, or its folder becomes one. A file that lies loose in Downloads,

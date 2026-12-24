@@ -221,7 +221,7 @@ reach: no Qt or Python that OpenTeX could use runs on it.
 ### Tablets
 
 Previews for iPad and Android tablets are in [mobile](mobile/README.md): LaTeX with TeX Live inside the app, no internet
-needed. They are not in any store yet, but can be built and tried from there.
+needed, and co-working with the desktop app. They are not in any store yet, but can be built and tried from there.
 
 ### Updating
 

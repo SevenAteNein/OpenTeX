@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data: https://api.github.com"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data: https: wss:"
     />
     <title>OpenTeX</title>
     <link rel="stylesheet" href="style.css" />
@@ -19,12 +19,13 @@
           <p class="muted">Simple but powerful typesetting for all.</p>
         </div>
         <span class="grow"></span>
+        <button id="join">Join…</button>
         <button id="import">Import .zip…</button>
         <button id="folder">Open Folder…</button>
         <button id="new" class="primary">New Project</button>
       </header>
       <div id="projects" class="cards"></div>
-      <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, open a folder of .tex files, or import a .zip.</p>
+      <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, open a folder of .tex files, import a .zip, or join somebody.</p>
       <footer>
         <span id="where" class="muted"></span>
         <span class="grow"></span>
@@ -35,12 +36,11 @@
     <main id="work" hidden>
       <header>
         <button id="back" class="icon" style="--i: url(icons/back.svg)" aria-label="All projects"></button>
-        <button id="side" class="icon" style="--i: url(icons/sidebar-left.svg)" aria-label="Files and issues"></button>
+        <button id="side" class="icon" style="--i: url(icons/sidebar-left.svg)" aria-label="Sidebar"></button>
         <i class="line"></i>
         <button id="undo" class="icon" style="--i: url(icons/undo.svg)" aria-label="Undo"></button>
         <button id="redo" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
         <strong id="title"></strong>
-        <span id="status" class="muted" role="status"></span>
         <span class="grow"></span>
         <div id="view" class="segments" role="group" aria-label="Layout">
           <button class="icon" data-view="source" style="--i: url(icons/layout-source.svg)" aria-label="Source"></button>
@@ -58,14 +58,32 @@
       </header>
       <div id="panes">
         <aside>
+          <div id="tabs" role="tablist">
+            <button class="icon" role="tab" data-tab="files" style="--i: url(icons/files.svg)" aria-label="Files"></button>
+            <button class="icon" role="tab" data-tab="outline" style="--i: url(icons/outline.svg)" aria-label="Outline"></button>
+            <button class="icon" role="tab" data-tab="issues" style="--i: url(icons/warning.svg)" aria-label="Issues"></button>
+            <button class="icon" role="tab" data-tab="people" style="--i: url(icons/people.svg)" aria-label="Co-working"></button>
+            <button class="icon" role="tab" data-tab="notes" style="--i: url(icons/bubble.svg)" aria-label="Comments and chat"></button>
+          </div>
+          <section data-page="files">
           <h2>Files <button id="add" class="icon" style="--i: url(icons/plus.svg)" aria-label="New file"></button></h2>
           <ul id="files"></ul>
-          <h2>Issues</h2>
-          <ul id="issues"></ul>
+          </section>
+          <section data-page="outline"><h2>Outline</h2><ul id="outline"></ul></section>
+          <section data-page="issues"><h2>Issues</h2><ul id="issues"></ul></section>
+          <section data-page="people" id="people"></section>
+          <section data-page="notes"><h2>Comments</h2><div id="notes"></div><div id="chat"></div></section>
         </aside>
         <section id="source"></section>
         <section id="pdf" aria-label="PDF"><p class="muted">Compile to see the PDF.</p></section>
       </div>
+      <footer id="bar">
+        <span id="status" role="status"></span>
+        <span class="grow"></span>
+        <span id="counts"></span>
+        <button id="errors" class="count" style="--i: url(icons/warning.svg)" aria-label="Errors"></button>
+        <button id="warnings" class="count" style="--i: url(icons/warning.svg)" aria-label="Warnings"></button>
+      </footer>
     </main>
 
     <dialog id="gallery">

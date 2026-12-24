@@ -32,6 +32,7 @@ function browser({ op, path, to, data }) {
       const a = Object.assign(document.createElement("a"), { href: "data:application/octet-stream;base64," + data, download: path });
       return a.click();
     }
+    case "awake":
     case "incoming":
       return null;
     case "visit":
@@ -99,5 +100,7 @@ export async function incoming() {
   const f = await call("incoming");
   return f?.data ? { name: f.name, data: bytes(f.data) } : f;
 }
+/** Whether the screen stays on: a tablet that sleeps drops out of co-working. */
+export const stayAwake = (on) => call("awake", { path: on ? "yes" : "" });
 export const visit = (address) => call("visit", { path: address });
 export const WHERE = ios ? "On My iPad → OpenTeX, in the Files app" : android ? "inside the app, on this tablet" : "in this page, until it is closed";

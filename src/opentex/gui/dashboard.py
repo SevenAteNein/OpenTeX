@@ -28,6 +28,7 @@ from opentex.core.project import Project, list_projects
 from opentex.core.settings import Settings
 from opentex.core.zipio import export_zip
 
+from . import foldericon
 from .theme import Colors
 from .updates import UpdateNotice
 from .widgets import FlowLayout, LogoLabel, ShortLabel, TiltCard, icon
@@ -207,6 +208,7 @@ class Dashboard(QWidget):
         self.empty.setGeometry(box)
 
     def refresh(self):
+        foldericon.dress(self.settings)
         if not self.search.actions():
             self.search.addAction(icon("search", self.colors.muted), QLineEdit.LeadingPosition)
         self.grid.clear()

@@ -28,6 +28,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         case "visit":
             if let url = URL(string: path), url.scheme == "https", url.host() == "github.com" { UIApplication.shared.open(url) }
             reply(nil, nil)
+        case "awake": // while co-working: a tablet that sleeps drops out
+            UIApplication.shared.isIdleTimerDisabled = !path.isEmpty
+            reply(nil, nil)
         case "incoming":
             guard let url = incoming else { return reply(nil, nil) }
             incoming = nil
@@ -67,6 +70,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
     /// Copies a folder among the projects; one that is there already is only named.
     private func adopt(_ url: URL) throws -> String {
         if let path = own(url) { return String(path.split(separator: "/")[0]) }
+        if (folder.path + "/").hasPrefix(url.standardizedFileURL.resolvingSymlinksInPath().path + "/") {
+            throw Refused("All of your projects are in there. Choose the folder of one of them.")
+        }
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
         let fm = FileManager.default

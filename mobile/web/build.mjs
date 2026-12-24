@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
 const data = join(here, "../../src/opentex/data");
-const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "sync", "clock", "sliders", "sparkles", "command", "tools"];
+const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "sync", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble"];
 
 await mkdir(dist, { recursive: true });
 await build({
@@ -27,6 +27,7 @@ await cp(join(data, "text_logo.svg"), join(dist, "logo.svg"));
 await mkdir(join(dist, "icons"), { recursive: true });
 for (const i of ICONS) await cp(join(data, "icons", `${i}.svg`), join(dist, "icons", `${i}.svg`));
 await cp(join(here, "src/icons"), join(dist, "icons"), { recursive: true });
+await cp(join(here, "net"), join(dist, "net"), { recursive: true }).catch(() => console.log("Without co-working: run ../net/build.sh first."));
 await cp(join(here, "node_modules/pdfjs-dist/standard_fonts"), join(dist, "standard_fonts"), { recursive: true });
 await cp(join(here, "node_modules/pdfjs-dist/cmaps"), join(dist, "cmaps"), { recursive: true });
 

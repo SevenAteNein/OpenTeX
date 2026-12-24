@@ -59,9 +59,10 @@ class MainActivity : ComponentActivity() {
         view.settings.allowContentAccess = false
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                when (request.url.host) {
-                    HOST -> assets.shouldInterceptRequest(request.url)
-                    GITHUB -> null // goes online: the only address that may
+                when {
+                    request.url.host == HOST -> assets.shouldInterceptRequest(request.url)
+                    // These go online: the look for a new version, and co-working's relays, which can be anybody's own.
+                    request.url.host == GITHUB || request.url.scheme == "https" && RELAY.matches(request.url.path.orEmpty()) -> null
                     else -> WebResourceResponse(null, null, null)
                 }
 
@@ -93,5 +94,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val HOST = "appassets.androidplatform.net" // Google's name for an app's own files; nothing is fetched there
         const val GITHUB = "api.github.com"
+        val RELAY = Regex("/(ping|relay|generate_204|pkarr/.*)")
     }
 }

@@ -60,6 +60,7 @@ class Settings:
     collab_name: str = ""  # shown to the people you co-work with
     person: str = ""  # a random id by which the others' computers know whose changes are whose
     collab_relay: str = ""  # an iroh relay of one's own; empty = the public ones
+    dressed: str = ""  # the projects folder that got OpenTeX's icon
     window_geometry: str = ""
     window_state: str = ""
 

@@ -1,6 +1,6 @@
 // What somebody has chosen for the app on this tablet.
 const KEY = "opentex";
-const DEFAULTS = { size: 15, look: "system", updates: true, follow: false };
+const DEFAULTS = { size: 15, look: "system", updates: true, follow: false, name: "" };
 let kept = {};
 try {
   kept = JSON.parse(localStorage.getItem(KEY)) ?? {};

@@ -36,7 +36,8 @@ database, whose catalogue is written by many volunteers; `scripts/build_packages
 
 The app for tablets (`mobile/`) carries TeX Live 2026 compiled to WebAssembly by TeXlyre
 (github.com/TeXlyre/texlyre-busytex, AGPL-3.0-or-later), of which each part keeps its own licence, a few packages from TeX
-Live itself, CodeMirror (MIT), PDF.js (Apache-2.0) and fflate (MIT). None of them are in this repository: they are fetched
+Live itself, CodeMirror (MIT), PDF.js (Apache-2.0), fflate (MIT), noble-hashes (MIT)
+and iroh (Apache-2.0 or MIT). None of them are in this repository: they are fetched
 when it is built.
 
 The version for Windows 7 is built with PySide2 (LGPL-3.0) and Qt 5.15.

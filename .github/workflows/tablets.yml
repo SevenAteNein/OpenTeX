@@ -31,6 +31,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.3"
+      - uses: actions/cache@v4
+        id: net
+        with:
+          path: mobile/web/net
+          key: net-${{ hashFiles('mobile/net/**') }}
+      - name: Co-working
+        if: steps.net.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --component llvm-tools
+          cargo +stable install --locked wasm-bindgen-cli --version 0.2.130
+          export AR_wasm32_unknown_unknown=$(ls "$(rustc +stable --print sysroot)"/lib/rustlib/*/bin/llvm-ar)
+          RUSTUP_TOOLCHAIN=stable bash mobile/net/build.sh
       - name: Pages
         working-directory: mobile/web
         run: npm ci && npm test && npm run build

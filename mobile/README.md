@@ -5,20 +5,33 @@ Previews for iPad (iPadOS 17 and later) and Android tablets (Android 10 and late
 Neither system lets an app start other programs, such as a TeX distribution, and Qt for Python does not run on iPads. So
 the tablets get an app of their own, `web/`, inside two thin shells, `ios/` and `android/`. TeX is in it: TeX Live 2026
 compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). Everything happens on the tablet. The
-app goes online for one thing only: when it starts it asks GitHub for a newer version, which *Settings* can turn off.
+app goes online for two things only: when it starts it asks GitHub for a newer version, which *Settings* can turn off,
+and co-working, once you share a project or join one.
 
 | It can | It can't yet |
 |---|---|
 | Start projects from the 15 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
 | Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
-| Compile with pdfLaTeX, XeLaTeX and LuaLaTeX, with BibTeX, Biber and an index | Co-working, comments, provenance |
+| Compile with pdfLaTeX, XeLaTeX and LuaLaTeX, with BibTeX, Biber and an index | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, and follow the cursor | Languages other than English in its interface |
 | Keep versions, which the desktop app shows, too | Compile while you type |
+| Co-work with the desktop app and other tablets, comment and chat | Co-work in the background |
 | Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
 
 It has the packages of TeX Live's *latexextra* and *fontsrecommended* collections, IEEEtran, and Babel for 14 more
 languages.
+
+## Co-working
+
+It is the desktop app's, with the same invitations: either side can share, and either can join, from the co-working tab or
+from *Join…* on the main page. The people meet through [iroh](https://iroh.computer), here compiled to WebAssembly. Pages in
+an app can't open direct connections, so everything a tablet sends passes through a relay, which sees only encrypted data.
+That is slower than a direct connection: expect some 50 KB a second when a project is first copied.
+
+- Keep the app in front. The screen stays on while you co-work, but a tablet pauses an app that is in the background, and
+  after about a minute the others see it leave. When the host's app does that, the session ends.
+- Invitations for one local network (`opentex://192.168…`) work only between desktop apps.
 
 ## Building
 
@@ -26,6 +39,14 @@ The pages, once and after each change to `web/src` (Node 22 or later):
 
 ```bash
 cd mobile/web && npm ci && npm run build
+```
+
+Co-working, once. It needs [Rust](https://rustup.rs) with `rustup target add wasm32-unknown-unknown`, `cargo install --locked
+wasm-bindgen-cli --version 0.2.130`, and LLVM's own clang and llvm-ar; `net/build.sh` says more. Without it, the rest works.
+Build the pages again afterwards:
+
+```bash
+bash ../net/build.sh && npm run build
 ```
 
 TeX, once. This fetches 520 MB, checks them against `tex.json`, and keeps them in `web/cache`:

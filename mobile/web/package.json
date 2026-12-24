@@ -1,16 +1,17 @@
 {
   "name": "opentex-tablet",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node build.mjs",
     "tex": "node tex.mjs",
-    "test": "node --test"
+    "test": "node --test --test-force-exit --test-timeout=30000"
   },
   "dependencies": {
     "@codemirror/legacy-modes": "6.5.5",
+    "@noble/hashes": "2.5.1",
     "codemirror": "6.0.2",
     "fflate": "0.8.4",
     "pdfjs-dist": "6.5.438"

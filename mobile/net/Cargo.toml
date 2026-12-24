@@ -1,0 +1,23 @@
+[package]
+name = "opentex-net"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Co-working for the tablets: iroh as WebAssembly"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# The version that the desktop app's iroh 2.0 (Python) is made of
+iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring"] }
+data-encoding = "2"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,6 +1,8 @@
 node_modules/
 web/cache/
 web/dist/
+web/net/
+net/target/
 ios/Local.xcconfig
 xcuserdata/
 *.xcworkspace/

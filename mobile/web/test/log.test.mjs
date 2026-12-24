@@ -122,3 +122,26 @@ test("the engine a file asks for", () => {
   assert.equal(engineOf("\\usepackage[x]{amsmath, fontspec}"), "xelatex");
   assert.equal(engineOf("\\documentclass{article}"), "pdflatex");
 });
+
+test("the outline", async () => {
+  const { outline } = await import("../src/outline.js");
+  const text = "\\chapter[Short]{A \\emph{fine} start\\label{x}}\n% \\section{no}\n5\\% \\section*{Cost: 5\\% \\& more}\n\\begin{frame}[t]{Slide}\n\\end{frame}\n\\begin{frame}\n\\frametitle{Two}\n\\end{frame}\n\\subsection{Tie~{B}}";
+  assert.deepEqual(outline(text).map((i) => [i.level, i.title, i.line]), [[1, "A fine start", 1], [2, "Cost: 5% & more", 3], [7, "Slide", 4], [7, "Two", 6], [3, "Tie B", 9]]);
+});
+
+test("words, as the desktop app counts them", async () => {
+  const { count, amount } = await import("../src/count.js");
+  assert.deepEqual(count("a.tex", "\\usepackage{x}\n% no\n\\begin{document}\nTwo words. $x+y$ \\verb|not this| 50\\% \\cite{key}\n\\begin{lstlisting}\nint a;\nint b;\n\\end{lstlisting}\ndon't\n\\end{document}\nno"), [11, 4]);
+  assert.deepEqual([amount(9), amount(9000), amount(2e6)], ["9B", "9KiB", "1.9MiB"]);
+});
+
+test("a folder's main document", async () => {
+  const { files } = await import("../src/host.js");
+  const P = await import("../src/project.js");
+  await files.write("Thesis/a.tex", "% \\documentclass{x}\nnot this");
+  await files.write("Thesis/thesis.tex", "\\documentclass{book}\n\\usepackage{fontspec}");
+  await files.write("Thesis/parts/old.tex", "\\documentclass{article}");
+  const about = await P.about("Thesis", await P.contents("Thesis"));
+  assert.equal(about.main, "thesis.tex");
+  assert.notEqual(about.engine, "pdflatex");
+});

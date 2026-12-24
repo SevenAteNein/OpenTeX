@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
@@ -49,6 +50,14 @@ class Bridge(private val activity: ComponentActivity) {
                 folderPicker.launch(null)
             }
             "incoming" -> answer(id) { incoming?.let { incoming = null; picked(it, "document.tex") } }
+            "awake" -> { // while co-working: a tablet that sleeps drops out
+                val on = what.getString("path").isNotEmpty()
+                activity.runOnUiThread {
+                    if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                answer(id) { null }
+            }
             "visit" -> {
                 val url = Uri.parse(what.getString("path"))
                 if (url.scheme == "https" && url.host == "github.com") activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url)) } }

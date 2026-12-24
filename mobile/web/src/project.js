@@ -4,8 +4,11 @@ import { strToU8, unzipSync, zipSync } from "fflate";
 
 const META = ".opentex/project.json";
 const HIDDEN = /(^|\/)(\.opentex|\.tmp|\.git|__MACOSX|_minted)(\/|$)|(^|\/)\.DS_Store$/;
-const TEXT = /\.(tex|ltx|latex|sty|cls|bib|bst|bbx|cbx|def|cfg|clo|txt|md|csv|tsv|dat|tikz|pgf|lua|json|ya?ml|ist)$/i;
-export const isText = (path) => TEXT.test(path);
+const TEXT = new Set("tex typ Rnw Rtex ltx latex sty cls bib bst bbx cbx dtx ins def cfg clo txt md csv tsv dat tikz pgf lua py json yaml yml toml xml svg gitignore latexmkrc lco fd ist gst asy R m sh bat".split(" ")); // the desktop app's TEXT_EXTENSIONS: both have to agree when co-working
+export const isText = (path) => {
+  const ext = path.split("/").pop().split(".").pop();
+  return TEXT.has(ext) || TEXT.has(ext.toLowerCase());
+};
 export const PDF = ".tmp/main.pdf";
 export const SYNCTEX = ".tmp/main.synctex.gz";
 
@@ -38,13 +41,22 @@ export async function about(id, names) {
   try {
     return { name: id, main: "main.tex", engine: "pdflatex", ...JSON.parse(await files.text(`${id}/${META}`)) };
   } catch {
-    const main = names.find((n) => n === "main.tex") ?? names.find((n) => n.endsWith(".tex")) ?? "main.tex";
-    return { name: id, main, engine: "pdflatex", format: "latex", created: Date.now() / 1000 };
+    // Somebody else's folder: the document is the file that begins one, the outermost first.
+    const texs = names.filter((n) => n.endsWith(".tex")).sort((a, b) => a.split("/").length - b.split("/").length || (b === "main.tex") - (a === "main.tex") || a.localeCompare(b));
+    let main = texs[0] ?? "main.tex";
+    let engine = "pdflatex";
+    for (const n of texs.slice(0, 50)) {
+      const text = await files.text(`${id}/${n}`);
+      if (!/^[^%\n]*\\documentclass/m.test(text)) continue;
+      [main, engine] = [n, engineOf(text)];
+      break;
+    }
+    return { name: id, main, engine, format: "latex", created: Date.now() / 1000 };
   }
 }
 export const remember = (id, meta) => files.write(`${id}/${META}`, JSON.stringify({ ...meta, updated: Date.now() / 1000 }, null, 2));
 
-async function free(name) {
+export async function free(name) {
   const taken = new Set((await files.list()).map((f) => f.path.split("/")[0].toLowerCase()));
   let id = tidy(name);
   for (let n = 2; taken.has(id.toLowerCase()); n++) id = `${tidy(name)} ${n}`;

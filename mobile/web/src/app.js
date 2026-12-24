@@ -1,13 +1,19 @@
 import { basicSetup } from "codemirror";
-import { EditorView, keymap } from "@codemirror/view";
+import { Annotation, StateEffect, StateField, Transaction } from "@codemirror/state";
+import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
 import { indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
-import { files, incoming, pick, pickFolder, share, visit, WHERE } from "./host.js";
+import { Guest, Host, normal, parseInvitation } from "./cowork.js";
+import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
+import * as C from "./count.js";
+import * as N from "./notes.js";
+import * as ot from "./ot.js";
+import { outline } from "./outline.js";
 import * as P from "./project.js";
 import { apply, choose as set, settings } from "./settings.js";
 import { find, parse } from "./synctex.js";
@@ -15,6 +21,7 @@ import { compile } from "./tex.js";
 import { MEANING, NotStarted, REPORT, STEPS } from "./trouble.js";
 import { newer, PAGE, VERSION } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
+import { dial, listen } from "./wire.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
 const $ = (id) => document.getElementById(id);
@@ -24,7 +31,8 @@ const el = (tag, set = {}, ...children) => {
   return e;
 };
 
-let open = null; // { id, meta, names, file, pdf, places }
+let open = null; // { id, meta, names, file, text, notes, pdf, places }
+let live = null; // the co-working session, about the open project
 let editor = null;
 let unsaved = null; // the timer until the text is written
 let busy = false;
@@ -84,6 +92,11 @@ function held(node, do_) {
 // ── all projects ──
 async function home() {
   await save();
+  if (live) {
+    const what = live.hosting ? "This ends co-working for everybody." : "This ends co-working here. You keep your copy.";
+    if (!(await ask(`${what} Go to your projects?`, undefined, "Go"))) return;
+    await stop();
+  }
   open = null;
   $("work").hidden = true;
   $("home").hidden = false;
@@ -144,14 +157,19 @@ async function gallery() {
 
 // ── one project ──
 async function show(id) {
+  if (live && live.project !== id) await stop();
   const names = await P.contents(id);
-  open = { id, names, meta: await P.about(id, names), file: null, pdf: null };
+  const kept = await new N.Comments(id).load(new Set((await files.list()).map((f) => f.path)));
+  open = { id, names, meta: await P.about(id, names), notes: kept, file: null, text: "", pdf: null };
   $("home").hidden = true;
   $("work").hidden = false;
   $("title").textContent = open.meta.name;
   $("engine").value = open.meta.engine in { xelatex: 1, lualatex: 1 } ? open.meta.engine : "pdflatex";
-  $("status").textContent = "Ready to compile when you are!";
-  $("issues").replaceChildren();
+  state("Ready to compile when you are!");
+  $("issues").replaceChildren(el("li", {}, el("p", { textContent: "Compile to see whether there are any." })));
+  count([]);
+  people();
+  notes();
   $("pdf").replaceChildren(el("p", { className: "muted", textContent: "Compile to see the PDF." }));
   const main = names.includes(open.meta.main) ? open.meta.main : names.find(P.isText);
   await edit(main);
@@ -174,6 +192,7 @@ function list() {
           if (open.names.includes(to)) throw new Error(`There is a file called ${to} already.`);
           await save();
           await files.move(`${open.id}/${n}`, `${open.id}/${to}`);
+          open.notes.renamed(n, to);
           if (n === open.meta.main) await P.remember(open.id, (open.meta = { ...open.meta, main: to }));
           await again(open.file === n ? to : open.file);
         }],
@@ -193,6 +212,7 @@ function list() {
 }
 async function again(file) {
   open.names = await P.contents(open.id);
+  await live?.scan(open.file);
   await edit(open.names.includes(file) ? file : open.names.find(P.isText));
 }
 
@@ -205,13 +225,17 @@ const look = HighlightStyle.define([
   { tag: tags.invalid, color: "var(--error)" },
 ]);
 async function edit(name, line) {
-  await save();
   if (name !== open.file || !editor) {
+    const text = name ? normal(await files.text(`${open.id}/${name}`)) : "";
+    await save();
+    const doc = live?.texts.get(name) ?? text;
     open.file = name ?? null;
+    open.text = doc;
     editor?.destroy();
+    if (name) open.notes.place(name, doc);
     editor = new EditorView({
       parent: $("source"),
-      doc: name ? await files.text(`${open.id}/${name}`) : "",
+      doc,
       extensions: [
         basicSetup,
         keymap.of([{ key: "Mod-Enter", run: () => (guard(run)(), true) }, indentWithTab]),
@@ -220,10 +244,21 @@ async function edit(name, line) {
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "true" }),
         EditorView.editable.of(!!name),
+        marks,
         EditorView.updateListener.of((u) => {
-          if (u.selectionSet || u.docChanged) follow();
+          if (u.selectionSet || u.docChanged) {
+            follow();
+            present();
+          }
           if (!u.docChanged) return;
+          const before = open.text;
+          open.text = u.state.doc.toString();
+          const op = ot.diff(before, open.text);
+          const others = u.transactions.some((t) => t.annotation(remote));
+          if (op && !others) live?.localText(open.file, open.text);
+          if (op && open.notes.shift(open.file, op, open.text)) setTimeout(notes);
           steps();
+          sums();
           clearTimeout(unsaved);
           unsaved = setTimeout(guard(save), 700);
         }),
@@ -233,6 +268,9 @@ async function edit(name, line) {
   list();
   steps();
   follow();
+  present();
+  sums();
+  notes();
   if (line) {
     if ($("panes").dataset.view === "pdf") view("split");
     const at = editor.state.doc.line(Math.min(line, editor.state.doc.lines)).from;
@@ -241,10 +279,13 @@ async function edit(name, line) {
   }
 }
 async function save() {
-  if (unsaved === null) return;
-  clearTimeout(unsaved);
-  unsaved = null;
-  await files.write(`${open.id}/${open.file}`, editor.state.doc.toString());
+  if (unsaved !== null) {
+    clearTimeout(unsaved);
+    unsaved = null;
+    await files.write(`${open.id}/${open.file}`, editor.state.doc.toString());
+  }
+  await live?.flush();
+  await open?.notes.flush();
 }
 document.addEventListener("visibilitychange", () => document.hidden && guard(save)());
 
@@ -252,8 +293,8 @@ async function run() {
   if (busy) return;
   busy = true;
   $("compile").disabled = true;
-  const say = (t) => {
-    $("status").textContent = t;
+  const say = (t, colour) => {
+    state(t, colour);
     const none = $("pdf").querySelector("p"); // no PDF yet
     if (none) none.textContent = t;
   };
@@ -272,6 +313,7 @@ async function run() {
     if (open?.id !== id) return;
     const found = issues(log);
     const errors = found.filter((i) => i.kind === "error").length;
+    count(found);
     if (!pdf && !errors) found.unshift({ kind: "error", text: "TeX made no PDF.", line: null, near: "" });
     $("issues").replaceChildren(
       ...found.map((i) => {
@@ -283,10 +325,10 @@ async function run() {
       ...(found.length ? [] : [el("li", { className: "muted", textContent: "No issues. Isn't that wonderful?" })]),
     );
     if (!pdf) {
-      $("panes").classList.remove("no-side");
-      return say("Not compiled");
+      tab("issues", true);
+      return say("Not compiled", "error");
     }
-    say(`Compiled in ${((performance.now() - start) / 1000).toFixed(1)} s`);
+    say(`Compiled in ${((performance.now() - start) / 1000).toFixed(1)} s`, errors ? "warning" : "ok");
     await files.write(`${id}/${P.PDF}`, pdf);
     open.places = synctex && parse(synctex);
     if (synctex) await files.write(`${id}/${P.SYNCTEX}`, synctex);
@@ -294,13 +336,14 @@ async function run() {
     follow();
   } catch (e) {
     if (!(e instanceof NotStarted)) {
-      say("Not compiled");
+      say("Not compiled", "error");
       throw e;
     }
     console.error(e.message, e.detail);
-    say(e.message);
+    say("TeX failed to launch; the issues tab has more information.", "error");
+    count([{ kind: "error" }]);
     $("issues").replaceChildren(el("li", { className: "error" }, el("button", { textContent: `${e.message} What to do…`, onclick: () => explain(e) })));
-    $("panes").classList.remove("no-side");
+    tab("issues", true);
     explain(e);
   } finally {
     busy = false;
@@ -430,7 +473,7 @@ const select = (options, value, onchange) => {
 function toggleFollow() {
   set({ follow: !settings.follow });
   if (settings.follow && $("panes").dataset.view === "source") view("split");
-  if (settings.follow && !open.places) $("status").textContent = "Compile once to see your place in the PDF.";
+  if (settings.follow && !open.places) state("Compile once to see your place in the PDF.");
   follow();
 }
 
@@ -449,9 +492,10 @@ async function history() {
       await restore(id, v);
       $("panel").close();
       const file = open.file;
+      if (live) await live.scan(); // tells the others, too
       open.file = null; // its text has changed
       await again(file);
-      $("status").textContent = "Version restored";
+      state("Version restored");
     });
     const when = new Date(v.created * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
     return el("li", {}, el("div", {}, v.label || when, ...(v.label ? [el("small", { textContent: when })] : [])), back);
@@ -487,10 +531,16 @@ function commands() {
     ["Source only", () => view("source")],
     ["Source and PDF", () => view("split")],
     ["PDF only", () => view("pdf")],
-    ["Show or hide files and issues", () => $("side").click()],
+    ["Show or hide the sidebar", () => $("side").click()],
+    ["Files", () => tab("files", true)],
+    ["Outline", () => tab("outline", true)],
+    ["Issues", () => tab("issues", true)],
+    ["Co-working", () => tab("people", true)],
+    ["Comments and chat", () => tab("notes", true)],
+    ["Comment on selection", comment],
     ["Follow the cursor in the PDF", toggleFollow],
     ["New file", () => $("add").click()],
-    ["Save version", async () => (await save(), saveVersion(open.id), ($("status").textContent = "Version saved"))],
+    ["Save version", async () => (await save(), saveVersion(open.id), state("Version saved"))],
     ["Versions", history],
     ["Share", () => $("share").click()],
     ["Project options", options],
@@ -528,6 +578,406 @@ async function lookForUpdate() {
   $("update").textContent = `OpenTeX ${version} is available`;
 }
 
+// ── the bar at the bottom ──
+function state(text, kind) {
+  $("status").textContent = text;
+  $("status").style.setProperty("--state", kind ? `var(--${kind})` : "");
+}
+function count(found) {
+  for (const [id, kind] of [["errors", "error"], ["warnings", "warning"]]) {
+    const n = found.filter((i) => i.kind === kind).length;
+    $(id).textContent = n;
+    $(id).classList.toggle("some", n > 0);
+  }
+}
+$("errors").onclick = $("warnings").onclick = () => tab("issues", true);
+let summing;
+const counted = new Map(); // path → { stamp, n: [lines, words] }
+function sums() {
+  clearTimeout(summing);
+  summing = setTimeout(guard(async () => {
+    if (!open) return;
+    if ($("tabs").dataset.on === "outline") contentsList();
+    const { id } = open;
+    let [lines, words, size, n] = [0, 0, 0, 0];
+    for (const f of await files.list()) {
+      const rel = f.path.startsWith(id + "/") ? f.path.slice(id.length + 1) : "";
+      if (!open.names.includes(rel)) continue;
+      n++;
+      size += f.size;
+      if (!P.isText(rel) || f.size > 5e6) continue;
+      const stamp = `${f.time} ${f.size}`;
+      if (rel === open.file) counted.set(f.path, { n: C.count(rel, open.text) });
+      else if (counted.get(f.path)?.stamp !== stamp) counted.set(f.path, { stamp, n: C.count(rel, await files.text(f.path)) });
+      if (open?.id !== id) return;
+      const [l, w] = counted.get(f.path).n;
+      lines += l;
+      words += w;
+    }
+    const all = (x) => x.toLocaleString("en");
+    $("counts").textContent = `${all(lines)} lines • ${all(words)} words • ${C.amount(size)} across ${n} file${n === 1 ? "" : "s"}`;
+  }), 400);
+}
+
+// ── the sidebar's five tabs ──
+function tab(name, showIt) {
+  $("tabs").dataset.on = name;
+  for (const b of $("tabs").children) {
+    b.classList.toggle("on", b.dataset.tab === name);
+    b.ariaSelected = String(b.dataset.tab === name);
+    if (b.dataset.tab === name) b.classList.remove("news");
+  }
+  for (const s of document.querySelectorAll("aside section")) s.classList.toggle("on", s.dataset.page === name);
+  if (showIt && $("panes").classList.contains("no-side")) $("side").click();
+  if (name === "outline") contentsList();
+}
+for (const b of $("tabs").children) b.onclick = () => tab(b.dataset.tab);
+const news = (name) => $("tabs").dataset.on !== name && $("tabs").querySelector(`[data-tab="${name}"]`).classList.add("news");
+
+function contentsList() {
+  const items = open?.file ? outline(open.text) : [];
+  const top = Math.min(...items.map((i) => i.level));
+  $("outline").replaceChildren(
+    ...items.map((i) => {
+      const b = el("button", { textContent: i.title, onclick: guard(() => edit(open.file, i.line)) });
+      b.style.paddingLeft = `${8 + 14 * (i.level - top)}px`;
+      return el("li", {}, b);
+    }),
+    ...(items.length ? [] : [el("li", {}, el("p", { textContent: "This file has no sections yet." }))]),
+  );
+}
+
+// ── others' carets and commented passages in the source ──
+const remote = Annotation.define();
+const mark = StateEffect.define();
+const marks = StateField.define({
+  create: () => Decoration.none,
+  update: (old, t) => t.effects.find((e) => e.is(mark))?.value ?? old.map(t.changes),
+  provide: (f) => EditorView.decorations.from(f),
+});
+class Caret extends WidgetType {
+  constructor(peer) {
+    super();
+    Object.assign(this, { name: peer.name, colour: peer.colour });
+  }
+  eq(other) {
+    return other.name === this.name && other.colour === this.colour;
+  }
+  toDOM() {
+    const e = el("span", { className: "cm-peer" });
+    e.dataset.name = this.name;
+    e.style.setProperty("--peer", this.colour);
+    return e;
+  }
+}
+let marking;
+function remark() {
+  clearTimeout(marking);
+  marking = setTimeout(() => {
+    if (!open?.file || !editor) return;
+    const all = [];
+    for (const c of open.notes.of(open.file)) if (!c.resolved && c.end > c.start) all.push(Decoration.mark({ class: "cm-note" }).range(ot.unit(open.text, c.start), ot.unit(open.text, c.end)));
+    for (const p of live?.others.values() ?? []) if (p.file === open.file) all.push(Decoration.widget({ widget: new Caret(p), side: 1 }).range(Math.min(ot.unit(open.text, p.pos), open.text.length)));
+    editor.dispatch({ effects: mark.of(Decoration.set(all, true)) });
+  }, 30);
+}
+
+// ── co-working ──
+let presenting;
+function present() {
+  if (!live) return;
+  clearTimeout(presenting);
+  presenting = setTimeout(() => {
+    const at = editor?.state.selection.main.head ?? 0;
+    if (live && open?.file) live.presence(open.file, ot.point(open.text, at), editor.state.doc.lineAt(at).number);
+  }, 120);
+}
+const diskOf = (id) => ({
+  list: async () => (await files.list()).filter((f) => f.path.startsWith(id + "/")).map((f) => ({ ...f, path: f.path.slice(id.length + 1) })),
+  read: (path) => files.read(`${id}/${path}`),
+  write: (path, data) => files.write(`${id}/${path}`, data),
+});
+/** What a session tells. `mine` says whether it is the one that goes on here. */
+const listener = (mine) => ({
+  openFile: () => open?.file,
+  edited(rel, op, before) {
+    if (!mine()) return false;
+    if (rel === open.file) {
+      editor.dispatch({ changes: ot.changes(op, before), annotations: [remote.of(true), Transaction.addToHistory.of(false)] });
+      remark();
+      return true;
+    }
+    if (open.notes.shift(rel, op, live.texts.get(rel))) notes();
+    return false;
+  },
+  replaced: (rel) => mine() && guard(async () => {
+    const op = rel === open.file && ot.diff(open.text, live.texts.get(rel) ?? "");
+    if (op) editor.dispatch({ changes: ot.changes(op, open.text), annotations: [remote.of(true), Transaction.addToHistory.of(false)] });
+    open.names = [...new Set([...open.names, rel])].sort();
+    list();
+    sums();
+  })(),
+  people: () => mine() && (people(), remark()),
+  noted(a) {
+    if (!mine() || !open.notes.apply(a)) return;
+    open.notes.later();
+    if (a.do === "add" || a.do === "reply") news("notes");
+    notes();
+  },
+  said: () => mine() && (chat(), live.chat.at(-1).colour && news("notes")),
+  ended(why) {
+    if (!mine()) return;
+    live = null;
+    stayAwake(false);
+    people();
+    notes();
+    remark();
+    state("Co-working has ended");
+    tell(why || "Co-working has ended.");
+  },
+});
+async function host() {
+  await save();
+  state("Getting an address…");
+  const { id, meta } = open;
+  const node = await listen().catch((e) => (state("Not shared", "error"), Promise.reject(e)));
+  if (open?.id !== id || live) return node.close();
+  const about = { ...meta, engine: $("engine").value };
+  const kept = {
+    all: () => open.notes.shareable(s.name),
+    authorOf: (c) => (open.notes.all.get(c)?.private ? null : open.notes.all.get(c)?.author),
+    accept(a) {
+      if (open.notes.all.get(a.id)?.private || !open.notes.apply(a)) return false;
+      open.notes.later();
+      if (a.do === "add" || a.do === "reply") news("notes");
+      notes();
+      return true;
+    },
+  };
+  const s = new Host(node, about, settings.name, diskOf(id), kept, listener(() => live === s && open?.id === id));
+  s.project = id;
+  await s.start();
+  live = s;
+  began("Anyone with the invitation can join");
+}
+async function join(text) {
+  const to = parseInvitation(text);
+  await save();
+  state("Connecting…");
+  const { node, wire } = await dial(to).catch((e) => (state("Not joined", "error"), Promise.reject(e)));
+  let waiting;
+  let telling;
+  let s;
+  try {
+    const arrived = new Promise((done, failed) => (waiting = { done, failed }));
+    const on = listener(() => live === s && open?.id === s.project);
+    const { ended } = on;
+    s = new Guest(wire, node, to.code, settings.name, { ...on, ready: () => waiting.done(), ended: (why) => (waiting.failed(new Error(why)), ended(why)) });
+    telling = setInterval(() => {
+      const got = `Receiving the project… ${((s.link.received ?? 0) / 1e6).toFixed(1)} MB`;
+      state(got);
+    }, 500);
+    await arrived;
+    const { project, main, engine, format, bib } = s.info;
+    const id = await P.free(String(project ?? "Project"));
+    s.project = id;
+    await s.settle(diskOf(id));
+    await P.remember(id, { name: P.tidy(String(project ?? "Project")), main: String(main), engine: String(engine), format: String(format ?? "latex"), bib_tool: String(bib ?? "auto"), created: Date.now() / 1000 });
+    const kept = await new N.Comments(id).load(new Set());
+    for (const c of s.comments) if (kept.apply({ do: "add", c })) kept.all.get(c.id).private = false;
+    for (const rel of s.texts.keys()) kept.place(rel, s.texts.get(rel));
+    await kept.save();
+    if (s.over) throw new Error("The connection was closed.");
+    if (live) await stop();
+    live = s;
+    await show(id);
+    began("Joined");
+    if (s.info.format !== "latex") tell("This is not a LaTeX project. You can edit it here, but compile it only in the desktop app so far.");
+  } catch (e) {
+    if (live && live === s) await stop();
+    else if (s) await s.leave().catch(() => {});
+    else node.close();
+    state("Not joined", "error");
+    throw e;
+  } finally {
+    clearInterval(telling);
+  }
+}
+function began(text) {
+  stayAwake(true);
+  state(text, "ok");
+  tab("people", true);
+  people();
+  notes();
+  present();
+}
+async function stop() {
+  const s = live;
+  live = null;
+  stayAwake(false);
+  people();
+  notes();
+  remark();
+  state("Co-working has ended");
+  await s?.leave();
+}
+function copy(text) {
+  // navigator.clipboard is only for pages that came over https.
+  const t = document.body.appendChild(el("textarea", { value: text, readOnly: true }));
+  t.style.cssText = "position:fixed;opacity:0;user-select:text;-webkit-user-select:text";
+  t.select();
+  t.setSelectionRange(0, text.length);
+  const done = document.execCommand("copy");
+  t.remove();
+  return done;
+}
+const nameField = () => {
+  const f = el("input", { value: settings.name, placeholder: "Shown to the others", ariaLabel: "Your name", maxLength: 40, autocomplete: "off" });
+  f.onchange = () => set({ name: f.value.trim() });
+  return f;
+};
+const invitationField = () => el("input", { placeholder: "opentex://…", ariaLabel: "Invitation", autocomplete: "off", autocapitalize: "off", spellcheck: false });
+/** Keeps a button from being pressed twice while it works. */
+const working = (b, do_) => guard(async () => {
+  b.disabled = true;
+  try {
+    await do_();
+  } finally {
+    b.disabled = false;
+  }
+});
+function people() {
+  if (!open) return;
+  if (!live) {
+    if ($("people").dataset.live === "no" && $("people").contains(document.activeElement)) return;
+    $("people").dataset.live = "no";
+    const share = el("button", { className: "primary", textContent: "Start co-working" });
+    share.onclick = working(share, host);
+    const to = invitationField();
+    const go = el("button", { className: "wide", textContent: "Join" });
+    go.onclick = working(go, () => join(to.value));
+    return $("people").replaceChildren(
+      el("h2", { textContent: "Your name" }), nameField(),
+      el("h2", { textContent: "Share this project" }), share,
+      el("p", { textContent: "Whoever has the invitation can read and change every file of the project while you share it. Keep the app open: a tablet that sleeps ends it." }),
+      el("h2", { textContent: "Join somebody" }), to, go,
+    );
+  }
+  $("people").dataset.live = "yes";
+  const others = [...live.others.values()].map((p) => {
+    const b = el("button", { className: "person", onclick: guard(() => p.file && open.names.includes(p.file) && edit(p.file, p.line)) }, el("span", {}, p.name, el("br"), el("small", { textContent: p.file ? `${p.file}, line ${p.line}` : "no file open" })));
+    b.style.setProperty("--peer", p.colour);
+    return b;
+  });
+  const invite = el("button", { className: "primary", textContent: "Copy invitation" });
+  invite.onclick = () => (copy(live.invitation) ? (invite.textContent = "Copied") : tell(live.invitation));
+  $("people").replaceChildren(
+    el("h2", { textContent: "Co-working" }),
+    el("p", { textContent: live.hosting ? "Anyone with the invitation can join, from anywhere, on a computer or a tablet." : "You are in somebody else's session. You keep your copy when you leave." }),
+    ...(live.hosting ? [invite] : []),
+    el("h2", { textContent: "Here now" }),
+    ...(others.length ? others : [el("p", { textContent: "Nobody else yet." })]),
+    el("button", { className: "wide", textContent: live.hosting ? "Stop co-working" : "Leave", onclick: guard(stop) }),
+  );
+}
+
+// ── comments and chat ──
+let showDone = false;
+const myName = () => live?.name ?? settings.name;
+function act(a) {
+  const own = a.do === "add" ? a.c.private : open.notes.all.get(a.id)?.private;
+  if (!open.notes.apply(a)) return;
+  if (!own) live?.note(a);
+  open.notes.later();
+  notes();
+}
+function write(title, about, button, done, extra = []) {
+  const field = el("textarea", { ariaLabel: title });
+  const ok = el("button", { type: "button", className: "primary", textContent: button });
+  ok.onclick = guard(async () => {
+    if (!field.value.trim()) return field.focus();
+    done(field.value.trim());
+    $("panel").close();
+  });
+  panel(title, ...(about ? [el("q", { textContent: about })] : []), field, ...extra, el("div", { className: "row" }, ok));
+  field.focus();
+}
+const short = (t) => (ot.size(t) > 90 ? ot.slice(t, 0, 90) + "…" : t).replace(/\s+/g, " ");
+function comment() {
+  if (!open.file) return;
+  const { text, file } = open;
+  let { from, to } = editor.state.selection.main;
+  if (from === to) {
+    const line = editor.state.doc.lineAt(from);
+    [from, to] = [line.from + (line.text.length - line.text.trimStart().length), line.to]; // nothing selected: the caret's line
+  }
+  const own = el("input", { type: "checkbox" });
+  const quote = text.slice(from, to);
+  write("New comment", quote ? `“${short(quote)}”` : `On ${file} as a whole`, "Add", (said) => {
+    // Somebody may have typed meanwhile: the passage is where its words are now.
+    const now = open.file === file ? open.text : text;
+    const at = N.locate(now, ot.point(text, from), quote) ?? [0, 0];
+    act(N.add(file, ...at, now, said, myName(), own.checked));
+  }, [row("Only for me", "Never sent to the people you co-work with", own)]);
+}
+function notes() {
+  if (!open) return;
+  remark();
+  const all = [...open.notes.all.values()].sort((a, b) => (b.file === open.file) - (a.file === open.file) || a.file.localeCompare(b.file) || a.start - b.start || a.created - b.created);
+  const done = all.filter((c) => c.resolved).length;
+  const when = (t) => new Date(t * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const about = (x, more = []) => el("small", { textContent: [x.author, ...more, when(x.created)].filter(Boolean).join(" · ") });
+  const cards = all.filter((c) => showDone || !c.resolved).map((c) => {
+    const place = N.isLost(c) ? "passage deleted" : !c.quote ? `all of ${c.file}` : c.file === open.file ? `line ${editor.state.doc.lineAt(Math.min(ot.unit(open.text, c.start), open.text.length)).number}` : c.file;
+    const mayDelete = !live || live.hosting || c.private || c.author === live.name;
+    const button = (t, do_) => el("button", { textContent: t, onclick: guard(do_) });
+    return el("div", { className: `note${c.resolved ? " done" : ""}` },
+      ...(c.quote ? [el("q", { className: N.isLost(c) ? "lost" : "", textContent: short(c.quote) })] : []),
+      el("div", { textContent: c.text }), about(c, [place, ...(c.private ? ["only for me"] : [])]),
+      ...c.replies.map((r) => el("div", { className: "reply" }, el("div", { textContent: r.text }), about(r))),
+      el("nav", {},
+        ...(N.isLost(c) ? [] : [button("Show", async () => {
+          if (!open.names.includes(c.file)) return;
+          await edit(c.file);
+          const at = ot.unit(open.text, c.start);
+          editor.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+        })]),
+        button("Reply", () => write("Reply", `“${short(c.text)}”`, "Reply", (said) => act(N.answer(c.id, said, myName())))),
+        button(c.resolved ? "Reopen" : "Resolve", () => act({ do: "resolve", id: c.id, on: !c.resolved })),
+        ...(mayDelete ? [button("Delete", async () => (await ask(c.replies.length ? "Delete this comment and its replies? This can't be undone." : "Delete this comment? This can't be undone.", undefined, "Delete")) && act({ do: "delete", id: c.id }))] : []),
+      ),
+    );
+  });
+  const add = el("button", { className: "primary", textContent: "Comment on selection", onclick: guard(comment) });
+  add.onpointerdown = (e) => e.preventDefault(); // the selection stays
+  $("notes").replaceChildren(
+    add,
+    ...cards,
+    ...(done ? [el("button", { className: "wide", textContent: showDone ? `Hide resolved (${done})` : `Show resolved (${done})`, onclick: () => ((showDone = !showDone), notes()) })] : []),
+    ...(cards.length || done ? [] : [el("p", { textContent: "Comments stay with the project and never show up in the PDF. Select a passage to begin." })]),
+  );
+  chat();
+}
+function chat() {
+  if (!live) return $("chat").replaceChildren();
+  const typed = $("chat").querySelector("input");
+  const line = typed ?? el("input", { placeholder: "Message everybody", ariaLabel: "Message everybody", autocomplete: "off", enterKeyHint: "send" });
+  line.onkeydown = (e) => {
+    if (e.key !== "Enter" || e.isComposing || !line.value.trim()) return;
+    live.say(line.value);
+    line.value = "";
+  };
+  const said = live.chat.map((m) => {
+    const p = el("div", { className: "said" }, el("b", { textContent: m.name }), ` ${m.text}`);
+    if (m.colour) p.style.setProperty("--peer", m.colour);
+    return p;
+  });
+  if (typed) {
+    for (const old of $("chat").querySelectorAll(".said, p")) old.remove();
+    line.before(...said);
+  } else $("chat").replaceChildren(el("h2", { textContent: "Chat" }), ...said, line, el("p", { textContent: "Messages are gone when the session ends. A comment stays." }));
+}
+
 // ── what the app was opened with ──
 let taking = Promise.resolve();
 globalThis.opentexIncoming = () =>
@@ -558,6 +1008,19 @@ $("update").onclick = guard(() => visit(PAGE));
 $("where").textContent = `Projects folder: ${WHERE}`;
 $("new").onclick = guard(gallery);
 $("gallery").querySelector("header button").onclick = () => $("gallery").close();
+$("join").onclick = () => {
+  const to = invitationField();
+  const go = el("button", { type: "button", className: "primary", textContent: "Join" });
+  const progress = el("small");
+  const watch = new MutationObserver(() => (progress.textContent = $("status").textContent));
+  watch.observe($("status"), { childList: true, characterData: true, subtree: true });
+  go.onclick = working(go, async () => {
+    await join(to.value);
+    watch.disconnect();
+    $("panel").close();
+  });
+  panel("Join somebody", row("Your name", "Shown to the others", nameField()), row("Invitation", "From the host's co-working tab", to), progress, el("div", { className: "row" }, go));
+};
 $("import").onclick = guard(async () => {
   const f = await pick();
   if (f) await show(await P.fromZip(f));
@@ -578,6 +1041,7 @@ $("share").onclick = () =>
     ["Share the project as .zip", async () => (await save(), share(`${P.tidy(open.meta.name)}.zip`, await P.toZip(open.id)))],
   ]);
 apply();
+tab("files");
 view("split");
 guard(home)().then(globalThis.opentexIncoming);
 guard(lookForUpdate)();

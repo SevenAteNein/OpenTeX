@@ -1,0 +1,188 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Guest, Host, parseInvitation, shareable } from "../src/cowork.js";
+import { Comments, add, answer, isLost } from "../src/notes.js";
+import * as ot from "../src/ot.js";
+
+let seed = 7;
+const rnd = (n) => ((seed = (seed * 48271) % 2147483647), seed % n);
+const LETTERS = ["a", "b", "\n", "é", "𝔸", "😀", "\\x"];
+const some = () => Array.from({ length: rnd(12) }, () => LETTERS[rnd(LETTERS.length)]).join("");
+function edited(text) {
+  const all = [...text];
+  all.splice(rnd(all.length + 1), rnd(4), ...some().slice(0, 0), LETTERS[rnd(LETTERS.length)]);
+  return all.join("");
+}
+
+test("operations", () => {
+  for (let i = 0; i < 3000; i++) {
+    const t = some();
+    const [x, y] = [edited(t), edited(t)];
+    const [a, b] = [ot.diff(t, x) ?? [], ot.diff(t, y) ?? []];
+    if (!a.length || !b.length) continue;
+    assert.equal(ot.apply(a, t), x);
+    const [a2, b2] = ot.transform(a, b);
+    assert.equal(ot.apply(b2, x), ot.apply(a2, y));
+    const z = edited(x);
+    const c = ot.diff(x, z);
+    if (c) assert.equal(ot.apply(ot.compose(a, c), t), z);
+    let u = "";
+    let at = 0;
+    for (const { from, to, insert } of ot.changes(a, t)) [u, at] = [u + t.slice(at, from) + insert, to];
+    assert.equal(u + t.slice(at), x);
+  }
+  assert.equal(ot.move(3, [1, "ab", -1, 4]), 4);
+  assert.deepEqual([ot.unit("a𝔸b", 2), ot.point("a𝔸b", 3), ot.slice("a𝔸b", 1, 2)], [3, 2, "𝔸"]);
+});
+
+function wires() {
+  const end = () => ({ here: [], call: null });
+  const [a, b] = [end(), end()];
+  const wire = (mine, theirs) => {
+    const give = (d) => (theirs.call ? (theirs.call(d), (theirs.call = null)) : theirs.here.push(d));
+    return {
+      read: () => (mine.here.length ? Promise.resolve(mine.here.shift()) : new Promise((r) => (mine.call = r))),
+      write: async (d) => {
+        for (let i = 0; i < d.length; i += 1000) give(d.slice(i, i + 1000)); // in pieces, as a network does it
+      },
+      finish: async () => give(undefined),
+      close: () => (give(undefined), mine.call?.(undefined)),
+    };
+  };
+  return [wire(a, b), wire(b, a)];
+}
+export function disk(start = {}) {
+  const all = new Map(Object.entries(start).map(([k, v]) => [k, { data: typeof v === "string" ? new TextEncoder().encode(v) : v, time: 1 }]));
+  let clock = 1;
+  return {
+    all,
+    text: (p) => new TextDecoder().decode(all.get(p).data),
+    list: async () => [...all].map(([path, f]) => ({ path, time: f.time, size: f.data.length })),
+    read: async (p) => all.get(p).data,
+    write: async (p, data) => void all.set(p, { data, time: ++clock }),
+  };
+}
+const calls = (more = {}) => {
+  const log = [];
+  const on = {};
+  for (const k of ["edited", "replaced", "people", "ended", "noted", "said", "ready"]) on[k] = (...a) => void log.push([k, ...a]);
+  return { log, ...on, ...more };
+};
+const until = async (f, ms = 4000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 5))) if (f()) return true;
+  return false;
+};
+
+async function meeting(files) {
+  let knock;
+  const node = { address: "K".repeat(43) + "@relay.example", each: (f) => (knock = f), close() {} };
+  const there = disk(files);
+  const kept = await new Comments("p").load(new Set());
+  const notes = { all: () => kept.shareable("Ada"), authorOf: (id) => kept.all.get(id)?.author, accept: (a) => kept.apply(a) };
+  const host = new Host(node, { name: "Far", main: "main.tex", engine: "pdflatex" }, "Ada", there, notes, calls());
+  await host.start();
+  const join = async (name, code = host.code) => {
+    const [a, b] = wires();
+    knock(a);
+    const on = calls();
+    const g = new Guest(b, { close() {} }, code, name, on);
+    assert.ok(await until(() => on.log.some(([k]) => k === "ready" || k === "ended")));
+    if (!g.over) await g.settle((g.home = disk()));
+    return g;
+  };
+  return { host, there, join, kept };
+}
+
+test("three people type at once", async () => {
+  const { host, there, join, kept } = await meeting({ "main.tex": "Hello wörld 𝔸\r\nSecond\n", "pic.png": new Uint8Array(3000).fill(7), ".hidden/x.tex": "no", latexmkrc: "no" });
+  kept.apply(add("main.tex", 0, 5, host.texts.get("main.tex"), "Greeting", "", false));
+  kept.apply(add("main.tex", 0, 5, host.texts.get("main.tex"), "secret", "", true));
+  const [a, b] = [await join("Grace"), await join("Alan")];
+  assert.deepEqual([...a.home.all.keys()].sort(), ["main.tex", "pic.png"]);
+  assert.deepEqual(a.comments.map((c) => [c.text, c.author, c.quote]), [["Greeting", "Ada", "Hello"]]);
+  assert.equal(a.home.all.get("pic.png").data.length, 3000);
+  for (let i = 0; i < 120; i++) {
+    for (const s of [host, a, b]) s.localText("main.tex", edited(s.texts.get("main.tex")));
+    if (rnd(3) === 0) await new Promise((r) => setTimeout(r, 1));
+  }
+  const settled = () => host.texts.get("main.tex") === a.texts.get("main.tex") && a.texts.get("main.tex") === b.texts.get("main.tex") && ![a, b].some((g) => g.docs.get("main.tex").sent);
+  assert.ok(await until(settled));
+
+  a.presence("main.tex", 2, 1);
+  assert.ok(await until(() => [...b.others.values()].some((p) => p.name === "Grace" && p.pos === 2)));
+  host.presence("main.tex", 5, 1);
+  const ada = () => [...a.others.values()].find((p) => p.name === "Ada");
+  assert.ok(await until(() => ada().pos === 5));
+  a.localText("main.tex", `123${a.texts.get("main.tex")}`);
+  assert.equal(ada().pos, 8);
+  a.presence("main.tex", 3, 1);
+  assert.ok(await until(() => [...b.others.values()].some((p) => p.name === "Grace" && p.pos === 3)));
+  assert.deepEqual([...b.others.values()].filter((p) => p.name === "Ada").map((p) => p.pos), [8]);
+  assert.equal(ada().pos, 8);
+  await a.home.write("new.tex", new TextEncoder().encode("one"));
+  await a.scan();
+  assert.ok(await until(() => a.docs.has("new.tex") && b.docs.has("new.tex")));
+  b.localText("new.tex", "one two");
+  assert.ok(await until(() => a.texts.get("new.tex") === "one two" && host.texts.get("new.tex") === "one two"));
+  await host.flush();
+  await a.flush();
+  assert.equal(there.text("new.tex"), "one two");
+  assert.equal(a.home.text("new.tex"), "one two");
+
+  // Guests write under their own name and delete only what is theirs.
+  const c = add("main.tex", 0, 1, a.texts.get("main.tex"), "Mine", "Somebody else", false);
+  a.note(c);
+  assert.ok(await until(() => kept.all.get(c.c.id)?.author === "Grace"));
+  b.note({ do: "delete", id: c.c.id });
+  b.note(answer(c.c.id, "Yes", "x"));
+  assert.ok(await until(() => kept.all.get(c.c.id)?.replies[0]?.author === "Alan"));
+  b.say("Hi!");
+  assert.ok(await until(() => a.chat.some((m) => m.name === "Alan" && m.text === "Hi!") && host.chat.length === 1));
+
+  await a.leave();
+  assert.ok(await until(() => host.others.size === 1));
+  await host.leave();
+  assert.ok(await until(() => b.over));
+  assert.equal(b.on.log.at(-1)[1], "The host ended the session.");
+});
+
+test("a wrong code gets nothing", async () => {
+  const { host, join } = await meeting({ "main.tex": "secret" });
+  const eve = await join("Eve", "AAAAAAAAAAAAAAAA");
+  assert.ok(eve.over && !eve.texts.size && !eve.info);
+  await host.leave();
+});
+
+test("names and invitations", () => {
+  for (const good of ["a.tex", "parts/ö b.tex"]) assert.ok(shareable(good));
+  for (const bad of ["", "/a", "../a", "a/../b", ".git/x", "a/.b", "x ", "LatexMkRc", "a\\b", "a:b", "node_modules/x", 5]) assert.ok(!shareable(bad), String(bad));
+  const key = "k".repeat(43);
+  assert.deepEqual(parseInvitation(` opentex://${key}@r.example:443/abcdefgh `), { key, relay: "r.example:443", code: "abcdefgh" });
+  assert.throws(() => parseInvitation("opentex://192.168.0.4:6969/abcdefgh"), /one network/);
+  assert.throws(() => parseInvitation("https://x"), /not an OpenTeX/);
+});
+
+test("comments follow their passage", async () => {
+  const c = await new Comments("p").load(new Set());
+  const t = "𝔸 one two three";
+  c.apply(add("a.tex", 2, 5, t, "Why?", "Ada", false));
+  const [it] = c.all.values();
+  assert.equal(it.quote, "one");
+  let u = "𝔸 new one two three";
+  c.shift("a.tex", ot.diff(t, u), u);
+  assert.deepEqual([it.start, it.end, it.quote], [6, 9, "one"]);
+  c.shift("a.tex", ot.diff(u, "𝔸 new  two three"), "𝔸 new  two three");
+  assert.ok(isLost(it));
+  c.shift("a.tex", ot.diff("𝔸 new  two three", u), u);
+  assert.deepEqual([it.start, it.end], [6, 9]);
+  c.place("a.tex", "one");
+  assert.deepEqual([it.start, it.end], [0, 3]);
+  clearTimeout(c.timer);
+});
+
+test("names of relays", async () => {
+  const { undotted } = await import("../src/wire.js");
+  assert.equal(undotted("wss://a.example./relay"), "wss://a.example/relay");
+  assert.equal(undotted("https://a.example.:443/ping?x=1./"), "https://a.example:443/ping?x=1./");
+  assert.equal(undotted("https://a.example/x./"), "https://a.example/x./");
+});
