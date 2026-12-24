@@ -16,6 +16,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontDatabase, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -495,11 +496,18 @@ class ProvenancePage(QWidget):
         self.sync_note.setObjectName("muted")
         self.sync_note.setWordWrap(True)
         bar = QHBoxLayout()
-        bar.setContentsMargins(0, 0, 8, 0)
+        bar.setContentsMargins(8, 8, 8, 0)
         bar.addWidget(self.b_sync)
         bar.addWidget(self.sync_note, 1)
         self.sync_bar = QWidget()
-        self.sync_bar.setLayout(bar)
+        under = QVBoxLayout(self.sync_bar)
+        under.setContentsMargins(0, 0, 0, 0)
+        under.setSpacing(8)
+        under.addLayout(bar)
+        line = QFrame()  # what is scrolled goes beneath the syncing
+        line.setObjectName("barLine")
+        line.setFixedHeight(1)
+        under.addWidget(line)
         self._late = QTimer(self, singleShot=True, interval=15000, timeout=lambda: self._synced(False))
         self.switch = Segmented([("", tr("In the source")), ("", tr("As compiled"))])
         self.switch.changed.connect(lambda _i: self._show())
@@ -525,18 +533,22 @@ class ProvenancePage(QWidget):
         split = QSplitter()
         both = QHBoxLayout()
         both.setSpacing(2)
+        both.setContentsMargins(5, 5, 5, 5)
         both.addWidget(self.brackets)
         both.addWidget(self.list, 1)
-        left = QWidget()
+        left = QFrame()
+        left.setObjectName("card")
         side = QVBoxLayout(left)
-        side.setContentsMargins(0, 0, 0, 0)
-        side.setSpacing(8)
+        side.setContentsMargins(1, 1, 1, 1)
+        side.setSpacing(0)
         side.addWidget(self.sync_bar)
         side.addLayout(both, 1)
         split.addWidget(left)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         split.setSizes([290, 640])
+        split.setObjectName("apart")
+        split.setHandleWidth(HistoryPopover.SIDE)  # as far from each other as the text is from the popover's edge
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 6, 0, 0)
         lay.addWidget(split)
@@ -661,7 +673,7 @@ class ProvenancePage(QWidget):
 
 
 class HistoryPopover(Popover):
-    WIDE, HIGH = 1120, 700
+    WIDE, HIGH, SIDE = 1120, 700, 16
 
     def __init__(self, project, prov: Provenance, before: callable, colours, parent=None, ws=None):
         super().__init__(colours, parent)
@@ -672,7 +684,7 @@ class HistoryPopover(Popover):
         self.tabs.addTab(self.versions, tr("Version history"))
         self.tabs.addTab(self.provenance, tr("Provenance"))
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, self.ARROW + 10, 16, 16)
+        lay.setContentsMargins(self.SIDE, self.ARROW + 10, self.SIDE, self.SIDE)
         lay.addWidget(self.tabs)
         room = parent.size() if parent else QSize(self.WIDE, self.HIGH)
         self.setFixedSize(max(620, min(self.WIDE, room.width() - 24)), max(400, min(self.HIGH, room.height() - 130)))

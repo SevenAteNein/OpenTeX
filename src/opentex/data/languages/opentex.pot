@@ -240,6 +240,64 @@ msgstr ""
 msgid "Stopped."
 msgstr ""
 
+#: src/opentex/gui/about_tools.py
+msgid "LaTeX is the most widely used way to write TeX: you say what something is, and a document class decides how it looks. Most journals and universities expect it."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "Plain TeX is TeX with only Donald Knuth’s own small set of commands. It suits those who want to decide everything themselves."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "Typst is a younger typesetting system with a lighter markup and very quick compiles. It is not TeX, so LaTeX packages do not work in it."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "GNU TeXmacs is a word processor for science: you write on the finished page, formulas included. It has a format of its own."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "pdfTeX turns TeX straight into a PDF. It is the quickest and the usual choice, and what most journals and arXiv expect. It uses the fonts that come with TeX."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "XeTeX is TeX for Unicode and for the fonts installed on your computer. It suits texts in several scripts, and typefaces of your own choice."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "LuaTeX does what XeTeX does and can also be programmed in Lua. It is the most flexible one, and often the slowest."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "Tectonic is a modern build of XeTeX in a single program. It downloads the packages a document needs and repeats its runs by itself."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "The citation engine sorts your sources and builds the bibliography. With “automatic”, the document decides: biber or BibTeX for biblatex, whichever it asks for, and BibTeX for everything else."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "biber makes the bibliography for the package biblatex. It understands Unicode and sorts by the rules of many languages."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "BibTeX is the classic way to make a bibliography from a .bib file. Many journals supply a style (.bst) for it."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+msgid "No program is run for the bibliography: for documents without one, or with one written by hand."
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+#, python-brace-format
+msgid "Click for more: {site}"
+msgstr ""
+
+#: src/opentex/gui/about_tools.py
+#, python-brace-format
+msgid "About: {what}"
+msgstr ""
+
 #: src/opentex/gui/ai_panel.py
 msgid "Ask about this document… (Ctrl+Enter to send)"
 msgstr ""
@@ -1188,6 +1246,18 @@ msgid "Title font"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+msgid "Primary interface font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Secondary interface font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Monospace font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
 msgid "COLOURS"
 msgstr ""
 
@@ -1196,7 +1266,7 @@ msgid "Download community palettes"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Monocraft if it is installed, else the system's"
+msgid "The monospace font of the interface"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1387,12 +1457,21 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
+msgid "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations <a href='{feedback}'>here</a>!"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
 msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations at <a href='{weblate}'>Weblate</a>!"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
-msgid "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations <a href='{feedback}'>here</a>!"
+msgid "{font} (default)"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The system's (default)"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1523,6 +1602,10 @@ msgid "not found"
 msgstr ""
 
 #: src/opentex/gui/editor.py
+msgid "From CTAN. Right-click to open its page there."
+msgstr ""
+
+#: src/opentex/gui/editor.py
 msgid "Comment…"
 msgstr ""
 
@@ -1532,6 +1615,11 @@ msgstr ""
 
 #: src/opentex/gui/editor.py
 msgid "Regular expression"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+#, python-brace-format
+msgid "Open “{package}” on CTAN"
 msgstr ""
 
 #: src/opentex/gui/editor.py
@@ -1559,6 +1647,12 @@ msgid "There is no document in this folder: no .tex, .typ or .tm file to begin w
 msgstr ""
 
 #: src/opentex/gui/gallery.py
+#: src/opentex/gui/importbox.py
+msgid "Import an Overleaf template"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#: src/opentex/gui/importbox.py
 msgid "Import a custom template"
 msgstr ""
 
@@ -1646,6 +1740,28 @@ msgstr ""
 
 #: src/opentex/gui/gallery.py
 msgid "Remove template…"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "“{name}” has more files than its page shows."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+#, python-brace-format
+msgid "It also needs: {files}. Overleaf gives these only to those who log in: open the template there, choose “Open as Template”, download the project’s source as a .zip, and choose that file here."
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Choose the .zip…"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Open Overleaf"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Only the main file"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -1976,6 +2092,43 @@ msgstr ""
 msgid "The text of {file} is lost."
 msgstr ""
 
+#: src/opentex/gui/importbox.py
+#, python-brace-format
+msgid "Overleaf could not be reached: {error}"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Other ways to import"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Link to an Overleaf template"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Import"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Asking Overleaf…"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "This is not a link to a template on Overleaf. It looks like overleaf.com/latex/templates/…/…"
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Overleaf has no template at this link."
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Overleaf does not show the source of this template."
+msgstr ""
+
+#: src/opentex/gui/importbox.py
+msgid "Browse Overleaf’s templates"
+msgstr ""
+
 #: src/opentex/gui/language.py
 msgid "OK"
 msgstr ""
@@ -2266,7 +2419,7 @@ msgstr ""
 
 #: src/opentex/gui/popover.py
 #, python-brace-format
-msgid "Permit the use of<br>{mono}<br>and {mono2}?"
+msgid "Permit the use of {mono} and {mono2}?"
 msgstr ""
 
 #: src/opentex/gui/popover.py
@@ -2283,11 +2436,11 @@ msgid "Off while co-working."
 msgstr ""
 
 #: src/opentex/gui/popover.py
-msgid "Only for TeX documents"
+msgid "Open scripts folder"
 msgstr ""
 
 #: src/opentex/gui/popover.py
-msgid "Open scripts folder"
+msgid "Only for TeX documents"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
@@ -2917,7 +3070,11 @@ msgid "Letters"
 msgstr ""
 
 #: src/opentex/data/templates/index.json
-msgid "Books & Theses"
+msgid "Theses"
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Books"
 msgstr ""
 
 #: src/opentex/data/templates/index.json

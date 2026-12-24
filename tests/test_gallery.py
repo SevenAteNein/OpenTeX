@@ -137,3 +137,49 @@ def test_window(gallery, tmp_path, monkeypatch):
     d._remove(card)
     assert gone and d.category() == g.ALL and not d.cats.item(_row(d, g.CUSTOM)).flags() & Qt.ItemIsEnabled
     assert d.selected.id == "article"
+
+
+def test_overleaf_field(tmp_path, monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from opentex.core import overleaf
+    from opentex.gui import gallery, motion
+    from opentex.gui.theme import colors_for
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(motion, "on", lambda: False)
+    d = gallery.NewProjectDialog(colors_for(True))
+    d.show()
+    names = [d.cats.item(i).text() for i in range(d.cats.count())]
+    assert names[-2:] == ["Theses", "Books"]
+    box = d.imports
+    assert box.drawer.height() == 0
+    box.menu.actions()[0].trigger()
+    app.processEvents()
+    assert box.drawer.height() > 30 and box.link.isVisible()
+    box.link.setText("https://example.org/x")
+    box.fetch()
+    assert "overleaf.com" in box.note.text() and box.link.isEnabled()
+
+    found = overleaf.Found("https://www.overleaf.com/latex/templates/a/abcdefghijkl", "A Paper", "paper.tex", TEX, "lualatex", "About it")
+    monkeypatch.setattr(overleaf, "get", lambda url: found)
+    monkeypatch.setattr(gallery.TemplateForm, "exec", lambda self: True)
+    monkeypatch.setattr(gallery.Previews, "make", lambda *a: None)
+    box.link.setText(found.url)
+    box.fetch()
+    for _ in range(100):
+        QTest.qWait(10)
+        if d.selected.custom:
+            break
+    t = d.selected
+    assert (t.name, t.engine, t.main, t.description) == ("A Paper", "lualatex", "paper.tex", "About it")
+    assert not box.link.text() and not box.drawer.open
+
+    # one that is more than a file: its .zip, or nothing
+    found.missing = ["fig.png"]
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: shown.append(self.informativeText()))
+    d._from_overleaf(found)
+    assert "fig.png" in shown[0] and len(tpl.custom_templates()) == 1
+    d.close()

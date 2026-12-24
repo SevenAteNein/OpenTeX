@@ -104,7 +104,7 @@ def test_popover_boxes_are_aligned(window, words, monkeypatch):
     ends = [(e.y(), e.y() + e.height()) for e in pop._entries]
     pop.close()
     assert not clipped
-    gaps = [b[0] - a[1] for a, b in zip(ends[:4], ends[1:4], strict=False)]
+    gaps = [b[0] - a[1] for a, b in zip(ends, ends[1:], strict=False)]
     assert max(gaps) - min(gaps) <= 1 and min(gaps) >= 12
     assert len(set(boxes)) == 1 and abs(boxes[0][0] - pop.width() / 2) <= 2
 
@@ -246,3 +246,52 @@ def test_autosaves_in_the_settings_and_a_template_from_a_project(tmp_path, monke
     w.updates.make_way()
     assert (p.root / "main.tex").read_text(encoding="utf-8").strip() == "newer"
     assert json.loads((relaunch.folder() / f"{os.getpid()}.closed").read_text(encoding="utf-8")) == str(p.root) and quit_
+
+
+def test_package_tip_and_dots(window):
+    from opentex.gui.about_tools import InfoDot, about
+    from opentex.gui.popover import ProjectPopover
+
+    w = window[0]
+    ed = w.workspace.current_editor()
+    ed.setPlainText("\\usepackage{amsmath}\nPlain words\n")
+    QTest.qWait(20)
+
+    def tip(line, column):
+        c = ed.textCursor()
+        c.setPosition(ed.document().findBlockByNumber(line).position() + column)
+        return ed.tip_at(ed.cursorRect(c).center())
+
+    text, where = tip(0, 15)
+    assert "AMS" in text and where.width() > 10
+    assert not tip(0, 3)[0] and not tip(1, 3)[0]
+    ed.set_diagnostics({1: ("error", "File not found")})
+    assert not tip(0, 15)[0]  # the problem is more important
+    ed.set_diagnostics({})
+    pop = ProjectPopover(w.workspace.project, w.settings, w.colors, False, w)
+    dots = pop.findChildren(InfoDot)
+    assert len(dots) == 3 and about("pdflatex")[0] in dots[1].tip_at(QPoint(1, 1))[0]
+    pop.engine.blockSignals(True)
+    pop.engine.setCurrentIndex(pop.engine.findData("lualatex"))
+    assert about("lualatex")[0] in dots[1].tip_at(QPoint(1, 1))[0]
+    pop.close()
+
+
+def test_fonts_of_the_interface(window):
+    from PySide6.QtGui import QFontDatabase
+
+    from opentex.gui import theme
+    from opentex.gui.dialogs import SettingsForm
+
+    w = window[0]
+    some = [f for f in QFontDatabase.families() if not f.startswith(".")]
+    form = SettingsForm(w.settings, [], w)
+    assert not form.ui_font.currentData() and not form.second_font.currentData() and not form.mono_font.currentData()
+    if some:
+        form.second_font.setCurrentIndex(form.second_font.findData(some[0]))
+        form.apply()
+        w.reapply_theme()
+        assert theme.display_family() == some[0] and w.settings.second_font == some[0]
+        assert w.settings.display_font == ""
+        w.settings.second_font = ""
+        w.reapply_theme()

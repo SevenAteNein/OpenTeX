@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QColor,
+    QDesktopServices,
     QFont,
     QFontDatabase,
     QFontMetrics,
@@ -34,7 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import latex_data
+from opentex.core import latex_data, packages
 from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
@@ -528,6 +530,10 @@ class CodeEditor(QPlainTextEdit):
         menu = self.createStandardContextMenu(ev.pos())
         menu.addSeparator()
         menu.addAction(tr("Comment…"), self.comment_wanted.emit)
+        found = self._package_at(ev.pos())
+        if found:
+            page = found[0].page
+            menu.addAction(tr("Open “{package}” on CTAN", package=found[0].name), lambda: QDesktopServices.openUrl(QUrl(page)))
         menu.exec(ev.globalPos())
         menu.deleteLater()
 
@@ -595,7 +601,32 @@ class CodeEditor(QPlainTextEdit):
             place = QRect(r.left() - 5, r.top() - 6, 12, r.height() + 8)
             if place.contains(at):
                 return name, place
-        return "", QRect()
+        return self._package_tip(at)
+
+    def _package_at(self, at: QPoint) -> tuple[packages.Package, QTextCursor, int, int] | None:
+        """The package or class whose name is there, if a line loads it and CTAN knows it."""
+        cur = self.cursorForPosition(at)
+        found = packages.loaded_at(cur.block().text(), cur.positionInBlock()) if "{" in cur.block().text() else None
+        if not found or (self.path and any((self.path.parent / f"{found[0]}{end}").is_file() for end in (".sty", ".cls"))):
+            return None  # a file of the project's own is not what CTAN describes
+        p = packages.find(found[0])
+        return (p, cur, found[1], found[2]) if p else None
+
+    def _package_tip(self, at: QPoint) -> tuple[str, QRect]:
+        found = self._package_at(at)
+        if not found or found[1].blockNumber() + 1 in self.diagnostics or self._mark_at(found[1].position()):
+            return "", QRect()  # a problem or a comment on this line comes first
+        p, cur, start, end = found
+        cur.setPosition(cur.block().position() + start)
+        place = self.cursorRect(cur)
+        cur.setPosition(cur.block().position() + end)
+        last = self.cursorRect(cur)
+        place = QRect(last.left() - 40, last.top(), 40, last.height()) if last.top() != place.top() else place.united(last)
+        if not place.adjusted(-3, -2, 3, 2).contains(at):
+            return "", QRect()
+        words = f"<b>{html.escape(p.name)}</b> · {html.escape(p.caption)}<br>{html.escape(p.text)}"
+        where = tr("From CTAN. Right-click to open its page there.")
+        return f"<qt>{words}<br><span style='color:{self.colors.muted}'>{where}</span></qt>", place
 
     def paintEvent(self, ev):  # noqa: N802
         super().paintEvent(ev)

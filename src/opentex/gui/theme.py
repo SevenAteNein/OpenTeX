@@ -167,18 +167,19 @@ def colors_for(dark: bool, accent: str | None = None) -> Colors:
     return colors_from_roles(roles, dark, "OpenTeX")
 
 
-# The interface has two voices: a display face for titles, menus and the status
-# totals, and a monospaced one for code. Both are used if installed (OpenTeX ships
-# neither); otherwise the system's own fonts stand in.
+# The interface has three voices: the system's own font, a display face for titles, menus and the status totals, and
+# a monospaced one for code. The last two are used if installed (OpenTeX ships neither); otherwise the system's
+# fonts stand in. The settings name four, as the titles can have another face than the menus.
 DISPLAY_FONTS = ("ABC Arizona Flare",)
 MONO_FONTS = ("Monocraft Nerd Font", "Monocraft")
 STRIP = 47  # height of the strips above the sidebar, the editor and the PDF
-_chosen = {"display": "", "mono": ""}
+_chosen = {"title": "", "ui": "", "second": "", "mono": ""}
+_system: list[str] = []  # the family the application began with
 
 
-def set_fonts(display: str = "", mono: str = "") -> None:
+def set_fonts(title: str = "", ui: str = "", second: str = "", mono: str = "") -> None:
     """The user's choices; an empty name means automatic."""
-    _chosen.update(display=display, mono=mono)
+    _chosen.update(title=title, ui=ui, second=second, mono=mono)
 
 
 def _family(chosen: str, wanted: tuple[str, ...], fallback: str) -> str:
@@ -186,8 +187,17 @@ def _family(chosen: str, wanted: tuple[str, ...], fallback: str) -> str:
     return next((f for f in (chosen, *wanted) if f and f in have), fallback)
 
 
+def title_family() -> str:
+    return _family(_chosen["title"], DISPLAY_FONTS, ui_font().family())
+
+
 def display_family() -> str:
-    return _family(_chosen["display"], DISPLAY_FONTS, ui_font().family())
+    return _family(_chosen["second"], DISPLAY_FONTS, ui_font().family())
+
+
+def default_font(kind: str) -> str:
+    """The name of the preferred font, or nothing if that is the system's."""
+    return _family("", {"ui": (), "mono": MONO_FONTS}.get(kind, DISPLAY_FONTS), "")
 
 
 def mono_family() -> str:
@@ -196,8 +206,9 @@ def mono_family() -> str:
 
 def ui_font() -> QFont:
     f = QGuiApplication.font()
-    if sys.platform == "darwin":
-        f.setFamily(".AppleSystemUIFont")
+    if not _system:
+        _system.append(".AppleSystemUIFont" if sys.platform == "darwin" else f.family())
+    f.setFamily(_family(_chosen["ui"], (), _system[0]))
     if f.pointSizeF() < 12.5 and sys.platform == "darwin":
         f.setPointSizeF(13)
     return f
@@ -228,7 +239,7 @@ def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: 
 
 
 def stylesheet(c: Colors) -> str:
-    display, mono = display_family(), mono_family()
+    title, display, mono = title_family(), display_family(), mono_family()
     return f"""
     * {{ outline: none; }}
     QMainWindow, QDialog, QWidget#page {{ background: {c.bg}; }}
@@ -246,8 +257,8 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
     QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
-    QLabel#windowTitle {{ font-family: '{display}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
-    QLabel#windowSubtitle {{ font-family: '{display}'; font-size: 13px; color: {c.muted}; }}
+    QLabel#windowTitle {{ font-family: '{title}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QLabel#windowSubtitle {{ font-family: '{title}'; font-size: 13px; color: {c.muted}; }}
 
     /* segmented control */
     QFrame#segmented {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; qproperty-pill: {c.card if not c.dark else c.pressed}; }}
@@ -266,6 +277,12 @@ def stylesheet(c: Colors) -> str:
     QPushButton:default, QPushButton#primary {{ background: {c.accent}; color: {c.on_accent}; border: 1px solid {c.accent}; font-weight: 600; }}
     QPushButton:default {{ padding: 6px 10px; }}  /* its bold text was measured as a regular one */
     QPushButton#primary:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
+    QPushButton#splitMain, QToolButton#splitMore {{ background: {c.accent}; color: {c.on_accent}; border: none; font-weight: 600; }}
+    QPushButton#splitMain {{ padding: 7px 10px; border-radius: 0; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }}
+    QToolButton#splitMore {{ padding: 0 7px; border-left: 1px solid {P.mix(c.accent, c.on_accent, 0.45)}; border-radius: 0;
+        border-top-right-radius: 8px; border-bottom-right-radius: 8px; }}
+    QToolButton#splitMore::menu-indicator {{ image: none; width: 0; }}
+    QPushButton#splitMain:hover, QToolButton#splitMore:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QPushButton#plain {{ background: transparent; border: none; color: {c.accent}; padding: 4px 6px; }}
     QPushButton#plain:hover {{ text-decoration: underline; }}
     QToolButton {{ border: none; border-radius: 6px; padding: 3px; color: {c.text}; }}
@@ -286,6 +303,7 @@ def stylesheet(c: Colors) -> str:
     /* sidebar and lists */
     QWidget#sidebar, QWidget#sidebar QTreeView, QWidget#sidebar QTreeWidget, QWidget#sidebar QListWidget {{ background: {c.sidebar}; border: none; }}
     QWidget#sidebar QLabel#muted, QWidget#sidebar QTextBrowser {{ font-size: 12px; }}
+    QTextBrowser#problems {{ background: {c.sidebar}; border: none; border-radius: 0; }}
     QWidget#sidebarTabs {{ background: {c.sidebar}; border-bottom: 1px solid {c.border}; }}
     QTreeView, QTreeWidget, QListWidget, QListView {{ background: {c.bg}; border: none; color: {c.text}; }}
     QTreeView::item, QTreeWidget::item, QListWidget::item {{ padding: 3px 4px; border-radius: 6px; }}
@@ -302,7 +320,7 @@ def stylesheet(c: Colors) -> str:
 
     /* the column at the right edge */
     QWidget#sidePanel {{ background: {c.bg}; }}
-    QLabel#sidePanelTitle {{ font-family: '{display}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QLabel#sidePanelTitle {{ font-family: '{title}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
     QToolButton#pageButton {{ border-radius: 7px; padding: 5px 11px; color: {c.muted}; }}
     QToolButton#pageButton:checked {{ background: {c.surface2}; color: {c.text}; }}
     QListWidget#palette::item {{ padding: 0; }}
@@ -327,6 +345,9 @@ def stylesheet(c: Colors) -> str:
     /* splitters, scrollbars */
     QSplitter::handle {{ background: {c.border}; }}
     QSplitter::handle:horizontal {{ width: 1px; }}
+    QSplitter#apart::handle {{ background: transparent; }}
+    QFrame#card {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 7px; }}
+    QFrame#card QListWidget {{ background: transparent; }}
     QSplitter::handle:vertical {{ height: 1px; }}
     QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
     QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}

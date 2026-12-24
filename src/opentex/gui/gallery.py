@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import tempfile
 import threading
+import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication, QPainter
+from PySide6.QtCore import QFile, QObject, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -34,10 +35,15 @@ from PySide6.QtWidgets import (
 from opentex.core import templates as tpl
 from opentex.core.compiler import compile_project, resolve_backend
 from opentex.core.i18n import tr
+from opentex.core.overleaf import Found
 from opentex.core.project import create_project
+from opentex.core.zipio import import_zip
 
 from . import motion, native
+from .about_tools import about as about_tool
+from .about_tools import host
 from .dashboard import CARD, KINDS, _Grid, _scroll, pdf_thumbnail, template_pixmap
+from .importbox import ImportBox
 from .motion import SmoothTabBar
 from .theme import Colors
 from .widgets import FadeLine, LogoLabel, TiltCard, icon
@@ -61,7 +67,9 @@ def engine_of(t: tpl.Template) -> str:
 def why_not(e: Exception) -> str:
     what = getattr(e, "what", "")
     if what == "large":
-        return tr("The folder is too large for a template: more than {files} files or {size} MB.", files=tpl.MOST_FILES, size=tpl.MOST_BYTES >> 20)
+        return tr(
+            "The folder is too large for a template: more than {files} files or {size} MB.", files=tpl.MOST_FILES, size=tpl.MOST_BYTES >> 20
+        )
     if what in ("empty", "no-document"):
         return tr("There is no document in this folder: no .tex, .typ or .tm file to begin with.")
     return str(e)
@@ -118,7 +126,7 @@ class TemplateForm(QDialog):
     def __init__(self, title: str, name: str, engine: str, fmt: str = "latex", into: list[str] | None = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(640)
         f = QFormLayout()
         f.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
         f.setVerticalSpacing(12)
@@ -130,7 +138,18 @@ class TemplateForm(QDialog):
             self.engine.addItem(e, e)
         self.engine.setCurrentIndex(max(0, self.engine.findData(engine)))
         self.engine.setEnabled(self.engine.count() > 1)
-        f.addRow(tr("Preferred TeX engine"), self.engine)
+        self.explained = QLabel()
+        self.explained.setObjectName("smallNote")
+        self.explained.setWordWrap(True)
+        self.explained.setOpenExternalLinks(True)
+        beside = QHBoxLayout()
+        beside.setSpacing(14)
+        beside.addWidget(self.engine, 0, Qt.AlignTop)
+        beside.addWidget(self.explained, 1)
+        f.addRow(tr("Preferred TeX engine"), beside)
+        self._keys = {"Typst": "typst", "GNU TeXmacs": "texmacs", "TeXmacs": "texmacs"}
+        self.engine.currentIndexChanged.connect(self._explain)
+        self._explain()
         self.about = QLineEdit(placeholderText=tr("Optional"))
         self.about.setMaxLength(300)
         f.addRow(tr("Description"), self.about)
@@ -152,6 +171,22 @@ class TemplateForm(QDialog):
         lay.addLayout(f)
         lay.addWidget(bb)
 
+    def _explain(self, *_) -> None:
+        """What the selected engine is, beside it. The room is that of the longest text, so that nothing moves."""
+        words = []
+        for i in range(self.engine.count()):
+            key = self.engine.itemData(i)
+            text, page = about_tool(self._keys.get(key, key))
+            words.append(f"{text} <a href='{page}'>{host(page)}</a>")
+        self.explained.setText(words[self.engine.currentIndex()])
+        probe = QLabel(font=self.explained.font(), wordWrap=True)
+        probe.setStyleSheet("font-size: 11px;")
+        high = 0
+        for text in words:
+            probe.setText(text)
+            high = max(high, probe.heightForWidth(330))
+        self.explained.setMinimumSize(330, high)
+
     def values(self) -> dict:
         engine = self.engine.currentData()
         return {
@@ -162,11 +197,14 @@ class TemplateForm(QDialog):
         }
 
 
-def import_folder(folder: Path, parent: QWidget, title: str, name: str = "", into: list[str] | None = None) -> tpl.Template | None:
-    """Ask what the template is called and so on, and copy it."""
+def import_folder(
+    folder: Path, parent: QWidget, title: str, name: str = "", into: list[str] | None = None, engine: str = "", words: str = ""
+) -> tpl.Template | None:
+    """Ask what the template is called and so on, and copy it. `words`: its description, to begin with."""
     try:
         project, _files = tpl.survey(folder)
-        form = TemplateForm(title, name or folder.name, project.effective_engine(), project.meta.format, into, parent)
+        form = TemplateForm(title, name or folder.name, engine or project.effective_engine(), project.meta.format, into, parent)
+        form.about.setText(words)
         if not form.exec():
             return None
         t = tpl.add_custom(folder, **form.values())
@@ -230,14 +268,14 @@ class NewProjectDialog(QDialog):
         self.cats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.cats.currentItemChanged.connect(self._category_changed)
         sl.addWidget(self.cats, 1000)
-        self.b_import = QPushButton(tr("Import a custom template"))
-        self.b_import.setObjectName("primary")
-        self.b_import.setAutoDefault(False)
-        self.b_import.clicked.connect(self._import)
+        self.imports = ImportBox(colors)
+        self.b_import = self.imports.b_folder
+        self.imports.folder_wanted.connect(self._import)
+        self.imports.found.connect(self._from_overleaf)
         sl.addSpacing(6)
-        sl.addWidget(self.b_import)
+        sl.addWidget(self.imports)
         sl.addStretch(1)
-        side.setFixedWidth(max(200, self.b_import.sizeHint().width() + 28))
+        side.setFixedWidth(max(200, self.imports.sizeHint().width() + 28))
 
         # within a category: all, built in, the user's own
         self.tabs = SmoothTabBar((2, 4, 2, 4))
@@ -485,13 +523,69 @@ class NewProjectDialog(QDialog):
             QMessageBox.warning(self, tr("Categories"), str(e))
         self._fill_categories(self.category())
 
+    def _into(self) -> list[str]:
+        cat = self.category()
+        return [cat] if cat not in (ALL, BUILTIN, CUSTOM) else []
+
+    def _from_overleaf(self, found: Found) -> None:
+        title = tr("Import an Overleaf template")
+        archive = ""
+        if found.missing:
+            choice = self._incomplete(found, title)
+            if choice is None:
+                return
+            archive = choice
+        about = found.about or " · ".join(x for x in (found.author, found.license, "Overleaf") if x)
+        try:
+            with tempfile.TemporaryDirectory(prefix="opentex-", ignore_cleanup_errors=True) as tmp:
+                if archive:
+                    folder = import_zip(archive, tmp, "template").root
+                else:
+                    folder = Path(tmp) / "template"
+                    folder.mkdir()
+                    found.write(folder)
+                t = import_folder(folder, self, title, found.name, self._into(), found.engine, about)
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            QMessageBox.warning(self, title, str(e))
+            return
+        if t:
+            self.imports.done()
+            self.imported(t)
+
+    def _incomplete(self, found: Found, title: str) -> str | None:
+        """The template needs files that Overleaf only gives to those who log in. → its .zip, "" to go without, None for neither"""
+        while True:
+            box = QMessageBox(
+                QMessageBox.Information, title, tr("“{name}” has more files than its page shows.", name=found.name), parent=self
+            )
+            names = ", ".join(found.missing[:6]) + (" …" if len(found.missing) > 6 else "")
+            box.setInformativeText(
+                tr("It also needs: {files}. Overleaf gives these only to those who log in: open the template there, choose “Open as Template”, "
+                   "download the project’s source as a .zip, and choose that file here.", files=names)
+            )  # fmt: skip
+            b_zip = box.addButton(tr("Choose the .zip…"), QMessageBox.AcceptRole)
+            b_site = box.addButton(tr("Open Overleaf"), QMessageBox.ActionRole)
+            b_alone = box.addButton(tr("Only the main file"), QMessageBox.ActionRole)
+            box.addButton(QMessageBox.Cancel)
+            box.setDefaultButton(b_zip)
+            box.exec()
+            if box.clickedButton() is b_site:
+                QDesktopServices.openUrl(QUrl(found.url))
+                continue
+            if box.clickedButton() is b_alone:
+                return ""
+            if box.clickedButton() is not b_zip:
+                return None
+            file, _ = QFileDialog.getOpenFileName(self, title, str(Path.home()), "ZIP (*.zip)")
+            if file:
+                return file
+
     def _import(self) -> None:
         title = tr("Import a custom template")
         folder = QFileDialog.getExistingDirectory(self, title, str(Path.home()))
         if not folder:
             return
-        cat = self.category()
-        t = import_folder(Path(folder), self, title, into=[cat] if cat not in (ALL, BUILTIN, CUSTOM) else [])
+        t = import_folder(Path(folder), self, title, into=self._into())
         if t:
             self.imported(t)
 

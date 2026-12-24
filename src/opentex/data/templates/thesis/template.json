@@ -2,7 +2,7 @@
   "id": "thesis",
   "name": "Thesis",
   "description": "A multi-file thesis with front matter, one file per chapter, an appendix and a BibTeX bibliography.",
-  "category": "book",
+  "category": "thesis",
   "engine": "pdflatex",
   "main": "main.tex",
   "tags": [

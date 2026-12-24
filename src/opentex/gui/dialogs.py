@@ -49,7 +49,7 @@ from .help import FEEDBACK, REPOSITORY, WEBLATE
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
-from .theme import display_family, mono_family
+from .theme import default_font, mono_family, title_family
 from .updates import Updater
 from .widgets import FadeLine, FlowLayout, LogoLabel
 
@@ -101,21 +101,21 @@ class AboutDialog(QDialog):
             (tr("Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"), ""),
             (
                 tr(
-                    "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and "
-                    "diverse translations at <a href='{weblate}'>Weblate</a>!",
-                    repository=REPOSITORY,
-                    weblate=WEBLATE,
-                ),
-                "repository",
-            ),
-            (
-                tr(
                     "Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as "
                     "possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations "
                     "<a href='{feedback}'>here</a>!",
                     feedback=FEEDBACK,
                 ),
                 "thanks",
+            ),
+            (
+                tr(
+                    "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and "
+                    "diverse translations at <a href='{weblate}'>Weblate</a>!",
+                    repository=REPOSITORY,
+                    weblate=WEBLATE,
+                ),
+                "repository",
             ),
         )
         for text, name in texts:
@@ -124,7 +124,7 @@ class AboutDialog(QDialog):
             lab.setOpenExternalLinks(True)
             lab.setWordWrap(True)
             lab.setAlignment(Qt.AlignCenter)
-            if name == "repository":
+            if name == "thanks":
                 lay.addSpacing(2)
                 lay.addWidget(FadeLine(colours.muted))
                 lay.addSpacing(2)
@@ -184,8 +184,30 @@ class TextCheck(QWidget):
             self.box.toggle()
 
 
+class FontChoice(QComboBox):
+    """OpenTeX's own choice first, then every font there is."""
+
+    def __init__(self, kind: str, chosen: str):
+        super().__init__()
+        self.setMaxVisibleItems(16)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(28)
+        name = default_font(kind)
+        self.addItem(tr("{font} (default)", font=name) if name else tr("The system's (default)"), "")
+        self.insertSeparator(1)
+        for family in QFontDatabase.families():
+            if not family.startswith((".", "@")) and (kind != "mono" or QFontDatabase.isFixedPitch(family)):
+                self.addItem(family, family)
+        if chosen and self.findData(chosen) < 0:
+            self.addItem(chosen, chosen)  # not installed at the moment
+        self.setCurrentIndex(max(0, self.findData(chosen)))
+
+    def wheelEvent(self, ev):  # noqa: N802 — scrolling the page must not change a font
+        ev.ignore()
+
+
 class _Minutes(QSpinBox):
-    """ “every 15 minutes” """
+    """“every 15 minutes”"""
 
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -277,11 +299,17 @@ class SettingsForm(QWidget):
         f2.addRow(tr("Appearance"), self.appearance)
         self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else the system's"), checked=not settings.display_font)
         self.display = QFontComboBox()
-        self.display.setCurrentFont(QFont(display_family()))
+        self.display.setCurrentFont(QFont(title_family()))
         self.display.setEnabled(bool(settings.display_font))
         self.auto_display.box.toggled.connect(self.display.setDisabled)
         f2.addRow(tr("Title font"), self.auto_display)
         f2.addRow("", self.display)
+        self.ui_font = FontChoice("ui", settings.ui_font)
+        self.second_font = FontChoice("second", settings.second_font)
+        self.mono_font = FontChoice("mono", settings.mono_font)
+        f2.addRow(tr("Primary interface font"), self.ui_font)
+        f2.addRow(tr("Secondary interface font"), self.second_font)
+        f2.addRow(tr("Monospace font"), self.mono_font)
         al.addLayout(f2)
         head = QHBoxLayout()
         lab = QLabel(tr("COLOURS"))
@@ -312,7 +340,7 @@ class SettingsForm(QWidget):
         # Editor
         e = QWidget()
         f = QFormLayout(e)
-        self.auto_font = TextCheck(tr("Monocraft if it is installed, else the system's"), checked=not settings.editor_font)
+        self.auto_font = TextCheck(tr("The monospace font of the interface"), checked=not settings.editor_font)
         self.font = QFontComboBox()
         self.font.setFontFilters(QFontComboBox.MonospacedFonts)
         self.font.setCurrentFont(QFont(settings.editor_font or mono_family()))
@@ -540,9 +568,7 @@ class SettingsForm(QWidget):
         form.addRow(tr("Autosaves folder"), row)
         self.minutes = _Minutes(minimum=0, maximum=240, value=self.s.autosave_minutes)
         form.addRow(tr("Autosave interval"), self.minutes)
-        note = QLabel(
-            tr("Projects are always saved upon compilation, including when compilation is set to occur live or automatically.")
-        )
+        note = QLabel(tr("Projects are always saved upon compilation, including when compilation is set to occur live or automatically."))
         note.setObjectName("smallNote")
         note.setWordWrap(True)
         form.addRow(note)
@@ -627,6 +653,7 @@ class SettingsForm(QWidget):
             s.theme_source = it.data(Qt.UserRole)
         s.editor_font = "" if self.auto_font.isChecked() else self.font.currentFont().family()
         s.display_font = "" if self.auto_display.isChecked() else self.display.currentFont().family()
+        s.ui_font, s.second_font, s.mono_font = (b.currentData() for b in (self.ui_font, self.second_font, self.mono_font))
         s.editor_font_size = self.size.value()
         s.tab_width = self.tabw.value()
         s.word_wrap = self.wrap.isChecked()

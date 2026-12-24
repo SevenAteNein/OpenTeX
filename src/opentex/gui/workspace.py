@@ -124,7 +124,9 @@ class _CompileWorker(QObject):
     def __init__(self, project: Project, backend: str | None, permits: set[str], live: bool = False):
         super().__init__()
         # What is half typed may well never end: not much patience with it
-        self.compiler = Compiler(project, backend=backend, on_output=self.output.emit, permits=permits, live=live, timeout=15 if live else 600)
+        self.compiler = Compiler(
+            project, backend=backend, on_output=self.output.emit, permits=permits, live=live, timeout=15 if live else 600
+        )
 
     def run(self):
         try:
@@ -257,6 +259,7 @@ class Workspace(QWidget):
         # Issues (compile problems), in the sidebar as in Texifier: a short
         # report whose entries wrap and link to their source line.
         self.problems = QTextBrowser()
+        self.problems.setObjectName("problems")
         self.problems.setOpenLinks(False)
         self.problems.setFrameShape(QTextBrowser.NoFrame)
         self.problems.anchorClicked.connect(self._problem_link)

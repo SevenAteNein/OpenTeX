@@ -14,6 +14,7 @@ from . import motion
 from .theme import Colors, display_family
 
 TEETH = (18, 14, 11)
+SPOKES = (6, 5, 4)
 TURN = 0.55  # radians a second, of the first
 # Where the second is from the first, and the third from the second. The first and the third must not touch:
 # three cogs in a ring lock each other.
@@ -42,7 +43,7 @@ def centres(size: float) -> list[QPointF]:
     return [c - middle for c in at]
 
 
-def cog(teeth: int, size: float) -> QPainterPath:
+def cog(teeth: int, size: float, spokes: int) -> QPainterPath:
     """A cog around the origin, with a tooth to the right."""
     r = size * teeth / 2
     tip, root, step = r + 0.88 * size, r - 1.05 * size, 2 * math.pi / teeth
@@ -56,8 +57,8 @@ def cog(teeth: int, size: float) -> QPainterPath:
     holes = QPainterPath()
     holes.addEllipse(QPointF(0, 0), 0.2 * r, 0.2 * r)
     inner, outer = 0.36 * r, root - 0.16 * r
-    for i in range(5):  # between the spokes
-        begin, span = i * 72 + 9, 54
+    for i in range(spokes):  # between them
+        begin, span = i * 360 / spokes + 9, 360 / spokes - 18
         part = QPainterPath()
         part.arcMoveTo(QRectF(-outer, -outer, 2 * outer, 2 * outer), begin)
         part.arcTo(QRectF(-outer, -outer, 2 * outer, 2 * outer), begin, span)
@@ -110,10 +111,10 @@ class Cogs(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         size = max(4.0, min(6.5, self.width() / 62, self.height() / 68))
         if size != self._size:
-            self._size, self._paths = size, [cog(t, size) for t in TEETH]
+            self._size, self._paths = size, [cog(t, size, n) for t, n in zip(TEETH, SPOKES, strict=True)]
         middle = QPointF(self.width() / 2, self.height() / 2 - 24)
         p.setPen(Qt.NoPen)
-        colours = (self.c.accent, "#ffffff" if self.c.dark else self.c.text, self.c.muted)  # white is nothing on white
+        colours = (self.c.accent, self.c.muted, "#ffffff" if self.c.dark else self.c.text)  # white is nothing on white
         for path, at, turn, colour in zip(self._paths, centres(size), phases(self._angle), colours, strict=True):
             p.save()
             p.translate(middle + at)

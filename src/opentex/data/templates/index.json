@@ -42,8 +42,12 @@
       "label": "Letters"
     },
     {
+      "id": "thesis",
+      "label": "Theses"
+    },
+    {
       "id": "book",
-      "label": "Books & Theses"
+      "label": "Books"
     },
     {
       "id": "other",

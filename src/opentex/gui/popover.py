@@ -21,6 +21,7 @@ from opentex.core.scripts import scripts_dir, scripts_supported
 from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY
 
+from .about_tools import InfoDot
 from .bubble import BELOW, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
@@ -125,7 +126,7 @@ class ProjectPopover(Popover):
         lay.addLayout(heads)
         # The TeX distribution folds away for documents that are not TeX.
         self.fold = QWidget()
-        self._titles: list[tuple[QLabel, QComboBox]] = []
+        self._titles: list[tuple[QWidget, QComboBox]] = []
         for text, box in (
             (tr("Document format:"), self.format),
             (tr("TeX distribution:"), self.engine),
@@ -141,12 +142,18 @@ class ProjectPopover(Popover):
             lab.setObjectName("title")
             box.setAccessibleName(text.rstrip(":"))
             row.setSpacing(0)
-            row.addWidget(lab, 1)
+            title = QWidget()
+            beside = QHBoxLayout(title)
+            beside.setContentsMargins(0, 0, 0, 0)
+            beside.setSpacing(6)
+            beside.addWidget(lab)
+            beside.addWidget(InfoDot(text.rstrip(":"), c, box.currentData), 0, Qt.AlignVCenter)
+            beside.addStretch(1)
+            row.addWidget(title, 1)
             row.addWidget(box, 1)  # both halves: the boxes begin in the middle
+            self._titles.append((title, box))
             column.addLayout(row)
             box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
-        for box in (self.format, self.engine, self.bib):
-            self._titles.append((lab, box))
         magic = project.effective_engine()
         if magic != m.engine:
             self.fold.layout().addWidget(
@@ -170,55 +177,49 @@ class ProjectPopover(Popover):
         warn = tr("This can potentially leave your system’s shell open to compromise!")
         if sharing:
             warn = tr("Off while co-working: the others can edit this document.")
-        left = (
+        choices = (
             (self.auto, tr("Automatically compile following edits?"), None),
             (self.live, tr("Use live compilation when available?"), None),
             (self.hide_temp, tr("Hide temporary files inside a {mono} folder?", mono=mono % ".tmp"), None),
             (self.r, tr("Compile embedded R&nbsp;code?"), tr("Off while co-working.") if sharing else None),
-        )
-        right = (
             (
                 self.shell,
-                tr("Permit the use of<br>{mono}<br>and {mono2}?", mono=mono % "--shell-escape", mono2=mono % (chr(92) + "write18")),
+                tr("Permit the use of {mono} and {mono2}?", mono=mono % "--shell-escape", mono2=mono % (chr(92) + "write18")),
                 warn,
             ),
             (self.scripts, tr("Permit custom *nix bash&nbsp;scripts?"), None),
         )
         self._options: list[QLabel] = []
         self._entries: list[QWidget] = []
-        columns = QHBoxLayout()
-        columns.setSpacing(12)
-        for cells in (left, right):
-            column = QVBoxLayout()
-            column.setSpacing(0)
-            for i, (box, text, note) in enumerate(cells):
-                if i:  # the same space between all of a column, whatever the other one needs
-                    column.addSpacing(12)
-                    column.addStretch(1)
-                cell = QVBoxLayout()
-                cell.setSpacing(4)
-                for words, kind in ((text, "option"), (note, "note")):
-                    if words:
-                        self._options.append(lab := self._label(words, kind))
-                        cell.addWidget(lab)
-                if box is self.scripts:
-                    self.b_scripts = QPushButton(tr("Open scripts folder"))
-                    self.b_scripts.setCursor(Qt.PointingHandCursor)
-                    self.b_scripts.clicked.connect(self._open_scripts)
-                    cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
-                self._entries.append(entry := QWidget())
-                row = QHBoxLayout(entry)
-                row.setContentsMargins(0, 0, 0, 0)
-                row.setSpacing(8)
-                row.addWidget(box, 0, Qt.AlignTop)
-                row.addLayout(cell, 1)
-                column.addWidget(entry)
-                box.toggled.connect(self._apply)
-            columns.addLayout(column, 1)
+        column = QVBoxLayout()
+        column.setSpacing(12)
+        for box, text, note in choices:
+            cell = QVBoxLayout()
+            cell.setSpacing(3)
+            for words, kind in ((text, "option"), (note, "note")):
+                if words:
+                    self._options.append(lab := self._label(words, kind))
+                    cell.addWidget(lab)
+            if box is self.scripts:
+                self.b_scripts = QPushButton(tr("Open scripts folder"))
+                self.b_scripts.setCursor(Qt.PointingHandCursor)
+                self.b_scripts.clicked.connect(self._open_scripts)
+                cell.addSpacing(3)
+                cell.addWidget(self.b_scripts, 0, Qt.AlignLeft)
+            cell.insertStretch(0, 1)  # one line of text is beside the middle of its box
+            cell.addStretch(1)
+            self._entries.append(entry := QWidget())
+            row = QHBoxLayout(entry)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(10)
+            row.addWidget(box, 0, Qt.AlignTop)
+            row.addLayout(cell, 1)
+            column.addWidget(entry)
+            box.toggled.connect(self._apply)
         self.live.setToolTip(
             tr("Compiles while you type, if a run takes no more than {seconds} seconds. Otherwise it waits for a pause.", seconds=LIVE)
         )
-        lay.addLayout(columns)
+        lay.addLayout(column)
         for box in (self.shell, self.r):
             box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
@@ -294,15 +295,18 @@ class ProjectPopover(Popover):
     def _halve(self) -> None:
         """The boxes begin in the middle. The window is wider where the words are longer: another language, or a wide font."""
         half = (self.WIDE - 40) // 2
-        for lab, _ in self._titles:
-            lab.ensurePolished()
-            half = max(half, lab.sizeHint().width() + 8)
-        for lab, box in self._titles:
-            lab.setFixedWidth(half)
+        for title, _ in self._titles:
+            for part in title.children():
+                if isinstance(part, QWidget):
+                    part.ensurePolished()
+            title.layout().invalidate()
+            half = max(half, title.layout().sizeHint().width() + 8)
+        for title, box in self._titles:
+            title.setFixedWidth(half)
             box.setFixedWidth(half)
         self.setFixedWidth(2 * half + 40)
         for lab in self._options:  # a wrapped text has its height from its width
-            lab.setFixedWidth(half - 6 - 26 - 8)
+            lab.setFixedWidth(2 * half - 26 - 10)
             lab.setMinimumHeight(0)  # else the answer would not be less than last time
             lab.setFixedHeight(lab.heightForWidth(lab.width()))
         for entry in self._entries:

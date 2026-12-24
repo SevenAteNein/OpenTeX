@@ -145,8 +145,9 @@ class MainWindow(QMainWindow):
             # Settings saved the system's font by name before 0.4; that now means "automatic".
             if settings.editor_font == QFontDatabase.systemFont(QFontDatabase.FixedFont).family():
                 settings.editor_font = ""
-            settings.version = 4
-        set_fonts(settings.display_font, settings.editor_font)
+        if settings.version < 5:  # until 0.9, the title's font was the menus' too, and the editor's was the whole interface's
+            settings.second_font, settings.mono_font, settings.version = settings.display_font, settings.editor_font, 5
+        self._use_fonts()
         self.colors = self._apply_theme()
         self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
@@ -557,8 +558,12 @@ class MainWindow(QMainWindow):
             native.match_buttons(self.app, colors.dark)
         return colors
 
+    def _use_fonts(self) -> None:
+        s = self.settings
+        set_fonts(s.display_font, s.ui_font, s.second_font, s.mono_font)
+
     def reapply_theme(self) -> None:
-        set_fonts(self.settings.display_font, self.settings.editor_font)
+        self._use_fonts()
         self.colors = self._apply_theme()
         self.dashboard.apply_colors(self.colors)
         if self.workspace:
