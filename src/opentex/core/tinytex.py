@@ -19,12 +19,12 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 from collections.abc import Callable, Iterable
 from importlib import resources
 from pathlib import Path
 
 from .i18n import tr
+from .web import fetch
 
 URL = "https://github.com/rstudio/tinytex-releases/releases/download"
 BUNDLE = "tinytex.tar.xz"
@@ -125,9 +125,8 @@ def _quiet() -> dict:
 
 def _fetch(a: dict, to: Path, progress: Progress, cancelled: Callable[[], bool]) -> None:
     digest, done = hashlib.sha256(), 0
-    request = urllib.request.Request(f"{URL}/{a['version']}/{a['name']}", headers={"User-Agent": "OpenTeX"})
     try:
-        with urllib.request.urlopen(request, timeout=30) as r, open(to, "wb") as f:
+        with fetch(f"{URL}/{a['version']}/{a['name']}") as r, open(to, "wb") as f:
             while block := r.read(1 << 18):
                 if cancelled():
                     raise Cancelled("Stopped.")

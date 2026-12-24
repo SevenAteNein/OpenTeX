@@ -198,6 +198,24 @@ Linux (x86-64), macOS (Apple Silicon and Intel) and Windows (x64). TinyTeX is in
 so the first document compiles without a download. The apps are not signed: on macOS right-click → Open the first time; on
 Windows choose *More info → Run anyway*.
 
+### Updating
+
+When OpenTeX starts, it looks for a newer version and offers it at the bottom right of the main screen. *Update now* does
+what fits the way that you installed it, and so does `opentex update` in a terminal:
+
+| Installed with | What happens |
+| --- | --- |
+| `nix run` | builds the newest version; on a Mac, the app in *Applications* starts that one from then on |
+| `nix profile` | `nix profile upgrade` |
+| NixOS, nix-darwin, Home Manager | shows the commands for your flake and runs them in a terminal if you like |
+| pipx, pip | `pipx upgrade`, `pip install --upgrade` |
+| Prebuilt app | downloads the newest [release](https://github.com/SevenAteNein/OpenTeX/releases), compares its checksum, and takes the old app's place |
+| A clone of this repository, or a distribution's package | says so; `git pull` or the package manager updates it |
+
+*Settings → General* turns the search off, starts one, and has a second choice that is off at first: OpenTeX stays for up
+to five minutes after you close it, without a window, and installs what is new. Looking for updates is one request to
+GitHub that contains nothing about you or your computer except what every request does, its IP address.
+
 ## How to use
 
 ```bash

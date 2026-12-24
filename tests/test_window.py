@@ -126,3 +126,60 @@ def test_tooltips_point_at_their_button(window):
     assert tips.shown and tips.shown.text.text()
     tips.hide()
     assert not tips.shown
+
+
+def _until(what, ms=3000):
+    for _ in range(ms // 10):
+        if what():
+            return True
+        QTest.qWait(10)
+    return False
+
+
+def test_offer_of_an_update(window, monkeypatch):
+    from opentex.core import updates as u
+    from opentex.gui.dialogs import SettingsDialog
+
+    w = window[0]
+    w.close_project()
+    up, notice = w.updates, w.dashboard.updates
+    up._way = u.Way(u.PIPX, [["x"]])
+    assert notice.isHidden()
+    monkeypatch.setattr(u, "newest", lambda _way: "99.1.2")
+    monkeypatch.setattr(u, "install", lambda _way, _v, say, _stop: say("Installing") or ["new"])
+    up.check()
+    assert _until(lambda: up.state == "available") and not notice.isHidden()
+    assert notice.title.text() == "A new update is available: ver.99.1.2"
+    assert "Settings &gt; General" in notice.text.text()
+    # bottom right
+    QTest.qWait(50)
+    corner = notice.mapTo(w.dashboard, notice.rect().bottomRight())
+    assert w.dashboard.width() - corner.x() < 40 and w.dashboard.height() - corner.y() < 40
+    dlg = SettingsDialog(w.settings, [], w)
+    assert dlg.check_updates.isChecked() and not dlg.update_on_close.isChecked() and dlg.update_on_close.isEnabled()
+    assert "Update now" in dlg.update_state.text()
+    dlg.update_on_close.box.click()
+    dlg.apply()
+    assert w.settings.update_on_close
+    notice._follow("now")
+    assert _until(lambda: up.state == "ready")
+    assert "restart" in notice.text.text().lower() and "restart" in dlg.update_state.text().lower()
+
+
+def test_update_after_closing(window, monkeypatch):
+    from opentex.core import updates as u
+
+    w = window[0]
+    up = w.updates
+    up._way = u.Way(u.PIPX, [["x"]])
+    done = []
+    monkeypatch.setattr(u, "newest", lambda _way: "99.1.2")
+    monkeypatch.setattr(u, "install", lambda _way, v, _say, _stop: done.append(v) or ["new"])
+    monkeypatch.setattr(u, "finish_on_windows", lambda *_a: done.append("windows"))
+    assert not up.after_closing() and not done  # not wanted
+    w.settings.update_on_close = True
+    assert not up.after_closing() and done[0] in ("99.1.2", "windows")
+    # A configuration that needs a password is left alone.
+    done.clear()
+    up.state, up._way = "idle", u.Way(u.NIXOS)
+    assert not up.after_closing() and not done

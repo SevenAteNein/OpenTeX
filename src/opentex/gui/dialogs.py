@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import html
 import time
 from dataclasses import dataclass
 from typing import Callable
 
-from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -41,10 +42,12 @@ from opentex.core.project import BIB_TOOLS, Project
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 
+from . import updates
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
 from .theme import display_family, mono_family
+from .updates import Updater
 from .widgets import FadeLine, LogoLabel
 
 
@@ -135,6 +138,29 @@ class PageTabs(SmoothTabs):
         self.line.setFixedWidth(self.width())
 
 
+class TextCheck(QWidget):
+    """A checkbox whose text may take several lines."""
+
+    def __init__(self, text: str, checked: bool):
+        super().__init__()
+        self.box = QCheckBox(checked=checked)
+        self.box.setAccessibleName(text)
+        self.label = QLabel(text)
+        self.label.setWordWrap(True)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        row.addWidget(self.box, 0, Qt.AlignTop)
+        row.addWidget(self.label, 1)
+
+    def isChecked(self) -> bool:  # noqa: N802
+        return self.box.isChecked()
+
+    def mouseReleaseEvent(self, ev):  # noqa: N802
+        if self.isEnabled() and self.rect().contains(ev.position().toPoint()):
+            self.box.toggle()
+
+
 class SettingsDialog(QDialog):
     def __init__(self, settings: Settings, plugins: list, parent=None):
         super().__init__(parent)
@@ -164,6 +190,7 @@ class SettingsDialog(QDialog):
             hint.setObjectName("muted")
             hint.setWordWrap(True)
             f.addRow("", hint)
+        self._add_updates(f, getattr(parent, "updates", None))
         tabs.addTab(g, tr("General"))
 
         # Appearance: light/dark and where the colours come from
@@ -394,8 +421,62 @@ class SettingsDialog(QDialog):
         if d:
             self.projects_dir.setText(d)
 
+    def _add_updates(self, form: QFormLayout, updater: Updater | None) -> None:
+        self.updater = updater
+        self.check_updates = TextCheck(tr("Automatically check for updates when the app launches?"), self.s.check_updates)
+        self.update_on_close = TextCheck(
+            tr("Keep the app open for a short period of time after “closing” it to automatically install new updates?"), self.s.update_on_close
+        )
+        head = QLabel(tr("UPDATES"))
+        head.setObjectName("sectionTitle")
+        head.setContentsMargins(0, 14, 0, 2)
+        form.addRow(head)
+        form.addRow(self.check_updates)
+        form.addRow(self.update_on_close)
+        self.b_check = QPushButton(tr("Manually check for any new updates"))
+        self.b_check.setAutoDefault(False)
+        self.update_state = QLabel()
+        self.update_state.setObjectName("muted")
+        self.update_state.setWordWrap(True)
+        self.update_state.linkActivated.connect(self._update_link)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(self.b_check)
+        row.addWidget(self.update_state, 1)
+        form.addRow(row)
+        if updater is None:
+            self.b_check.setEnabled(False)
+            return
+        if not updater.way.alone:
+            self.update_on_close.setEnabled(False)
+            self.update_on_close.setToolTip(tr("This OpenTeX is updated with what installed it."))
+        self.b_check.clicked.connect(updater.check)
+        updater.changed.connect(self._show_update)
+        self._show_update()
+
+    def _show_update(self) -> None:
+        up = self.updater
+        self.b_check.setEnabled(not up.busy and up.state != updates.READY)
+        text = html.escape(up.said).replace("\n", "<br>")
+        if up.state == updates.AVAILABLE:
+            text += " " + tr('<a href="now">Update now</a>')
+        elif up.state == updates.READY:
+            text = tr('ver.{version} is ready. <a href="restart">Restart now</a>', version=up.version)
+        self.update_state.setText(text)
+
+    def _update_link(self, link: str) -> None:
+        if link == "now":
+            self.updater.wanted_now(self)
+        else:
+            window = self.parent()
+            ws = getattr(window, "workspace", None)
+            self.reject()
+            QTimer.singleShot(0, lambda: self.updater.restart(window, str(ws.project.root) if ws else ""))
+
     def apply(self) -> None:
         s = self.s
+        s.check_updates = self.check_updates.isChecked()
+        s.update_on_close = self.update_on_close.isChecked()
         s.projects_dir = self.projects_dir.text().strip() or s.projects_dir
         s.language = self.language.currentData()
         s.appearance = self.appearance.currentData()

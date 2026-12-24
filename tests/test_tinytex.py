@@ -74,7 +74,7 @@ def test_a_wrong_download_is_not_used(small, monkeypatch):
     a = {"version": "v1", "name": small.name, "size": small.stat().st_size, "sha256": "0" * 64}
     monkeypatch.setattr(tinytex, "asset", lambda: a)
     monkeypatch.setattr(tinytex, "bundle", lambda: None)
-    monkeypatch.setattr(tinytex.urllib.request, "urlopen", lambda *_a, **_k: open(small, "rb"))
+    monkeypatch.setattr(tinytex, "fetch", lambda *_a, **_k: open(small, "rb"))
     with pytest.raises(tinytex.TinyTexError, match="checksum"):
         tinytex.install()
     assert not tinytex.root().exists()

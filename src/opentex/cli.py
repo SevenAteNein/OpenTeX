@@ -5,6 +5,7 @@ opentex new NAME [-t TEMPLATE]     create a project from a template
 opentex templates                  list templates
 opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
+opentex update                     install the newest version
 opentex export [PATH] -o OUT.zip   export a project's sources
 opentex doctor                     show the TeX tools OpenTeX can use
 opentex install-tex                set up TinyTeX, for those without a TeX
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry")
+_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -170,6 +171,48 @@ def cmd_install_desktop_entry(_a) -> int:
     return 0
 
 
+def cmd_update(a) -> int:
+    from opentex.core import updates as u
+    from opentex.core.settings import Settings
+
+    way = u.find_way()
+    try:
+        version = u.newest(way)
+        if not version or not u.is_newer(version):
+            print(f"{APP_NAME} {__version__} is the newest version.")
+            return 0
+        print(f"{APP_NAME} {version} is available. This is {__version__}.")
+        if a.check:
+            return 0
+        if way.flake:
+            folder = u.find_flake(Settings.load().update_flake)
+            print("It is part of your own flake. To update it:\n")
+            print(u.flake_script(way, folder or Path("/path/to/your/flake")))
+            return 1
+        if not way.alone:
+            print("Update it with what installed it: " + ("git pull" if way.kind == u.SOURCE else "your package manager"))
+            return 1
+        said = [""]
+
+        def say(text: str) -> None:
+            if text != said[0]:
+                print(text)
+                said[0] = text
+
+        if sys.platform == "win32":  # this very program is in the way
+            if way.kind == u.APP:
+                u.install(way, version, say)
+            u.finish_on_windows(way)
+            print(f"It goes on once this command has ended. The log: {u.log_file()}")
+            return 0
+        u.install(way, version, say)
+        print(f"{APP_NAME} {version} is installed.")
+        return 0
+    except u.UpdateError as e:
+        print(e, file=sys.stderr)
+        return 1
+
+
 def cmd_gui(a) -> int:
     try:
         from opentex.gui.app import run
@@ -210,6 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
     sub.add_parser("doctor", help="check the TeX installation")
+    p = sub.add_parser("update", help="install the newest version of OpenTeX")
+    p.add_argument("--check", action="store_true", help="only say whether there is one")
     sub.add_parser("install-tex", help="set up TinyTeX, a small TeX Live, in your own folders")
     sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)")
     return ap
@@ -233,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         "doctor": cmd_doctor,
         "gui": cmd_gui,
         "install-tex": cmd_install_tex,
+        "update": cmd_update,
         "install-desktop-entry": cmd_install_desktop_entry,
         None: cmd_gui,
     }

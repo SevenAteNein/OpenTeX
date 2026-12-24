@@ -24,11 +24,11 @@ from __future__ import annotations
 
 import json
 import time
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .paths import config_dir
+from .web import fetch
 
 ROLES = (
     "primary", "on_primary", "secondary", "on_secondary", "tertiary", "on_tertiary",
@@ -237,8 +237,7 @@ def community_palettes() -> list[Palette]:
 
 def download_community_palettes(timeout: float = 20) -> list[Palette]:
     """Fetch the catalogue from GitHub and cache it. Raises OSError on failure."""
-    req = urllib.request.Request(REGISTRY_URL, headers={"User-Agent": "OpenTeX"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - fixed https URL
+    with fetch(REGISTRY_URL, timeout) as r:
         raw = r.read()
     data = json.loads(raw.decode("utf-8"))
     if not isinstance(data.get("themes"), list):

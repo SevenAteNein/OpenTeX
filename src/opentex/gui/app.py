@@ -50,6 +50,7 @@ from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .texsetup import TexNotice, has_tex
 from .theme import apply_theme, mono_family, set_fonts
+from .updates import Updater
 from .widgets import FadeLine, icon
 from .workspace import Workspace
 
@@ -144,6 +145,10 @@ class MainWindow(QMainWindow):
         self.dashboard.new_project.connect(self.new_project)
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
+        shared = app.findChild(Updater, options=Qt.FindDirectChildrenOnly)
+        self.updates = shared if shared and shared.settings is settings else Updater(settings, self)
+        self.dashboard.updates.follow(self.updates)
+        self.dashboard.updates.settings_wanted.connect(self.show_settings)
         if self.joined == native.MAC:  # room for the window's buttons
             m = self.dashboard.layout().contentsMargins()
             self.dashboard.layout().setContentsMargins(m.left(), m.top() + native.ROW - 16, m.right(), m.bottom())
@@ -1043,6 +1048,9 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
         app.setWindowIcon(QIcon(str(icon)))
     settings = Settings.load()
     language.apply(settings.language)
+    updates = Updater(settings, app)
+    if settings.check_updates:
+        QTimer.singleShot(1500, updates.check)
     win = app.opentex_window = MainWindow(settings, app)
     win.show()
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
@@ -1055,4 +1063,9 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
             QTimer.singleShot(0, lambda: (win.open_project(str(p.parent)), win.workspace and win.workspace.open_file(p.name)))
         else:
             QTimer.singleShot(0, lambda: win.open_project(str(p)))
-    return app.exec()
+    while True:
+        code = app.exec()
+        if not updates.after_closing():
+            return code
+        app.opentex_window = MainWindow(settings, app)  # the Dock was clicked meanwhile
+        app.opentex_window.show()

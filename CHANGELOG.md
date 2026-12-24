@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.7.8
 
+- OpenTeX looks for a newer version when it starts, and says so at the bottom right of the main screen. *Update now*
+  runs what fits the way that it was installed: Nix, pipx, pip, or a new download for the prebuilt apps. If it is part of
+  your own Nix configuration, it shows the commands and can run them in a terminal, where you type your password.
+- *Settings → General* turns that off, looks at once, and lets OpenTeX install updates after its window has closed.
+- `opentex update` does the same in a terminal; `opentex update --check` only looks.
 - Fixed: the Nix package did not build with the PySide of NixOS 26.05, because of a test.
 
 ## 0.7.7

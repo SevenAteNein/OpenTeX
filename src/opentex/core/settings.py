@@ -13,6 +13,9 @@ from .paths import config_dir, default_projects_dir
 class Settings:
     projects_dir: str = field(default_factory=lambda: str(default_projects_dir()))
     language: str = ""  # of the interface: a code such as "de"; empty = the system's
+    check_updates: bool = True  # when OpenTeX starts
+    update_on_close: bool = False  # install a newer version after the window has closed
+    update_flake: str = ""  # the folder of the flake that OpenTeX is part of (NixOS, nix-darwin, home-manager)
     recent_projects: list[str] = field(default_factory=list)
     # Colours: where they come from, and light or dark.
     #   theme_source: "desktop" (Noctalia's palette, else the system's),

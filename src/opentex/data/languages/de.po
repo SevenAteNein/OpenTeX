@@ -2579,3 +2579,181 @@ msgstr "Abschlussarbeit"
 #: src/opentex/data/templates/thesis/template.json
 msgid "A multi-file thesis with front matter, one file per chapter, an appendix and a BibTeX bibliography."
 msgstr "Eine Abschlussarbeit aus mehreren Dateien mit Titelei, einer Datei je Kapitel, Anhang und Literatur mit BibTeX."
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "GitHub could not be asked: {error}"
+msgstr "GitHub antwortet nicht: {error}"
+
+#: src/opentex/core/updates.py
+#: src/opentex/gui/dialogs.py
+msgid "This OpenTeX is updated with what installed it."
+msgstr "Dieses OpenTeX wird mit dem aktualisiert, womit es installiert wurde."
+
+#: src/opentex/core/updates.py
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "Installing ver.{version}"
+msgstr "Ver.{version} wird installiert"
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "OpenTeX may not change the folder that it is in. Download the new version here: {page}"
+msgstr "OpenTeX darf den Ordner nicht ändern, in dem es liegt. Hier gibt es die neue Version: {page}"
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "There is no download for this system yet: {page}"
+msgstr "Für dieses System gibt es noch keinen Download: {page}"
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "The commands ran, but OpenTeX is still at ver.{version}."
+msgstr "Die Befehle sind gelaufen, aber OpenTeX ist noch bei Ver.{version}."
+
+#: src/opentex/core/updates.py
+msgid "The new version does not start on this computer, so the old one stays."
+msgstr "Die neue Version startet auf diesem Computer nicht, also bleibt die alte."
+
+#: src/opentex/core/updates.py
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "The update could not be installed: {error}"
+msgstr "Das Update konnte nicht installiert werden: {error}"
+
+#: src/opentex/core/updates.py
+msgid "Another OpenTeX is updating already."
+msgstr "Ein anderes OpenTeX wird schon aktualisiert."
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "{program} did not start: {error}"
+msgstr "{program} ist nicht gestartet: {error}"
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "{program} could not update OpenTeX:"
+msgstr "{program} konnte OpenTeX nicht aktualisieren:"
+
+#: src/opentex/core/updates.py
+#, python-brace-format
+msgid "Downloading ver.{version}: {done} of {size} MB"
+msgstr "Ver.{version} wird geladen: {done} von {size} MB"
+
+#: src/opentex/core/updates.py
+msgid "Stopped."
+msgstr "Angehalten."
+
+#: src/opentex/gui/dialogs.py
+msgid "Automatically check for updates when the app launches?"
+msgstr "Beim Start der App automatisch nach Updates suchen?"
+
+#: src/opentex/gui/dialogs.py
+msgid "Keep the app open for a short period of time after “closing” it to automatically install new updates?"
+msgstr "Die App nach dem „Schließen“ kurz offen lassen, um neue Updates automatisch zu installieren?"
+
+#: src/opentex/gui/dialogs.py
+msgid "UPDATES"
+msgstr "UPDATES"
+
+#: src/opentex/gui/dialogs.py
+msgid "Manually check for any new updates"
+msgstr "Jetzt nach neuen Updates suchen"
+
+#: src/opentex/gui/dialogs.py
+msgid "<a href=\"now\">Update now</a>"
+msgstr "<a href=\"now\">Jetzt aktualisieren</a>"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "ver.{version} is ready. <a href=\"restart\">Restart now</a>"
+msgstr "Ver.{version} ist bereit. <a href=\"restart\">Jetzt neu starten</a>"
+
+#: src/opentex/gui/updates.py
+msgid "You can also change settings related to updates in <a href=\"settings\">Settings &gt; General</a>"
+msgstr "Was Updates betrifft, lässt sich unter <a href=\"settings\">Einstellungen &gt; Allgemein</a> ändern"
+
+#: src/opentex/gui/updates.py
+msgid "Looking for updates…"
+msgstr "Suche nach Updates …"
+
+#: src/opentex/gui/updates.py
+msgid "OpenTeX is part of your own Nix configuration. Choose the folder with its flake.nix."
+msgstr "OpenTeX gehört zu deiner eigenen Nix-Konfiguration. Wähle den Ordner mit ihrer flake.nix."
+
+#: src/opentex/gui/updates.py
+msgid "Updates"
+msgstr "Updates"
+
+#: src/opentex/gui/updates.py
+msgid "These commands update OpenTeX as a part of your own Nix configuration:"
+msgstr "Diese Befehle aktualisieren OpenTeX als Teil deiner eigenen Nix-Konfiguration:"
+
+#: src/opentex/gui/updates.py
+msgid "Run in a Terminal"
+msgstr "Im Terminal ausführen"
+
+#: src/opentex/gui/updates.py
+msgid "Copy"
+msgstr "Kopieren"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "A new update is available: ver.{version}"
+msgstr "Ein neues Update ist verfügbar: Ver.{version}"
+
+#: src/opentex/gui/updates.py
+msgid "Folder with flake.nix"
+msgstr "Ordner mit flake.nix"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "ver.{version} is available."
+msgstr "Ver.{version} ist verfügbar."
+
+#: src/opentex/gui/updates.py
+msgid "OpenTeX is up to date."
+msgstr "OpenTeX ist aktuell."
+
+#: src/opentex/gui/updates.py
+msgid "your system's package manager"
+msgstr "die Paketverwaltung deines Systems"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "This OpenTeX is updated with what installed it: {program}"
+msgstr "Dieses OpenTeX wird mit dem aktualisiert, womit es installiert wurde: {program}"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "The flake in {folder} does not have OpenTeX among its inputs."
+msgstr "Die Flake in {folder} hat OpenTeX nicht unter ihren Inputs."
+
+#: src/opentex/gui/updates.py
+msgid "Once the terminal is done, start OpenTeX again."
+msgstr "Starte OpenTeX neu, sobald das Terminal fertig ist."
+
+#: src/opentex/gui/updates.py
+msgid "No terminal was found. The commands are on the clipboard."
+msgstr "Kein Terminal gefunden. Die Befehle sind in der Zwischenablage."
+
+#: src/opentex/gui/updates.py
+msgid "Would you like to <a href=\"now\">update now</a>?"
+msgstr "Möchtest du <a href=\"now\">jetzt aktualisieren</a>?"
+
+#: src/opentex/gui/updates.py
+msgid "The update did not work. <a href=\"why\">Why?</a> <a href=\"now\">Try again</a>"
+msgstr "Das Update hat nicht geklappt. <a href=\"why\">Warum?</a> <a href=\"now\">Noch einmal</a>"
+
+#: src/opentex/gui/updates.py
+msgid "OpenTeX has to close for it. <a href=\"restart\">Update and restart</a>"
+msgstr "OpenTeX muss dafür schließen. <a href=\"restart\">Aktualisieren und neu starten</a>"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "ver.{version} is installed"
+msgstr "Ver.{version} ist installiert"
+
+#: src/opentex/gui/updates.py
+msgid "It is there from the next start. <a href=\"restart\">Restart now</a>"
+msgstr "Sie gilt ab dem nächsten Start. <a href=\"restart\">Jetzt neu starten</a>"

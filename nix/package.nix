@@ -28,7 +28,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.7.7";
+  version = "0.7.8";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -74,6 +74,10 @@ python3Packages.buildPythonApplication {
     "--set"
     "OPENTEX_COMMAND"
     "${placeholder "out"}/bin/opentex"
+    # Which of the flake's packages `opentex update` builds.
+    "--set"
+    "OPENTEX_PACKAGE"
+    (if tex == null then "opentex" else "opentex-full")
   ]
   ++ lib.optionals (tex != null) [
     "--prefix"

@@ -32,6 +32,7 @@ from opentex.core.settings import Settings
 from opentex.core.zipio import export_zip
 
 from .theme import Colors
+from .updates import UpdateNotice
 from .widgets import FlowLayout, LogoLabel, TiltCard, icon
 
 CARD = QSize(176, 228)
@@ -294,7 +295,12 @@ class Dashboard(QWidget):
         lay.addWidget(self.section)
         lay.addWidget(_scroll(self.grid), 1)
         lay.addWidget(self.empty)
-        lay.addWidget(self.where)
+        self.updates = UpdateNotice()
+        foot = QHBoxLayout()
+        foot.setSpacing(24)
+        foot.addWidget(self.where, 1, Qt.AlignBottom)
+        foot.addWidget(self.updates, 0, Qt.AlignBottom)
+        lay.addLayout(foot)
         self.refresh()
 
     def apply_colors(self, colors: Colors) -> None:
