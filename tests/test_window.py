@@ -84,9 +84,12 @@ def test_source_zoom(window):
     assert w.settings.editor_font_size == 8
 
 
-def test_popover_boxes_are_aligned(window):
+@pytest.mark.parametrize("words", ["", "A much longer name than any of them:"])
+def test_popover_boxes_are_aligned(window, words, monkeypatch):
     from opentex.gui.popover import ProjectPopover
 
+    if words:
+        monkeypatch.setitem(i18n._texts, "Citation engine:", words)
     w = window[0]
     pop = ProjectPopover(w.workspace.project, w.settings, w.colors, False, w)
     pop.show()

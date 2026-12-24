@@ -126,6 +126,8 @@ class ProjectPopover(Popover):
         lay.addLayout(heads)
         # The TeX distribution folds away for documents that are not TeX.
         self.fold = QWidget()
+        half = (self.WIDE - 40) // 2  # more where the words are longer: another language, or a wide font
+        titles = []
         for text, box in (
             (tr("Document format:"), self.format),
             (tr("TeX distribution:"), self.engine),
@@ -146,7 +148,7 @@ class ProjectPopover(Popover):
             column.addLayout(row)
             box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
         for box in (self.format, self.engine, self.bib):
-            box.setFixedWidth((self.WIDE - 40) // 2)
+            titles.append((lab, box))
         magic = project.effective_engine()
         if magic != m.engine:
             self.fold.layout().addWidget(
@@ -203,7 +205,12 @@ class ProjectPopover(Popover):
             box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
             w.setEnabled(scripts_supported())
-        self.setFixedWidth(self.WIDE)
+        for lab, _ in titles:
+            lab.ensurePolished()
+            half = max(half, lab.sizeHint().width() + 8)
+        for _, box in titles:
+            box.setFixedWidth(half)
+        self.setFixedWidth(2 * half + 40)
         self._sharing = sharing
         self._veil = QGraphicsOpacityEffect(self.fold)
         self._veil.setEnabled(False)

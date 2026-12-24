@@ -28,7 +28,9 @@ dependencies = []
 [project.optional-dependencies]
 gui = [
   "PySide6-Essentials>=6.8",
-  "PyMuPDF>=1.23",
+  # Version 2 is not built for Intel Macs any more: pip would compile all of it from source.
+  "PyMuPDF>=1.23,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+  "PyMuPDF>=1.23; sys_platform != 'darwin' or platform_machine != 'x86_64'",
   # Co-working from anywhere. Only where its makers publish it; elsewhere OpenTeX shares within the local network.
   "iroh>=2.0,<3; (sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64'))",
 ]
