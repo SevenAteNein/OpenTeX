@@ -90,12 +90,12 @@ x1,10:7000000,13156352
 Postamble:
 `;
   const data = parse(strToU8(sync));
-  const round = (p) => p && [p.page, ...[p.x, p.y, p.width, p.height].map(Math.round)];
-  assert.deepEqual(round(find(data, "main.tex", 10)), [1, 100, 190, 300, 10]);
-  assert.deepEqual(round(find(data, "main.tex", 18)), [2, 100, 90, 300, 10]); // the nearest
-  assert.deepEqual(round(find(data, "parts/one.tex", 3)), [1, 100, 190, 300, 10]); // the whole line it is in
-  assert.deepEqual(round(find(data, "parts/one.tex", 7)), [1, 100, 390, 300, 10]);
-  assert.equal(find(data, "other.tex", 1), null);
+  const round = (found) => found.map((p) => [p.page, ...[p.x, p.y, p.width, p.height].map(Math.round)]);
+  assert.deepEqual(round(find(data, "main.tex", 10)), [[1, 100, 190, 300, 10]]);
+  assert.deepEqual(round(find(data, "main.tex", 18)), [[2, 100, 90, 300, 10]]); // the nearest
+  assert.deepEqual(round(find(data, "parts/one.tex", 3)), [[1, 100, 190, 300, 10]]); // the whole line it is in
+  assert.deepEqual(round(find(data, "parts/one.tex", 7)), [[1, 100, 390, 300, 10]]);
+  assert.deepEqual(find(data, "other.tex", 1), []);
 });
 
 test("versions carry their label as the desktop app writes it", async () => {
@@ -144,4 +144,42 @@ test("a folder's main document", async () => {
   const about = await P.about("Thesis", await P.contents("Thesis"));
   assert.equal(about.main, "thesis.tex");
   assert.notEqual(about.engine, "pdflatex");
+});
+
+test("all that a line of the source has printed", () => {
+  // A paragraph of three lines in the source, printed as two: spaces after the words, and the number of the last line for both
+  const sync = `SyncTeX Version:1
+Input:1:/x/./main.tex
+Unit:1
+Magnification:1000
+X Offset:0
+Y Offset:0
+Content:
+{1
+[1,30:0,50000000:30000000,50000000,0
+(1,6:6578176,3000000:19734528,657817,0
+g1,6:6578176,3000000
+)
+[1,30:6578176,40000000:19734528,36000000,0
+(1,6:6578176,13156352:19734528,657817,0
+g1,4:6578176,13156352
+g1,4:9867264,13156352
+g1,5:13156352,13156352
+g1,5:19734528,13156352
+)
+(1,6:6578176,14472000:19734528,657817,0
+g1,5:9867264,14472000
+g1,6:13156352,14472000
+g1,6:19734528,14472000
+)
+]
+]
+}1
+Postamble:
+`;
+  const data = parse(strToU8(sync));
+  const spans = (line) => find(data, "main.tex", line).map((p) => [p.x, p.x + p.width].map(Math.round));
+  assert.deepEqual(spans(4), [[100, 150]]);
+  assert.deepEqual(spans(5), [[150, 400], [100, 150]]);
+  assert.deepEqual(spans(6), [[150, 400]]); // and not the head of the page, nor the whole paragraph
 });

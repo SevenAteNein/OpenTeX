@@ -5,8 +5,9 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QStyledItemDelegate, QTreeView, QWidget
 
 from opentex.core.i18n import N, tr
@@ -16,6 +17,13 @@ STEM = 9.5  # the trunk's x within one indent
 LINE = 2.0
 CAPSULE = Qt.UserRole + 40  # in the model: one of ROLES, or nothing
 GAP = 8  # between a name and its capsule
+EDGE = 17  # between the capsules, or the end of the wave, and the edge of the column
+FOLDER = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32"><g fill="none" stroke="%s" stroke-width="37.275" \
+transform="matrix(0.05132959 0 0 0.05608603 0.81882 -36.1873)"><path d="M211.649 958.351 195.322 700.532c-.543-8.572 6.749-15.338 \
+15.339-15.338h141.863c4.295 0 8.283 1.534 11.35 4.294l5.579 41.852c3.068 2.761 7.056 4.295 11.351 4.295h165.227c8.59 0 15.339 6.749 \
+15.339 15.338v42.948"/><path d="M298.772 793.921h325.793c11.044 0 18.406 11.044 14.111 21.168l-62.581 150.318c-2.454 5.829-7.976 \
+9.51-14.112 9.51H228.215c-9.203 0-16.566-7.363-16.566-16.566 0-2.454.614-4.908 1.534-7.055l71.478-147.865c2.454-5.829 7.976-9.51 \
+14.111-9.51z"/></g></svg>"""  # the project's: open, as its files hang below it
 LEAST = 48  # what a name keeps; rather no capsule than less
 ROLES = {  # what the capsule says, and its tooltip
     "root": (N("ROOT"), N("The main document: what is compiled")),
@@ -70,26 +78,26 @@ def draw_capsule(p: QPainter, x: float, mid: float, text: str, colour: str) -> N
 
 
 class _Entry(QStyledItemDelegate):
-    """A name, and right after it the capsule."""
+    """A name, and the capsule at the right edge."""
 
     def paint(self, p, option, index):
         role = index.data(CAPSULE)
         if role:
             text = tr(ROLES[role][0])
             wide = capsule_width(text, option.font)
-            name = min(self.sizeHint(option, index).width(), option.rect.width() - round(wide) - GAP - 4)
+            name = min(self.sizeHint(option, index).width(), option.rect.width() - round(wide) - GAP - EDGE)
             if name >= LEAST:
                 p.save()
                 p.setFont(option.font)
-                draw_capsule(p, option.rect.x() + name + GAP - 4, option.rect.center().y() + 0.5, text, self.parent().colour)
+                draw_capsule(p, option.rect.right() + 1 - EDGE - wide, option.rect.center().y() + 0.5, text, self.parent().colour)
                 p.restore()
                 option.rect.setWidth(name)
         super().paint(p, option, index)
 
 
-def _pen(colour: str, dotted: bool = False) -> QPen:
+def _pen(colour: str, dotted: bool = False, ends: bool = False) -> QPen:
     pen = QPen(QColor(colour), LINE)
-    pen.setCapStyle(Qt.FlatCap)
+    pen.setCapStyle(Qt.RoundCap if ends else Qt.FlatCap)
     if dotted:
         pen.setDashPattern([0.4, 0.8])
     return pen
@@ -101,6 +109,7 @@ class FileTree(QTreeView):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.colour = "#666666"
+        self.goes_on = False  # files that a compile made follow below: the trunk goes on in dots
         self.setObjectName("fileTree")
         self.setIndentation(INDENT)
         self.setIconSize(QSize(0, 0))
@@ -131,14 +140,22 @@ class FileTree(QTreeView):
         x = left + STEM
         end = mid + LINE / 2 if self._last(index) else rect.bottom() + 1
         p.drawLine(_f(x, rect.top()), _f(x, end))
+        p.setPen(_pen(self.colour, ends=True))
         p.drawLine(_f(x, mid), _f(left + INDENT - 3, mid))
+        p.setPen(_pen(self.colour))
         # the trunks of the folders around it
         at = index.parent()
+        outer = index
         for level in range(1, depth + 1):
             if not self._last(at):
                 ax = left + STEM - level * INDENT
                 p.drawLine(_f(ax, rect.top()), _f(ax, rect.bottom() + 1))
-            at = at.parent()
+            outer, at = at, at.parent()
+        if self.goes_on and self._last(outer):
+            p.setPen(_pen(self.colour, dotted=True))
+            ax = left + STEM - depth * INDENT
+            p.drawLine(_f(ax, rect.top() if depth else end + 1), _f(ax, rect.bottom() + 1))
+            p.setPen(_pen(self.colour))
         if self.model().hasChildren(index):  # a folder: a fork that opens and closes
             cx = left + INDENT - 7
             open_ = self.isExpanded(index)
@@ -159,27 +176,29 @@ def _f(x: float, y: float) -> QPointF:
 
 
 class Fork(QWidget):
-    """The fork at the top of the trunk."""
+    """The top of the trunk: the project's folder, and the bar that its files hang from."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.colour = "#666666"
-        self.setFixedHeight(30)
+        self.setFixedHeight(32)
 
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(_pen(self.colour))
         x = 12 + STEM
-        p.drawPolyline(QPolygonF([_f(x - 8, 13), _f(x, 21), _f(x + 8, 13)]))
-        p.drawLine(_f(x, 21), _f(x, 30))
+        p.drawLine(_f(x, 24), _f(x, 32))
+        p.setPen(_pen(self.colour, ends=True))
+        p.drawLine(_f(x - 8, 24), _f(x + 8, 24))
+        QSvgRenderer(QByteArray((FOLDER % self.colour).encode())).render(p, QRectF(0, 0, 40, 32))
 
 
 class GeneratedFiles(QWidget):
     """The files a compile made: a wave, then a dotted continuation of the tree."""
 
     opened = Signal(str)
-    WAVE = 34
+    WAVE = 25
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -218,15 +237,15 @@ class GeneratedFiles(QWidget):
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        x, rh, wave = 12 + STEM, self.row_height(), 15
+        x, rh, wave = 12 + STEM, self.row_height(), 11.5
         p.setPen(_pen(self.colour, dotted=True))
-        p.drawLine(_f(x, 0), _f(x, wave - 5))
-        p.drawLine(_f(x, wave + 5), _f(x, self.WAVE + rh * (len(self.files) - 0.5)))
+        p.drawLine(_f(x, 0), _f(x, wave - 7))
+        p.drawLine(_f(x, wave + 9), _f(x, self.WAVE + rh * (len(self.files) - 0.5)))
         for i in range(len(self.files)):
             y = self.WAVE + rh * (i + 0.5)
             p.drawLine(_f(x, y), _f(12 + INDENT - 3, y))
         p.setPen(QPen(QColor(self.colour), 1))
-        p.drawPolyline(QPolygonF([_f(k, wave + 2.4 * math.sin((k - 18) / 17.8 * 2 * math.pi)) for k in range(18, max(19, self.width() - 16))]))
+        p.drawPolyline(QPolygonF([_f(k, wave + 2.4 * math.sin((k - 18) / 17.8 * 2 * math.pi)) for k in range(18, max(19, self.width() - EDGE + 1))]))
         fm = self.fontMetrics()
         for i, f in enumerate(self.files):
             p.setPen(QColor(self.bright if f == self.current else self.colour))
@@ -234,8 +253,9 @@ class GeneratedFiles(QWidget):
             name = Path(f).name
             if f == self.output:
                 text = tr(ROLES["output"][0])
-                room = r.width() - round(capsule_width(text, self.font())) - GAP
+                wide = capsule_width(text, self.font())
+                room = self.width() - EDGE - round(wide) - GAP - r.x()
                 if room >= LEAST:
                     name = fm.elidedText(name, Qt.ElideMiddle, room)
-                    draw_capsule(p, r.x() + fm.horizontalAdvance(name) + GAP, r.center().y() + 0.5, text, self.colour)
+                    draw_capsule(p, self.width() - EDGE - wide, r.center().y() + 0.5, text, self.colour)
             p.drawText(r, Qt.AlignVCenter | Qt.AlignLeft, fm.elidedText(name, Qt.ElideMiddle, r.width()))

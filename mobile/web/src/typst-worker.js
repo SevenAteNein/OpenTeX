@@ -1,4 +1,5 @@
 // Typst in a worker, beside dist/typst/typst.js. It sees nothing but the files it is given.
+import { places, SELECTOR } from "./places.js";
 import init, { TypstCompilerBuilder, TypstFontResolverBuilder } from "./typst.js";
 
 const files = new Map(); // absolute path → Uint8Array: the project under /, packages under /@packages
@@ -21,6 +22,18 @@ async function start() {
 }
 const started = start();
 
+/** Asked after the PDF is on its way: nobody waits for it. */
+function asked(marked, main) {
+  const text = new TextEncoder();
+  compiler.reset();
+  for (const { path, contents } of marked) {
+    files.set(`/${path}`, text.encode(contents));
+    compiler.map_shadow(`/${path}`, files.get(`/${path}`));
+  }
+  const said = JSON.parse(compiler.query(`/${main}`, null, SELECTOR, "value"));
+  return said[0] ?? null;
+}
+
 onmessage = async ({ data: { sources, main } }) => {
   try {
     await started;
@@ -32,6 +45,7 @@ onmessage = async ({ data: { sources, main } }) => {
     for (const [path, contents] of files) if (!path.startsWith("/@packages/")) compiler.map_shadow(path, contents);
     const { result, diagnostics } = compiler.compile(`/${main}`, null, "pdf", 3);
     postMessage({ pdf: result ?? null, diagnostics: diagnostics ?? [] });
+    postMessage({ places: result ? places(sources, main, (marked) => asked(marked, main)) : null });
   } catch (e) {
     postMessage({ exception: String(e?.message ?? e) });
   }

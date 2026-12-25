@@ -318,6 +318,7 @@ def stylesheet(c: Colors) -> str:
     QLabel#smallNote {{ color: {c.muted}; font-size: 11px; }}
     QLabel#sidebarTitle {{ color: {c.muted}; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; }}
     QWidget#sidebar QLabel#sidebarTitle {{ padding: 13px 14px 5px 14px; }}
+    QWidget#sidebar QLabel#sidebarTitle[files="true"] {{ padding-bottom: 1px; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
 
     /* the column at the right edge */

@@ -38,6 +38,7 @@ from .background import without_dock_icon
 from .i18n import ntr, tr
 from .logparser import Diagnostic, parse_latex_log
 from .notstarted import NAMES, Fault, ended_at_once, explain, sign
+from .places import Finder
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project
 from .scripts import find_scripts, scripts_supported
 from .settings import Settings
@@ -786,6 +787,11 @@ class Compiler:
     def _typst(self, build: Path, pdf: Path) -> list[Diagnostic]:
         n = len(self._output)
         root = self.project.root
+        places = pdf.with_suffix(".synctex")
+        finder = None
+        if not self._cancel.is_set():
+            finder = Finder(program("typst") or "typst", root, self.project.meta.main, self.project.files(), tool_env())
+        old, t0 = self._stamp(pdf), time.time()
         self._run(["typst", "compile", "--root", str(root), "--diagnostic-format", "short", self.project.meta.main, str(pdf)], root)
         diags: list[Diagnostic] = []
         for line in self._output[n + 1 :]:
@@ -793,6 +799,14 @@ class Compiler:
             if m:
                 file = m["file"].replace("\\", "/") if m["file"] else None
                 diags.append(Diagnostic(m["kind"], m["text"], file=file, line=int(m["line"]) if m["line"] else None, code="typst"))
+        if finder and self._stamp(pdf) == old:
+            finder.stop()
+        elif finder:
+            found = finder.result(max(10.0, 4 * (time.time() - t0)), self._cancel.is_set)
+            if found:
+                places.write_text(found, encoding="utf-8")
+            else:  # an older one would point to the wrong places
+                places.unlink(missing_ok=True)
         return diags
 
     def _context(self, build: Path, pdf: Path) -> list[Diagnostic]:
@@ -882,7 +896,7 @@ class Compiler:
         if not self._cancel.is_set():
             self._scripts("post", build, pdf, ok)
         res = CompileResult(
-            ok, fmt, pdf if pdf.is_file() else None, syn if fmt == "context" and syn.is_file() else None, "\n".join(self._output), "\n".join(self._output), self._notes + diags,
+            ok, fmt, pdf if pdf.is_file() else None, syn if fmt in ("context", "typst") and syn.is_file() else None, "\n".join(self._output), "\n".join(self._output), self._notes + diags,
             time.time() - t0, self._cancel.is_set(),
         )  # fmt: skip
         if res.cancelled:

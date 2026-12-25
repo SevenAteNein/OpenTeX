@@ -79,7 +79,7 @@ compiler is open source.</p>
 <p>Choose <b>Typst</b> as the document format in the popover under the sliders button. If <a href="https://pandoc.org/">Pandoc</a> is installed,
 your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas, and
 citations usually survive; drawings (TikZ) and your own macros often do not. Typst downloads the packages a document
-imports from <tt>@preview</tt> when it needs them. Linked scrolling does not work with Typst yet.</p>
+imports from <tt>@preview</tt> when it needs them.</p>
 <p>{typst}</p>
 <p>To learn Typst: <a href="https://typst.app/docs/tutorial/">the official tutorial</a>.</p>
 """)

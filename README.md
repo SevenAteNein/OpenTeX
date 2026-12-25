@@ -63,7 +63,7 @@
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments, and 190 packages plus the labels, citation
   keys, images, and files in your project. Hover a command for its description, or an imported package for what it is and
   does, in CTAN's words; find and replace with regular expressions.
-- **PDF with two-way SyncTeX.** Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
+- **PDF with two-way SyncTeX**, for Typst documents too. Jump from the cursor to the PDF (<kbd>Ctrl+Alt+J</kbd>) and double-click the PDF to jump
   back to the source. Recompiles keep your scroll position. Turn on
   **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
   source follows the PDF. The PDF can also show where the cursor is, all the time (<kbd>Ctrl+Alt+K</kbd>), and where the
@@ -338,7 +338,8 @@ unmodified, in the background and shows its page, caret, and menus; they talk ov
 secret made for each start. Its buttons, fonts, and menus are in the toolbar. What TeXmacs has only as a window or a
 toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
 pages, tables, and macros. Comments, linked scrolling, and writing together need a text source, so they do not work
-there. SyncTeX is for TeX and ConTeXt documents only.
+there. TeX and ConTeXt write down, as SyncTeX, where each line went. For Typst documents, OpenTeX finds it out by itself:
+it asks Typst about a marked copy, beside the run that makes the PDF.
 
 <p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
 
@@ -517,7 +518,7 @@ What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS 
 - **Writing** — the list of changes behind the undo button.
 - **Compiling** — live compilation while you type; Tectonic, e-TeX, and Omega; fetching packages that are missing; the choice of a
   TeX distribution; shell escape and scripts; embedded Python, SageMath, Racket, Scribble, Maple, and Wolfram code.
-- **PDF** — linked scrolling. (Going from the source to the PDF and back is there, for LaTeX.)
+- **PDF** — linked scrolling. (Going from the source to the PDF and back is there.)
 - **Projects** — custom templates, templates from Overleaf's gallery, and most of the journals' templates.
 - **Co-working** — going on in the background, direct connections without a relay, sessions within a local network or Tailscale, and provenance.
 - **The app itself** — the AI assistant, plugins, colour palettes, and an interface in German.
@@ -538,7 +539,6 @@ off until its owner allows it for that session, and the owner would see the code
 
 ### Next
 
-- **0.15.0** — linked scrolling between a Typst source and its PDF.
 - **0.16.0** — comments in TeXmacs documents.
 - **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for

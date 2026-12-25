@@ -1271,6 +1271,9 @@ class Workspace(QWidget):
 
     def _name_page(self, i: int) -> None:
         self.side_title.setText(self.side_tabs.items[i][1].upper())
+        self.side_title.setProperty("files", i == 0)  # the folder is right below its name
+        self.side_title.style().unpolish(self.side_title)
+        self.side_title.style().polish(self.side_title)
 
     def toggle_sidebar(self) -> None:
         def do():
@@ -1322,6 +1325,9 @@ class Workspace(QWidget):
         if pdf.is_file():  # shown even where it is kept in .tmp
             output = pdf.relative_to(self.project.root).as_posix()
         self.made.set_files([*([output] if output and output not in made else []), *made], output)
+        if self.tree.goes_on != bool(self.made.files):
+            self.tree.goes_on = bool(self.made.files)
+            self.tree.viewport().update()
         self._fit_timer.start()
 
     def refresh_totals(self) -> None:
@@ -1672,7 +1678,7 @@ class Workspace(QWidget):
         if on:
             if not self._syncdata:
                 tex = FAMILY[self.project.meta.format] in SYNCED
-                self.flash(tr("Linked scrolling starts after the first typeset.") if tex else tr("Linked scrolling needs a TeX document."))
+                self.flash(tr("Linked scrolling starts after the first typeset.") if tex else tr("Linked scrolling needs a TeX or Typst document."))
             self.linked.pdf_to_editor()
         else:
             self.linked.stop()
@@ -1687,7 +1693,7 @@ class Workspace(QWidget):
     def forward_search(self):
         ed = self.current_editor()
         if FAMILY[self.project.meta.format] not in SYNCED:
-            self.flash(tr("Only TeX documents can show their position in the PDF."))
+            self.flash(tr("Only TeX and Typst documents can show their position in the PDF."))
             return
         if not ed or not self._syncdata:
             self.status.emit(tr("Compile first to sync with the PDF."))
@@ -1702,7 +1708,7 @@ class Workspace(QWidget):
         """Whether the PDF shows where the cursors are all the time."""
         self.position.set_on(on)
         if on and FAMILY[self.project.meta.format] not in SYNCED:
-            self.flash(tr("Only TeX documents can show their position in the PDF."))
+            self.flash(tr("Only TeX and Typst documents can show their position in the PDF."))
         elif on and not self._syncdata:
             self.flash(tr("The cursor's position shows in the PDF after the first compile."))
         else:

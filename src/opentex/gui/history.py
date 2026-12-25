@@ -156,6 +156,9 @@ class _Pair(QObject):
         self.progress = [Progress(), None]
         self._compiler: Compiler | None = None
         self._stopped = False
+
+    def start(self) -> None:
+        """Once someone listens: a state without a document is done at once."""
         threading.Thread(target=self._run, name="opentex-diff", daemon=True).start()
 
     def value(self) -> float:
@@ -254,6 +257,7 @@ class CompiledDiff(QStackedWidget):
         self._pair = pair = _Pair(prov, (prov.state(entry, False), prov.state(entry, True)), self)
         self.cogs.done, self.cogs.value = 0.0, pair.value
         pair.done.connect(lambda got: self._compiled(pair, key, got))
+        pair.start()
 
     def _compiled(self, pair: _Pair, key: tuple, got) -> None:
         if pair is not self._pair:

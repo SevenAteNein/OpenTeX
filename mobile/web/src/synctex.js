@@ -44,23 +44,53 @@ export function parse(data) {
   return { inputs, lines, factor: (about.Unit / SP_PER_BP) * (about.Magnification / 1000), x: about["X Offset"] / SP_PER_BP, y: about["Y Offset"] / SP_PER_BP };
 }
 
-/** Where `line` of `file` is: { page, x, y, width, height } in points from the page's top left; the nearest line if it has no place. */
+/** Where `line` of `file` is, or the nearest line that has a place: a list of { page, x, y, width, height }, one for each
+ * printed line that has something of it, in points from the page's top left. */
 export function find(data, file, line) {
   const name = plain(file);
   const tags = new Set([...data.inputs].filter(([, p]) => p === name || p.endsWith("/" + name)).map(([t]) => t));
-  let best = null;
-  for (const b of data.lines) {
-    if (!tags.has(b.tag) || b.kind === "vbox") continue;
-    const box = b.kind === "point" ? b.inside : b;
-    if (!box || box.kind === "vbox" || !(box.w || box.h)) continue;
-    const far = Math.abs(b.line - line) + (b.line < line ? 0.5 : 0);
-    if (!best || far < best.far || (far === best.far && (box.page < best.box.page || (box.page === best.box.page && box.y - box.h < best.box.y - best.box.h)))) best = { far, box };
+  const near = data.lines.filter((b) => tags.has(b.tag) && b.kind !== "vbox" && (b.kind !== "point" || b.inside?.kind === "hbox"));
+  if (!near.length) return [];
+  const far = (b) => Math.abs(b.line - line) + (b.line < line ? 0.5 : 0);
+  const least = near.reduce((a, b) => Math.min(a, far(b)), Infinity);
+  const mine = new Set(near.filter((b) => far(b) === least));
+  const outer = new Map(); // a printed line → what it has of this line of the source
+  for (const b of mine) {
+    let part = b.kind === "point" ? b.inside : b;
+    let whole = part;
+    while (whole.inside?.kind === "hbox") [part, whole] = [whole, whole.inside];
+    if (!outer.has(whole)) outer.set(whole, new Set());
+    if (b !== whole) outer.get(whole).add(part === whole ? b : part);
   }
-  if (!best) return null;
-  let { box } = best;
-  while (box.inside?.kind === "hbox") box = box.inside; // the whole line, not a word of it
+  const inside = new Map([...outer.keys()].map((w) => [w, []]));
+  for (const b of data.lines) inside.get(b.inside)?.push(b);
   const f = data.factor;
-  return { page: box.page, x: box.x * f + data.x, y: (box.y - box.h) * f + data.y, width: Math.abs(box.w) * f, height: (box.h + box.d) * f };
+  const found = [];
+  const rough = [];
+  for (const [w, parts] of outer) {
+    if (!(w.w || w.h)) continue;
+    const all = { column: w.inside ? `${w.inside.w} ${w.inside.h}` : "", parts: parts.size, page: w.page, x: w.x * f + data.x, y: (w.y - w.h) * f + data.y, width: Math.abs(w.w) * f, height: (w.h + w.d) * f };
+    // TeX gives a whole paragraph the number of its last line. What is in it knows better.
+    const said = inside.get(w).filter((b) => tags.has(b.tag)).sort((a, b) => a.x - b.x);
+    if (said.some((b) => b.line !== w.line || !mine.has(w)) && said.length > 1) {
+      if (!parts.size) {
+        rough.push(all);
+        continue;
+      }
+      const first = said.findIndex((b) => parts.has(b));
+      const last = said.findLastIndex((b) => parts.has(b));
+      // What TeX notes is the space after a word: the first word begins where the space before it is.
+      const from = first > 0 ? said[first - 1].x * f + data.x : all.x;
+      const to = last < said.length - 1 ? said[last].x * f + data.x : all.x + all.width;
+      found.push({ ...all, x: from, width: Math.max(to - from, 4) });
+    } else found.push(all);
+  }
+  // Heads and feet of pages have the line that TeX was at when the page was full. The text has columns of one size.
+  const some = found.length ? found : rough;
+  const weight = new Map();
+  for (const b of some) weight.set(b.column, (weight.get(b.column) ?? 0) + b.parts);
+  const text = [...weight].reduce((a, b) => (b[1] > a[1] ? b : a), ["", -1])[0];
+  return some.filter((b) => b.column === text).map(({ page, x, y, width, height }) => ({ page, x, y, width, height })).sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x);
 }
 
 /** The source of a place on a page, in points from its top left: { file, line } or null. `names`: the project's files */

@@ -375,7 +375,7 @@ async function compiled(quiet) {
       code.found.push({ kind: "warning", text: why, line: null, near: "", file: withR[0] });
       code.sources = sources.map((f) => ({ ...f, path: asTex(f.path) }));
     }
-    const { pdf, synctex, log, partly, found = issues(log).filter((i) => !partly || i.kind === "error") } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
+    const { pdf, synctex, log, partly, later, found = issues(log).filter((i) => !partly || i.kind === "error") } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
     if (open?.id !== id) return;
     // The results moved the lines: only what TeX quotes tells where something is in the source.
     if (code.knitted.length) for (const i of found) if (![...texts].some(([, t]) => i.near && t.split("\n")[i.line - 1]?.includes(i.near))) i.line = null;
@@ -392,7 +392,7 @@ async function compiled(quiet) {
       }),
       ...(found.length ? [] : [el("li", { className: "muted", textContent: "No issues. Isn't that wonderful?" })]),
     );
-    took = performance.now() - start;
+    took = mine.took = performance.now() - start;
     if (!pdf) {
       if (quiet) return say("Automatic compilation has hit a bump…", "error");
       tab("issues", true);
@@ -404,6 +404,12 @@ async function compiled(quiet) {
     await files.write(`${id}/${P.SYNCTEX}`, mine.places ? synctex : ""); // an older one would point to the wrong places
     await draw(pdf);
     follow();
+    later?.then(async (written) => {
+      if (!written || open !== mine || took !== mine.took) return; // there is another PDF by now
+      mine.places = parse(new TextEncoder().encode(written));
+      follow();
+      await files.write(`${id}/${P.SYNCTEX}`, written);
+    }).catch((e) => console.error(e));
   } catch (e) {
     if (quiet) {
       console.error(e.message, e.detail);
@@ -514,14 +520,26 @@ function follow() {
 }
 function showPlace() {
   const pane = $("pdf");
-  const at = settings.follow && open?.places && open.file && pane.clientWidth ? find(open.places, asTex(open.file), editor.state.doc.lineAt(editor.state.selection.main.head).number) : null;
-  const sheet = at && pane.querySelectorAll("canvas")[at.page - 1];
-  if (!sheet) return $("here")?.remove();
+  const line = settings.follow && open?.places && open.file && pane.clientWidth ? find(open.places, asTex(open.file), editor.state.doc.lineAt(editor.state.selection.main.head).number) : [];
+  const sheets = pane.querySelectorAll("canvas");
+  const all = line.filter((at) => sheets[at.page - 1]).map(({ page, x, y, width, height }) => {
+    const sheet = sheets[page - 1];
+    const k = sheet.offsetWidth / sheet.points;
+    return { page, left: sheet.offsetLeft + x * k - 4, top: sheet.offsetTop + y * k - 3, width: width * k + 8, height: Math.max(height * k, 8) + 6 };
+  });
+  if (!all.length) return $("here")?.remove();
+  all.forEach((a, k) => { // no stripes between the lines of a paragraph
+    const next = all[k + 1];
+    if (next?.page === a.page && next.top > a.top + a.height && next.top < a.top + 2 * a.height) a.height = next.top - a.top;
+  });
   const mark = $("here") ?? pane.appendChild(el("div", { id: "here" }));
-  const k = sheet.offsetWidth / sheet.points;
-  const top = sheet.offsetTop + at.y * k;
-  mark.style.cssText = `left:${sheet.offsetLeft + at.x * k - 4}px;top:${top - 3}px;width:${at.width * k + 8}px;height:${Math.max(at.height * k, 8) + 6}px`;
-  if (top < pane.scrollTop + 24 || top > pane.scrollTop + pane.clientHeight - 60) pane.scrollTo({ top: top - pane.clientHeight / 3, behavior: "smooth" });
+  mark.replaceChildren(...all.map((a) => {
+    const part = el("i");
+    for (const side of ["left", "top", "width", "height"]) part.style[side] = `${a[side]}px`;
+    return part;
+  }));
+  const { top } = all[0];
+  if (top < pane.scrollTop + 20 || top > pane.scrollTop + pane.clientHeight - 60) pane.scrollTo({ top: top - pane.clientHeight / 3, behavior: "smooth" });
 }
 
 /** And back: from two taps on the PDF to the source of what is there */
@@ -529,7 +547,6 @@ async function pointed(x, y) {
   const pages = [...$("pdf").querySelectorAll("canvas")];
   const n = pages.findIndex((c) => ((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)(c.getBoundingClientRect()));
   if (n < 0) return;
-  if (P.isTypst(open.meta.main)) return state("Only LaTeX documents can show their place in the source so far.");
   if (!open.places) return state("Compile once to get from the PDF to the source.");
   const r = pages[n].getBoundingClientRect();
   const k = pages[n].points / r.width;
@@ -747,7 +764,7 @@ const zoom = pinchable($("pdf"), $("paper"), () => {
 let turned;
 addEventListener("resize", () => {
   clearTimeout(turned);
-  turned = setTimeout(() => open?.pdf && !$("pdf").matches(".hidden") && $("pdf").clientWidth && draw(open.pdf), 250);
+  turned = setTimeout(() => open?.pdf && !$("pdf").matches(".hidden") && $("pdf").clientWidth && draw(open.pdf).then(follow), 250);
 });
 
 function view(which) {

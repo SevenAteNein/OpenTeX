@@ -200,7 +200,7 @@ class Project:
 
     def _built(self, files: list[str]) -> set[str]:
         """Those of `files` that TeX wrote for one of the project's documents."""
-        stems = {f[: -len(s)] for f in files for s in (*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES) if f.endswith(s)}
+        stems = {f[: -len(s)] for f in files for s in (*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ") if f.endswith(s)}
         stems |= {Path(s).name for s in stems}
         built = set()
         for f in files:
@@ -258,7 +258,7 @@ class Project:
 
     def synctex_path(self) -> Path:
         path = self.build_dir / (Path(self.meta.main).stem + ".synctex.gz")
-        return path if self.meta.format != "context" else path.with_suffix("")  # ConTeXt does not compress it
+        return path if self.meta.format not in ("context", "typst") else path.with_suffix("")  # not compressed
 
     def clean_build(self) -> None:
         shutil.rmtree(self.root / TMP_DIR, ignore_errors=True)

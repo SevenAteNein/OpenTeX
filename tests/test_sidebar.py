@@ -55,6 +55,7 @@ def test_capsules_say_what_a_file_is(project, tmp_path):
             "main.tex": "root", "formatting.tex": "format", "setup.tex": "format", "references.bib": "bib", "own.sty": "package", "chapter.tex": None,
         }  # fmt: skip
         assert ws.made.files == [ws.made.output] and ws.made.output.endswith("main.pdf")
+        assert ws.tree.goes_on  # in dots, to what the compile made
         ws.set_main("chapter.tex")
         assert {i.data(): i.data(CAPSULE) for i in rows}["chapter.tex"] == "root"
         ws.left.grab()  # draws them

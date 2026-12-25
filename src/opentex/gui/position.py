@@ -18,6 +18,7 @@ from .linked import Glide
 from .pdfview import Mark
 
 RX_WORD = re.compile(r"\\[A-Za-z@]+\*?|[^\W_]+")
+RX_TYPST = re.compile(r"[#@][^\W\d][\w.:-]*|<[\w.:-]+>|[^\W_]+")
 NEAR = 4  # words; what is further away than this from the cursor says nothing about it
 
 
@@ -25,16 +26,20 @@ def plain(word: str) -> str:
     return unicodedata.normalize("NFKC", word).lower()
 
 
-def source_words(line: str) -> list[tuple[int, str]]:
+def source_words(line: str, typst: bool = False) -> list[tuple[int, str]]:
     """The words of a line of source and where they begin, without commands and comments."""
+    if typst:
+        end = re.search(r"(?<![:\\])//", line)
+        words = RX_TYPST.finditer(line[: end.start()] if end else line)
+        return [(m.start(), plain(m[0])) for m in words if m[0][0] not in "#@<"]
     end = re.search(r"(?<!\\)%", line)
     line = line[: end.start()] if end else line
     return [(m.start(), plain(m[0])) for m in RX_WORD.finditer(line) if not m[0].startswith("\\")]
 
 
-def find_word(line: str, column: int, printed: list[str]) -> int | None:
+def find_word(line: str, column: int, printed: list[str], typst: bool = False) -> int | None:
     """Which of the printed words is at `column` (0-based) of the source line."""
-    words = source_words(line)
+    words = source_words(line, typst)
     if not words or not printed:
         return None
     here = max((i for i, (start, _w) in enumerate(words) if start <= column), default=0)
@@ -105,7 +110,7 @@ class Position(QObject):
         for page, place in places:
             room = place.adjusted(-2, -3, 2, 3)
             printed += [(page, r, w) for r, w in self._on_page(page) if room.contains(r.center())]
-        at = find_word(line, column, [w for _p, _r, w in printed])
+        at = find_word(line, column, [w for _p, _r, w in printed], rel.endswith(".typ"))
         marks = []
         if at is not None:
             page, word, _w = printed[at]

@@ -4,8 +4,10 @@ import { NotStarted } from "./trouble.js";
 // Typst documents: compiled in a worker that is loaded on the first compilation and kept.
 const PACKAGES = "https://packages.typst.org";
 const PATIENCE = 60_000;
+const PLACES = 20_000; // for where the lines are in the PDF
 const LARGEST = 60e6; // bytes of one package, unpacked
 let ready = null;
+let busy = null; // with what comes after the PDF
 let give = null; // up the compilation that is under way
 export const stop = (why) => give?.(why);
 
@@ -89,8 +91,9 @@ export const said = (diagnostics) =>
     near: "",
   }));
 
-/** → { pdf: Uint8Array | null, found: issues } */
+/** → { pdf: Uint8Array | null, found: issues, later: a promise of the SyncTeX, or of null: not known } */
 export async function compile(sources, main, say) {
+  await busy; // with the places of the last PDF
   if (!ready) say("Starting Typst…");
   ready ??= start();
   let worker;
@@ -109,7 +112,21 @@ export async function compile(sources, main, say) {
       failed(new Error(why));
     });
     worker.onerror = (e) => stop(e.message);
-    worker.onmessage = ({ data }) => (data.exception ? stop(data.exception) : ((give = null), done({ pdf: data.pdf, found: said(data.diagnostics) })));
+    worker.onmessage = ({ data }) => {
+      if (data.exception) return stop(data.exception);
+      give = null;
+      const later = (busy = new Promise((got) => {
+        const lost = () => {
+          worker.terminate();
+          ready = null;
+          got(null);
+        };
+        const late = setTimeout(lost, PLACES);
+        worker.onerror = () => (clearTimeout(late), lost());
+        worker.onmessage = ({ data }) => (clearTimeout(late), got(data.places ?? null));
+      }));
+      done({ pdf: data.pdf, found: said(data.diagnostics), later });
+    };
     worker.postMessage({ sources: [...sources, ...more], main });
   });
 }

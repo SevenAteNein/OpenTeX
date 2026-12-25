@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.15.0
+
+Typst documents and their PDFs belong together, as LaTeX documents and theirs do:
+
+- **Linked scrolling** — the PDF follows a Typst source as you scroll, and the source follows the PDF.
+- **From the source to the PDF and back** — jump to the cursor's place, double-click the PDF, or let the PDF show where the cursors are.
+- **On tablets** too: *Follow cursor*, and a double tap on the PDF.
+
+It works with files that a document includes, with columns, and with text in the brackets of a function. OpenTeX asks Typst
+for the places in a copy of the document, while the PDF is made from the document as it is.
+
+Also:
+
+- On tablets, *Follow cursor* highlights all that the line of the source has printed, in LaTeX documents too.
+- On tablets, the formula editor's button (Σ) is beside undo and redo.
+- The Files sidebar has a new look: the files hang from the project's folder, and their labels align at the right.
+- The gears in the provenance window could turn forever when an answer came very quickly.
+
 ## 0.14.0
 
 Tablets get what makes writing quicker:

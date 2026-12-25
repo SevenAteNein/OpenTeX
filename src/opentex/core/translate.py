@@ -28,7 +28,7 @@ from .project import CONTEXT_SUFFIXES, LATEX, SOURCE_SUFFIXES, TEX, Project
 
 FAMILY = {**dict.fromkeys(TEX, "tex"), "context": "context", "typst": "typst", "texmacs": "texmacs"}
 SUFFIXES = {"tex": SOURCE_SUFFIXES, "context": CONTEXT_SUFFIXES, "typst": (".typ",), "texmacs": (".tm",)}
-SYNCED = ("tex", "context")  # whose PDF tells where each line went
+SYNCED = ("tex", "context", "typst")  # whose PDF tells where each line went
 NAMES = {"tex": "LaTeX", "plain": "Plain TeX", "context": "ConTeXt", "typst": "Typst", "texmacs": "TeXmacs"}
 EMPTY = {
     "typst": '#set page(numbering: "1")\n#set heading(numbering: "1.1")\n\n= {title}\n\n',
