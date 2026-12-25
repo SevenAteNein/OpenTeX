@@ -13,6 +13,12 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--text); }
+#splash { position: fixed; inset: 0; z-index: 9; background: var(--bg); } /* splash.js */
+#splash.full, #splash.still { background: none; }
+#splash.gone { pointer-events: none; }
+#splash canvas { display: block; width: 100%; height: 100%; }
+#splash.still { background: url(splash.svg) right bottom / 70% auto no-repeat, linear-gradient(155deg, #5cd1f6, #7146e5 75%); transition: opacity 0.4s; }
+#splash.still.gone { opacity: 0; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button, select, input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 14px; }
 input { -webkit-user-select: text; user-select: text; }

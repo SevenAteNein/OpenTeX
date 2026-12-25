@@ -1070,5 +1070,5 @@ $("share").onclick = () =>
 apply();
 tab("files");
 view("split");
-guard(home)().then(globalThis.opentexIncoming);
+guard(home)().then(() => (globalThis.opentexReady?.(), globalThis.opentexIncoming?.()));
 guard(lookForUpdate)();

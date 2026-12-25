@@ -20,7 +20,7 @@ await build({
   legalComments: "linked",
   define: { "globalThis.OPENTEX_VERSION": JSON.stringify(JSON.parse(await readFile(join(here, "package.json"), "utf8")).version) },
 });
-for (const f of ["index.html", "style.css"]) await cp(join(here, "src", f), join(dist, f));
+for (const f of ["index.html", "style.css", "splash.js", "splash.svg"]) await cp(join(here, "src", f), join(dist, f));
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
 await cp(join(data, "text_logo.svg"), join(dist, "logo.svg"));

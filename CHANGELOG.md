@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.7
+
+- On tablets, the app starts with lava in the colours of OpenTeX: it rises behind the white logo, flows while the app loads,
+  and sinks back to uncover it. Whoever has the system reduce motion gets a still picture that fades.
+
 ## 0.10.6
 
 - An invitation to co-work is accepted without the `opentex://` at its start, too, and the field says so.
