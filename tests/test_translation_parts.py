@@ -202,3 +202,19 @@ def test_words_that_texmacs_did_not_take():
     doc = {"blocks": [tree.el("Para", tree.words(words))], "meta": {}}
     assert translate._missing(doc, b"<\\body> " + words.encode() + b" </body>") == 0
     assert translate._missing(doc, b"<\\body> several different </body>") > 0.8
+
+
+@pandoc
+def test_a_typst_document_that_reads_others(tmp_path):
+    from opentex.core.project import create_project
+    from opentex.core.translate import translate as translated
+
+    p = create_project(tmp_path, "Demo", "blank")
+    (p.root / "parts").mkdir()
+    p.write_text("look.typ", "#let formatted(body) = {\n  set page(margin: 2cm)\n  body\n}\n")
+    p.write_text("parts/two.typ", "= Second\n#include \"three.typ\"\n")
+    p.write_text("parts/three.typ", "Third.\n")
+    p.write_text("main.typ", '#import "look.typ": formatted\n#show: formatted\n= First\nWords.\n#include "parts/two.typ"\n')
+    p.meta.main, p.meta.format = "main.typ", "typst"
+    made = p.read_text(translated(p, "latex").main)
+    assert all(w in made for w in ("section{First}", "Words.", "section{Second}", "Third."))

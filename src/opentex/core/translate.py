@@ -229,8 +229,21 @@ def _read_latex(tex: str, folder: Path, root: Path, work: Path, drawn: drawings.
     return tree.tidy(doc), lost
 
 
+def _beside(text: str, folder: Path, work: Path) -> None:
+    """The files that a Typst document reads, for its copy in `work`."""
+    for name in re.findall(r"#(?:import|include)\s*\(?\s*\"([^\"@:]+\.typ)\"", text):
+        source, copy = folder / name, work / name
+        if ".." in Path(name).parts or Path(name).is_absolute() or copy.exists() or not source.is_file():
+            continue
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        part = source.read_text(encoding="utf-8", errors="replace")
+        copy.write_text(part, encoding="utf-8", newline="")
+        _beside(part, source.parent, copy.parent)
+
+
 def _read_typst(text: str, folder: Path, work: Path, drawn: drawings.Drawings | None = None) -> dict:
     text, about = tree.prepare_typst(text)
+    _beside(text, folder, work)
 
     def read(part: str) -> dict:
         (work / "source.typ").write_text(part, encoding="utf-8", newline="")

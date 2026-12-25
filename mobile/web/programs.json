@@ -72,5 +72,17 @@
       "xfun_0.61.tgz": "62e6499ecbf49a3a2fc7343ac836c91c80f4d6bab5edeaed97fc1450230ff686",
       "yaml_2.3.12.tgz": "027e4bd87fcd16d0ba744dd41c51e2eb711c07d873f6050e65c8daf454d74f13"
     }
+  },
+  "python": {
+    "about": "Python 3.14 in WebAssembly, by the Pyodide project (MPL-2.0), with Python's own library (PSF-2.0): https://github.com/pyodide/pyodide",
+    "url": "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz",
+    "sha256": "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb",
+    "files": {
+      "package/pyodide.mjs": "pyodide.js",
+      "package/pyodide.asm.mjs": "pyodide.asm.js",
+      "package/pyodide.asm.wasm": "pyodide.asm.wasm",
+      "package/python_stdlib.zip": "python_stdlib.zip",
+      "package/pyodide-lock.json": "pyodide-lock.json"
+    }
   }
 }

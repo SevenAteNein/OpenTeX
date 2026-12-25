@@ -32,8 +32,9 @@ export async function pandoc(module) {
     },
     convert(options, given) {
       run("convert", options, given);
-      const out = options["output-file"];
-      return { data: out ? files.get(out)?.slice() : files.get("stdout").slice(), said: read("stderr"), warnings: JSON.parse(read("warnings") || "[]") };
+      const out = options["output-file"]?.replace(/^\/+/, "");
+      const data = out ? files.get(out)?.slice() : files.get("stdout").slice();
+      return { data, files, said: read("stderr"), warnings: JSON.parse(read("warnings") || "[]") };
     },
     get memory() {
       return p.memory.buffer.byteLength;

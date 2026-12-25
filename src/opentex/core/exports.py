@@ -136,6 +136,8 @@ def _find_picture(name: str, folders: list[Path]) -> Path | None:
 
 def _ease(tex: str, folders: list[Path], work: Path) -> str:
     """What Pandoc stumbles over, written so that it does not."""
+    # Word shows a picture's path to whoever asks, so it must not be the one on this computer. Pandoc looks in these, too.
+    known = [work, *folders[:2]]
     # It gives up on a whole formula because of these.
     tex = re.sub(r"\\(?:notag|nonumber|qedhere)(?![A-Za-z])", "", tex)
 
@@ -147,7 +149,8 @@ def _ease(tex: str, folders: list[Path], work: Path) -> str:
             png = work / f"figure-{len(list(work.glob('figure-*.png'))) + 1}.png"
             if _picture(found, png):
                 found = png
-        return f"\\includegraphics{m[1] or ''}{{{found.as_posix()}}}"
+        beside = next((found.relative_to(f) for f in known if f in found.parents), found)
+        return f"\\includegraphics{m[1] or ''}{{{beside.as_posix()}}}"
 
     return re.sub(r"\\includegraphics\*?\s*(\[[^\]]*\])?\s*\{([^{}]+)\}", picture, tex)
 
@@ -305,7 +308,8 @@ def _in_asciimath(doc: dict) -> tuple[str, int]:
     found: dict[str, None] = {}
 
     def look(row: list[dict]) -> list[dict]:
-        found.update({x["c"][1].strip(): None for x in row if x.get("t") == "Math"})
+        # Newer versions of Pandoc leave \begin{equation} and \label around it
+        found.update({tree._formula(x["c"][1])[0]: None for x in row if x.get("t") == "Math"})
         return row
 
     tree.walk(doc.get("meta", {}), look)
@@ -418,7 +422,7 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
             options += ["--slide-level=2"]
         if fmt in ("epub", "html", "xhtml", "docbook", "tei", "xml") and "\\title" not in tex:  # they are listed by it
             about += ["-M", f"title={project.name}"]
-        places = os.pathsep.join(str(p) for p in (copy.parent, copies, main.parent, project.root))
+        places = os.pathsep.join(str(p) for p in (work, copy.parent, copies, main.parent, project.root))
         place = f"--resource-path={places}"
         said, more = _convert(["-f", "latex", "--citeproc", *about, place, copy.name], [*options, place], copy.parent, fmt)
         return [*lost, *more, *_what_is_missing(said, tex)]

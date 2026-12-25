@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { zipSync } from "fflate";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
@@ -28,6 +29,16 @@ await build({
   external: ["./typst.js"], // from programs.mjs
   target: ["safari17", "chrome111"],
 });
+await build({
+  entryPoints: { worker: join(here, "src/python-worker.js") },
+  outdir: join(dist, "python"),
+  bundle: true,
+  format: "esm",
+  external: ["./pyodide.js", "./pyodide.asm.js"], // from programs.mjs
+  target: ["safari17", "chrome111"],
+});
+await cp(join(here, "src/inside.py"), join(dist, "python/inside.py"));
+await writeFile(join(dist, "python/opentex.zip"), await desktopCode());
 for (const f of ["index.html", "style.css", "splash.js", "splash.svg", "sheet.png"]) await cp(join(here, "src", f), join(dist, f));
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
@@ -45,6 +56,14 @@ async function all(dir, base = dir) {
     if (e.isDirectory()) found.push(...(await all(join(dir, e.name), base)));
     else found.push(relative(base, join(dir, e.name)).replaceAll("\\", "/"));
   return found.sort();
+}
+
+/** What translations and exports need of the desktop app: its core, and the data that it reads for them. */
+async function desktopCode() {
+  const top = join(here, "../../src");
+  const wanted = (f) => f === "__init__.py" || /^core\/[^/]+\.py$/.test(f) || /^data\/(__init__\.py|[^/]+\.(tex|typ|json|txt))$/.test(f);
+  const files = (await all(join(top, "opentex"))).filter(wanted);
+  return zipSync(Object.fromEntries(await Promise.all(files.map(async (f) => [`opentex/${f}`, [await readFile(join(top, "opentex", f)), { mtime: new Date(1980, 1, 1) }]]))));
 }
 
 const from = join(data, "templates");

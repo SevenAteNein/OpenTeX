@@ -200,6 +200,26 @@ def test_asciimath(tmp_path):
     assert "parts of 1 formula" in export(p, tmp_path / "b.am").lost
 
 
+def test_asciimath_of_numbered_formulas():
+    from opentex.core.exports import _in_asciimath
+
+    math = [{"t": "Math", "c": [{"t": "DisplayMath"}, tex]} for tex in ("\\begin{equation}\n\\label{eq:a} y=1\n\\end{equation}", "\\label{eq:b} y=1", "\\begin{align*}\n a&=b\\\\ c&=d\n\\end{align*}")]
+    assert _in_asciimath({"blocks": [{"t": "Para", "c": math}]}) == ("`y = 1`\n`{:(a,= b),(c,= d):}`\n", 0)
+
+
+@needs_pandoc
+def test_no_paths_of_this_computer(tmp_path):
+    p = create_project(tmp_path, "Demo", "blank")
+    (p.root / "pictures").mkdir()
+    (p.root / "pictures/a.png").write_bytes(PNG)
+    p.write_text("main.tex", "\\documentclass{article}\\begin{document}Hi \\includegraphics{pictures/a.png}\\end{document}")
+    made = export(p, tmp_path / "a.docx")
+    assert not made.lost
+    with zipfile.ZipFile(made.path) as z:
+        assert not any(str(tmp_path).encode() in z.read(n) or b"opentex-" in z.read(n) for n in z.namelist())
+        assert any(n.endswith(".png") for n in z.namelist())
+
+
 def test_no_formulas(tmp_path):
     p = create_project(tmp_path, "Demo", "blank")
     p.write_text("main.tex", "\\documentclass{article}\\begin{document}Hi\\end{document}")
