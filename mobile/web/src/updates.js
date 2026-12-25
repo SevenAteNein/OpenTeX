@@ -1,4 +1,4 @@
-// The one thing the app asks the internet for, and only if the settings allow it: whether there is a newer version.
+// Whether there is a newer version: asked on the internet, and only if the settings allow it.
 export const VERSION = globalThis.OPENTEX_VERSION ?? "0"; // filled in by build.mjs
 const LATEST = "https://api.github.com/repos/SevenAteNein/OpenTeX/releases/latest";
 // As in the desktop app: gui/help.py.

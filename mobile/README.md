@@ -4,14 +4,21 @@ Previews for iPad (iPadOS 17 and later) and Android tablets (Android 10 and late
 
 Neither system lets an app start other programs, such as a TeX distribution, and Qt for Python does not run on iPads. So
 the tablets get an app of their own, `web/`, inside two thin shells, `ios/` and `android/`. TeX is in it: TeX Live 2026
-compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). Everything happens on the tablet. The
-app goes online for two things only: when it starts it asks GitHub for a newer version, which *Settings* can turn off,
-and co-working, once you share a project or join one.
+compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). So are Typst, by
+[typst.ts](https://github.com/Myriad-Dreamin/typst.ts), and R, by [webR](https://github.com/r-wasm/webr). Everything happens
+on the tablet. The app goes online for these things only:
+
+- When it starts, it asks GitHub for a newer version, which *Settings* can turn off.
+- Co-working, once you share a project or join one.
+- Typst packages: a document that imports one (`@preview/…`) has it fetched from packages.typst.org.
+- R code that you have allowed to run can use the internet by itself.
 
 | It can | It can't yet |
 |---|---|
-| Start projects from the 17 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
+| Start projects from the 18 templates, import a .zip (from Overleaf, too), or copy a folder in | TeXmacs, translations between formats, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
+| Compile Typst documents, with packages | Export to Word, EPUB, and so on |
+| Run R code in LaTeX documents, by knitr, where you allow it | Run Python and other embedded code |
 | Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
 | Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, and follow the cursor | Languages other than English in its interface |
@@ -33,6 +40,13 @@ That is slower than a direct connection: expect some 50 KB a second when a proje
   after about a minute the others see it leave. When the host's app does that, the session ends.
 - Invitations for one local network (`opentex://192.168…`) work only between desktop apps.
 
+## R code
+
+Documents with R code (.Rnw, .Rtex) run it only after you tick *Compile embedded R code?* in *Project options*. That is kept on
+this tablet and not in the project, so a project from somebody else never brings its own permission. While you co-work, R code
+never runs. It runs inside the app's page, and so can't reach other apps or start programs, but it can use the internet: allow it for
+documents you trust. *Stop* ends code that takes too long. There are R's own packages and knitr, and no others.
+
 ## Building
 
 The pages, once and after each change to `web/src` (Node 22 or later):
@@ -53,6 +67,12 @@ TeX, once. This fetches 520 MB, checks them against `tex.json`, and keeps them i
 
 ```bash
 npm run tex
+```
+
+Typst, Pandoc, and R, once. Checked against `programs.json`, and kept in `web/cache/programs`. Without them, LaTeX still works:
+
+```bash
+npm run programs
 ```
 
 To try the pages without a tablet, serve them: `python3 -m http.server -d dist`. There, files last until the tab closes.
@@ -91,7 +111,7 @@ This needs the [Apple Developer Program](https://developer.apple.com/programs/),
 - **The licence.** Apple's terms restrict what people may do with an app from its store, and the GPL and AGPL forbid such
   restrictions; VLC was once taken down over this. A copyright holder can permit it for their own part, but OpenTeX is
   not the only one: parts come from TexIt (AGPL), the WebAssembly build from TeXlyre (AGPL), and TeX engines and packages
-  from many authors, some under the GPL. Ask the first two for a written exception, and take advice on the rest, before
+  from many authors, some under the GPL, as R, knitr, and Pandoc are. Ask the first two for a written exception, and take advice on the rest, before
   publishing. TestFlight passes through Apple as well. Google Play and F-Droid have no such conflict.
 - **Google Play** takes 200 MB in an app's base; TeX has to move into an
   [install-time asset pack](https://developer.android.com/guide/playcore/asset-delivery). An APK has no such limit.
