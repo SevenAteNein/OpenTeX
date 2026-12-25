@@ -5,6 +5,7 @@
 - The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer and the file managers of Linux. A folder
   that you chose yourself, or one that has an icon already, stays as it is, and OpenTeX sets it only once.
 - In the project options, the information icons are to the right of the boxes.
+- *Automatic compilation is active* is underlined when you point at it, and no longer stays highlighted after a click.
 - On tablets:
   - The sidebar has the desktop app's five tabs: files, outline, issues, co-working, and comments and chat.
   - Co-working, with the desktop app and between tablets. Share a project from the co-working tab, or join somebody there or

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton, QSizePolicy
 
 from opentex.core.i18n import N, tr
@@ -36,6 +36,9 @@ class AutoStatus(QAbstractButton):
         self._blink = QTimer(self, interval=40, timeout=self.update)
         self._soon = QTimer(self, singleShot=True, interval=self.SOON, timeout=lambda: self._show("busy"))
         self.setCursor(Qt.PointingHandCursor)
+        self.setAttribute(Qt.WA_Hover)
+        self.setFocusPolicy(Qt.TabFocus)
+        self._tabbed = False  # reached with the Tab key: a click must not leave the underline behind
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self._show("ok")
 
@@ -63,6 +66,14 @@ class AutoStatus(QAbstractButton):
         }.get(state, tr("Click to see the problems."))
         self.setToolTip(f"{text}\n{does}" if self.compact else does)
         self.update()
+
+    def focusInEvent(self, ev) -> None:  # noqa: N802
+        self._tabbed = ev.reason() in (Qt.TabFocusReason, Qt.BacktabFocusReason)
+        super().focusInEvent(ev)
+
+    def mousePressEvent(self, ev) -> None:  # noqa: N802
+        self._tabbed = False
+        super().mousePressEvent(ev)
 
     def refresh(self, colours: Colors, compact: bool) -> None:
         self.c = colours
@@ -95,10 +106,6 @@ class AutoStatus(QAbstractButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         c = self.c
-        if self.underMouse() or self.hasFocus():
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(c.hover))
-            p.drawRoundedRect(QRectF(self.rect()), 7, 7)
         font = self._font()
         fm = QFontMetrics(font)
         x = 7.0
@@ -113,3 +120,10 @@ class AutoStatus(QAbstractButton):
             p.setFont(font)
             p.setPen(QColor(c.accent))
             p.drawText(QRectF(x + self.DOT + self.GAP, 0, self.width(), self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        if self.underMouse() or (self._tabbed and self.hasFocus()):
+            left, wide, y = x, self.DOT, self.height() / 2 + self.DOT / 2 + 3
+            if not self.compact:
+                left, wide = x + self.DOT + self.GAP, fm.horizontalAdvance(self.text())
+                y = (self.height() + fm.ascent() - fm.descent()) / 2 + 3
+            p.setPen(QPen(QColor(c.accent), 1.2, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(left, y), QPointF(left + wide, y))

@@ -69,6 +69,29 @@ def test_the_button_makes_room_for_the_status(window, monkeypatch, tmp_path):
         assert st.compact and st.width() < 40
 
 
+def test_the_status_is_underlined_only_when_pointed_at(window, monkeypatch):
+    from PySide6.QtCore import Qt
+
+    w, ws, s = window
+    runs = []
+    monkeypatch.setattr(ws, "compile", lambda *a, **kw: runs.append(1))
+    s.auto_compile = True
+    w._sync_ui()
+    st = w.auto_status
+    monkeypatch.setattr(st, "underMouse", lambda: False)
+    w.activateWindow()
+    ws.current_editor().setFocus()
+    QTest.qWait(20)
+    before = st.grab().toImage()
+    QTest.mouseClick(st, Qt.LeftButton)
+    QTest.qWait(20)
+    assert runs and st.grab().toImage() == before
+    st.setFocus(Qt.OtherFocusReason)  # handed over when what had it was hidden
+    assert st.grab().toImage() == before
+    monkeypatch.setattr(st, "underMouse", lambda: True)
+    assert st.grab().toImage() != before
+
+
 def test_when_it_compiles(window, monkeypatch):
     w, ws, s = window
     runs = []
