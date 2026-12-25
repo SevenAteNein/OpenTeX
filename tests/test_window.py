@@ -300,3 +300,12 @@ def test_fonts_of_the_interface(window):
         assert w.settings.display_font == ""
         w.settings.second_font = ""
         w.reapply_theme()
+
+
+def test_two_buttons_of_the_main_page_are_equally_wide(window):
+    d = window[0].dashboard
+    for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_open, "One that is longer than either of them")):
+        b.setText(words)
+        d.b_open.updateGeometry(), d.b_new.updateGeometry()
+        d.layout().activate()
+        assert d.b_open.sizeHint().width() == d.b_new.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)

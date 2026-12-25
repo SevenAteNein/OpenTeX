@@ -4,6 +4,7 @@
 
 - Pinch on a touchpad to zoom: the PDF, the source, and TeXmacs documents. In the PDF and in TeXmacs documents, the place
   under the pointer stays where it is. Ctrl and the mouse wheel now zoom the source, too (⌘ on a Mac).
+- *Open Folder…* and *New Project* are equally wide.
 
 ## 0.10.3
 
