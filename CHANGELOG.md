@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+Tablets do much more by themselves, without the internet and without a computer:
+
+- **Typst** — start, write, and compile Typst documents. Only the packages that a document imports are fetched from the internet.
+- **Export as…** — Word, PowerPoint, EPUB, HTML, OpenDocument, XML, YAML, DocBook, TEI, and the formulas as MathML or ASCIIMath. It is under the
+  share button, and gives what the desktop app gives, as it is the same code.
+- **Document format** in the project options translates between LaTeX and Typst, with drawings, authors, and citations. The original stays as it is.
+- **R code** in documents runs by knitr, once you allow it for that project. It never runs while co-working, and *Stop* ends it.
+- Checkboxes in the settings and options can be changed again.
+
+On the desktop:
+
+- Numbered formulas are written in ASCIIMath with newer versions of Pandoc, too.
+- Exported Word and PowerPoint files no longer contain the paths of pictures on your computer.
+- Typst documents that import other files of theirs can be translated.
+
 ## 0.12.2
 
 - The window no longer grows when a project is closed while the settings or commands are open beside it.

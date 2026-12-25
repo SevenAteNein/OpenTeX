@@ -9,22 +9,26 @@ const PASSES = 12; // each does all that is known to be needed; more than a few 
 let ready = null;
 let idle;
 
-/** What the app can make of a document: its ending, its name, and a word about it */
-export const EXPORTS = [
-  { format: "docx", ending: "docx", name: "Word" },
-  { format: "odt", ending: "odt", name: "OpenDocument" },
-  { format: "pptx", ending: "pptx", name: "PowerPoint" },
-  { format: "epub", ending: "epub", name: "EPUB" },
-  { format: "html", ending: "html", name: "HTML" },
-  { format: "xhtml", ending: "xhtml", name: "XHTML" },
-  { format: "opendocument", ending: "fodt", name: "OpenDocument, flat (XML)" },
-  { format: "xml", ending: "xml", name: "XML (JATS)" },
-  { format: "docbook", ending: "dbk", name: "DocBook" },
-  { format: "tei", ending: "tei", name: "TEI" },
-  { format: "yaml", ending: "yaml", name: "YAML outline" },
-  { format: "mathml", ending: "mml", name: "Formulas in MathML" },
-  { format: "asciimath", ending: "asciimath", name: "Formulas in ASCIIMath" },
-];
+/** The groups and names of the desktop's Export as… (gui/exporting.py), as [format, the file's ending, its name] */
+export const EXPORTS = {
+  Documentation: [
+    ["epub", "epub", "EPUB e-book"],
+    ["odt", "odt", "ODT (LibreOffice)"],
+    ["docx", "docx", "DOCX (Word)"],
+    ["pptx", "pptx", "PPTX (PowerPoint)"],
+    ["html", "html", "HTML (HTML5)"],
+    ["xhtml", "xhtml", "XHTML"],
+    ["xml", "xml", "XML (JATS)"],
+    ["yaml", "yaml", "YAML"],
+    ["opendocument", "fodt", "OpenDocument (.fodt)"],
+    ["docbook", "dbk", "DocBook"],
+    ["tei", "tei", "TEI"],
+  ],
+  "Formulaic translations": [
+    ["mathml", "mml", "MathML of the formulas"],
+    ["asciimath", "asciimath", "ASCIIMath of the formulas"],
+  ],
+};
 
 function start() {
   return new Promise((done, failed) => {

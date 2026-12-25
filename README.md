@@ -228,8 +228,8 @@ reach: no Qt or Python that OpenTeX could use runs on it.
 
 ### Tablets
 
-Previews for iPad and Android tablets are in [mobile](mobile/README.md): LaTeX with TeX Live, Typst, and R code in
-documents, all inside the app and without the internet, and co-working with the desktop app. They are not in any store yet, but can be built and tried from there.
+Previews for iPad and Android tablets are in [mobile](mobile/README.md): LaTeX with TeX Live, Typst, R code in
+documents, and exports by Pandoc, all inside the app and without the internet, and co-working with the desktop app. They are not in any store yet, but can be built and tried from there.
 
 ### Updating
 
@@ -512,9 +512,8 @@ OpenTeX seeks to do it all! From where things stand now, the developmental road 
 What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS and Android lack the same things, as they share one app inside:
 
 - **Devices** — iPhones and Android phones: the apps are for tablets only, and in no store yet.
-- **Formats** — GNU TeXmacs, ConTeXt, and Plain TeX, and translating a project from one format into another. Tablets write LaTeX and Typst.
-- **Exporting** — everything but the PDF and the project as a .zip: Word, PowerPoint, EPUB, OpenDocument, HTML, SVG, the archival formats, and
-  the formulaic translations.
+- **Formats** — GNU TeXmacs, ConTeXt, and Plain TeX. Tablets write LaTeX and Typst, and translate between the two.
+- **Exporting** — SVG pictures of the pages, and the archival formats other than .zip.
 - **Writing** — completion, the formula editor, the *Macros* menu, macros of your own, and the list of changes behind the undo button.
 - **Compiling** — compiling by itself or live while you type; Tectonic, e-TeX, and Omega; fetching packages that are missing; the choice of a
   TeX distribution; shell escape and scripts; embedded Python, SageMath, Racket, Scribble, Maple, and Wolfram code.
@@ -526,13 +525,13 @@ What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS 
 Neither system lets an app start other programs, so what the desktop app runs beside itself has to be built into the tablet apps, as TeX is.
 Everything stays on the tablet. The order:
 
-1. **Pandoc** inside the app, which brings translations and most of the exports. (Typst and R are there already.)
-2. **What needs no other program** — completion, the formula editor, macros, compiling by itself, and going from the PDF to the source.
-3. **Python with SymPy** inside the app, for embedded code.
-4. **GNU TeXmacs** — one of its developers had an [experimental port](https://lists.gnu.org/archive/html/texmacs-dev/2022-01/msg00008.html) running
+1. **What needs no other program** — completion, the formula editor, macros, compiling by itself, and going from the PDF to the source.
+   (Typst, Pandoc, and R are there already.)
+2. **SymPy**, for embedded Python code. Python itself is there already.
+3. **GNU TeXmacs** — one of its developers had an [experimental port](https://lists.gnu.org/archive/html/texmacs-dev/2022-01/msg00008.html) running
    in a browser in 2022. To do first: ask the TeXmacs developers what became of it, and whether they would like to continue it together.
    SageMath waits until a port of it is ready for daily use.
-5. **Apple Shortcuts**, as an extra — actions of OpenTeX's own, such as compiling a project or fetching its PDF, for automations that people build
+4. **Apple Shortcuts**, as an extra — actions of OpenTeX's own, such as compiling a project or fetching its PDF, for automations that people build
    themselves. Nothing in OpenTeX will depend on them.
 
 **Maple and Mathematica are not available on tablets.** They are not open source, so only their makers could bring them. An idea for co-working
@@ -541,9 +540,9 @@ off until its owner allows it for that session, and the owner would see the code
 
 ### Next
 
-- **0.13.0** — linked scrolling between a Typst source and its PDF.
-- **0.14.0** — comments in TeXmacs documents.
-- **Tablets** — Pandoc inside the apps, then the rest of the [list above](#cross-platform-functionality), and their stores.
+- **0.14.0** — linked scrolling between a Typst source and its PDF.
+- **0.15.0** — comments in TeXmacs documents.
+- **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,

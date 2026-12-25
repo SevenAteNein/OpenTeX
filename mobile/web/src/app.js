@@ -1,6 +1,7 @@
 import { basicSetup } from "codemirror";
 import { Annotation, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { zipSync } from "fflate";
 import { indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
@@ -10,6 +11,7 @@ import { Guest, Host, normal, parseInvitation } from "./cowork.js";
 import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import * as C from "./count.js";
+import { convert, EXPORTS } from "./convert.js";
 import { latex } from "./knitr-mode.js";
 import * as N from "./notes.js";
 import * as ot from "./ot.js";
@@ -373,6 +375,77 @@ async function run() {
   }
 }
 
+// ── other formats ──
+/** What Python asks of the rest of the app: a drawing by TeX, and a figure that is a PDF as a picture. */
+const tools = {
+  tex: (sources, main, engine) => compile(sources, main, engine, () => {}),
+  async png(data, page, dpi) {
+    const doc = await pdfjs.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
+    try {
+      const sheet = await doc.getPage(page);
+      const one = sheet.getViewport({ scale: 1 });
+      const viewport = sheet.getViewport({ scale: Math.min(dpi / 72, Math.sqrt(MOST / (one.width * one.height))) });
+      const canvas = el("canvas", { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
+      await sheet.render({ canvas, viewport }).promise;
+      const made = await new Promise((done) => canvas.toBlob(done, "image/png"));
+      if (!made) throw new Error("The picture could not be made.");
+      return new Uint8Array(await made.arrayBuffer());
+    } finally {
+      doc.loadingTask.destroy();
+    }
+  },
+};
+async function converted(kind, format, name, what) {
+  if (busy) throw new Error("Wait until the document is compiled.");
+  busy = $("compile").disabled = true;
+  try {
+    await save();
+    const { id, meta } = open;
+    const all = [{ path: ".opentex/project.json", contents: new TextEncoder().encode(JSON.stringify(meta)) }];
+    for (const f of open.names) all.push({ path: f, contents: await files.read(`${id}/${f}`) });
+    const made = await convert({ files: all, kind, format, name }, tools, state);
+    return open?.id === id ? made : null;
+  } catch (e) {
+    state(what, "error");
+    if (!(e instanceof NotStarted)) throw e;
+    console.error(e.message, e.detail);
+    explain(e);
+    return null;
+  } finally {
+    busy = $("compile").disabled = false;
+  }
+}
+const without = (lost) => (lost.length ? `, without ${lost.length > 2 ? `${lost.slice(0, -1).join(", ")}, and ${lost.at(-1)}` : lost.join(" and ")}: please look through it.` : ".");
+
+async function exported(format, ending) {
+  const title = P.tidy(open.meta.name);
+  const made = await converted("export", format, `${title}.${ending}`, "Not exported");
+  if (!made) return;
+  const several = Object.entries(made.files);
+  state(`Exported${without(made.lost)}`, made.lost.length ? "warning" : "ok");
+  if (several.length === 1) await share(several[0][0], several[0][1]);
+  else await share(`${title}-${format}.zip`, zipSync(made.files)); // a document and its pictures, or one file for each formula
+}
+function exportAs() {
+  const list = ([title, all]) => [
+    el("h2", { textContent: title }),
+    el("ul", { className: "commands two" }, ...all.map(([format, ending, name]) => el("li", {}, el("button", { type: "button", textContent: name, onclick: () => ($("panel").close(), guard(exported)(format, ending)) })))),
+  ];
+  panel("Export as…", ...Object.entries(EXPORTS).flatMap(list), el("p", { className: "muted", textContent: "Text, tables, formulas, pictures, and citations come along; the look of the pages does not." }));
+}
+
+async function translated(format) {
+  const old = open.meta.main;
+  const made = await converted("translate", format, "", "Not translated");
+  if (!made) return;
+  for (const [path, data] of Object.entries(made.files)) if (!path.startsWith(".opentex/")) await files.write(`${open.id}/${path}`, data);
+  await change({ main: made.main, format, translations: made.translations });
+  $("panel").close();
+  await again(made.main);
+  await run();
+  state(`${made.translated ? `Translated into ${made.main}${without(made.lost)}` : `Back in ${made.main}.`} ${old} is unchanged.`, made.lost.length ? "warning" : "ok");
+}
+
 // ── undo and redo ──
 function steps() {
   $("undo").disabled = !editor || !undoDepth(editor.state);
@@ -492,7 +565,7 @@ function more() {
   $("more-items").replaceChildren(
     tile("sync", "Follow cursor", settings.follow ? "On: the PDF shows where you write" : "Show in the PDF where you write", toggleFollow, { className: settings.follow ? "on" : "", ariaPressed: String(settings.follow) }),
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
-    tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name and main file" : "Name, main file, and TeX engine", options),
+    tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name, format, and main file" : "Name, format, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
@@ -570,6 +643,13 @@ function options() {
   panel(
     "Project options",
     row("Name", "", name),
+    row("Document format", "Another one is written to a new file. Yours stays as it is.", select([["latex", "LaTeX"], ["typst", "Typst"]], P.isTypst(open.meta.main) ? "typst" : "latex", async (format) => {
+      try {
+        await translated(format);
+      } finally {
+        if ($("panel").open) options(); // it shows the format that did not come about
+      }
+    })),
     row("Main file", "Where the document begins", select(mains.map((n) => [n, n]), open.meta.main, async (main) => (await change(asMain(main)), options()))),
     ...(P.isTypst(open.meta.main) ? [] : [row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine }))),
       row("Compile embedded R code?", live ? "Off while co-working." : "Runs the code of this document on the tablet, by knitr. Allow it only if you trust the document: the code can use the internet.", code)]),
@@ -598,6 +678,7 @@ function commands() {
     ["Save version", async () => (await save(), saveVersion(open.id), state("Version saved"))],
     ["Versions", history],
     ["Share", () => $("share").click()],
+    ["Export as…", exportAs],
     ["Project options", options],
     ["Settings", preferences],
     ["About OpenTeX", about],
@@ -1114,6 +1195,7 @@ $("share").onclick = () =>
   choose([
     ...(open.pdf ? [["Share the PDF", () => share(`${P.tidy(open.meta.name)}.pdf`, open.pdf)]] : []),
     ["Share the project as .zip", async () => (await save(), share(`${P.tidy(open.meta.name)}.zip`, await P.toZip(open.id)))],
+    ["Export as…", exportAs],
   ]);
 apply();
 tab("files");

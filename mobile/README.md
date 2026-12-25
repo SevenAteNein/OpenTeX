@@ -5,8 +5,9 @@ Previews for iPad (iPadOS 17 and later) and Android tablets (Android 10 and late
 Neither system lets an app start other programs, such as a TeX distribution, and Qt for Python does not run on iPads. So
 the tablets get an app of their own, `web/`, inside two thin shells, `ios/` and `android/`. TeX is in it: TeX Live 2026
 compiled to WebAssembly by [TeXlyre](https://github.com/TeXlyre/texlyre-busytex). So are Typst, by
-[typst.ts](https://github.com/Myriad-Dreamin/typst.ts), and R, by [webR](https://github.com/r-wasm/webr). Everything happens
-on the tablet. The app goes online for these things only:
+[typst.ts](https://github.com/Myriad-Dreamin/typst.ts), and R, by [webR](https://github.com/r-wasm/webr). Exports and
+translations are the desktop app's own code, run by [Pyodide](https://pyodide.org), a Python in WebAssembly, with
+[Pandoc](https://pandoc.org) beside it. Everything happens on the tablet. The app goes online for these things only:
 
 - When it starts, it asks GitHub for a newer version, which *Settings* can turn off.
 - Co-working, once you share a project or join one.
@@ -15,14 +16,15 @@ on the tablet. The app goes online for these things only:
 
 | It can | It can't yet |
 |---|---|
-| Start projects from the 18 templates, import a .zip (from Overleaf, too), or copy a folder in | TeXmacs, translations between formats, custom templates |
+| Start projects from the 18 templates, import a .zip (from Overleaf, too), or copy a folder in | TeXmacs, ConTeXt, Plain TeX, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
-| Compile Typst documents, with packages | Export to Word, EPUB, and so on |
+| Compile Typst documents, with packages | Export the pages as SVG |
+| Export to Word, PowerPoint, EPUB, HTML, and others, and translate between LaTeX and Typst | Compile by itself, or while you type |
 | Run R code in LaTeX documents, by knitr, where you allow it | Run Python and other embedded code |
 | Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
 | Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, and follow the cursor | Languages other than English in its interface |
-| Keep versions, which the desktop app shows, too | Compile while you type |
+| Keep versions, which the desktop app shows, too | Follow the cursor in Typst documents |
 | Co-work with the desktop app and other tablets, comment, and chat | Co-work in the background |
 | Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
 
@@ -69,7 +71,7 @@ TeX, once. This fetches 520 MB, checks them against `tex.json`, and keeps them i
 npm run tex
 ```
 
-Typst, Pandoc, and R, once. Checked against `programs.json`, and kept in `web/cache/programs`. Without them, LaTeX still works:
+Typst, Pandoc, Python, and R, once. Checked against `programs.json`, and kept in `web/cache/programs`. Without them, LaTeX still works:
 
 ```bash
 npm run programs

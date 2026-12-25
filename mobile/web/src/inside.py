@@ -191,8 +191,9 @@ def work(kind: str, fmt: str, name: str = "") -> dict:
             done = exports.export(project, MADE / re.sub(r'[/\\:*?"<>|]', "-", name), fmt)
             return {"path": done.path.name, "lost": done.lost, "files": _all(MADE)}
         outcome = translate.translate(project, fmt)
+        translations = project.meta.translations
         now = _all(PROJECT)
-        return {"main": outcome.main, "translated": outcome.translated, "lost": outcome.lost, "files": {p: d for p, d in now.items() if before.get(p) != d}}
+        return {"main": outcome.main, "translated": outcome.translated, "translations": translations, "lost": outcome.lost, "files": {p: d for p, d in now.items() if before.get(p) != d}}
     except Wanted:
         _back(before)
         return {"wanted": list(_wanted)}

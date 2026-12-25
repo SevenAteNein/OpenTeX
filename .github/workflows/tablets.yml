@@ -4,7 +4,7 @@ name: Tablets
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml", "src/opentex/data/templates/**"]
+    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml", "src/opentex/data/templates/**", "src/opentex/data/translate.*", "src/opentex/core/**"]
   pull_request:
     paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml"]
   workflow_dispatch:
@@ -57,7 +57,7 @@ jobs:
         with:
           path: mobile/web/cache/programs
           key: programs-${{ hashFiles('mobile/web/programs.json') }}
-      - name: Typst, Pandoc, and R
+      - name: Typst, Pandoc, Python, and R
         working-directory: mobile/web
         run: npm run programs && npm test
       - name: App
