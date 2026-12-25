@@ -11,7 +11,8 @@
 - On macOS, OpenTeX no longer tries to open its own start script (*Cannot open … .opentex-wrapped*).
 - On tablets:
   - Pinch the PDF to zoom it, and tap it twice to go back. A shadow at the edges shows that there is more beyond them.
-  - The four buttons of the main page are equally wide, and the choice of TeX engine shows its name in portrait, too.
+  - The four buttons of the main page are equally wide.
+  - The TeX engine is chosen in *Project options*, behind the button with the grid, and no longer in the toolbar.
 
 ## 0.10.4
 

@@ -165,7 +165,6 @@ async function show(id) {
   $("home").hidden = true;
   $("work").hidden = false;
   $("title").textContent = open.meta.name;
-  $("engine").value = open.meta.engine in { xelatex: 1, lualatex: 1 } ? open.meta.engine : "pdflatex";
   state("Ready to compile when you are!");
   $("issues").replaceChildren(el("li", {}, el("p", { textContent: "Compile to see whether there are any." })));
   count([]);
@@ -311,7 +310,7 @@ async function run() {
       sources.push({ path: f, contents });
     }
     const start = performance.now();
-    const { pdf, synctex, log } = await compile(sources, meta.main, $("engine").value, say);
+    const { pdf, synctex, log } = await compile(sources, meta.main, engine(), say);
     if (open?.id !== id) return;
     const found = issues(log);
     const errors = found.filter((i) => i.kind === "error").length;
@@ -533,9 +532,11 @@ async function history() {
 const change = async (changes) => {
   await P.remember(open.id, (open.meta = { ...open.meta, ...changes }));
   $("title").textContent = open.meta.name;
-  $("engine").value = open.meta.engine;
   list();
 };
+const ENGINES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" };
+/** The open project's; what a tablet does not have becomes pdfLaTeX. */
+const engine = () => (open.meta.engine in ENGINES ? open.meta.engine : "pdflatex");
 function options() {
   const name = el("input", { value: open.meta.name, autocomplete: "off" });
   name.onchange = guard(async () => (name.value.trim() ? change({ name: name.value.trim() }) : (name.value = open.meta.name)));
@@ -544,7 +545,7 @@ function options() {
     "Project options",
     row("Name", "", name),
     row("Main file", "Where TeX begins", select(mains.map((n) => [n, n]), open.meta.main, (main) => change({ main }))),
-    row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select([...$("engine").options].map((o) => [o.value, o.text]), $("engine").value, (engine) => change({ engine }))),
+    row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine }))),
   );
 }
 
@@ -769,7 +770,7 @@ async function host() {
   const { id, meta } = open;
   const node = await listen().catch((e) => (state("Not shared", "error"), Promise.reject(e)));
   if (open?.id !== id || live) return node.close();
-  const about = { ...meta, engine: $("engine").value };
+  const about = { ...meta, engine: engine() };
   const kept = {
     all: () => open.notes.shareable(s.name),
     authorOf: (c) => (open.notes.all.get(c)?.private ? null : open.notes.all.get(c)?.author),
@@ -1053,7 +1054,6 @@ $("import").onclick = guard(async () => {
   if (f) await show(await P.fromZip(f));
 });
 $("compile").onclick = guard(run);
-$("engine").onchange = guard(() => P.remember(open.id, (open.meta = { ...open.meta, engine: $("engine").value })));
 $("add").onclick = guard(async () => {
   let name = (await ask("What should the file be called?", "chapter.tex"))?.split("/").map(P.tidy).join("/");
   if (!name) return;

@@ -87,8 +87,6 @@ li.warning button { color: var(--warning); }
   #title { display: none; }
   aside { width: 216px; }
 }
-#engine { flex: none; }
-@media (max-width: 680px) { #engine { width: 44px; } } /* only its arrow: half of a small tablet */
 .cm-editor { height: 100%; font-size: var(--size, 15px); background: var(--bg); color: var(--text); }
 .cm-editor.cm-focused { outline: none; }
 .cm-editor .cm-scroller { font-family: ui-monospace, "SF Mono", Menlo, monospace; line-height: 1.55; }
