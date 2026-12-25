@@ -31,11 +31,12 @@ export function cleanText(v, limit) {
   if (typeof v !== "string") throw new Error("not a text");
   return ot.slice(v.replaceAll("\r\n", "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").toWellFormed(), 0, limit);
 }
+/** `opentex://key@relay/code`, also without the first part. */
 export function parseInvitation(text) {
-  const m = /^\s*opentex:\/\/([\w-]{43})(?:@([A-Za-z0-9.-]+(?::\d{1,5})?))?\/([\w-]{8,64})\/?\s*$/.exec(text);
+  const m = /^\s*(?:opentex:\/\/)?([\w-]{43})(?:@([A-Za-z0-9.-]+(?::\d{1,5})?))?\/([\w-]{8,64})\/?\s*$/.exec(text);
   if (m) return { key: m[1], relay: m[2], code: m[3] };
-  if (/^\s*opentex:\/\/[\w.-]+:\d{1,5}\//.test(text)) throw new Error("This invitation is for one network only. Ask the host to share “Anywhere, encrypted”: tablets need that.");
-  throw new Error("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete.");
+  if (/^\s*(?:opentex:\/\/)?[\w.-]+:\d{1,5}\//.test(text)) throw new Error("This invitation is for one network only. Ask the host to share “Anywhere, encrypted”: tablets need that.");
+  throw new Error("That is not a complete OpenTeX invitation. Copy all of it; only the opentex:// at the start can be left out.");
 }
 
 const random = (n) => bytesToHex(crypto.getRandomValues(new Uint8Array(n)));

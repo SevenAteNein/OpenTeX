@@ -248,7 +248,7 @@ class MainWindow(QMainWindow):
         self.a_link.setCheckable(True)
         self.a_link.setChecked(self.settings.scroll_link)
         self.a_note = A(tr("Comment on selection"), lambda: self.ws and self.ws.begin_comment(), "Ctrl+Alt+M")
-        self.a_join = A(tr("Join a co-working session…"), self.join_dialog)
+        self.a_join = A(tr("Join a live co-working session…"), self.join_dialog)
         self.a_clean = A(tr("Clean build files"), self.clean_build)
         self.a_find = A(tr("Find"), lambda: self._find(False), QKeySequence.Find)
         self.a_replace = A(tr("Find and replace"), lambda: self._find(True), "Ctrl+H")
@@ -1009,7 +1009,7 @@ class MainWindow(QMainWindow):
     def join_dialog(self):
         from PySide6.QtWidgets import QInputDialog
 
-        text, ok = QInputDialog.getText(self, tr("Join a co-working session"), tr("Invitation (opentex://…):"))
+        text, ok = QInputDialog.getText(self, tr("Join a live co-working session"), tr("Invitation address, with or without opentex:// at the start:"))
         if ok and text.strip():
             self.join(text.strip())
 

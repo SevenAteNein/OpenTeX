@@ -278,7 +278,7 @@ class SettingsForm(QWidget):
             f.addRow("", hint)
         _section(f, tr("FILE STORAGE"))
         self.projects_dir = QLineEdit(settings.projects_dir)
-        browse = QPushButton(tr("Browse…"))
+        browse = QPushButton(tr("Browse"))
         browse.clicked.connect(self._browse)
         row = QHBoxLayout()
         row.addWidget(self.projects_dir, 1)
@@ -560,7 +560,7 @@ class SettingsForm(QWidget):
         self._usual = not self.s.autosaves_dir  # it is within the projects folder, and moves along with that
         self.projects_dir.textChanged.connect(self._projects_moved)
         self.autosaves_dir.textEdited.connect(lambda _t: setattr(self, "_usual", False))
-        browse = QPushButton(tr("Browse…"))
+        browse = QPushButton(tr("Browse"))
         browse.clicked.connect(self._browse_autosaves)
         row = QHBoxLayout()
         row.addWidget(self.autosaves_dir, 1)

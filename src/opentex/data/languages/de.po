@@ -319,10 +319,6 @@ msgid "Comment on selection"
 msgstr "Auswahl kommentieren"
 
 #: src/opentex/gui/app.py
-msgid "Join a co-working session…"
-msgstr "Einer gemeinsamen Sitzung beitreten …"
-
-#: src/opentex/gui/app.py
 msgid "Clean build files"
 msgstr "Hilfsdateien aufräumen"
 
@@ -532,14 +528,6 @@ msgstr ""
 "Mehr dazu vielleicht unter Hilfe → {coworking}."
 
 #: src/opentex/gui/app.py
-msgid "Join a co-working session"
-msgstr "Gemeinsamer Sitzung beitreten"
-
-#: src/opentex/gui/app.py
-msgid "Invitation (opentex://…):"
-msgstr "Einladung (opentex://…):"
-
-#: src/opentex/gui/app.py
 msgid "Joining…"
 msgstr "Beitritt …"
 
@@ -743,10 +731,6 @@ msgid "Guest"
 msgstr "Gast"
 
 #: src/opentex/gui/collab.py
-msgid "That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."
-msgstr "Das ist keine Einladung von OpenTeX. Sie beginnt mit opentex:// und muss vollständig sein."
-
-#: src/opentex/gui/collab.py
 msgid "The host did not answer."
 msgstr "Der Gastgeber hat nicht geantwortet."
 
@@ -845,10 +829,6 @@ msgstr "DIESES PROJEKT TEILEN"
 #: src/opentex/gui/collab_panel.py
 msgid "Whoever has the invitation can read and change every file of the project while you share it."
 msgstr "Wer die Einladung hat, kann jede Datei des Projekts lesen und ändern, solange du es teilst."
-
-#: src/opentex/gui/collab_panel.py
-msgid "JOIN SOMEBODY"
-msgstr "JEMANDEM BEITRETEN"
 
 #: src/opentex/gui/collab_panel.py
 msgid "HERE NOW"
@@ -950,10 +930,6 @@ msgid "Create"
 msgstr "Anlegen"
 
 #: src/opentex/gui/dashboard.py
-msgid "Open Folder…"
-msgstr "Ordner öffnen …"
-
-#: src/opentex/gui/dashboard.py
 msgid "PROJECTS"
 msgstr "PROJEKTE"
 
@@ -1016,10 +992,6 @@ msgstr "Den Projektordner „{name}“ in den Papierkorb legen?"
 #: src/opentex/gui/dashboard.py
 msgid "The system trash is not available; the folder was left in place."
 msgstr "Der Papierkorb ist nicht verfügbar; der Ordner blieb, wo er ist."
-
-#: src/opentex/gui/dialogs.py
-msgid "Browse…"
-msgstr "Wählen …"
 
 #: src/opentex/gui/dialogs.py
 msgid "Projects folder"
@@ -1520,74 +1492,6 @@ msgstr ""
 "aus <tt>@preview</tt> einbindet, wenn es sie braucht. Gemeinsames Scrollen geht mit Typst noch nicht.</p>\n"
 "<p>{typst}</p>\n"
 "<p>Typst lernen: <a href=\"https://typst.app/docs/tutorial/\">die offizielle Einführung</a> (englisch).</p>\n"
-
-#: src/opentex/gui/help.py
-msgid ""
-"\n"
-"<p><b>On this computer:</b> {iroh}</p>\n"
-"<h3>Computers that cannot share “anywhere”</h3>\n"
-"<p>That option uses <a href=\"https://www.iroh.computer/\">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,\n"
-"<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over\n"
-"Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be\n"
-"opened on such a computer.</p>\n"
-"<h3>“The host cannot be reached”</h3>\n"
-"<ul>\n"
-"<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
-"<li>Was the whole invitation copied? It starts with <tt>opentex://</tt> and is about 100 characters long.</li>\n"
-"<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
-"<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
-"</ul>\n"
-"<h3>“No relay answered”</h3>\n"
-"<p>The host needs the internet to get an address. If you entered a relay of your own under Settings → Co-working, check it, or\n"
-"empty the field to use the public ones.</p>\n"
-"<h3>It works, but slowly</h3>\n"
-"<p>The co-working column says how you are connected. “Connected through a relay” means that the two networks do not allow a\n"
-"direct connection, so the encrypted data takes a detour. A VPN or a strict firewall is the usual reason.</p>\n"
-"<h3>“Tailscale only” and “This network only”</h3>\n"
-"<p>Here the guest connects straight to the host, so the host's firewall has to let TCP port {port} in (or the next free one: it\n"
-"stands in the invitation). On NixOS, that is <tt>networking.firewall</tt>. Both need to be on the same network or tailnet. OpenTeX does not encrypt\n"
-"these connections: Tailscale does, a local network does not.</p>\n"
-"<h3>What to expect</h3>\n"
-"<ul>\n"
-"<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>\n"
-"<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>\n"
-"<li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>\n"
-"<li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>\n"
-"<li>The people you share with can see your IP address. Relays see it too, but never your text.</li>\n"
-"</ul>\n"
-msgstr ""
-"\n"
-"<p><b>Auf diesem Computer:</b> {iroh}</p>\n"
-"<h3>Computer, die nicht „überall“ teilen können</h3>\n"
-"<p>Diese Möglichkeit nutzt <a href=\"https://www.iroh.computer/\">iroh</a>, dessen Macher es nicht für <b>Intel-Macs</b>,\n"
-"<b>Windows auf ARM</b> und <b>32-Bit-Systeme</b> veröffentlichen. OpenTeX läuft dort, kann aber nur über Tailscale oder im\n"
-"lokalen Netz teilen und beitreten. Auch der Gastgeber muss dann eine dieser Adressen wählen: Eine Einladung für „überall“ lässt sich\n"
-"auf so einem Computer nicht öffnen.</p>\n"
-"<h3>„Der Gastgeber ist nicht erreichbar“</h3>\n"
-"<ul>\n"
-"<li>Teilt der Gastgeber noch? Eine Einladung endet mit ihrer Sitzung, und jede Sitzung hat eine neue.</li>\n"
-"<li>Wurde die ganze Einladung kopiert? Sie beginnt mit <tt>opentex://</tt> und ist etwa 100 Zeichen lang.</li>\n"
-"<li>Haben beide Seiten OpenTeX 0.5.0 oder neuer?</li>\n"
-"<li>Manche Netze in Firmen, Schulen und Hotels sperren, was iroh braucht. Versuche ein anderes, etwa den Hotspot eines Telefons.</li>\n"
-"</ul>\n"
-"<h3>„Kein Relay hat geantwortet“</h3>\n"
-"<p>Der Gastgeber braucht das Internet, um eine Adresse zu bekommen. Wenn unter Einstellungen → Zusammenarbeit ein eigenes Relay steht, prüfe es, oder\n"
-"leere das Feld für die öffentlichen.</p>\n"
-"<h3>Es geht, aber langsam</h3>\n"
-"<p>In der Spalte „Zusammenarbeit“ steht, wie ihr verbunden seid. „Über ein Relay verbunden“ heißt, dass die beiden Netze keine\n"
-"direkte Verbindung zulassen, die verschlüsselten Daten also einen Umweg nehmen. Meist liegt das an einem VPN oder einer strengen Firewall.</p>\n"
-"<h3>„Nur Tailscale“ und „Nur dieses Netz“</h3>\n"
-"<p>Hier verbindet sich der Gast geradewegs mit dem Gastgeber, dessen Firewall also TCP-Port {port} hereinlassen muss (oder den nächsten freien: er\n"
-"steht in der Einladung). Unter NixOS ist das <tt>networking.firewall</tt>. Beide müssen im selben Netz oder Tailnet sein. OpenTeX verschlüsselt\n"
-"diese Verbindungen nicht: Tailscale tut es, ein lokales Netz nicht.</p>\n"
-"<h3>Was zu erwarten ist</h3>\n"
-"<ul>\n"
-"<li>Bis zu {guests} Gäste zugleich und Dateien bis je {size} MB.</li>\n"
-"<li>Löschen und Umbenennen einer Datei wird nicht weitergegeben. „Rückgängig“ kann auch Änderungen der anderen zurücknehmen.</li>\n"
-"<li>Shell-Escape und R-Code sind während der Zusammenarbeit aus; Dokumente, die sie brauchen, kompilieren dann anders.</li>\n"
-"<li>Jeder kompiliert auf dem eigenen Computer: Ein fehlendes Paket oder eine fehlende Schrift fehlt nur dort.</li>\n"
-"<li>Wer mit dir teilt, kann deine IP-Adresse sehen. Relays sehen sie auch, aber nie deinen Text.</li>\n"
-"</ul>\n"
 
 #: src/opentex/gui/help.py
 msgid "What is TeX and LaTeX?"
@@ -3247,10 +3151,6 @@ msgid "It also needs: {files}. Overleaf gives these only to those who log in: op
 msgstr "Es fehlen noch: {files}. Overleaf gibt sie nur nach einer Anmeldung heraus: Öffne die Vorlage dort, wähle „Open as Template“, lade die Quelldateien des Projekts als .zip herunter und wähle diese Datei hier aus."
 
 #: src/opentex/gui/gallery.py
-msgid "Choose the .zip…"
-msgstr "Die .zip-Datei wählen …"
-
-#: src/opentex/gui/gallery.py
 msgid "Open Overleaf"
 msgstr "Overleaf öffnen"
 
@@ -3513,3 +3413,115 @@ msgstr ""
 #, python-brace-format
 msgid "Exported to {dest}, without {lost}: please look through it."
 msgstr "Nach {dest} exportiert, aber ohne {lost}: bitte sieh es durch."
+
+#: src/opentex/gui/app.py
+msgid "Join a live co-working session…"
+msgstr "Einer laufenden gemeinsamen Sitzung beitreten …"
+
+#: src/opentex/gui/app.py
+msgid "Join a live co-working session"
+msgstr "Laufender gemeinsamer Sitzung beitreten"
+
+#: src/opentex/gui/app.py
+msgid "Invitation address, with or without opentex:// at the start:"
+msgstr "Einladungsadresse, mit oder ohne opentex:// am Anfang:"
+
+#: src/opentex/gui/collab.py
+msgid "That is not a complete OpenTeX invitation. Copy all of it; only the opentex:// at the start can be left out."
+msgstr "Das ist keine vollständige Einladung von OpenTeX. Kopiere sie ganz; nur das opentex:// am Anfang darf fehlen."
+
+#: src/opentex/gui/collab_panel.py
+msgid "Invitation address"
+msgstr "Einladungsadresse"
+
+#: src/opentex/gui/collab_panel.py
+msgid "JOIN A LIVE CO-WORKING SESSION"
+msgstr "LAUFENDER SITZUNG BEITRETEN"
+
+#: src/opentex/gui/collab_panel.py
+msgid "The invitation address, with or without opentex:// at the start."
+msgstr "Die Einladungsadresse, mit oder ohne opentex:// am Anfang."
+
+#: src/opentex/gui/dashboard.py
+msgid "Import .zip"
+msgstr ".zip importieren"
+
+#: src/opentex/gui/dashboard.py
+msgid "Open Folder"
+msgstr "Ordner öffnen"
+
+#: src/opentex/gui/dialogs.py
+msgid "Browse"
+msgstr "Wählen"
+
+#: src/opentex/gui/gallery.py
+msgid "Choose the .zip"
+msgstr "Die .zip-Datei wählen"
+
+#: src/opentex/gui/help.py
+msgid ""
+"\n"
+"<p><b>On this computer:</b> {iroh}</p>\n"
+"<h3>Computers that cannot share “anywhere”</h3>\n"
+"<p>That option uses <a href=\"https://www.iroh.computer/\">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,\n"
+"<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over\n"
+"Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be\n"
+"opened on such a computer.</p>\n"
+"<h3>“The host cannot be reached”</h3>\n"
+"<ul>\n"
+"<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
+"<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>\n"
+"<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
+"<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
+"</ul>\n"
+"<h3>“No relay answered”</h3>\n"
+"<p>The host needs the internet to get an address. If you entered a relay of your own under Settings → Co-working, check it, or\n"
+"empty the field to use the public ones.</p>\n"
+"<h3>It works, but slowly</h3>\n"
+"<p>The co-working column says how you are connected. “Connected through a relay” means that the two networks do not allow a\n"
+"direct connection, so the encrypted data takes a detour. A VPN or a strict firewall is the usual reason.</p>\n"
+"<h3>“Tailscale only” and “This network only”</h3>\n"
+"<p>Here the guest connects straight to the host, so the host's firewall has to let TCP port {port} in (or the next free one: it\n"
+"stands in the invitation). On NixOS, that is <tt>networking.firewall</tt>. Both need to be on the same network or tailnet. OpenTeX does not encrypt\n"
+"these connections: Tailscale does, a local network does not.</p>\n"
+"<h3>What to expect</h3>\n"
+"<ul>\n"
+"<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>\n"
+"<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>\n"
+"<li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>\n"
+"<li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>\n"
+"<li>The people you share with can see your IP address. Relays see it too, but never your text.</li>\n"
+"</ul>\n"
+msgstr ""
+"\n"
+"<p><b>Auf diesem Computer:</b> {iroh}</p>\n"
+"<h3>Computer, die nicht „überall“ teilen können</h3>\n"
+"<p>Diese Möglichkeit nutzt <a href=\"https://www.iroh.computer/\">iroh</a>, dessen Macher es nicht für <b>Intel-Macs</b>,\n"
+"<b>Windows auf ARM</b> und <b>32-Bit-Systeme</b> veröffentlichen. OpenTeX läuft dort, kann aber nur über Tailscale oder im\n"
+"lokalen Netz teilen und beitreten. Auch der Gastgeber muss dann eine dieser Adressen wählen: Eine Einladung für „überall“ lässt sich\n"
+"auf so einem Computer nicht öffnen.</p>\n"
+"<h3>„Der Gastgeber ist nicht erreichbar“</h3>\n"
+"<ul>\n"
+"<li>Teilt der Gastgeber noch? Eine Einladung endet mit ihrer Sitzung, und jede Sitzung hat eine neue.</li>\n"
+"<li>Wurde die ganze Einladung kopiert? Sie ist etwa 100 Zeichen lang. Nur das <tt>opentex://</tt> am Anfang darf fehlen.</li>\n"
+"<li>Haben beide Seiten OpenTeX 0.5.0 oder neuer?</li>\n"
+"<li>Manche Netze in Firmen, Schulen und Hotels sperren, was iroh braucht. Versuche ein anderes, etwa den Hotspot eines Telefons.</li>\n"
+"</ul>\n"
+"<h3>„Kein Relay hat geantwortet“</h3>\n"
+"<p>Der Gastgeber braucht das Internet, um eine Adresse zu bekommen. Wenn unter Einstellungen → Zusammenarbeit ein eigenes Relay steht, prüfe es, oder\n"
+"leere das Feld für die öffentlichen.</p>\n"
+"<h3>Es geht, aber langsam</h3>\n"
+"<p>In der Spalte „Zusammenarbeit“ steht, wie ihr verbunden seid. „Über ein Relay verbunden“ heißt, dass die beiden Netze keine\n"
+"direkte Verbindung zulassen, die verschlüsselten Daten also einen Umweg nehmen. Meist liegt das an einem VPN oder einer strengen Firewall.</p>\n"
+"<h3>„Nur Tailscale“ und „Nur dieses Netz“</h3>\n"
+"<p>Hier verbindet sich der Gast geradewegs mit dem Gastgeber, dessen Firewall also TCP-Port {port} hereinlassen muss (oder den nächsten freien: er\n"
+"steht in der Einladung). Unter NixOS ist das <tt>networking.firewall</tt>. Beide müssen im selben Netz oder Tailnet sein. OpenTeX verschlüsselt\n"
+"diese Verbindungen nicht: Tailscale tut es, ein lokales Netz nicht.</p>\n"
+"<h3>Was zu erwarten ist</h3>\n"
+"<ul>\n"
+"<li>Bis zu {guests} Gäste zugleich und Dateien bis je {size} MB.</li>\n"
+"<li>Löschen und Umbenennen einer Datei wird nicht weitergegeben. „Rückgängig“ kann auch Änderungen der anderen zurücknehmen.</li>\n"
+"<li>Shell-Escape und R-Code sind während der Zusammenarbeit aus; Dokumente, die sie brauchen, kompilieren dann anders.</li>\n"
+"<li>Jeder kompiliert auf dem eigenen Computer: Ein fehlendes Paket oder eine fehlende Schrift fehlt nur dort.</li>\n"
+"<li>Wer mit dir teilt, kann deine IP-Adresse sehen. Relays sehen sie auch, aber nie deinen Text.</li>\n"
+"</ul>\n"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.6
+
+- An invitation to co-work is accepted without the `opentex://` at its start, too, and the field says so.
+- *Join somebody* is now *Join a live co-working session*, and buttons no longer end in an ellipsis.
+
 ## 0.10.5
 
 - Export: a button beside the project options, *File → Export as*, and `opentex export -o thesis.docx`. The document as PDF or

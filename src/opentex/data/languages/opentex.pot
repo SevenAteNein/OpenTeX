@@ -494,7 +494,6 @@ msgid "Open folder…"
 msgstr ""
 
 #: src/opentex/gui/app.py
-#: src/opentex/gui/dashboard.py
 msgid "Import .zip…"
 msgstr ""
 
@@ -547,7 +546,7 @@ msgid "Comment on selection"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "Join a co-working session…"
+msgid "Join a live co-working session…"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -799,11 +798,11 @@ msgid ""
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "Join a co-working session"
+msgid "Join a live co-working session"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "Invitation (opentex://…):"
+msgid "Invitation address, with or without opentex:// at the start:"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1085,7 +1084,7 @@ msgid "Guest"
 msgstr ""
 
 #: src/opentex/gui/collab.py
-msgid "That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."
+msgid "That is not a complete OpenTeX invitation. Copy all of it; only the opentex:// at the start can be left out."
 msgstr ""
 
 #: src/opentex/gui/collab.py
@@ -1153,6 +1152,10 @@ msgid "Start co-working"
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py
+msgid "Invitation address"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
 msgid "Join"
 msgstr ""
 
@@ -1190,7 +1193,11 @@ msgid "Whoever has the invitation can read and change every file of the project 
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py
-msgid "JOIN SOMEBODY"
+msgid "JOIN A LIVE CO-WORKING SESSION"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "The invitation address, with or without opentex:// at the start."
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py
@@ -1270,7 +1277,11 @@ msgid "Simple but powerful typesetting for all."
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
-msgid "Open Folder…"
+msgid "Import .zip"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Open Folder"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
@@ -1368,7 +1379,7 @@ msgid "FILE STORAGE"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Browse…"
+msgid "Browse"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1949,7 +1960,7 @@ msgid "It also needs: {files}. Overleaf gives these only to those who log in: op
 msgstr ""
 
 #: src/opentex/gui/gallery.py
-msgid "Choose the .zip…"
+msgid "Choose the .zip"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -2068,7 +2079,7 @@ msgid ""
 "<h3>“The host cannot be reached”</h3>\n"
 "<ul>\n"
 "<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
-"<li>Was the whole invitation copied? It starts with <tt>opentex://</tt> and is about 100 characters long.</li>\n"
+"<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>\n"
 "<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
 "<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
 "</ul>\n"

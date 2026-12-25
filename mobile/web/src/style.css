@@ -32,7 +32,7 @@ main > header, dialog > header { display: flex; align-items: center; gap: 10px; 
 /* --beside and --below: the room of a window's own buttons (Pages.swift) */
 #home > header { padding: calc(30px + var(--below, 0px)) 32px 20px; align-items: flex-end; flex-wrap: wrap; }
 .ways { flex: 1 1 300px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } /* what wraps goes to the right */
-.ways button { width: 144px; }
+.ways button { width: 150px; } /* as "Join live session" needs */
 .logo { width: 170px; height: 50px; margin-bottom: 4px; background: var(--text); -webkit-mask: url(logo.svg) left / contain no-repeat; mask: url(logo.svg) left / contain no-repeat; }
 #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 24px; padding: 12px 32px 32px; overflow: auto; align-content: start; }

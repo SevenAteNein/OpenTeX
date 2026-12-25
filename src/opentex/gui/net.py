@@ -34,8 +34,8 @@ def available() -> bool:
 
 
 def parse_anywhere(text: str) -> tuple[str, str, str] | None:
-    """(key, relay or "", code) of `opentex://key@relay/code`."""
-    m = re.fullmatch(r"\s*opentex://([\w-]{43})(?:@([A-Za-z0-9.-]+(?::\d{1,5})?))?/([\w-]{8,64})/?\s*", text, re.ASCII)
+    """(key, relay or "", code) of `opentex://key@relay/code`, also without the first part."""
+    m = re.fullmatch(r"\s*(?:opentex://)?([\w-]{43})(?:@([A-Za-z0-9.-]+(?::\d{1,5})?))?/([\w-]{8,64})/?\s*", text, re.ASCII)
     return (m[1], m[2] or "", m[3]) if m else None
 
 

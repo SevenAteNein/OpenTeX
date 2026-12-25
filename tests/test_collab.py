@@ -139,6 +139,8 @@ def test_invitations():
     key = "A" * 43
     assert net.parse_anywhere(f"opentex://{key}@relay.example.org./abcdEFGH_-12") == (key, "relay.example.org.", "abcdEFGH_-12")
     assert net.parse_anywhere(f" opentex://{key}/abcdEFGH_-12\n") == (key, "", "abcdEFGH_-12")
+    assert net.parse_anywhere(f"{key}@relay.example.org/abcdEFGH_-12") == (key, "relay.example.org", "abcdEFGH_-12")
+    assert net.parse_anywhere(f"https://{key}/abcdEFGH_-12") is None and net.parse_anywhere("abcdEFGH_-12") is None
     assert net.parse_anywhere("opentex://100.100.10.10:6969/abcdEFGH_-12") is None
     assert collab.parse_invitation(f"opentex://{key}@relay.example.org/abcdEFGH_-12") is None
     assert net.relay_host("https://relay.example.org/") == "relay.example.org" and net.relay_host("http://x/") is None
@@ -216,6 +218,7 @@ def test_names_that_may_not_cross():
         3,
     )
     assert all(map(collab.shareable, ok)) and not any(map(collab.shareable, bad))
+    assert collab.parse_invitation("100.100.10.10:6969/abcdEFGH_-12") == ("100.100.10.10", 6969, "abcdEFGH_-12")
     assert collab.parse_invitation("opentex://100.100.10.10:6969/abcdEFGH_-12") == ("100.100.10.10", 6969, "abcdEFGH_-12")
     assert collab.parse_invitation("https://example.org/x") is None
 

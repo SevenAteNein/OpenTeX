@@ -104,7 +104,7 @@ def addresses() -> list[tuple[str, str]]:
 
 
 def parse_invitation(text: str) -> tuple[str, int, str] | None:
-    m = re.fullmatch(r"\s*opentex://([\w.-]+):(\d{1,5})/([\w-]{8,64})/?\s*", text)
+    m = re.fullmatch(r"\s*(?:opentex://)?([\w.-]+):(\d{1,5})/([\w-]{8,64})/?\s*", text)
     return (m[1], int(m[2]), m[3]) if m and 0 < int(m[2]) < 65536 else None
 
 
@@ -720,7 +720,7 @@ class Guest(Session):
         self.person = person or secrets.token_hex(8)
         near, far = parse_invitation(invitation), net.parse_anywhere(invitation)
         if not near and not far:
-            raise ValueError(tr("That is not an OpenTeX invitation. It starts with opentex:// and has to be complete."))
+            raise ValueError(tr("That is not a complete OpenTeX invitation. Copy all of it; only the opentex:// at the start can be left out."))
         self.adopt = lambda _log, _later: []  # take the host's provenance; returns the texts that are missing
         self.receive = lambda _hash, _text: None
         self.notes: list[dict] = []  # the comments there were when we joined

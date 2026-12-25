@@ -158,8 +158,11 @@ test("names and invitations", () => {
   for (const bad of ["", "/a", "../a", "a/../b", ".git/x", "a/.b", "x ", "LatexMkRc", "a\\b", "a:b", "node_modules/x", 5]) assert.ok(!shareable(bad), String(bad));
   const key = "k".repeat(43);
   assert.deepEqual(parseInvitation(` opentex://${key}@r.example:443/abcdefgh `), { key, relay: "r.example:443", code: "abcdefgh" });
-  assert.throws(() => parseInvitation("opentex://192.168.0.4:6969/abcdefgh"), /one network/);
-  assert.throws(() => parseInvitation("https://x"), /not an OpenTeX/);
+  assert.deepEqual(parseInvitation(`${key}@r.example:443/abcdefgh`), { key, relay: "r.example:443", code: "abcdefgh" });
+  assert.deepEqual(parseInvitation(`${key}/abcdefgh`), { key, relay: undefined, code: "abcdefgh" });
+  for (const at of ["opentex://", ""]) assert.throws(() => parseInvitation(`${at}192.168.0.4:6969/abcdefgh`), /one network/);
+  for (const bad of ["abcdefgh", "", `https://${key}/abcdefgh`]) assert.throws(() => parseInvitation(bad), /complete/);
+  assert.throws(() => parseInvitation("https://x"), /not a complete/);
 });
 
 test("comments follow their passage", async () => {

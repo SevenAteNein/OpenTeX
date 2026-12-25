@@ -864,7 +864,7 @@ const nameField = () => {
   f.onchange = () => set({ name: f.value.trim() });
   return f;
 };
-const invitationField = () => el("input", { placeholder: "opentex://…", ariaLabel: "Invitation", autocomplete: "off", autocapitalize: "off", spellcheck: false });
+const invitationField = () => el("input", { placeholder: "opentex://…", ariaLabel: "Invitation address", autocomplete: "off", autocapitalize: "off", spellcheck: false });
 /** Keeps a button from being pressed twice while it works. */
 const working = (b, do_) => guard(async () => {
   b.disabled = true;
@@ -888,7 +888,7 @@ function people() {
       el("h2", { textContent: "Your name" }), nameField(),
       el("h2", { textContent: "Share this project" }), share,
       el("p", { textContent: "Whoever has the invitation can read and change every file of the project while you share it. Keep the app open: a tablet that sleeps ends it." }),
-      el("h2", { textContent: "Join somebody" }), to, go,
+      el("h2", { textContent: "Join a live co-working session" }), to, go,
     );
   }
   $("people").dataset.live = "yes";
@@ -1047,7 +1047,7 @@ $("join").onclick = () => {
     watch.disconnect();
     $("panel").close();
   });
-  panel("Join somebody", row("Your name", "Shown to the others", nameField()), row("Invitation", "From the host's co-working tab", to), progress, el("div", { className: "row" }, go));
+  panel("Join a live co-working session", row("Your name", "Shown to the others", nameField()), row("Invitation address", "From the host's co-working tab, with or without opentex:// at the start", to), progress, el("div", { className: "row" }, go));
 };
 $("import").onclick = guard(async () => {
   const f = await pick();

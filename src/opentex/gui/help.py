@@ -94,7 +94,7 @@ opened on such a computer.</p>
 <h3>“The host cannot be reached”</h3>
 <ul>
 <li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>
-<li>Was the whole invitation copied? It starts with <tt>opentex://</tt> and is about 100 characters long.</li>
+<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>
 <li>Do both sides have OpenTeX 0.5.0 or newer?</li>
 <li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>
 </ul>

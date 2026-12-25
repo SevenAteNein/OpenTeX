@@ -327,7 +327,7 @@ Scripts live in the `scripts` folder of the config directory (*Open scripts fold
 ![Co-working, with comments and chat](docs/screenshots/co-working.png)
 
 Open the fourth tab of the sidebar and press *Start co-working*, then send the invitation (`opentex://…`) to the others.
-They paste it there or under File → Join a co-working session. Everybody gets a full copy of the project, compiles it on
+They paste it there or under File → Join a live co-working session, with or without the `opentex://`. Everybody gets a full copy of the project, compiles it on
 their own machine, and keeps the copy afterwards. There are no accounts and no ports to open.
 
 - **Anywhere, encrypted** (the default) uses [iroh](https://www.iroh.computer/). The connection is encrypted from end to

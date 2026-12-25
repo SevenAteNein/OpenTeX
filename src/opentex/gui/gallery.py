@@ -563,7 +563,7 @@ class NewProjectDialog(QDialog):
                 tr("It also needs: {files}. Overleaf gives these only to those who log in: open the template there, choose “Open as Template”, "
                    "download the project’s source as a .zip, and choose that file here.", files=names)
             )  # fmt: skip
-            b_zip = box.addButton(tr("Choose the .zip…"), QMessageBox.AcceptRole)
+            b_zip = box.addButton(tr("Choose the .zip"), QMessageBox.AcceptRole)
             b_site = box.addButton(tr("Open Overleaf"), QMessageBox.ActionRole)
             b_alone = box.addButton(tr("Only the main file"), QMessageBox.ActionRole)
             box.addButton(QMessageBox.Cancel)
