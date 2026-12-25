@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2
+
+- The window no longer grows when a project is closed while the settings or commands are open beside it.
+
 ## 0.12.1
 
 - A new version is offered only once it has been built and tested on every system. OpenTeX looks again by itself until then.
