@@ -51,7 +51,10 @@ def test_the_button_makes_room_for_the_status(window, monkeypatch, tmp_path):
     assert st.text() == "Automatic compilation is active"
     ws._set_status("busy", "…")
     assert st.state == "ok"  # not for a moment
-    QTest.qWait(400)
+    for _ in range(200):  # 0.3 s, but timers can be late on a computer with much to do
+        if st.state == "busy":
+            break
+        QTest.qWait(20)
     assert st.state == "busy" and "underway" in st.text()
     ws._compiled(_res("warning"))
     assert st.state == "warning" and "snags" in st.text()
