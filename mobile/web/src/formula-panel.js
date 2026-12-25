@@ -1,7 +1,8 @@
-// The formula editor: build a formula from pieces, and see its TeX at the same time; or write the TeX, and see the
-// formula. As the desktop app's gui/formula.py.
+// The formula editor: build a formula from pieces, and see its TeX, or its Typst, at the same time; or write
+// that, and see the formula. As the desktop app's gui/formula.py.
 import { $, el } from "./dom.js";
 import * as F from "./formula.js";
+import * as T from "./formula-typst.js";
 import { Formula } from "./formula-edit.js";
 import { draw } from "./mathml.js";
 
@@ -40,18 +41,24 @@ export const NAMES = { // for the search and for screen readers
 const HOLLOW = { "\\mathbf{A}": "\\mathbf{}", "\\mathrm{A}": "\\mathrm{}", "\\text{Aa}": "\\text{}" }; // shown with a letter, inserted without
 export const entries = (items) =>
   /^[\\^_]/.test(items[0]) ? items.map((tex) => ({ tex, name: NAMES[tex] ?? "" })) : F.GROUPS.filter((g) => items.includes(g.group)).flatMap((g) => g.symbols).filter((s) => /^(?:\\[A-Za-z]+(\{\w\})?|\\.)$/.test(s.cmd)).map((s) => ({ tex: s.cmd, name: s.name ?? "" }));
-/** What the words are about, from all palettes: by name or by TeX. The best first. */
-export function search(words) {
+/** What a piece is called in Typst, with … for what goes into it */
+export function inTypst(tex) {
+  const fill = (r) => (r.forEach((n) => n.slots.forEach((s) => (s.length ? fill(s) : F.put(s, 0, [F.node("sym", "…")])))), r);
+  return T.toTex(fill(F.parse(tex))).replaceAll('""', "");
+}
+/** What the words are about, from all palettes: by name or by TeX, or by Typst. The best first. */
+export function search(words, typst = false) {
   const phrase = words.trim().toLowerCase().replace(/^\\/, "");
   const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
   const ranked = new Map();
   for (const [title, items] of Object.entries(PALETTES))
     for (const entry of entries(items)) {
       const { tex, name } = entry;
-      const said = `${name} ${tex} ${name ? "" : title}`.toLowerCase();
+      const called = typst ? inTypst(tex) : "";
+      const said = `${name} ${tex} ${called} ${name ? "" : title}`.toLowerCase();
       if (ranked.has(tex) || !wanted.every((w) => said.includes(w))) continue;
       const parts = said.match(/[\p{L}\p{N}_]+/gu) ?? [];
-      const exactly = [tex.replace(/^\\/, "").toLowerCase(), name.toLowerCase()].includes(phrase);
+      const exactly = [tex.replace(/^\\/, "").toLowerCase(), name.toLowerCase(), called.toLowerCase()].includes(phrase);
       const far = (w) => (parts.includes(w) ? 0 : parts.some((p) => p.startsWith(w)) ? 1 : 2);
       ranked.set(tex, [exactly ? 0 : wanted.reduce((n, w) => n + far(w.replace(/^\\/, "")), 1), entry]);
     }
@@ -61,21 +68,24 @@ const KINDS = { inline: "At the cursor's position in-text", display: "On a line 
 
 let tabs = "Fractions";
 
-/** `found`: from formulaAt, or null for a new formula; `text`: what it begins with. → { tex, kind, packages } or null */
-export function openFormula({ found, text, kind }) {
+/** `found`: from formulaAt, or null for a new formula; `text`: what it begins with; `typst`: in which language. → { tex, kind, packages } or null */
+export function openFormula({ found, text, kind, typst }) {
+  const L = typst ? T : F;
   const dialog = $("formula");
   const view = $("formula-view");
   const tex = $("formula-tex");
   const keys = $("formula-keys");
-  const f = new Formula(() => changed(true), () => place());
+  const f = new Formula(() => changed(true), () => place(), typst);
   const lines = !!found?.lines;
   let where = new Map();
   let spots = null;
   let done;
   const kinds = $("formula-kind");
-  kinds.replaceChildren(...[...new Set([...Object.keys(KINDS), kind])].map((k) => el("option", { value: k, textContent: KINDS[k] ?? k })));
+  kinds.replaceChildren(...[...new Set([...Object.keys(KINDS).filter((k) => !typst || k !== "equation"), kind])].map((k) => el("option", { value: k, textContent: KINDS[k] ?? k })));
   kinds.value = kind;
   kinds.disabled = lines;
+  tex.ariaLabel = typst ? "The formula in Typst" : "The formula as TeX";
+  tex.placeholder = typst ? "The same in Typst" : "The same as TeX";
   $("formula-ok").textContent = found ? "Update" : "Insert";
 
   // where things are, from the top left of what can be scrolled
@@ -119,17 +129,17 @@ export function openFormula({ found, text, kind }) {
     place();
   }
   function changed(write) {
-    if (write) tex.value = F.toTex(f.root);
+    if (write) tex.value = L.toTex(f.root);
     lay();
     judge(true);
   }
   function judge(whole) {
     $("formula-ok").disabled = !whole || !tex.value.trim();
-    const need = whole ? F.packages(f.root) : [];
+    const need = whole ? L.packages(f.root) : [];
     $("formula-note").textContent = !whole ? "This is not complete yet: a brace, a bracket, or an argument is missing." : need.length ? `Needs ${need.length > 2 ? `${need.slice(0, -1).join(", ")}, and ${need.at(-1)}` : need.join(" and ")}: added to the preamble if missing.` : "";
   }
   tex.oninput = () => {
-    const root = F.tryParse(tex.value, lines);
+    const root = L.tryParse(tex.value, lines);
     if (!root) return judge(false);
     f.set(root, true);
     changed(false);
@@ -215,12 +225,12 @@ export function openFormula({ found, text, kind }) {
   const field = $("formula-search");
   field.value = "";
   const take = (tex) => (f.commit(), f.insertTex(HOLLOW[tex] ?? tex), focus());
-  field.oninput = () => (field.value.trim() ? show(search(field.value)) : palette(tabs));
+  field.oninput = () => (field.value.trim() ? show(search(field.value, typst)) : palette(tabs));
   field.onkeydown = (e) => {
     if (e.key === "Escape" && field.value) return e.preventDefault(), palette(tabs);
     if (e.key !== "Enter" || !field.value.trim()) return;
     e.preventDefault();
-    const [first] = search(field.value);
+    const [first] = search(field.value, typst);
     if (first) (palette(tabs), take(first.tex));
   };
   function palette(name) {
@@ -236,18 +246,19 @@ export function openFormula({ found, text, kind }) {
     $("formula-palette").replaceChildren(
       ...some.map(({ tex, name }) => {
         const shown = tex === "\\," || tex === "\\quad" ? "\\text{␣}" : /^[\^_]/.test(tex) ? "x" + tex : tex;
-        const b = el("button", { type: "button", ariaLabel: name || tex, title: name ? `${name} · ${tex}` : tex }, draw(F.parse(shown), true).math);
+        const called = typst ? inTypst(tex) : tex;
+        const b = el("button", { type: "button", ariaLabel: name || called, title: name ? `${name} · ${called}` : called }, draw(F.parse(shown), true).math);
         b.onpointerdown = (e) => e.preventDefault();
         b.onclick = () => take(tex);
         return b;
       }),
-      ...(some.length ? [] : [el("p", { className: "muted", textContent: "Nothing here has that name. TeX commands can be typed into the formula itself." })]),
+      ...(some.length ? [] : [el("p", { className: "muted", textContent: typst ? "Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them." : "Nothing here has that name. TeX commands can be typed into the formula itself." })]),
     );
     $("formula-palette").scrollTop = 0;
   }
   const accept = () => {
     f.commit();
-    if (!$("formula-ok").disabled) finish({ tex: tex.value.trim(), kind: kinds.value, packages: F.packages(f.root) });
+    if (!$("formula-ok").disabled) finish({ tex: tex.value.trim(), kind: kinds.value, packages: L.packages(f.root) });
   };
   const finish = (answer) => {
     done(answer);
@@ -299,7 +310,7 @@ export function openFormula({ found, text, kind }) {
   addEventListener("resize", () => ((spots = null), place(), dialog.classList.contains("free") && move(dialog.offsetLeft, dialog.offsetTop)), { signal: signal() });
 
   tex.value = text;
-  const root = F.tryParse(text, lines);
+  const root = L.tryParse(text, lines);
   if (root) f.set(root);
   dialog.showModal();
   palette(tabs);

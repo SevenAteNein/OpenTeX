@@ -29,7 +29,8 @@ const STRING = /"(?:\\[^]|[^"\\])*"?/y;
 const GOES_ON = /\s*(else(?![\p{L}\p{N}_])|[[{])/uy;
 const from = (rx, text, at) => ((rx.lastIndex = at), rx.test(text) ? rx.lastIndex : 0); // where it ends
 
-export function mark(text, file, marks, careful = false) {
+/** `dollars` gets the places where formulas begin and end, in turn. */
+export function mark(text, file, marks, careful = false, dollars = []) {
   const out = [];
   const stack = [];
   const since = [];
@@ -146,7 +147,7 @@ export function mark(text, file, marks, careful = false) {
       else if (c === "]") leave();
       else if (c === "$") {
         stack.push("$");
-        i++;
+        dollars.push(i++);
       } else if (c === "#") {
         i++;
         if (i < n && "({[".includes(text[i])) {
@@ -170,7 +171,7 @@ export function mark(text, file, marks, careful = false) {
     } else if (inside === "$") {
       if (c === "$") {
         stack.pop();
-        i++;
+        dollars.push(i++);
       } else if (c === '"') skip(from(STRING, text, i));
       else i++;
     } else if (inside === "#") {
@@ -190,7 +191,7 @@ export function mark(text, file, marks, careful = false) {
       if (c === "[" && i - last >= APART && !careful && !compared) begin();
     } else if (c === "$") {
       stack.push("$");
-      i++;
+      dollars.push(i++);
     } else if (c === ")" || c === "]" || c === "}") {
       while (stack.length && "!?".includes(top())) stack.pop();
       leave();

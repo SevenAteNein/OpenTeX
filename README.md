@@ -56,7 +56,7 @@
   in the popover under the sliders button, and it is translated into a new file where that is needed (see
   [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Formulas built by hand.** The Σ button opens a formula editor: put fractions, roots, sums, matrices, and symbols
-  together, and watch the TeX appear, or write the TeX and watch the formula (see [Formulas and macros](#formulas-and-macros)).
+  together, and watch the TeX or Typst appear, or write that and watch the formula (see [Formulas and macros](#formulas-and-macros)).
 - **Code in the document.** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
   (see [Embedded code](#embedded-code)).
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
@@ -299,8 +299,9 @@ again.
 together, or type: `^` and `_` make scripts, `\` begins a command, <kbd>Tab</kbd> goes to the next empty place, and
 <kbd>Space</kbd> leaves one. As in MathType, <kbd>Ctrl+F</kbd> makes a fraction, <kbd>Ctrl+R</kbd> a root,
 <kbd>Ctrl+H</kbd> and <kbd>Ctrl+L</kbd> scripts, <kbd>Ctrl+9</kbd> parentheses, and <kbd>Ctrl+G</kbd> followed by a letter a
-Greek one. The TeX below follows, and can be written in as well. Commands the editor does not know are kept as they are. It
-writes LaTeX, Plain TeX, or ConTeXt, as the document needs, and adds missing packages to the preamble.
+Greek one. The source below follows, and can be written in as well. What the editor does not know is kept as it is. It
+writes LaTeX, Plain TeX, ConTeXt, or Typst, as the document needs, and adds missing packages to a LaTeX preamble. In Typst
+documents, a name such as `alpha` becomes its symbol with the space after it, and TeX that you paste becomes Typst.
 
 **The *Macros* menu** has bold, italic, underline, and strikethrough in the words of each format, and macros of your own: a
 name, what goes before and after the selection, and a shortcut if you like.
@@ -539,7 +540,7 @@ off until its owner allows it for that session, and the owner would see the code
 
 ### Next
 
-- **0.16.0** — comments in TeXmacs documents.
+- **0.17.0** — comments in TeXmacs documents.
 - **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)

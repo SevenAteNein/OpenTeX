@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.16.0
+
+The formula editor (Σ) writes Typst too, on the desktop and on tablets:
+
+- It takes up the formula at the cursor in a Typst document, or begins a new one, in the text or on a line of its own.
+- The pieces, the symbols, and the search are the same as for TeX, and say what they are called in Typst.
+- A Typst name, such as `alpha`, becomes its symbol with the space after it.
+- TeX that you paste becomes Typst.
+- Code, functions of your own, and all else that it does not know stay as you wrote them.
+
+On tablets:
+
+- The Files sidebar looks as on the desktop: folders open and close, labels say what a file is for, and the PDF is listed below.
+- The status light blinks while a document is compiled.
+
+*About OpenTeX* says more of what OpenTeX is.
+
 ## 0.15.0
 
 Typst documents and their PDFs belong together, as LaTeX documents and theirs do:

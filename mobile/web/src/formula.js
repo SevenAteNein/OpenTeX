@@ -59,7 +59,7 @@ const AMSMATH = new Set(words("\\dfrac \\tfrac \\cfrac \\binom \\dbinom \\tbinom
 
 const symbols = GROUPS.flatMap((g) => g.symbols.map((s) => ({ ...s, group: g.group })));
 /** How a symbol looks, by its command */
-const CHARACTERS = new Map([
+export const CHARACTERS = new Map([
   ...symbols.filter((s) => s.char && /^\\(?:[A-Za-z]+|.)$/u.test(s.cmd)).map((s) => [s.cmd, s.char]),
   ...[SUMS, INTEGRALS, CHARS].flatMap(Object.entries),
 ]);

@@ -17,12 +17,13 @@ class FormulaError(ValueError):
 
 
 class Node:
-    __slots__ = ("kind", "tex", "slots", "cols", "row")
+    __slots__ = ("kind", "tex", "slots", "cols", "row", "room")
 
     def __init__(self, kind: str, tex: str = "", slots: list | None = None, cols: int = 1):
         self.kind, self.tex, self.cols = kind, tex, cols
         self.slots: list[Row] = [s if isinstance(s, Row) else Row(s) for s in (slots or [])]
         self.row: Row | None = None
+        self.room: tuple[bool, bool] | None = None  # from Typst: whether there was a space before it and after it
         for s in self.slots:
             s.owner = self
 
@@ -328,8 +329,12 @@ def add_script(node: Node, which: str, slot: Row) -> None:
     node.tex = "_^"
 
 
-def parse(tex: str, lines: bool = False) -> Row:
-    """`lines`: the inside of align and the like, with & and \\\\ of its own."""
+def parse(tex: str, lines: bool = False, dialect: str = "latex") -> Row:
+    """`lines`: the inside of align and the like, with & and \\\\ of its own. Of the dialects, only Typst is read in another way."""
+    if dialect == "typst":
+        from . import typst_math
+
+        return typst_math.parse(tex)
     reader = _Reader(tex.strip())
     if not lines:
         return reader.row()
@@ -452,6 +457,10 @@ def _words(row: Row) -> str:
 
 
 def to_tex(row: Row, dialect: str = "latex") -> str:
+    if dialect == "typst":
+        from . import typst_math
+
+        return typst_math.write(row)
     parts = []
     for i, n in enumerate(row):
         tex = _node(n, dialect)
@@ -494,8 +503,18 @@ class Found:
         return self.kind in LINED
 
 
-def formula_at(text: str, at: int) -> Found | None:
+def formula_at(text: str, at: int, dialect: str = "latex") -> Found | None:
     """The formula that the cursor is in, or at an edge of."""
+    if dialect == "typst":
+        from .places import mark
+
+        dollars: list[int] = []
+        mark(text, 0, [], dollars=dollars)
+        for a, b in zip(dollars[::2], dollars[1::2]):  # noqa: B905
+            if a <= at <= b + 1:
+                body = text[a + 1 : b]
+                return Found(a, b + 1, (a + 1, b), "display" if body[:1].isspace() and body[-1:].isspace() else "inline", body)
+        return None
     for m in _FORMULAS.finditer(text):
         if m.start() > at:
             break
@@ -508,14 +527,22 @@ def formula_at(text: str, at: int) -> Found | None:
     return None
 
 
-KINDS = {"latex": ("inline", "display", "equation"), "plain": ("inline", "display"), "context": ("inline", "display", "equation")}
+KINDS = {"latex": ("inline", "display", "equation"), "plain": ("inline", "display"), "context": ("inline", "display", "equation"), "typst": ("inline", "display")}
 
 
 def wrap(tex: str, kind: str, dialect: str = "latex") -> str:
     """A formula as it goes into the document."""
+    if dialect == "typst":
+        end = "\n" if "//" in tex.rsplit("\n", 1)[-1] else ""  # a comment would swallow the dollar
+        if kind == "inline":
+            return f"${tex}{end}$"
+        if "\n" not in tex and not end:
+            return f"$ {tex} $"
     if kind == "inline":
         return f"${tex}$"
     inside = "\n".join("  " + line for line in tex.split("\n"))
+    if dialect == "typst":
+        return f"$\n{inside}\n$"
     if dialect == "plain":
         return f"$$\n{inside}\n$$"
     if dialect == "context":

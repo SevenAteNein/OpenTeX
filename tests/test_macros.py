@@ -110,7 +110,7 @@ def test_styles_in_other_formats(window):
     ed = _write(window, "x", "a.typ")
     ed.selectAll()
     window.a_underline.trigger()
-    assert ed.text() == "#underline[x]" and not window.b_formula.isEnabled()
+    assert ed.text() == "#underline[x]" and window.b_formula.isEnabled()
 
 
 @pytest.mark.parametrize("kind", ["latex", "plain", "context", "typst"])
@@ -163,6 +163,45 @@ def test_formula_editor_in_the_document(window):
     f.kind.setCurrentIndex(f.kind.findData("equation"))
     f.accept()
     assert "\\begin{equation}\n  x\n\\end{equation}" in ed.text()
+
+
+def test_formula_editor_in_a_typst_document(window):
+    (window.workspace.project.root / "a.typ").write_text("x")
+    ed = _write(window, "= One\nIf $a/b$ then #text($c$).\n\n", "a.typ")
+    cur = ed.textCursor()
+    cur.setPosition(ed.text().index("/b"))
+    ed.setTextCursor(cur)
+    window.b_formula.click()
+    f = window.formula_window
+    assert f.tex.toPlainText() == "a/b" and f.b_ok.text() == "Update" and f.b_copy.text() == "Copy Typst"
+    assert [f.kind.itemData(i) for i in range(f.kind.count())] == ["inline", "display"]
+    f.canvas.select_all()
+    f._insert("\\sqrt{}")
+    f.canvas.at = (f.canvas.root, 1)
+    f._insert("^{}")
+    f.canvas.type_text("alpha ")
+    assert f.tex.toPlainText() == "sqrt(a/b)^alpha" and not f.note.text()
+    f.canvas.select_all()
+    f.canvas.copy()
+    f.canvas.paste()
+    assert f.tex.toPlainText() == "sqrt(a/b)^alpha"
+    f.tex.setPlainText("sqrt(")
+    assert not f.b_ok.isEnabled()
+    f.tex.setPlainText("mat(1, 0; 0, 1) // the unit")
+    assert f.canvas.root[0].kind == "matrix"
+    f.kind.setCurrentIndex(1)
+    f.accept()
+    assert "If $\n  mat(1, 0; 0, 1) // the unit\n$ then #text($c$)" in ed.text()
+    cur = ed.textCursor()
+    cur.setPosition(len(ed.text()))
+    ed.setTextCursor(cur)
+    window.a_formula.trigger()
+    f = window.formula_window
+    assert not f.found and f.kind.currentData() == "display"
+    window.app.clipboard().setText("\\[ \\frac{\\pi}{2} \\]")
+    f.canvas.paste()  # TeX is understood too
+    f.accept()
+    assert ed.text().endswith("\n$ pi/2 $")
 
 
 def test_document_classes():

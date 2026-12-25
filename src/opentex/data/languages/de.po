@@ -1161,10 +1161,6 @@ msgid "Version {version}"
 msgstr "Version {version}"
 
 #: src/opentex/gui/dialogs.py
-msgid "A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."
-msgstr "Ein freies, quelloffenes LaTeX-Studio für Linux, macOS, und Windows, das auf deinem Computer arbeitet."
-
-#: src/opentex/gui/dialogs.py
 msgid "Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"
 msgstr "Unter der GNU Affero General Public License v3.0<br>von Anton-August Macklin"
 
@@ -3701,10 +3697,6 @@ msgid "Formula editor: build a formula and see its TeX (Ctrl+Alt+F)"
 msgstr "Formeleditor: eine Formel zusammensetzen und ihr TeX sehen (Strg+Alt+F)"
 
 #: src/opentex/gui/app.py
-msgid "The formula editor writes TeX: open a TeX file first."
-msgstr "Der Formeleditor schreibt TeX: Öffne zuerst eine TeX-Datei."
-
-#: src/opentex/gui/app.py
 #, python-brace-format
 msgid "This needs something in the preamble: {lines}"
 msgstr "Das braucht etwas in der Präambel: {lines}"
@@ -4395,3 +4387,31 @@ msgstr "Nur TeX- und Typst-Dokumente können ihre Stelle im PDF zeigen."
 #: src/opentex/gui/workspace.py
 msgid "Linked scrolling needs a TeX or Typst document."
 msgstr "Gemeinsames Scrollen braucht ein TeX- oder Typst-Dokument."
+
+#: src/opentex/gui/app.py
+msgid "Formula editor: build a formula and see its Typst (Ctrl+Alt+F)"
+msgstr "Formeleditor: eine Formel zusammensetzen und ihr Typst sehen (Strg+Alt+F)"
+
+#: src/opentex/gui/app.py
+msgid "The formula editor writes TeX and Typst: open such a file first."
+msgstr "Der Formeleditor schreibt TeX und Typst: Öffne zuerst eine solche Datei."
+
+#: src/opentex/gui/dialogs.py
+msgid "OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, macOS, Windows, iPadOS, and Android, with support available for select legacy systems and multiple typesetting paradigms, distributions, and languages."
+msgstr "OpenTeX ist ein freies, quelloffenes, und zur Zusammenarbeit fähiges Studio für LaTeX, Typst, und TeXmacs, das zuerst auf deinem Gerät arbeitet: für Linux, BSD, macOS, Windows, iPadOS, und Android, mit Unterstützung für ausgewählte ältere Systeme sowie mehrere Satzparadigmen, Distributionen, und Sprachen."
+
+#: src/opentex/gui/formula.py
+msgid "The formula in Typst"
+msgstr "Die Formel in Typst"
+
+#: src/opentex/gui/formula.py
+msgid "The formula in Typst. You can write here too."
+msgstr "Die Formel in Typst. Du kannst auch hier schreiben."
+
+#: src/opentex/gui/formula.py
+msgid "Copy Typst"
+msgstr "Typst kopieren"
+
+#: src/opentex/gui/formula.py
+msgid "Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them."
+msgstr "Nichts hier heißt so. Namen aus Typst können in die Formel selbst geschrieben werden, mit einem Leerzeichen dahinter."

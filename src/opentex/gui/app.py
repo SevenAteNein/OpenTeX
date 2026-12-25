@@ -537,11 +537,15 @@ class MainWindow(QMainWindow):
         page = isinstance(w, TexmacsPage)  # its engine knows, and does nothing if there is nothing
         self.b_undo.setEnabled(page or bool(doc and doc.isUndoAvailable()))
         self.b_redo.setEnabled(page or bool(doc and doc.isRedoAvailable()))
-        tex = bool(doc) and self._dialect(w) != "typst"
-        self.b_formula.setEnabled(tex)
-        self.a_formula.setEnabled(tex)
+        self.b_formula.setEnabled(bool(doc))
+        self.a_formula.setEnabled(bool(doc))
+        typst = bool(doc) and self._dialect(w) == "typst"
         self.b_formula.setToolTip(
-            tr("Formula editor: build a formula and see its TeX (Ctrl+Alt+F)") if tex or not self.workspace else tr("The formula editor writes TeX: open a TeX file first.")
+            tr("Formula editor: build a formula and see its Typst (Ctrl+Alt+F)")
+            if typst
+            else tr("Formula editor: build a formula and see its TeX (Ctrl+Alt+F)")
+            if doc or not self.workspace
+            else tr("The formula editor writes TeX and Typst: open such a file first.")
         )
         for a in (self.a_bold, self.a_italic, self.a_underline, self.a_strike):
             a.setEnabled(page or bool(doc))
@@ -728,7 +732,7 @@ class MainWindow(QMainWindow):
     def formula(self) -> None:
         """Open the formula at the cursor, or begin a new one."""
         ed = self.ed
-        if not ed or self._dialect(ed) == "typst":
+        if not ed:
             return
         if self.formula_window and self.formula_window.isVisible():
             self.formula_window.raise_()

@@ -1,6 +1,7 @@
 // A formula that is being written, without its looks: the cursor, the selection, and what the keys do. As the desktop
 // app's Canvas in gui/formula.py. Where something is on the screen is told by `places`: () => [{ row, rect, stops }].
 import * as F from "./formula.js";
+import * as T from "./formula-typst.js";
 
 const TEMPLATES = { n: "\\sqrt[]{}", s: "\\sum_{}^{}", p: "\\prod_{}^{}", m: "\\begin{pmatrix}&\\\\&\\end{pmatrix}", i: "\\int_{}^{}" };
 const SHORT = { f: "\\frac{}{}", r: "\\sqrt{}", 9: "\\left(\\right)", "(": "\\left(\\right)", "[": "\\left[\\right]", "{": "\\left\\{\\right\\}", i: "\\int", "/": "\\tfrac{}{}" };
@@ -13,8 +14,8 @@ const nearestStop = (r, stops, x) => {
 };
 
 export class Formula {
-  constructor(changed = () => {}, moved = () => {}) {
-    Object.assign(this, { changed, moved, places: () => [], anchor: null, pending: "", prefix: "", past: [], future: [] });
+  constructor(changed = () => {}, moved = () => {}, typst = false) {
+    Object.assign(this, { changed, moved, typst, places: () => [], anchor: null, pending: "", prefix: "", past: [], future: [] });
     this.root = F.row();
     this.at = [this.root, 0];
   }
@@ -278,7 +279,7 @@ export class Formula {
       this.pending = "\\";
       this.moved();
     } else if (c === "^" || c === "_") this.script(c);
-    else if (c === " ") this.leave();
+    else if (c === " ") this.named() || this.leave();
     else if ("{}%#&$".includes(c)) this.insert([F.node("sym", "\\" + c)]);
     else if (c === "~") this.insert([F.node("sym", "\\sim")]);
     else if (!/\s/.test(c)) {
@@ -300,6 +301,22 @@ export class Formula {
       this.at = [row, F.put(row, a, [F.node("sym", "\\" + word)])];
       return this.changed();
     }
+  }
+  /** In Typst, “alpha” and a space are the letter. */
+  named() {
+    const [row, i] = this.at;
+    if (!this.typst || row.owner?.kind === "style") return false;
+    let start = i;
+    while (start > 0 && row[start - 1].kind === "sym" && /^[A-Za-z.]$/.test(row[start - 1].tex)) start--;
+    for (let a = start; a < i - 1; a++) {
+      const tex = T.toSymbol(row.slice(a, i).map((n) => n.tex).join(""));
+      if (!tex) continue;
+      row.splice(a, i - a);
+      this.at = [row, F.put(row, a, [F.node("sym", tex)])];
+      this.changed();
+      return true;
+    }
+    return false;
   }
   /** Backspace on a keyboard: a command that is being typed goes letter by letter. */
   rub() {
@@ -351,15 +368,18 @@ export class Formula {
     move();
     return true;
   }
-  /** The TeX of what is selected */
+  /** The source of what is selected */
   copy() {
     const [a, b] = this.selection;
-    return F.toTex(this.at[0].slice(a, b));
+    return (this.typst ? T : F).toTex(this.at[0].slice(a, b));
   }
   paste(text) {
     text = text.trim();
-    const found = F.formulaAt(text, 0);
+    const typst = this.typst && !/\\[A-Za-z]{2}|\\[([]/.test(text); // TeX is understood in a Typst file too
+    const found = (typst ? T : F).formulaAt(text, 0);
     if (found?.start === 0 && found.end === text.length) text = found.body.trim();
-    if (text && !this.insertTex(text)) this.type(text);
+    const some = typst && text && T.tryParse(text);
+    if (some) this.insert([...some]);
+    else if (text && !this.insertTex(text)) this.type(text);
   }
 }

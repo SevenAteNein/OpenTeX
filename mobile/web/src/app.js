@@ -15,7 +15,9 @@ import * as C from "./count.js";
 import { convert, EXPORTS } from "./convert.js";
 import { closeEnvironment, completion, index } from "./complete.js";
 import { $, el } from "./dom.js";
-import { formulaAt, tryParse, whole, wrap } from "./formula.js";
+import { roleOf, tree } from "./filelist.js";
+import * as TeXFormulas from "./formula.js";
+import * as TypstFormulas from "./formula-typst.js";
 import { openFormula } from "./formula-panel.js";
 import { latex } from "./knitr-mode.js";
 import { AROUND, lacks, load, preambleEnd, surround } from "./macros.js";
@@ -167,7 +169,8 @@ async function show(id) {
   if (live && live.project !== id) await stop();
   const names = await P.contents(id);
   const kept = await new N.Comments(id).load(new Set((await files.list()).map((f) => f.path)));
-  open = { id, names, meta: await P.about(id, names), notes: kept, file: null, text: "", pdf: null };
+  open = { id, names, meta: await P.about(id, names), notes: kept, file: null, text: "", pdf: null, shut: new Set() };
+  open.formats = await formats();
   $("home").hidden = true;
   $("work").hidden = false;
   $("title").textContent = open.meta.name;
@@ -188,9 +191,14 @@ async function show(id) {
   }
 }
 function list() {
-  $("files").replaceChildren(
-    ...open.names.map((n) => {
-      const b = el("button", { textContent: n, className: n === open.file ? "on" : "", disabled: !P.isText(n) });
+  const pdf = open.pdf && el("button", { onclick: () => view($("panes").dataset.view === "source" ? "split" : "pdf") });
+  tree($("files"), {
+    names: open.names,
+    pdf: pdf && [open.meta.main.split("/").pop().replace(/\.[^.]*$/, ".pdf"), pdf],
+    role: (n) => roleOf(n, open.meta.main, open.formats),
+    shut: open.shut,
+    button(n) {
+      const b = el("button", { className: n === open.file ? "on" : "", disabled: !P.isText(n) });
       b.onclick = guard(() => edit(n));
       const options = [
         ["Rename…", async () => {
@@ -212,13 +220,19 @@ function list() {
       ];
       if (P.isMain(n)) options.unshift(["Use as the main file", async () => (await P.remember(open.id, (open.meta = { ...open.meta, ...asMain(n) })), list())]);
       held(b, () => choose(options));
-      if (n === open.meta.main) b.style.fontWeight = 600;
-      return el("li", {}, b);
-    }),
-  );
+      return b;
+    },
+  });
+}
+/** The files that load packages and have no document of their own */
+async function formats() {
+  const { id, names } = open;
+  const texts = await Promise.all(names.filter((n) => /\.(tex|ltx|latex)$/i.test(n)).map(async (n) => [n, await files.text(`${id}/${n}`)]));
+  return new Set(texts.filter(([, t]) => !t.includes("\\begin{document}") && /\\(usepackage|RequirePackage)(?![A-Za-z])/.test(t)).map(([n]) => n));
 }
 async function again(file) {
   open.names = await P.contents(open.id);
+  open.formats = await formats();
   offered = null;
   await live?.scan(open.file);
   await edit(open.names.includes(file) ? file : open.names.find(P.isText));
@@ -334,7 +348,10 @@ async function alone(do_) {
   return work;
 }
 /** `quiet`: by itself, so that nothing takes the place of what somebody is looking at */
-const run = (quiet) => alone(() => compiled(quiet === true));
+const run = (quiet) => alone(() => {
+  $("status").classList.add("busy");
+  return compiled(quiet === true).finally(() => $("status").classList.remove("busy"));
+});
 async function compiled(quiet) {
   if (!open) return;
   const mine = open;
@@ -568,15 +585,17 @@ const offers = () => (offered ??= (async () => {
 const isTeX = () => !!open.file && !P.isTypst(open.file);
 async function formula() {
   if ($("formula").open) return $("formula-keys").focus();
-  if (!isTeX()) return state("The formula editor is for LaTeX files.");
+  if (!open.file) return;
+  const typst = !isTeX();
+  const { formulaAt, tryParse, whole, wrap } = typst ? TypstFormulas : TeXFormulas;
   const text = editor.state.doc.toString();
   const { from, to, head } = editor.state.selection.main;
   const found = formulaAt(text, head);
   const chosen = found ? "" : text.slice(from, to).trim();
-  const made = await openFormula({ found, text: found ? found.body.trim() : /\n\s*\n/.test(chosen) || !tryParse(chosen) ? "" : chosen, kind: found?.kind ?? "inline" });
+  const made = await openFormula({ found, text: found ? found.body.trim() : /\n\s*\n/.test(chosen) || !tryParse(chosen) ? "" : chosen, kind: found?.kind ?? "inline", typst });
   if (!open) return; // it floated, and the project was closed
   if (!made) return editor.focus();
-  if (!isTeX()) return state("The formula was not inserted: this file is not LaTeX.", "warning");
+  if (!open.file || typst === isTeX()) return state(`The formula was not inserted: this file is not ${typst ? "Typst" : "LaTeX"}.`, "warning");
   // Others may have written in the meantime.
   const now = editor.state.doc.toString();
   const main = editor.state.selection.main;
@@ -683,7 +702,9 @@ let drawing = 0;
 let shown = null; // the open document of pdf.js
 async function draw(data) {
   const mine = ++drawing;
+  const before = open.pdf;
   open.pdf = data;
+  if (!before) list(); // it is one of the files now
   const base = new URL(".", location.href).href;
   const doc = await pdfjs.getDocument({ data: data.slice(), standardFontDataUrl: `${base}standard_fonts/`, cMapUrl: `${base}cmaps/`, cMapPacked: true, isEvalSupported: false }).promise;
   const pane = $("pdf");
@@ -785,7 +806,7 @@ function more() {
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
     tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name, format, and main file" : "Name, format, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
-    tile("sigma", "Formula editor", isTeX() ? "Build a formula, or change the one at the cursor" : "For LaTeX files", formula, { disabled: !isTeX() }),
+    tile("sigma", "Formula editor", "Build a formula, or change the one at the cursor", formula, { disabled: !open.file }),
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
@@ -933,7 +954,7 @@ function about() {
     el("div", { className: "about" },
       el("div", { className: "logo", role: "img", ariaLabel: "OpenTeX" }),
       el("small", { textContent: `Version ${VERSION}` }),
-      p("A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."),
+      p("OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, macOS, Windows, iPadOS, and Android, with support available for select legacy systems and multiple typesetting paradigms, distributions, and languages."),
       p("Licensed under the GNU Affero General Public License v3.0", el("br"), "by Anton-August Macklin"),
       el("hr"),
       p("Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations ", link("here", FEEDBACK), "!"),

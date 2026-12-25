@@ -57,10 +57,12 @@ class Mark:
     kind: int
 
 
-def mark(text: str, file: int, marks: list[Mark], careful: bool = False) -> str:
+def mark(text: str, file: int, marks: list[Mark], careful: bool = False, dollars: list[int] | None = None) -> str:
     """The text with a mark at each line that prints something; what they stand for is added to `marks`.
 
-    `careful`: only outside of all brackets, and not in headings, for documents that look into their own contents."""
+    `careful`: only outside of all brackets, and not in headings, for documents that look into their own contents.
+    `dollars` gets the places where formulas begin and end, in turn."""
+    dollars = [] if dollars is None else dollars
     out: list[str] = []
     # What encloses the place: "[" text, "(" and "{" code, "$" a formula, "#" code after a hash, "!" a statement up to its line's end
     stack: list[str] = []
@@ -194,6 +196,7 @@ def mark(text: str, file: int, marks: list[Mark], careful: bool = False) -> str:
                 leave()
             elif c == "$":
                 stack.append("$")
+                dollars.append(i)
                 i += 1
             elif c == "#":
                 i += 1
@@ -222,6 +225,7 @@ def mark(text: str, file: int, marks: list[Mark], careful: bool = False) -> str:
         elif inside == "$":
             if c == "$":
                 stack.pop()
+                dollars.append(i)
                 i += 1
             elif c == '"':
                 skip(_string(text, i))
@@ -249,6 +253,7 @@ def mark(text: str, file: int, marks: list[Mark], careful: bool = False) -> str:
                     begin()
             elif c == "$":
                 stack.append("$")
+                dollars.append(i)
                 i += 1
             elif c in ")]}":
                 while stack and stack[-1] in "!?":  # it ends with what it is in

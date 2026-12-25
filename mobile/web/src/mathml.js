@@ -72,6 +72,7 @@ export function draw(root, big, make = inPage) {
     switch (n.kind) {
       case "sym": return symbol(n.tex, style, big);
       case "raw": {
+        if (n.tex === "dif" || n.tex === "Dif") return make("mrow", {}, make("mspace", { width: "0.17em" }), make("mi", { mathvariant: "normal" }, n.tex[0])); // Typst's differential
         const words = n.tex.replace(/\s+/g, " ").trim();
         return make("mtext", { class: "raw" }, words.length < 42 ? words : `${words.slice(0, 40)}…`);
       }

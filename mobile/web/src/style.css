@@ -67,6 +67,32 @@ h2 { display: flex; align-items: center; justify-content: space-between; min-hei
 ul { list-style: none; margin: 0 0 12px; padding: 0; }
 li button { width: 100%; border: 0; background: none; text-align: left; padding: 8px; font-size: 15px; overflow-wrap: anywhere; }
 li button.on { background: var(--card); }
+/* the sidebar's files, drawn as in the desktop app (gui/filetree.py) */
+:root { --faint: color-mix(in srgb, var(--muted), var(--side) 35%); }
+aside h2 { position: relative; justify-content: center; font-size: 12px; letter-spacing: 0.4px; text-transform: uppercase; }
+aside h2 .icon { position: absolute; right: 0; }
+#files { --row: 40px; margin: 0 -8px 12px; color: var(--faint); }
+#files svg { display: block; fill: none; stroke: currentColor; }
+#files ul { margin: 0; padding-left: 12px; }
+#files ul ul { padding-left: 0; }
+#files li { position: relative; padding-left: 26px; }
+#files li::before { content: ""; position: absolute; left: 8.5px; top: 0; bottom: 0; width: 2px; background: currentColor; }
+#files li:last-child::before { bottom: auto; height: calc(var(--row) / 2 + 1px); }
+#files li::after { content: ""; position: absolute; left: 8.5px; top: calc(var(--row) / 2 - 1px); width: 15.5px; height: 2px; border-radius: 1px; background: currentColor; }
+#files .made li::before, #files .goes > li:last-child > .dots { background: repeating-linear-gradient(currentColor 0 0.8px, transparent 0.8px 2.4px); }
+#files .goes > li:last-child > .dots { position: absolute; left: 8.5px; top: calc(var(--row) / 2 + 2px); bottom: 0; width: 2px; }
+#files .made li::after { border-radius: 0; background: repeating-linear-gradient(90deg, currentColor 0 0.8px, transparent 0.8px 2.4px); }
+#files .wave { position: relative; height: 25px; padding-left: 18px; margin-right: 17px; overflow: hidden; }
+#files .wave::before, #files .wave::after { content: ""; position: absolute; left: 20.5px; width: 2px; background: repeating-linear-gradient(currentColor 0 0.8px, transparent 0.8px 2.4px); }
+#files .wave::before { top: 0; height: 4.5px; }
+#files .wave::after { top: 20.5px; bottom: 0; }
+#files button { display: flex; align-items: center; gap: 8px; height: var(--row); padding: 0 17px 0 5px; border-radius: 0; color: inherit; font-size: 14px; }
+#files button.on { background: none; color: var(--text); }
+#files button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#files button > small { flex: none; padding: 0 4.5px 0 5px; border: 1px solid var(--faint); border-radius: 5px; color: var(--faint); font: 500 9px/12px -apple-system, system-ui, Roboto, sans-serif; letter-spacing: 0.5px; }
+#files .folder { gap: 5px; padding-left: 3px; }
+#files .folder svg { flex: none; transition: rotate 0.15s; }
+#files .folder[aria-expanded="false"] svg { rotate: -90deg; }
 li.error button { color: var(--error); }
 li.warning button { color: var(--warning); }
 #source, #paper { flex: 1 1 0; min-width: 0; overflow: auto; }
@@ -161,6 +187,9 @@ dialog::backdrop { background: #0008; }
 #bar { flex: none; gap: 14px; min-height: 32px; padding: 0 16px env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--side); color: var(--muted); }
 #status { font-size: 13px; }
 #status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--state, var(--muted)); vertical-align: 1px; }
+#status.busy::before { background: var(--warning); animation: busy 2.4s ease-in-out infinite; }
+@keyframes busy { 50% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { #status.busy::before { animation: none; } }
 #counts { flex: none; }
 .count { display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 13px; }
 .count::before { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }

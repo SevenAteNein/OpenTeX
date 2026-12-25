@@ -19,15 +19,15 @@ translations are the desktop app's own code, run by [Pyodide](https://pyodide.or
 | Start projects from the 18 templates, import a .zip (from Overleaf, too), or copy a folder in | TeXmacs, ConTeXt, Plain TeX, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
 | Compile Typst documents, with packages | Export the pages as SVG |
-| Export to Word, PowerPoint, EPUB, HTML, and others, and translate between LaTeX and Typst | Compile while you type |
+| Export to Word, PowerPoint, EPUB, HTML, and others, and translate between LaTeX and Typst | Fetch packages it lacks |
 | Run R code in LaTeX documents, by knitr, where you allow it | Run Python and other embedded code |
 | Edit with syntax colours, completion, undo and redo, saving as you type | Linked scrolling, spell checking of its own |
-| Build formulas by hand, and use macros, your own as well | Show the list of changes behind *Undo* |
+| Build formulas by hand, in LaTeX and Typst, and use macros, your own as well | Show the list of changes behind *Undo* |
 | Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index, by itself when you pause | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, follow the cursor, and go to the source with a double tap | Languages other than English in its interface |
-| Keep versions, which the desktop app shows, too | Follow the cursor in Typst documents |
-| Co-work with the desktop app and other tablets, comment, and chat | Co-work in the background |
-| Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
+| Keep versions, which the desktop app shows, too | Co-work in the background |
+| Co-work with the desktop app and other tablets, comment, and chat | |
+| Share the PDF, or the project as a .zip that the desktop app opens as it is | |
 
 It has the packages of TeX Live's *latexextra* and *fontsrecommended* collections, IEEEtran, and Babel for 14 more
 languages.

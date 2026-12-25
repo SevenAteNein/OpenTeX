@@ -1,4 +1,4 @@
-"""The formula editor: build a formula from pieces, and see its TeX at the same time; or write the TeX, and see the formula."""
+"""The formula editor: build a formula from pieces, and see its TeX, or its Typst, at the same time; or write that, and see the formula."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 from opentex.core import formula as F
 from opentex.core.i18n import N, tr
 from opentex.core.latex_data import symbol_groups
+from opentex.core.typst_math import to_symbol as typst_symbol
 
 from .bubble import BELOW, outline
 from .motion import fade_in
@@ -284,6 +285,11 @@ class Setter:
             wide = n.tex in _WIDE or n.tex in F._relations() or n.tex in _binaries()
             wide = wide and scale > 0.8 and not style and at > 0 and row[at - 1].tex not in _WIDE | {"(", "[", ","}
             return self.symbol(n.tex, scale, big, style, wide)
+        if n.kind == "raw" and n.tex in ("dif", "Dif"):  # Typst's differential
+            glyph = self.letters(n.tex[0], scale)
+            out = Box(glyph.w + em * 0.17, glyph.up, glyph.down)
+            out.add(em * 0.17, 0, glyph)
+            return out
         if n.kind == "raw":
             words = " ".join(n.tex.split())
             glyph = self.letters(words if len(words) < 42 else words[:40] + "…", scale * 0.62, mono=True, colour=self.c.muted)
@@ -513,6 +519,7 @@ class Canvas(QWidget):
     def __init__(self, colours: Colors, parent=None):
         super().__init__(parent)
         self.c = colours
+        self.dialect = "latex"  # or typst: what names mean, and what is copied
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(Qt.IBeamCursor)
         self.setAttribute(Qt.WA_InputMethodEnabled)
@@ -1028,7 +1035,8 @@ class Canvas(QWidget):
             elif c in "^_":
                 self.script(c)
             elif c == " ":
-                self.leave()
+                if not self._named():
+                    self.leave()
             elif c in "{}":
                 self.insert([F.Node("sym", "\\" + c)])
             elif c in "%#&$":
@@ -1056,12 +1064,29 @@ class Canvas(QWidget):
                 self._edited()
                 return
 
+    def _named(self) -> bool:
+        """In Typst, “alpha” and a space are the letter."""
+        row, i = self.at
+        if self.dialect != "typst" or row.owner and row.owner.kind == "style":
+            return False
+        start = i
+        while start > 0 and row[start - 1].kind == "sym" and re.fullmatch(r"[A-Za-z.]", row[start - 1].tex):
+            start -= 1
+        for a in range(start, i - 1):
+            tex = typst_symbol("".join(n.tex for n in row[a:i]))
+            if tex:
+                del row[a:i]
+                self.at = (row, row.put(a, [F.Node("sym", tex)]))
+                self._edited()
+                return True
+        return False
+
     # clipboard
 
     def copy(self) -> None:
         a, b = self.selection()
         if a != b:
-            QGuiApplication.clipboard().setText(F.to_tex(F.Row(copy.deepcopy(list(self.at[0][a:b])))))
+            QGuiApplication.clipboard().setText(F.to_tex(F.Row(copy.deepcopy(list(self.at[0][a:b]))), self.dialect))
 
     def cut(self) -> None:
         a, b = self.selection()
@@ -1071,8 +1096,14 @@ class Canvas(QWidget):
 
     def paste(self) -> None:
         text = QGuiApplication.clipboard().text().strip()
-        found = F.formula_at(text, 0)
+        tex = self.dialect == "latex" or re.search(r"\\[A-Za-z]{2}|\\[(\[]", text)  # TeX is understood in a Typst file too
+        found = F.formula_at(text, 0, "latex" if tex else self.dialect)
         text = found.body.strip() if found and found.start == 0 and found.end == len(text) else text
+        if text and not tex:
+            try:
+                return self.insert(list(F.parse(text, dialect=self.dialect)))
+            except (F.FormulaError, RecursionError):
+                pass
         if text and not self.insert_tex(text):
             self.type_text(text)
 
@@ -1144,14 +1175,29 @@ def _inserted(tex: str) -> str:
     return re.sub(r"\{\w+\}$", "{}", tex) if tex in HOLLOW else tex
 
 
+def _shown(tex: str, dialect: str) -> str:
+    """What a piece is called in the source, with … for what goes into it."""
+    if dialect != "typst":
+        return tex.replace("{}", "{…}")
+    row = F.parse(tex)
+    _fill(row)
+    return F.to_tex(row, dialect).replace('""', "")
+
+
+def _fill(row: F.Row) -> None:
+    for n in row:
+        for s in n.slots:
+            _fill(s) if s else s.put(0, [F.Node("sym", "…")])
+
+
 class Palette(QWidget):
     chosen = Signal(str)
 
     MOST = 120  # that a search shows
 
-    def __init__(self, colours: Colors, parent=None):
+    def __init__(self, colours: Colors, parent=None, dialect: str = "latex"):
         super().__init__(parent)
-        self.c = colours
+        self.c, self.dialect = colours, dialect
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("Search pieces and symbols, such as “infinity”"))
         self.search.setAccessibleName(tr("Search pieces and symbols"))
@@ -1198,17 +1244,18 @@ class Palette(QWidget):
         self.show_tab(index)
 
     def found(self, words: str) -> list[tuple[str, str, str]]:
-        """What the words are about, from all tabs: by name in English or the app's language, or by TeX. The best first."""
+        """What the words are about, from all tabs: by name in English or the app's language, or by TeX, or Typst. The best first."""
         wanted = words.lower().split()
         ranked: dict[str, tuple[int, tuple[str, str, str]]] = {}
         for i in range(len(PALETTES)):
             for entry in self.entries(i):
                 tex, name, _ = entry
-                said = f"{name} {tr(name) if name else ''} {tex} {tr(PALETTES[i][0]) if not name else ''}".lower()
+                typst = _shown(tex, "typst") if self.dialect == "typst" else ""
+                said = f"{name} {tr(name) if name else ''} {tex} {typst} {tr(PALETTES[i][0]) if not name else ''}".lower()
                 if tex in ranked or not all(w in said for w in wanted):
                     continue
                 parts = re.findall(r"\w+", said)
-                exactly = words.strip().lower().lstrip("\\") in (tex.lstrip("\\").lower(), name.lower(), tr(name).lower() if name else "")
+                exactly = words.strip().lower().lstrip("\\") in (tex.lstrip("\\").lower(), name.lower(), tr(name).lower() if name else "", typst.lower())
                 ranked[tex] = (0 if exactly else 1 + sum(0 if w.lstrip("\\") in parts else 1 if any(p.startswith(w.lstrip("\\")) for p in parts) else 2 for w in wanted), entry)
         return [e for _, e in sorted(ranked.values(), key=lambda x: x[0])][: self.MOST]
 
@@ -1245,13 +1292,17 @@ class Palette(QWidget):
             b.setFixedSize(wide, 34 if low else 46)
             b.setIconSize(QSize(wide - 4, 30 if low else 42))
             b.setIcon(self.picture(tex, b.iconSize()))
-            tip = [x for x in (tr(name) if name else "", tex.replace("{}", "{…}"), TIPS.get(tex, ""), tr("needs {package}", package=package) if package else "") if x]
+            tip = [x for x in (tr(name) if name else "", _shown(tex, self.dialect), TIPS.get(tex, ""), tr("needs {package}", package=package) if package and self.dialect != "typst" else "") if x]
             b.setToolTip(" · ".join(tip))
             b.setAccessibleName(name or tex)
             b.clicked.connect(lambda _=False, tex=_inserted(tex): self.chosen.emit(tex))
             grid.addWidget(b, i // columns, i % columns)
         if not entries:
-            nothing = QLabel(tr("Nothing here has that name. TeX commands can be typed into the formula itself."))
+            nothing = QLabel(
+                tr("Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them.")
+                if self.dialect == "typst"
+                else tr("Nothing here has that name. TeX commands can be typed into the formula itself.")
+            )
             nothing.setObjectName("smallNote")
             grid.addWidget(nothing, 0, 0)
         grid.setColumnStretch(columns, 1)
@@ -1287,7 +1338,7 @@ KIND_NAMES = {"inline": N("At the cursor's position in-text"), "display": N("On 
 
 
 class FormulaEditor(QDialog):
-    """`target` is the editor of a TeX document: a formula at its cursor is taken up, and else a new one begins.
+    """`target` is the editor of a TeX or Typst document: a formula at its cursor is taken up, and else a new one begins.
     A window of its own, or, after `attach`, a popover at a button until somebody detaches it."""
 
     ARROW = 13
@@ -1312,9 +1363,11 @@ class FormulaEditor(QDialog):
         self.detach_link.clicked.connect(self.detach)
         self.detach_link.hide()
         cur = target.textCursor()
-        self.found = F.formula_at(target.text(), target.caret())
+        self.found = F.formula_at(target.text(), target.caret(), dialect)
+        typst = dialect == "typst"
         self.canvas = Canvas(colours)
-        self.palette_ = Palette(colours)
+        self.canvas.dialect = "typst" if typst else "latex"
+        self.palette_ = Palette(colours, dialect=dialect)
         self.palette_.chosen.connect(self._insert)
         self.area = QScrollArea()
         self.area.setWidgetResizable(True)
@@ -1322,8 +1375,8 @@ class FormulaEditor(QDialog):
         self.area.setMinimumHeight(170)
         self.tex = QPlainTextEdit()
         self.tex.setObjectName("plain")
-        self.tex.setAccessibleName(tr("The formula’s TeX"))
-        self.tex.setPlaceholderText(tr("The formula’s TeX. You can write here too."))
+        self.tex.setAccessibleName(tr("The formula in Typst") if typst else tr("The formula’s TeX"))
+        self.tex.setPlaceholderText(tr("The formula in Typst. You can write here too.") if typst else tr("The formula’s TeX. You can write here too."))
         f = QFont(mono_family())
         f.setPixelSize(13)
         self.tex.setFont(f)
@@ -1335,7 +1388,7 @@ class FormulaEditor(QDialog):
         self.kind = Dropdown()
         for kind in F.KINDS.get(dialect, F.KINDS["latex"]):
             self.kind.addItem(tr(KIND_NAMES[kind]), kind)
-        self.b_copy = QPushButton(tr("Copy TeX"))
+        self.b_copy = QPushButton(tr("Copy Typst") if typst else tr("Copy TeX"))
         self.b_ok = QPushButton(tr("Update") if self.found else tr("Insert"))
         self.b_ok.setDefault(True)
         self.b_close = QPushButton(tr("Close"))
@@ -1379,7 +1432,7 @@ class FormulaEditor(QDialog):
         self.resize(700, 620)
 
         self.lines = bool(self.found and self.found.lines)
-        body = self.found.body.strip() if self.found else _selected(cur)
+        body = self.found.body.strip() if self.found else _selected(cur, dialect)
         kind = self.found.kind if self.found else "display" if not cur.block().text().strip() else "inline"
         if self.kind.findData(kind) < 0:  # align and the like stay what they are
             self.kind.addItem(kind, kind)
@@ -1492,7 +1545,7 @@ class FormulaEditor(QDialog):
         if self._busy:
             return
         try:
-            root = F.parse(self.tex.toPlainText(), self.lines)
+            root = F.parse(self.tex.toPlainText(), self.lines, self.dialect)
         except (F.FormulaError, RecursionError):
             self._judge(False)
             return
@@ -1521,7 +1574,7 @@ class FormulaEditor(QDialog):
         ed = self.target
         text = ed.text()
         old = self.found
-        if old and F.formula_at(text, old.inner[0]) is not None and text[old.inner[0] : old.inner[1]] == old.body:
+        if old and F.formula_at(text, old.inner[0], self.dialect) is not None and text[old.inner[0] : old.inner[1]] == old.body:
             if kind != old.kind:
                 ed.replace_range(old.start, old.end, F.wrap(tex, kind, self.dialect))
             elif tex != old.body.strip():
@@ -1540,13 +1593,13 @@ class FormulaEditor(QDialog):
         ed.setFocus()
 
 
-def _selected(cur) -> str:
+def _selected(cur, dialect: str) -> str:
     """The selection, if it could be a formula: it is replaced then."""
     text = cur.selectedText().replace("\u2029", "\n").strip()
     if not text or len(text) > 2000:
         return ""
     try:
-        F.parse(text)
+        F.parse(text, dialect=dialect)
     except (F.FormulaError, RecursionError):
         return ""
     return text

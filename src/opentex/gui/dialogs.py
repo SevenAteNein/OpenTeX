@@ -97,7 +97,14 @@ class AboutDialog(QDialog):
         lay.addWidget(LogoLabel(colours.logo, 52), 0, Qt.AlignHCenter)
         texts = (
             (tr("Version {version}", version=__version__), "muted"),
-            (tr("A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."), ""),
+            (
+                tr(
+                    "OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, "
+                    "macOS, Windows, iPadOS, and Android, with support available for select legacy systems and multiple typesetting "
+                    "paradigms, distributions, and languages."
+                ),
+                "",
+            ),
             (tr("Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"), ""),
             (
                 tr(

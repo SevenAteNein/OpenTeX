@@ -1,0 +1,1142 @@
+[
+[
+"a + b = c",
+"a + b = c",
+"a + b = c"
+],
+[
+"x^2 + y^2 = z^2",
+"x^2 + y^2 = z^2",
+"x^2 + y^2 = z^2"
+],
+[
+"f(x)/2",
+"f(x)/2",
+"\\frac{f\\left(x\\right)}{2}"
+],
+[
+"f(x)^2",
+"f(x)^2",
+"f\\left(x\\right)^2"
+],
+[
+"x^f(y)",
+"x^(f(y))",
+"x^{f\\left(y\\right)}"
+],
+[
+"x_i(t)",
+"x_(i(t))",
+"x_{i\\left(t\\right)}"
+],
+[
+"x_i (t)",
+"x_i (t)",
+"x_i\\left(t\\right)"
+],
+[
+"1/f(x)/3",
+"(1/f(x))/3",
+"\\frac{\\frac{1}{f\\left(x\\right)}}{3}"
+],
+[
+"a/b/c",
+"(a/b)/c",
+"\\frac{\\frac{a}{b}}{c}"
+],
+[
+"(a + b)/(c + d)",
+"(a + b)/(c + d)",
+"\\frac{a + b}{c + d}"
+],
+[
+"a/b^2",
+"a/b^2",
+"\\frac{a}{b^2}"
+],
+[
+"(a/b)^2",
+"(a/b)^2",
+"\\left(\\frac{a}{b}\\right)^2"
+],
+[
+"n!/2",
+"(n!)/2",
+"\\frac{n!}{2}"
+],
+[
+"x^n!",
+"x^(n!)",
+"x^{n!}"
+],
+[
+"x^n !",
+"x^n !",
+"x^n!"
+],
+[
+"x'^2",
+"x'^2",
+"x'^2"
+],
+[
+"f'(x)",
+"f'(x)",
+"f'\\left(x\\right)"
+],
+[
+"f'(x)/2",
+"f' x/2",
+"f'\\frac{x}{2}"
+],
+[
+"f''_1 (x)",
+"f''_1 (x)",
+"f''_1\\left(x\\right)"
+],
+[
+"x_1'",
+"x_(1')",
+"x_{1'}"
+],
+[
+"2(x)/3",
+"2 x/3",
+"2\\frac{x}{3}"
+],
+[
+"x^2(a)/3",
+"x^2 a/3",
+"x^2\\frac{a}{3}"
+],
+[
+"sin(x)/2",
+"sin(x)/2",
+"\\frac{\\sin\\left(x\\right)}{2}"
+],
+[
+"sin x + cos(x)^2",
+"sin x + cos(x)^2",
+"\\sin x + \\cos\\left(x\\right)^2"
+],
+[
+"alpha(x)/2",
+"(alpha (x))/2",
+"\\frac{\\alpha\\left(x\\right)}{2}"
+],
+[
+"sum_(i=1)^n i = (n(n+1))/2",
+"sum_(i = 1)^n i = n(n + 1)/2",
+"\\sum_{i = 1}^ni = \\frac{n\\left(n + 1\\right)}{2}"
+],
+[
+"integral_0^oo e^(-x^2) dif x = sqrt(pi)/2",
+"integral_0^infinity e^(-x^2) dif x = sqrt(pi)/2",
+"\\int_0^{\\infty}e^{-x^2}difx = \\frac{\\sqrt{\\pi}}{2}"
+],
+[
+"lim_(x -> 0) sin(x)/x = 1",
+"lim_(x -> 0) sin(x)/x = 1",
+"\\lim_{x \\to 0}\\frac{\\sin\\left(x\\right)}{x} = 1"
+],
+[
+"mat(1, 2; 3, 4)",
+"mat(1, 2; 3, 4)",
+"\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"
+],
+[
+"mat(delim: \"[\", 1, 2; 3, 4)",
+"mat(delim: \"[\", 1, 2; 3, 4)",
+"\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}"
+],
+[
+"mat(delim: #none, 1, , 2; 3)",
+"mat(delim: #none, 1, \"\", 2; 3, \"\", \"\")",
+"\\begin{matrix} 1 & & 2 \\\\ 3 & & \\end{matrix}"
+],
+[
+"vec(a, b, c)",
+"vec(a, b, c)",
+"\\begin{pmatrix} a \\\\ b \\\\ c \\end{pmatrix}"
+],
+[
+"vec(delim: \"[\", a, b, c)",
+"vec(delim: \"[\", a, b, c)",
+"\\begin{bmatrix} a \\\\ b \\\\ c \\end{bmatrix}"
+],
+[
+"cases(1 \"if\" x > 0, 0 & \"else\")",
+"cases(1 \"if\" x > 0, 0 & \"else\")",
+"\\begin{cases} 1\\text{if}x > 0 & \\\\ 0 & \\text{else} \\end{cases}"
+],
+[
+"cases(a &\"if\" b, c &\"else\")",
+"cases(a & \"if\" b, c & \"else\")",
+"\\begin{cases} a & \\text{if}b \\\\ c & \\text{else} \\end{cases}"
+],
+[
+"binom(n, k)",
+"binom(n, k)",
+"\\binom{n}{k}"
+],
+[
+"sqrt(x + 1)",
+"sqrt(x + 1)",
+"\\sqrt{x + 1}"
+],
+[
+"root(3, x)",
+"root(3, x)",
+"\\sqrt[3]{x}"
+],
+[
+"hat(x) + hat(x y) + tilde(a) + macron(b) + arrow(v) + arrow.l(v)",
+"hat(x) + hat(x y) + tilde(a) + macron(b) + arrow(v) + arrow.l(v)",
+"\\hat{x} + \\widehat{xy} + \\tilde{a} + \\bar{b} + \\vec{v} + \\overleftarrow{v}"
+],
+[
+"overline(a b) underline(c)",
+"overline(a b) underline(c)",
+"\\overline{ab}\\underline{c}"
+],
+[
+"underbrace(a + b, \"sum\")",
+"underbrace(a + b, \"sum\")",
+"\\underbrace{a + b}_{\\text{sum}}"
+],
+[
+"overbrace(a + b, n) + overbrace(c)",
+"overbrace(a + b, n) + overbrace(c)",
+"\\overbrace{a + b}^n + \\overbrace{c}"
+],
+[
+"bold(x) + bold(upright(x)) + upright(\"d\") + upright(d) + italic(\"ab\")",
+"bold(x) + bold(upright(x)) + upright(\"d\") + upright(d) + italic(\"ab\")",
+"\\boldsymbol{x} + \\mathbf{x} + \\mathrm{\\text{d}} + \\mathrm{d} + \\textit{ab}"
+],
+[
+"RR^n in CC, x in NN",
+"RR^n in CC, x in NN",
+"\\mathbb{R}^n \\in \\mathbb{C},x \\in \\mathbb{N}"
+],
+[
+"bb(R) cal(A) frak(g) scr(B) mono(x) sans(y)",
+"RR cal(A) frak(g) scr(B) mono(x) sans(y)",
+"\\mathbb{R}\\mathcal{A}\\mathfrak{g}\\mathscr{B}\\mathtt{x}\\mathsf{y}"
+],
+[
+"\"if and only if\" x \"a \\\"quoted\\\" word\"",
+"\"if and only if\" x \"a \\\"quoted\\\" word\"",
+"\\text{if and only if}x\\text{a \"quoted\" word}"
+],
+[
+"abs(x) + norm(v) + floor(x/2) + ceil(y)",
+"abs(x) + norm(v) + floor(x/2) + ceil(y)",
+"\\left|x\\right| + \\left\\|v\\right\\| + \\left\\lfloor \\frac{x}{2}\\right\\rfloor + \\left\\lceil y\\right\\rceil"
+],
+[
+"lr(( a/b ))",
+"(a/b)",
+"\\left(\\frac{a}{b}\\right)"
+],
+[
+"lr([a/b))",
+"[a/b)",
+"\\left[\\frac{a}{b}\\right)"
+],
+[
+"lr(\\{ a/b)",
+"lr(\\{ a/b)",
+"\\left\\{\\frac{a}{b}\\right."
+],
+[
+"lr(a/b |)_0^1",
+"lr(a/b |)_0^1",
+"\\left.\\frac{a}{b}\\right|_0^1"
+],
+[
+"[0, 1) union (2, 3]",
+"[0, 1) union (2, 3]",
+"\\left[0,1\\right)\\cup\\left(2,3\\right]"
+],
+[
+"(a, b) = {x | x > 0}",
+"(a, b) = {x | x > 0}",
+"\\left(a,b\\right) = \\left\\{x|x > 0\\right\\}"
+],
+[
+"|x| + ||y||",
+"|x| + ‖y‖",
+"|x| + \\|y\\|"
+],
+[
+"a &= b \\ &= c + d",
+"a &= b \\\n&= c + d",
+"a & =b \\\\\n & =c + d"
+],
+[
+"a &= b + c \\ d &= e \\",
+"a &= b + c \\\nd &= e",
+"a & =b + c \\\\\nd & =e"
+],
+[
+"x = y #h(1cm) z",
+"x = y #h(1cm) z",
+"x = y#h(1cm)z"
+],
+[
+"#text(red)[$x$] + 1",
+"#text(red)[$x$] + 1",
+"#text(red)[$x$] + 1"
+],
+[
+"foo(a, y: 2) + myvar",
+"foo(a, y: 2) + myvar",
+"foo(a, y: 2) + myvar"
+],
+[
+"a -> b => c <=> d |-> e <- f",
+"a -> b => c <=> d |-> e <- f",
+"a \\to b \\Rightarrow c \\Leftrightarrow d \\mapsto e \\gets f"
+],
+[
+"a <= b >= c != d := e",
+"a <= b >= c != d := e",
+"a \\leq b \\geq c \\neq d \\coloneqq e"
+],
+[
+"a ... b, dots.c, dots.v",
+"a ... b, dots.c, dots.v",
+"a\\ldots b,\\cdots,\\vdots"
+],
+[
+"x*y - z",
+"x * y - z",
+"x*y - z"
+],
+[
+"a : b",
+"a : b",
+"a:b"
+],
+[
+"f: A -> B",
+"f: A -> B",
+"f:A \\to B"
+],
+[
+"3.14 + .5 + 1.",
+"3.14 + .5 + 1.",
+"3.14 + .5 + 1."
+],
+[
+"100x^12 + x_12^34",
+"100 x^12 + x_12^34",
+"100x^{12} + x_{12}^{34}"
+],
+[
+"x^(a+b)_c",
+"x_c^(a + b)",
+"x_c^{a + b}"
+],
+[
+"x_a^b_c",
+"x_a^b_c",
+"x_a^b_c"
+],
+[
+"x^a^b",
+"x^(a^b)",
+"x^{a^b}"
+],
+[
+"x_a_b",
+"x_(a_b)",
+"x_{a_b}"
+],
+[
+"e^(i pi) + 1 = 0",
+"e^(i pi) + 1 = 0",
+"e^{i\\pi} + 1 = 0"
+],
+[
+"limits(A)^* + limits(sum)_(i)",
+"limits(A)^* + limits(sum)_i",
+"\\overset{*}{A} + \\underset{i}{\\sum}"
+],
+[
+"limits(lim)_(x)^y",
+"limits(lim)_x^y",
+"\\underset{x}{\\lim}^y"
+],
+[
+"attach(A, t: 2, b: 3)",
+"attach(A, b: 3, t: 2)",
+"{A}_3^2"
+],
+[
+"attach(a b, t: 2)",
+"attach(a b, t: 2)",
+"{ab}^2"
+],
+[
+"attach(A, tl: 2, br: 3)",
+"attach(A, tl: 2, br: 3)",
+"attach(A, tl: 2, br: 3)"
+],
+[
+"\"\"^2 x",
+"\"\"^2 x",
+"^2x"
+],
+[
+"op(\"argmax\", limits: #true)_x f(x)",
+"op(\"argmax\", limits: #true)_x f(x)",
+"\\operatorname*{argmax}_xf\\left(x\\right)"
+],
+[
+"op(\"tr\") A",
+"op(\"tr\") A",
+"\\operatorname{tr}A"
+],
+[
+"display(a/b) + inline(sum_i^n a/b)",
+"display(frac(a, b)) + inline(sum_i^n a/b)",
+"\\dfrac{a}{b} + inline(sum_i^n a/b)"
+],
+[
+"A times B dot C dot.op D",
+"A times B dot.op C dot.op D",
+"A \\times B \\cdot C \\cdot D"
+],
+[
+"a thin b med c thick d quad e wide f space g",
+"a thin b med c thick d quad e wide f space g",
+"a\\,b\\:c\\;d\\quad e\\qquad f\\ g"
+],
+[
+"arrow.r.long + arrow(a b)",
+"--> + arrow(a b)",
+"\\longrightarrow + \\overrightarrow{ab}"
+],
+[
+"partial f / partial x",
+"partial f/partial x",
+"\\partial\\frac{f}{\\partial}x"
+],
+[
+"(partial f)/(partial x)",
+"(partial f)/(partial x)",
+"\\frac{\\partial f}{\\partial x}"
+],
+[
+"nabla times bold(E) = -(partial bold(B))/(partial t)",
+"nabla times bold(E) = -(partial bold(B))/(partial t)",
+"\\nabla \\times \\boldsymbol{E} = -\\frac{\\partial\\boldsymbol{B}}{\\partial t}"
+],
+[
+"x // comment",
+"x // comment",
+"x// comment"
+],
+[
+"a /* b */ c",
+"a /* b */ c",
+"a/* b */c"
+],
+[
+"\\#5 \\$ \\& \\_ \\{ \\/ \\u{2200}",
+"\\# 5 \\$ \\& \\_ \\{ \\/ forall",
+"\\#5\\$\\&\\_\\{/\\forall"
+],
+[
+"forall x exists y : x < y",
+"forall x exists y : x < y",
+"\\forall x\\exists y:x < y"
+],
+[
+"\"a, b\" + mat(\"x;y\", 2)",
+"\"a, b\" + mat(\"x;y\", 2)",
+"\\text{a, b} + \\begin{pmatrix} \\text{x;y} & 2 \\end{pmatrix}"
+],
+[
+"frac(a\\,b, c) + frac((a, b), c)",
+"(a, b)/c + ((a, b))/c",
+"\\frac{a,b}{c} + \\frac{\\left(a,b\\right)}{c}"
+],
+[
+"angle x + x lt y",
+"∠ x + x < y",
+"\\angle x + x < y"
+],
+[
+"{a}^2 + [b]_1",
+"{a}^2 + [b]_1",
+"\\left\\{a\\right\\}^2 + \\left[b\\right]_1"
+],
+[
+"⟨a, b⟩ + ⌊x⌋",
+"⟨a, b⟩ + floor(x)",
+"\\left\\langle a,b\\right\\rangle + \\left\\lfloor x\\right\\rfloor"
+],
+[
+"chevron.l a chevron.r",
+"⟨a⟩",
+"\\langle a\\rangle"
+],
+[
+"a mod b",
+"a mod b",
+"amodb"
+],
+[
+"gcd(a, b) = 1",
+"gcd(a, b) = 1",
+"\\gcd\\left(a,b\\right) = 1"
+],
+[
+"lim_(n->oo) a_n",
+"lim_(n -> infinity) a_n",
+"\\lim_{n \\to \\infty}a_n"
+],
+[
+"max_x f",
+"max_x f",
+"\\max_xf"
+],
+[
+"arrow.r.double x",
+"=> x",
+"\\Rightarrow x"
+],
+[
+"x_(i j) y_(1,2)",
+"x_(i j) y_(1, 2)",
+"x_{ij}y_{1,2}"
+],
+[
+"A^T A^(-1) A^* A^+ x^-1",
+"A^T A^(-1) A^* A^+ x^- 1",
+"A^TA^{-1}A^*A^+x^-1"
+],
+[
+"a^b/c",
+"a^b/c",
+"\\frac{a^b}{c}"
+],
+[
+"a_1/b_2",
+"a_1/b_2",
+"\\frac{a_1}{b_2}"
+],
+[
+"((a))/b",
+"((a))/b",
+"\\frac{\\left(a\\right)}{b}"
+],
+[
+"(a)(b)/c",
+"(a) b/c",
+"\\left(a\\right)\\frac{b}{c}"
+],
+[
+"(a) b",
+"(a) b",
+"\\left(a\\right)b"
+],
+[
+"sqrt(x)/2 sqrt(x)^2",
+"sqrt(x)/2 sqrt(x)^2",
+"\\frac{\\sqrt{x}}{2}\\sqrt{x}^2"
+],
+[
+"f(x, y)(z)/2",
+"f(x, y) z/2",
+"f\\left(x,y\\right)\\frac{z}{2}"
+],
+[
+"beta.alt + pi.alt",
+"beta.alt + pi.alt",
+"beta.alt + \\varpi"
+],
+[
+"cancel(x) + cancel(x, cross: #true)",
+"cancel(x) + cancel(x, cross: #true)",
+"cancel(x) + cancel(x, cross: #true)"
+],
+[
+"#math.equation[$x$]",
+"#math.equation[$x$]",
+"#math.equation[$x$]"
+],
+[
+"a,b;c",
+"a, b; c",
+"a,b;c"
+],
+[
+"\"text\"/2",
+"\"text\"/2",
+"\\frac{\\text{text}}{2}"
+],
+[
+"\"text\"^2",
+"\"text\"^2",
+"\\text{text}^2"
+],
+[
+"bold(\"ab\")",
+"bold(\"ab\")",
+"\\textbf{ab}"
+],
+[
+"dif x/2",
+"dif x/2",
+"dif\\frac{x}{2}"
+],
+[
+"x^\"\"",
+"x^\"\"",
+"x^{}"
+],
+[
+"()/2",
+"()/2",
+"\\frac{}{2}"
+],
+[
+"sum^n_(i=1)",
+"sum_(i = 1)^n",
+"\\sum_{i = 1}^n"
+],
+[
+"integral.cont_C f",
+"integral.cont_C f",
+"\\oint_Cf"
+],
+[
+"x prime",
+"x prime",
+"x\\prime"
+],
+[
+"a in.not B",
+"a in.not B",
+"a \\notin B"
+],
+[
+"not a or b and c",
+"not a or b and c",
+"\\neg a\\lor b\\land c"
+],
+[
+"|a|/2",
+"|a (|)/2",
+"|a\\frac{|}{2}"
+],
+[
+"||",
+"‖",
+"\\|"
+],
+[
+"[|a, b|]",
+"⟦a, b⟧",
+"\\left⟦a,b\\right⟧"
+],
+[
+"-1/2",
+"-1/2",
+"-\\frac{1}{2}"
+],
+[
+"-x/2",
+"-x/2",
+"-\\frac{x}{2}"
+],
+[
+"+x^2/2",
+"+x^2/2",
+"+\\frac{x^2}{2}"
+],
+[
+"1,000/2",
+"1, 000/2",
+"1,\\frac{000}{2}"
+],
+[
+"a(b)c(d)/e",
+"a(b) c(d)/e",
+"a\\left(b\\right)\\frac{c\\left(d\\right)}{e}"
+],
+[
+"x^(2)",
+"x^2",
+"x^2"
+],
+[
+"x^((2))",
+"x^((2))",
+"x^{\\left(2\\right)}"
+],
+[
+"x^2_1'",
+"x_(1')^2",
+"x_{1'}^2"
+],
+[
+"x_1^'",
+"x_1^(')",
+"x_1^'"
+],
+[
+"A'/B'",
+"(A')/(B')",
+"\\frac{A'}{B'}"
+],
+[
+"a'/b",
+"(a')/b",
+"\\frac{a'}{b}"
+],
+[
+"A_i'/2",
+"A_(i')/2",
+"\\frac{A_{i'}}{2}"
+],
+[
+"2x/3y",
+"2 x/3 y",
+"2\\frac{x}{3}y"
+],
+[
+"sin^2(x)/2",
+"sin^2 x/2",
+"\\sin^2\\frac{x}{2}"
+],
+[
+"sin^2 x",
+"sin^2 x",
+"\\sin^2x"
+],
+[
+"log_2(x)/2",
+"log_2 x/2",
+"\\log_2\\frac{x}{2}"
+],
+[
+"RR(x)/2",
+"(RR(x))/2",
+"\\frac{RR(x)}{2}"
+],
+[
+"hat(f)(x)/2",
+"hat(f) x/2",
+"\\hat{f}\\frac{x}{2}"
+],
+[
+"\"f\"(x)/2",
+"\"f\"x/2",
+"\\text{f}\\frac{x}{2}"
+],
+[
+"#x",
+"#x",
+"#x"
+],
+[
+"alpha beta_gamma^delta",
+"alpha beta_gamma^delta",
+"\\alpha\\beta_{\\gamma}^{\\delta}"
+],
+[
+"h^i(x)^2",
+"h^(i(x)^2)",
+"h^{i\\left(x\\right)^2}"
+],
+[
+"stretch(->)^\"abc\"",
+"stretch(->)^\"abc\"",
+"stretch(->)^{\\text{abc}}"
+],
+[
+"a^sum_i^n",
+"a^sum_i^n",
+"a^sum_i^n"
+],
+[
+"x^bold(y)",
+"x^bold(y)",
+"x^{\\boldsymbol{y}}"
+],
+[
+"x^sqrt(2)",
+"x^sqrt(2)",
+"x^{\\sqrt{2}}"
+],
+[
+"x^abs(y)/2",
+"x^(abs(y))/2",
+"\\frac{x^{\\left|y\\right|}}{2}"
+],
+[
+"1^2/3^4",
+"(1^2)/(3^4)",
+"\\frac{1^2}{3^4}"
+],
+[
+"mat(a, b; c, d)^T",
+"mat(a, b; c, d)^T",
+"\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}^T"
+],
+[
+"mat(a &= b; c &= d)",
+"vec(a &= b, c &= d)",
+"\\begin{pmatrix} a & =b \\\\ c & =d \\end{pmatrix}"
+],
+[
+"mat(delim: #none, a &= b; c &= d)",
+"mat(delim: #none, a &= b; c &= d)",
+"\\begin{split} a & =b \\\\ c & =d \\end{split}"
+],
+[
+"mat(delim: #none, a & b; c & d)",
+"mat(delim: #none, a & b; c & d)",
+"\\begin{split} a & b \\\\ c & d \\end{split}"
+],
+[
+"cases(a, b, c)",
+"cases(a, b, c)",
+"\\begin{cases} a \\\\ b \\\\ c \\end{cases}"
+],
+[
+"cases(delim: \"[\", a, b)",
+"cases(delim: \"[\", a, b)",
+"cases(delim: \"[\", a, b)"
+],
+[
+"vec(1, 2)/3",
+"(vec(1, 2))/3",
+"\\frac{\\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix}}{3}"
+],
+[
+"x.y",
+"x . y",
+"x.y"
+],
+[
+"x.alpha",
+"x . alpha",
+"x.\\alpha"
+],
+[
+"a!b!=c",
+"a! b != c",
+"a!b \\neq c"
+],
+[
+"a! = b",
+"a! = b",
+"a! = b"
+],
+[
+"(a)!",
+"(a)!",
+"\\left(a\\right)!"
+],
+[
+"2!",
+"2!",
+"2!"
+],
+[
+"sin!",
+"sin !",
+"\\sin!"
+],
+[
+"x\"a\"y",
+"x\"a\"y",
+"x\\text{a}y"
+],
+[
+"{ x }",
+"{x}",
+"\\left\\{x\\right\\}"
+],
+[
+"lr(|x/2|)",
+"abs(x/2)",
+"\\left|\\frac{x}{2}\\right|"
+],
+[
+"lr(||x/2||)",
+"norm(x/2)",
+"\\left\\|\\frac{x}{2}\\right\\|"
+],
+[
+"lr(chevron.l x/2 | y chevron.r)",
+"⟨x/2 | y⟩",
+"\\left\\langle \\frac{x}{2}|y\\right\\rangle"
+],
+[
+"lr(( x/2 ])",
+"(x/2]",
+"\\left(\\frac{x}{2}\\right]"
+],
+[
+"lr((a) + (b))",
+"lr((a) + (b))",
+"lr((a) + (b))"
+],
+[
+"lr(x)",
+"lr(x)",
+"lr(x)"
+],
+[
+"hat(hat(x))",
+"hat(hat(x))",
+"\\hat{\\hat{x}}"
+],
+[
+"accent(x, hat)",
+"accent(x, hat)",
+"accent(x, hat)"
+],
+[
+"overline(x)^2",
+"overline(x)^2",
+"\\overline{x}^2"
+],
+[
+"primes(#2)",
+"primes(#2)",
+"primes(#2)"
+],
+[
+"a~b",
+"a tilde.op b",
+"a \\sim b"
+],
+[
+"a ~> b",
+"a arrow.r.squiggly b",
+"a \\rightsquigarrow b"
+],
+[
+"a \\/ b",
+"a \\/ b",
+"a/b"
+],
+[
+"a\\/b",
+"a \\/ b",
+"a/b"
+],
+[
+"mat(1, 2; ..#((3, 4),))",
+"mat(1, 2; ..#((3, 4),))",
+"mat(1, 2; ..#((3, 4),))"
+],
+[
+"frac(a, b, style: \"skewed\")",
+"frac(a, b, style: \"skewed\")",
+"frac(a, b, style: \"skewed\")"
+],
+[
+"a : = b",
+"a : = b",
+"a: = b"
+],
+[
+"x_ i ^ 2",
+"x_i^2",
+"x_i^2"
+],
+[
+"x / 2",
+"x/2",
+"\\frac{x}{2}"
+],
+[
+"√x + √(x+1) + √x^2 + √x/2 + ∛8",
+"sqrt(x) + sqrt(x + 1) + sqrt(x^2) + sqrt(x)/2 + root(3, 8)",
+"\\sqrt{x} + \\sqrt{x + 1} + \\sqrt{x^2} + \\frac{\\sqrt{x}}{2} + \\sqrt[3]{8}"
+],
+[
+"√ f(x)",
+"sqrt(f(x))",
+"\\sqrt{f\\left(x\\right)}"
+],
+[
+"mat(delim: \"||\", 1, 2)",
+"mat(delim: \"‖\", 1, 2)",
+"\\begin{Vmatrix} 1 & 2 \\end{Vmatrix}"
+],
+[
+"x /2/ 3",
+"(x/2)/3",
+"\\frac{\\frac{x}{2}}{3}"
+],
+[
+"a \\ b",
+"a \\\nb",
+"a \\\\\nb"
+],
+[
+"a &= b \\\n&= c",
+"a &= b \\\n&= c",
+"a & =b \\\\\n & =c"
+],
+[
+"",
+"",
+""
+],
+[
+"(((((((((((((((((((((((x",
+"\\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( \\( x",
+"(((((((((((((((((((((((x"
+],
+[
+"x + [",
+"x + \\[",
+"x + ["
+],
+[
+"a/",
+null,
+null
+],
+[
+"x^",
+null,
+null
+],
+[
+"sqrt(x",
+null,
+null
+],
+[
+"\"open",
+null,
+null
+],
+[
+"#if x { y }",
+"#if x { y }",
+"#if x { y }"
+],
+[
+"𝔸 + 𝒜^𝔸",
+"𝔸 + 𝒜^𝔸",
+"𝔸 + 𝒜^𝔸"
+],
+[
+"vec()",
+"vec()",
+"vec()"
+],
+[
+"mat(;)",
+"mat(\"\")",
+"\\begin{pmatrix} \\end{pmatrix}"
+],
+[
+"cases()",
+"cases()",
+"\\begin{cases} \\end{cases}"
+],
+[
+"x_1''",
+"x_(1'')",
+"x_{1''}"
+],
+[
+"op(\"a b\")",
+"op(\"a b\")",
+"\\operatorname{a b}"
+],
+[
+"a+ -b",
+"a + -b",
+"a + - b"
+],
+[
+"(-1)^n",
+"(-1)^n",
+"\\left(-1\\right)^n"
+],
+[
+"a = -b",
+"a = -b",
+"a = -b"
+],
+[
+"é ß(x)/2",
+"é ß(x)/2",
+"é\\frac{ß\\left(x\\right)}{2}"
+],
+[
+"//",
+"//",
+"//"
+],
+[
+"x &",
+"x",
+"x &"
+],
+[
+"x \\",
+"x",
+"x"
+],
+[
+"#let",
+"#let",
+"#let"
+],
+[
+"[a, b)/2",
+"([a, b))/2",
+"\\frac{\\left[a,b\\right)}{2}"
+],
+[
+"e^(-x) f'(x)",
+"e^(-x) f'(x)",
+"e^{-x}f'\\left(x\\right)"
+],
+[
+"|a|b|c|",
+"|a|b|c|",
+"|a|b|c|"
+],
+[
+"| a |",
+"| a |",
+"|a|"
+],
+[
+"x:y",
+"x: y",
+"x:y"
+],
+[
+"x : y",
+"x : y",
+"x:y"
+],
+[
+"x\\,y",
+"x, y",
+"x,y"
+],
+[
+"#h(0.5em) x",
+"#h(0.5em) x",
+"\\enspace x"
+]
+]

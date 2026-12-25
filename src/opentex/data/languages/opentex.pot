@@ -1004,11 +1004,7 @@ msgid "Stop"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "Formula editor: build a formula and see its TeX (Ctrl+Alt+F)"
-msgstr ""
-
-#: src/opentex/gui/app.py
-msgid "The formula editor writes TeX: open a TeX file first."
+msgid "Formula editor: build a formula and see its Typst (Ctrl+Alt+F)"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1102,6 +1098,14 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Redo"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Formula editor: build a formula and see its TeX (Ctrl+Alt+F)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The formula editor writes TeX and Typst: open such a file first."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1778,7 +1782,7 @@ msgid "Version {version}"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."
+msgid "OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, macOS, Windows, iPadOS, and Android, with support available for select legacy systems and multiple typesetting paradigms, distributions, and languages."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -2433,18 +2437,6 @@ msgid "Click here to detach as a floating window"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "The formula’s TeX"
-msgstr ""
-
-#: src/opentex/gui/formula.py
-msgid "The formula’s TeX. You can write here too."
-msgstr ""
-
-#: src/opentex/gui/formula.py
-msgid "Copy TeX"
-msgstr ""
-
-#: src/opentex/gui/formula.py
 #: src/opentex/gui/language.py
 #: src/opentex/gui/sidepanel.py
 #: src/opentex/gui/workspace.py
@@ -2456,7 +2448,27 @@ msgid "Where is this formula going to go?"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "Nothing here has that name. TeX commands can be typed into the formula itself."
+msgid "The formula in Typst"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s TeX"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "The formula in Typst. You can write here too."
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s TeX. You can write here too."
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Copy Typst"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Copy TeX"
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -2486,6 +2498,14 @@ msgstr ""
 #: src/opentex/gui/formula.py
 #, python-brace-format
 msgid "Needs in the preamble: {packages}"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them."
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Nothing here has that name. TeX commands can be typed into the formula itself."
 msgstr ""
 
 #: src/opentex/gui/formula.py

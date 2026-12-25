@@ -6,8 +6,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { choices, completion, context, defined, entries, index } from "../src/complete.js";
 import * as F from "../src/formula.js";
+import * as T from "../src/formula-typst.js";
+import { roleOf } from "../src/filelist.js";
 import { Formula } from "../src/formula-edit.js";
-import { NAMES, PALETTES, search } from "../src/formula-panel.js";
+import { inTypst, NAMES, PALETTES, search } from "../src/formula-panel.js";
 import { AROUND, lacks, load, preambleEnd } from "../src/macros.js";
 import { draw } from "../src/mathml.js";
 import { parse as synctex, source } from "../src/synctex.js";
@@ -72,6 +74,48 @@ answer = [[one(x) for x in q[0]], [at(t, i) for t, ii in q[1] for i in ii], [F.w
   assert.deepEqual(found.map((f) => f && [f.start, f.end, f.inner, f.kind, f.body]), theirs[1]);
   assert.deepEqual(["inline", "display", "equation", "align*"].map((k) => F.wrap("x + y", k)), theirs[2]);
   assert.equal(F.wrap("x% why", "inline"), "$x% why\n$");
+});
+
+test("formulas of Typst are read and written as on the desktop", () => {
+  for (const [text, typst, tex] of JSON.parse(readFileSync(new URL("../../../tests/formulas.json", import.meta.url), "utf8"))) {
+    if (typst === null) {
+      assert.throws(() => T.parse(text), F.FormulaError, text);
+      continue;
+    }
+    const r = T.parse(text);
+    assert.deepEqual([T.toTex(r), F.toTex(r)], [typst, tex], text);
+  }
+  const text = '// $no$\n= A $x$\n`$no$` \\$ and $ a + b $, #figure(caption: [$c "$" d$], $ e $) $f$ // $\n$ $g';
+  const places = Array.from({ length: text.length + 1 }, (_, i) => i);
+  const found = places.map((i) => T.formulaAt(text, i));
+  const theirs = desktop(
+    `
+from opentex.core import formula as F
+def at(i):
+    f = F.formula_at(q[0], i, "typst")
+    return f and [f.start, f.end, list(f.inner), f.kind, f.body]
+answer = [[at(i) for i in q[1]], [F.wrap(x, k, "typst") for x in q[2] for k in ("inline", "display")]]`,
+    [text, places, ["x", "a \\\nb", "x // c"]],
+  );
+  assert.equal(new Set(found.filter(Boolean).map((f) => f.start)).size, 6);
+  assert.deepEqual(found.map((f) => f && [f.start, f.end, f.inner, f.kind, f.body]), theirs[0]);
+  assert.deepEqual(["x", "a \\\nb", "x // c"].flatMap((x) => [T.wrap(x, "inline"), T.wrap(x, "display")]), theirs[1]);
+  assert.equal(T.tryParse("sqrt("), null);
+  const f = new Formula(undefined, undefined, true);
+  f.type("alpha x_i ");
+  f.paste("$ sqrt(2)/2 $");
+  f.paste("\\frac{\\pi}{2}");
+  assert.equal(T.toTex(f.root), "alpha x_i sqrt(2)/2 pi/2");
+  f.selectAll();
+  assert.equal(f.copy(), "alpha x_i sqrt(2)/2 pi/2");
+  assert.deepEqual(["\\sqrt[]{}", "^{}", "\\left\\{\\right."].map(inTypst), ["root(…, …)", "^(…)", "lr(\\{ …)"]);
+  assert.equal(search("oo", true).some((e) => e.tex === "\\oint_{}"), false);
+  assert.equal(search("integral.cont", true)[0].tex, "\\oint_{}");
+});
+test("what the files are for", () => {
+  const formats = new Set(["look.tex"]);
+  const is = { "main.tex": "root", "look.tex": "format", "a/preamble.tex": "format", "formatting.typ": "format", "x.bib": "bib", "own.sty": "package", "a/b.tex": "", "fig.png": "" };
+  for (const [name, role] of Object.entries(is)) assert.equal(roleOf(name, "main.tex", formats), role, name);
 });
 
 test("every formula can be drawn, and each piece is somewhere", () => {
