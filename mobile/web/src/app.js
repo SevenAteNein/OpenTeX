@@ -1,4 +1,5 @@
 import { basicSetup } from "codemirror";
+import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { Annotation, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
 import { zipSync } from "fflate";
@@ -12,17 +13,22 @@ import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } fro
 import { fileOf, issues } from "./log.js";
 import * as C from "./count.js";
 import { convert, EXPORTS } from "./convert.js";
+import { closeEnvironment, completion, index } from "./complete.js";
+import { $, el } from "./dom.js";
+import { formulaAt, tryParse, whole, wrap } from "./formula.js";
+import { openFormula } from "./formula-panel.js";
 import { latex } from "./knitr-mode.js";
+import { AROUND, lacks, load, preambleEnd, surround } from "./macros.js";
 import * as N from "./notes.js";
 import * as ot from "./ot.js";
 import { outline } from "./outline.js";
 import * as P from "./project.js";
 import { asTex, hasR, knit, stop as stopR } from "./r.js";
 import { allow, apply, choose as set, mayRun, settings } from "./settings.js";
-import { find, parse } from "./synctex.js";
-import { compile } from "./tex.js";
+import { find, parse, source as sourceOf } from "./synctex.js";
+import { compile, stop as stopTex } from "./tex.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
-import { compile as compileTypst } from "./typst.js";
+import { compile as compileTypst, stop as stopTypst } from "./typst.js";
 import { typst } from "./typst-mode.js";
 import { FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
@@ -30,18 +36,12 @@ import { dial, listen } from "./wire.js";
 import { pinchable } from "./pinch.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
-const $ = (id) => document.getElementById(id);
-const el = (tag, set = {}, ...children) => {
-  const e = Object.assign(document.createElement(tag), set);
-  e.append(...children);
-  return e;
-};
 
 let open = null; // { id, meta, names, file, text, notes, pdf, places }
 let live = null; // the co-working session, about the open project
 let editor = null;
 let unsaved = null; // the timer until the text is written
-let busy = false;
+let busy = false; // compiling or converting: a promise of its end
 
 // ── questions ──
 function ask(text, value, yes = "OK") {
@@ -104,6 +104,7 @@ async function home() {
     await stop();
   }
   open = null;
+  if ($("formula").open) $("formula").close();
   $("work").hidden = true;
   $("home").hidden = false;
   const { templates } = await catalogue();
@@ -183,7 +184,7 @@ async function show(id) {
     await draw(await files.read(`${id}/${P.PDF}`));
     open.places = parse(await files.read(`${id}/${P.SYNCTEX}`));
   } catch {
-    // not compiled yet
+    if (open?.id === id && !open.pdf) touched(); // not compiled yet
   }
 }
 function list() {
@@ -218,6 +219,7 @@ function list() {
 }
 async function again(file) {
   open.names = await P.contents(open.id);
+  offered = null;
   await live?.scan(open.file);
   await edit(open.names.includes(file) ? file : open.names.find(P.isText));
 }
@@ -244,7 +246,14 @@ async function edit(name, line) {
       parent: $("source"),
       doc,
       extensions: [
+        EditorView.domEventHandlers({ keydown: ownKeys }),
+        keymap.of([
+          { key: "Enter", run: (v) => !P.isTypst(open.file ?? "") && closeEnvironment(v) },
+          ...Object.entries({ "Mod-b": "Bold", "Mod-i": "Italic", "Mod-u": "Underline", "Mod-Shift-x": "Strikethrough" }).map(([key, style]) => ({ key, run: () => (guard(styled)(style), true) })),
+          { key: "Mod-Shift-f", run: () => (guard(formula)(), true) },
+        ]),
         basicSetup,
+        P.isTypst(name ?? "") ? [] : autocompletion({ override: [completion(offers)], icons: false }),
         keymap.of([{ key: "Mod-Enter", run: () => (guard(run)(), true) }, indentWithTab]),
         StreamLanguage.define(P.isTypst(name ?? "") ? typst : latex),
         syntaxHighlighting(look),
@@ -268,6 +277,7 @@ async function edit(name, line) {
           sums();
           clearTimeout(unsaved);
           unsaved = setTimeout(guard(save), 700);
+          touched();
         }),
       ],
     });
@@ -289,17 +299,48 @@ async function save() {
   if (unsaved !== null) {
     clearTimeout(unsaved);
     unsaved = null;
+    offered = null;
     await files.write(`${open.id}/${open.file}`, editor.state.doc.toString());
   }
   await live?.flush();
   await open?.notes.flush();
 }
-document.addEventListener("visibilitychange", () => document.hidden && guard(save)());
+document.addEventListener("visibilitychange", () => (document.hidden ? guard(save)() : soon()));
 
-async function run() {
-  if (busy) return;
-  busy = true;
-  $("compile").disabled = true;
+// ── compiling by itself ──
+let waiting;
+let took = 0; // ms, the last time
+const LONGEST = 60_000; // what is half written can make TeX go round in circles
+/** Something changed that the PDF does not show yet. */
+function touched() {
+  open.dirty = true;
+  soon();
+}
+function soon() {
+  clearTimeout(waiting);
+  if (settings.auto && open?.dirty && !open.stuck) waiting = setTimeout(byItself, Math.min(10_000, Math.max(1500, took * 1.5)));
+}
+function byItself() {
+  if (document.hidden) return; // and again when it is seen
+  if (busy || document.querySelector("dialog:modal")) return soon();
+  run(true);
+}
+
+/** One thing at a time: `do_` begins when nothing else is under way. */
+async function alone(do_) {
+  while (busy) await busy;
+  const work = do_();
+  busy = work.catch(() => {}).then(() => (busy = false));
+  return work;
+}
+/** `quiet`: by itself, so that nothing takes the place of what somebody is looking at */
+const run = (quiet) => alone(() => compiled(quiet === true));
+async function compiled(quiet) {
+  if (!open) return;
+  const mine = open;
+  $("compile").disabled = !quiet;
+  if (!quiet) mine.stuck = false;
+  const late = quiet && setTimeout(() => (stopTex(TOO_LONG), stopTypst(TOO_LONG)), LONGEST);
   const say = (t, colour) => {
     state(t, colour);
     const none = $("pdf").querySelector("p"); // no PDF yet
@@ -307,7 +348,9 @@ async function run() {
   };
   try {
     await save();
-    const { id, meta } = open;
+    if (open !== mine) return;
+    mine.dirty = false;
+    const { id, meta } = mine;
     const sources = [];
     const texts = new Map();
     for (const f of open.names) {
@@ -320,6 +363,7 @@ async function run() {
     let code = { sources, found: [], knitted: [] };
     const withR = isTypst ? null : [...texts].find(([f, t]) => hasR(f, t));
     if (withR && mayRun(id) && !live) {
+      if (quiet) return; // code may do anything: not as often as this
       Object.assign($("compile"), { textContent: "Stop", disabled: false });
       try {
         code = await knit(sources, meta.main, say);
@@ -331,14 +375,14 @@ async function run() {
       code.found.push({ kind: "warning", text: why, line: null, near: "", file: withR[0] });
       code.sources = sources.map((f) => ({ ...f, path: asTex(f.path) }));
     }
-    const { pdf, synctex, log, found = issues(log) } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
+    const { pdf, synctex, log, partly, found = issues(log).filter((i) => !partly || i.kind === "error") } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
     if (open?.id !== id) return;
     // The results moved the lines: only what TeX quotes tells where something is in the source.
     if (code.knitted.length) for (const i of found) if (![...texts].some(([, t]) => i.near && t.split("\n")[i.line - 1]?.includes(i.near))) i.line = null;
     found.unshift(...code.found);
     const errors = found.filter((i) => i.kind === "error").length;
-    count(found);
     if (!pdf && !errors) found.unshift({ kind: "error", text: `${isTypst ? "Typst" : "TeX"} made no PDF.`, line: null, near: "" });
+    count(found);
     $("issues").replaceChildren(
       ...found.map((i) => {
         const at = i.file || isTypst ? (texts.has(i.file) ? i.file : null) : fileOf(i, texts, meta.main);
@@ -348,17 +392,24 @@ async function run() {
       }),
       ...(found.length ? [] : [el("li", { className: "muted", textContent: "No issues. Isn't that wonderful?" })]),
     );
+    took = performance.now() - start;
     if (!pdf) {
+      if (quiet) return say("Automatic compilation has hit a bump…", "error");
       tab("issues", true);
       return say("Not compiled", "error");
     }
     say(`Compiled in ${((performance.now() - start) / 1000).toFixed(1)} s`, errors ? "warning" : "ok");
     await files.write(`${id}/${P.PDF}`, pdf);
-    open.places = synctex && !code.knitted.length ? parse(synctex) : null;
-    await files.write(`${id}/${P.SYNCTEX}`, open.places ? synctex : ""); // an older one would point to the wrong places
+    mine.places = synctex && !code.knitted.length ? parse(synctex) : null;
+    await files.write(`${id}/${P.SYNCTEX}`, mine.places ? synctex : ""); // an older one would point to the wrong places
     await draw(pdf);
     follow();
   } catch (e) {
+    if (quiet) {
+      console.error(e.message, e.detail);
+      mine.stuck = true; // it would only happen again
+      return say(e.message === TOO_LONG ? TOO_LONG : "Automatic compilation has stopped. Press Compile to see why.", "error");
+    }
     if (!(e instanceof NotStarted)) {
       say("Not compiled", "error");
       throw e;
@@ -370,10 +421,12 @@ async function run() {
     tab("issues", true);
     explain(e);
   } finally {
-    busy = false;
+    clearTimeout(late);
     $("compile").disabled = false;
+    if (mine.dirty) soon();
   }
 }
+const TOO_LONG = "This takes long: automatic compilation has stopped until you press Compile.";
 
 // ── other formats ──
 /** What Python asks of the rest of the app: a drawing by TeX, and a figure that is a PDF as a picture. */
@@ -395,9 +448,9 @@ const tools = {
     }
   },
 };
-async function converted(kind, format, name, what) {
-  if (busy) throw new Error("Wait until the document is compiled.");
-  busy = $("compile").disabled = true;
+const converted = (...what) => alone(() => conversion(...what));
+async function conversion(kind, format, name, what) {
+  $("compile").disabled = true;
   try {
     await save();
     const { id, meta } = open;
@@ -412,7 +465,7 @@ async function converted(kind, format, name, what) {
     explain(e);
     return null;
   } finally {
-    busy = $("compile").disabled = false;
+    $("compile").disabled = false;
   }
 }
 const without = (lost) => (lost.length ? `, without ${lost.length > 2 ? `${lost.slice(0, -1).join(", ")}, and ${lost.at(-1)}` : lost.join(" and ")}: please look through it.` : ".");
@@ -461,7 +514,7 @@ function follow() {
 }
 function showPlace() {
   const pane = $("pdf");
-  const at = settings.follow && open?.places && open.file && pane.clientWidth ? find(open.places, open.file, editor.state.doc.lineAt(editor.state.selection.main.head).number) : null;
+  const at = settings.follow && open?.places && open.file && pane.clientWidth ? find(open.places, asTex(open.file), editor.state.doc.lineAt(editor.state.selection.main.head).number) : null;
   const sheet = at && pane.querySelectorAll("canvas")[at.page - 1];
   if (!sheet) return $("here")?.remove();
   const mark = $("here") ?? pane.appendChild(el("div", { id: "here" }));
@@ -471,15 +524,153 @@ function showPlace() {
   if (top < pane.scrollTop + 24 || top > pane.scrollTop + pane.clientHeight - 60) pane.scrollTo({ top: top - pane.clientHeight / 3, behavior: "smooth" });
 }
 
+/** And back: from two taps on the PDF to the source of what is there */
+async function pointed(x, y) {
+  const pages = [...$("pdf").querySelectorAll("canvas")];
+  const n = pages.findIndex((c) => ((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)(c.getBoundingClientRect()));
+  if (n < 0) return;
+  if (P.isTypst(open.meta.main)) return state("Only LaTeX documents can show their place in the source so far.");
+  if (!open.places) return state("Compile once to get from the PDF to the source.");
+  const r = pages[n].getBoundingClientRect();
+  const k = pages[n].points / r.width;
+  const own = new Map(open.names.map((f) => [asTex(f), f]));
+  const at = sourceOf(open.places, n + 1, (x - r.left) * k, (y - r.top) * k, [...own.keys()]);
+  if (at) await edit(own.get(at.file), at.line);
+  else state("This place has no line in your files.");
+}
+
+// ── completion ──
+let offered = null; // the project's labels, sources, and so on, until something is saved
+const offers = () => (offered ??= (async () => {
+  const { id, names, file, text } = open;
+  const texts = await Promise.all(names.filter((n) => /\.(tex|sty|cls|bib)$/i.test(n)).map(async (n) => [n, n === file ? text : await files.text(`${id}/${n}`)]));
+  return index(names, texts);
+})().catch(() => index([], [])));
+
+// ── formulas and macros ──
+const isTeX = () => !!open.file && !P.isTypst(open.file);
+async function formula() {
+  if ($("formula").open) return $("formula-keys").focus();
+  if (!isTeX()) return state("The formula editor is for LaTeX files.");
+  const text = editor.state.doc.toString();
+  const { from, to, head } = editor.state.selection.main;
+  const found = formulaAt(text, head);
+  const chosen = found ? "" : text.slice(from, to).trim();
+  const made = await openFormula({ found, text: found ? found.body.trim() : /\n\s*\n/.test(chosen) || !tryParse(chosen) ? "" : chosen, kind: found?.kind ?? "inline" });
+  if (!open) return; // it floated, and the project was closed
+  if (!made) return editor.focus();
+  if (!isTeX()) return state("The formula was not inserted: this file is not LaTeX.", "warning");
+  // Others may have written in the meantime.
+  const now = editor.state.doc.toString();
+  const main = editor.state.selection.main;
+  const same = found && formulaAt(now, main.head);
+  const there = same && same.kind === found.kind && same.body === found.body;
+  let [a, b] = there ? [same.start, same.end] : [main.from, main.to];
+  let insert;
+  if (there && made.kind === found.kind) {
+    [a, b] = same.inner;
+    insert = /^\s*/.exec(found.body)[0] + whole(made.tex) + (found.body.trim() ? /\s*$/.exec(found.body)[0] : "");
+  } else {
+    insert = wrap(made.tex, made.kind);
+    const line = editor.state.doc.lineAt(a);
+    if (made.kind !== "inline") insert = (now.slice(line.from, a).trim() ? "\n" : "") + insert + (now.slice(b, editor.state.doc.lineAt(b).to).trim() ? "\n" : "");
+  }
+  editor.dispatch({ changes: { from: a, to: b, insert }, selection: { anchor: a + insert.length }, scrollIntoView: true, userEvent: "input" });
+  editor.focus();
+  await needs(made.packages);
+}
+/** Have the document load what it needs now. */
+async function needs(names) {
+  if (!names.length) return;
+  await save();
+  const texts = new Map();
+  for (const f of open.names) if (/\.(tex|sty|cls|[rs]nw|rtex)$/i.test(f)) texts.set(f, f === open.file ? open.text : normal(await files.text(`${open.id}/${f}`)));
+  const missing = names.filter((n) => lacks([...texts.values()], n));
+  if (!missing.length) return;
+  const file = [open.meta.main, ...texts.keys()].find((f) => preambleEnd(texts.get(f) ?? "") >= 0);
+  if (!file) return state(`Needs in the preamble: ${missing.join(", ")}`, "warning");
+  const insert = missing.map((n) => `${load(n)}\n`).join("");
+  const at = preambleEnd(texts.get(file));
+  if (file === open.file) editor.dispatch({ changes: { from: at, insert }, userEvent: "input" });
+  else {
+    await files.write(`${open.id}/${file}`, texts.get(file).slice(0, at) + insert + texts.get(file).slice(at));
+    await live?.scan(open.file);
+    touched();
+  }
+  state(`Added to ${file}: ${missing.map(load).join(", ")}`);
+}
+async function styled(style) {
+  if (!open.file) return;
+  surround(editor, ...AROUND[isTeX() ? "latex" : "typst"][style]);
+  if (style === "Strikethrough" && isTeX()) await needs(["ulem"]);
+}
+/** A combination of keys, as it is kept and shown; "" for a key alone */
+const combination = (e) => {
+  const key = e.code?.replace(/^(Key|Digit)/, "") ?? "";
+  if (!(e.ctrlKey || e.metaKey || e.altKey) || /^(Control|Meta|Alt|Shift|OS)/.test(key) || !key) return "";
+  return [e.metaKey && "Cmd", e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", key].filter(Boolean).join("+");
+};
+function ownKeys(e, v) {
+  const keys = combination(e);
+  const own = keys && settings.macros.find((m) => m.keys === keys);
+  if (own) surround(v, own.before, own.after);
+  return !!own;
+}
+function macros() {
+  const button = (name, about, do_, more) => el("li", {}, el("button", { type: "button", onclick: () => ($("panel").close(), guard(do_)()) }, name, ...(about ? [el("small", { textContent: about })] : [])), ...(more ? [more] : []));
+  const styles = AROUND[isTeX() ? "latex" : "typst"];
+  panel(
+    "Macros",
+    el("h2", { textContent: "Text styles" }),
+    el("ul", { className: "commands two" }, ...Object.entries(styles).map(([name, [a, b]]) => button(name, `${a}…${b}`, () => styled(name)))),
+    el("h2", { textContent: "Your macros" }),
+    el("ul", { className: "commands" }, ...settings.macros.map((m) => button(m.name, `${m.before}…${m.after}${m.keys ? `  ·  ${m.keys}` : ""}`, () => surround(editor, m.before, m.after), el("button", { type: "button", className: "change", textContent: "Change", onclick: () => macro(m) })))),
+    el("div", { className: "row" }, el("button", { type: "button", textContent: "Add a custom macro", onclick: () => macro() })),
+    el("p", { className: "muted", textContent: "They go around what is selected, or around the cursor." }),
+  );
+}
+function macro(old) {
+  const field = (value, label) => el("input", { value: value ?? "", ariaLabel: label, autocomplete: "off", autocapitalize: "off", spellcheck: false });
+  const [name, before, after, keys] = [field(old?.name, "Name"), field(old?.before, "Before the selection"), field(old?.after, "After the selection"), field(old?.keys, "Shortcut")];
+  keys.readOnly = true;
+  keys.placeholder = "Press the keys";
+  keys.onkeydown = (e) => {
+    if (["Tab", "Escape"].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === "Backspace") keys.value = "";
+    else keys.value = combination(e) || keys.value;
+  };
+  const others = settings.macros.filter((m) => m !== old);
+  const keep = (all) => (set({ macros: all }), macros());
+  const yes = el("button", { type: "button", className: "primary", textContent: old ? "Save" : "Add" });
+  const said = el("small");
+  yes.onclick = () => {
+    const made = { name: name.value.trim(), before: before.value, after: after.value, keys: keys.value };
+    const taken = made.keys && others.find((m) => m.keys === made.keys);
+    if (!made.name) said.textContent = "It needs a name.";
+    else if (!made.before && !made.after) said.textContent = "Write what goes before the selection, after it, or both.";
+    else if (others.some((m) => m.name === made.name)) said.textContent = `There is a macro called ${made.name} already.`;
+    else if (taken) said.textContent = `${made.keys} is the shortcut of ${taken.name} already.`;
+    else keep(old ? settings.macros.map((m) => (m === old ? made : m)) : [...settings.macros, made]);
+  };
+  panel(
+    old ? "Change a custom macro" : "Add a custom macro",
+    row("Name", "", name), row("Before the selection", "Such as \\textcolor{red}{", before), row("After the selection", "Such as }", after),
+    row("Shortcut", "Optional, for a keyboard", keys), said,
+    el("div", { className: "row" }, ...(old ? [el("button", { type: "button", className: "danger", textContent: "Remove", onclick: () => keep(others) })] : []), el("button", { type: "button", textContent: "Back", onclick: macros }), yes),
+  );
+}
+
 // ── the PDF ──
 let drawing = 0;
+let shown = null; // the open document of pdf.js
 async function draw(data) {
   const mine = ++drawing;
   open.pdf = data;
   const base = new URL(".", location.href).href;
   const doc = await pdfjs.getDocument({ data: data.slice(), standardFontDataUrl: `${base}standard_fonts/`, cMapUrl: `${base}cmaps/`, cMapPacked: true, isEvalSupported: false }).promise;
   const pane = $("pdf");
-  const top = pane.scrollTop;
+  const { scrollTop: top, scrollLeft: left } = pane;
   const width = Math.max(200, pane.clientWidth - 32);
   const pages = [];
   for (let n = 1; n <= doc.numPages; n++) {
@@ -492,10 +683,20 @@ async function draw(data) {
     pages.push(c);
   }
   if (mine !== drawing) return doc.loadingTask.destroy();
+  // What was there stays in sight until the new picture is drawn.
+  [...pane.querySelectorAll("canvas")].forEach((old, i) => {
+    old.job?.cancel();
+    if (!old.width || !old.drawn || pages[i]?.shape !== old.shape) return;
+    [pages[i].width, pages[i].height] = [old.width, old.height];
+    pages[i].getContext("2d").drawImage(old, 0, 0);
+    old.width = old.height = 0;
+  });
   pane.replaceChildren(...pages);
+  shown?.loadingTask.destroy();
+  shown = doc;
   zoom.fit = width;
   zoom.lay();
-  pane.scrollTop = top;
+  [pane.scrollTop, pane.scrollLeft] = [top, left];
   // Only the pages in sight are drawn: a long thesis would not fit into a tablet's memory.
   sight?.disconnect();
   sight = new IntersectionObserver(
@@ -542,7 +743,7 @@ async function paint(c) {
 const zoom = pinchable($("pdf"), $("paper"), () => {
   for (const c of $("pdf").querySelectorAll("canvas")) if (c.seen) paint(c);
   follow();
-});
+}, (x, y) => open && guard(pointed)(x, y));
 let turned;
 addEventListener("resize", () => {
   clearTimeout(turned);
@@ -567,15 +768,18 @@ function more() {
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
     tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name, format, and main file" : "Name, format, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
+    tile("sigma", "Formula editor", isTeX() ? "Build a formula, or change the one at the cursor" : "For LaTeX files", formula, { disabled: !isTeX() }),
+    tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
-    tile("info", "About OpenTeX", `Version ${VERSION}`, about, { className: "wide" }),
+    tile("info", "About OpenTeX", `Version ${VERSION}`, about),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
   $("more").showModal();
 }
 $("more").onclick = (e) => void (e.target === $("more") && $("more").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 $("nine").onclick = more;
+$("sigma").onclick = guard(formula);
 
 function panel(title, ...content) {
   $("panel-title").textContent = title;
@@ -663,6 +867,12 @@ function commands() {
     ["Redo", () => step(redo)],
     ["Find and replace", () => openSearchPanel(editor)],
     ["Go to line", () => gotoLine(editor)],
+    ["Complete what I am writing", () => (editor.focus(), startCompletion(editor))],
+    ["Formula editor", formula],
+    ["Macros", macros],
+    ...Object.keys(AROUND.latex).map((s) => [s, () => styled(s)]),
+    ...settings.macros.map((m) => [m.name, () => surround(editor, m.before, m.after)]),
+    ["Compile automatically, or stop that", () => (automatic(!settings.auto), state(settings.auto ? "Automatic compilation is active" : "Automatic compilation is off"))],
     ["Source only", () => view("source")],
     ["Source and PDF", () => view("split")],
     ["PDF only", () => view("pdf")],
@@ -714,13 +924,21 @@ function about() {
   );
 }
 
+function automatic(auto) {
+  set({ auto });
+  if (open && auto) open.stuck = false;
+  soon();
+}
 function preferences() {
+  const auto = el("input", { type: "checkbox", checked: settings.auto });
+  auto.onchange = () => automatic(auto.checked);
   const updates = el("input", { type: "checkbox", checked: settings.updates });
   updates.onchange = () => (set({ updates: updates.checked }), guard(lookForUpdate)());
   panel(
     "Settings",
     row("Text size", "In the source", select([12, 13, 14, 15, 16, 18, 20, 24].map((n) => [n, `${n} pt`]), settings.size, (size) => (set({ size: Number(size) }), editor?.requestMeasure()))),
     row("Appearance", "", select([["system", "As the tablet"], ["light", "Light"], ["dark", "Dark"]], settings.look, (look) => set({ look }))),
+    row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
     row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),
     el("small", { textContent: `OpenTeX ${VERSION}` }),
   );
@@ -1182,7 +1400,7 @@ $("import").onclick = guard(async () => {
   const f = await pick();
   if (f) await show(await P.fromZip(f));
 });
-$("compile").onclick = guard(() => (busy ? stopR() : run()));
+$("compile").onclick = guard(() => ($("compile").textContent === "Stop" ? stopR() : run()));
 $("add").onclick = guard(async () => {
   let name = (await ask("What should the file be called?", P.isTypst(open.meta.main) ? "chapter.typ" : "chapter.tex"))?.split("/").map(P.tidy).join("/");
   if (!name) return;

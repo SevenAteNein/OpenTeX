@@ -6,6 +6,8 @@ const PACKAGES = "https://packages.typst.org";
 const PATIENCE = 60_000;
 const LARGEST = 60e6; // bytes of one package, unpacked
 let ready = null;
+let give = null; // up the compilation that is under way
+export const stop = (why) => give?.(why);
 
 function start() {
   return new Promise((done, failed) => {
@@ -101,13 +103,13 @@ export async function compile(sources, main, say) {
   const more = await packages(sources, say);
   say("Compiling…");
   return new Promise((done, failed) => {
-    const stop = (why) => {
+    const stop = (give = (why) => {
       worker.terminate();
-      ready = null;
+      ready = give = null;
       failed(new Error(why));
-    };
+    });
     worker.onerror = (e) => stop(e.message);
-    worker.onmessage = ({ data }) => (data.exception ? stop(data.exception) : done({ pdf: data.pdf, found: said(data.diagnostics) }));
+    worker.onmessage = ({ data }) => (data.exception ? stop(data.exception) : ((give = null), done({ pdf: data.pdf, found: said(data.diagnostics) })));
     worker.postMessage({ sources: [...sources, ...more], main });
   });
 }

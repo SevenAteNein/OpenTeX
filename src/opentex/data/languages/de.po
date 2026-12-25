@@ -3759,10 +3759,6 @@ msgid "TEI"
 msgstr "TEI"
 
 #: src/opentex/gui/formula.py
-msgid "In the text"
-msgstr "Im Text"
-
-#: src/opentex/gui/formula.py
 msgid "On a line of its own"
 msgstr "In eigener Zeile"
 
@@ -4131,3 +4127,271 @@ msgstr ""
 #, python-brace-format
 msgid "ver.{version} has not passed its tests yet. It is offered here once it has."
 msgstr "ver.{version} hat die Tests noch nicht bestanden. Sobald das der Fall ist, wird sie hier angeboten."
+
+#: src/opentex/gui/formula.py
+msgid "fraction"
+msgstr "Bruch"
+
+#: src/opentex/gui/formula.py
+msgid "small fraction"
+msgstr "kleiner Bruch"
+
+#: src/opentex/gui/formula.py
+msgid "square root"
+msgstr "Quadratwurzel"
+
+#: src/opentex/gui/formula.py
+msgid "nth root"
+msgstr "n-te Wurzel"
+
+#: src/opentex/gui/formula.py
+msgid "binomial coefficient"
+msgstr "Binomialkoeffizient"
+
+#: src/opentex/gui/formula.py
+msgid "superscript, power, or exponent"
+msgstr "hochgestellt, Potenz, oder Exponent"
+
+#: src/opentex/gui/formula.py
+msgid "subscript or index"
+msgstr "tiefgestellt oder Index"
+
+#: src/opentex/gui/formula.py
+msgid "subscript and superscript"
+msgstr "tief- und hochgestellt"
+
+#: src/opentex/gui/formula.py
+msgid "something above"
+msgstr "etwas darüber"
+
+#: src/opentex/gui/formula.py
+msgid "something below"
+msgstr "etwas darunter"
+
+#: src/opentex/gui/formula.py
+msgid "sum with limits"
+msgstr "Summe mit Grenzen"
+
+#: src/opentex/gui/formula.py
+msgid "sum over"
+msgstr "Summe über"
+
+#: src/opentex/gui/formula.py
+msgid "infinity"
+msgstr "unendlich"
+
+#: src/opentex/gui/formula.py
+msgid "product with limits"
+msgstr "Produkt mit Grenzen"
+
+#: src/opentex/gui/formula.py
+msgid "union of many"
+msgstr "Vereinigung vieler"
+
+#: src/opentex/gui/formula.py
+msgid "intersection of many"
+msgstr "Schnitt vieler"
+
+#: src/opentex/gui/formula.py
+msgid "integral"
+msgstr "Integral"
+
+#: src/opentex/gui/formula.py
+msgid "integral with limits"
+msgstr "Integral mit Grenzen"
+
+#: src/opentex/gui/formula.py
+msgid "double integral"
+msgstr "Doppelintegral"
+
+#: src/opentex/gui/formula.py
+msgid "triple integral"
+msgstr "Dreifachintegral"
+
+#: src/opentex/gui/formula.py
+msgid "contour integral"
+msgstr "Kurvenintegral"
+
+#: src/opentex/gui/formula.py
+msgid "limit"
+msgstr "Grenzwert"
+
+#: src/opentex/gui/formula.py
+msgid "maximum"
+msgstr "Maximum"
+
+#: src/opentex/gui/formula.py
+msgid "parentheses"
+msgstr "runde Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "square brackets"
+msgstr "eckige Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "braces"
+msgstr "geschweifte Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "absolute value or determinant"
+msgstr "Betrag oder Determinante"
+
+#: src/opentex/gui/formula.py
+msgid "norm"
+msgstr "Norm"
+
+#: src/opentex/gui/formula.py
+msgid "angle brackets"
+msgstr "spitze Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "floor, rounding down"
+msgstr "Abrunden, untere Gaußklammer"
+
+#: src/opentex/gui/formula.py
+msgid "ceiling, rounding up"
+msgstr "Aufrunden, obere Gaußklammer"
+
+#: src/opentex/gui/formula.py
+msgid "brace on the left only"
+msgstr "nur links eine geschweifte Klammer"
+
+#: src/opentex/gui/formula.py
+msgid "bar on the right, evaluated at"
+msgstr "Strich rechts, ausgewertet bei"
+
+#: src/opentex/gui/formula.py
+msgid "brace above"
+msgstr "Klammer darüber"
+
+#: src/opentex/gui/formula.py
+msgid "brace below"
+msgstr "Klammer darunter"
+
+#: src/opentex/gui/formula.py
+msgid "matrix without brackets"
+msgstr "Matrix ohne Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "matrix in parentheses"
+msgstr "Matrix in runden Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "matrix in square brackets"
+msgstr "Matrix in eckigen Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "determinant"
+msgstr "Determinante"
+
+#: src/opentex/gui/formula.py
+msgid "matrix with three rows and columns"
+msgstr "Matrix mit drei Zeilen und Spalten"
+
+#: src/opentex/gui/formula.py
+msgid "column vector"
+msgstr "Spaltenvektor"
+
+#: src/opentex/gui/formula.py
+msgid "cases"
+msgstr "Fallunterscheidung"
+
+#: src/opentex/gui/formula.py
+msgid "aligned lines"
+msgstr "ausgerichtete Zeilen"
+
+#: src/opentex/gui/formula.py
+msgid "hat"
+msgstr "Dach"
+
+#: src/opentex/gui/formula.py
+msgid "bar"
+msgstr "Querstrich"
+
+#: src/opentex/gui/formula.py
+msgid "vector arrow"
+msgstr "Vektorpfeil"
+
+#: src/opentex/gui/formula.py
+msgid "dot above, derivative"
+msgstr "Punkt darüber, Ableitung"
+
+#: src/opentex/gui/formula.py
+msgid "two dots above, second derivative"
+msgstr "zwei Punkte darüber, zweite Ableitung"
+
+#: src/opentex/gui/formula.py
+msgid "tilde"
+msgstr "Tilde"
+
+#: src/opentex/gui/formula.py
+msgid "line above"
+msgstr "Linie darüber"
+
+#: src/opentex/gui/formula.py
+msgid "line below"
+msgstr "Linie darunter"
+
+#: src/opentex/gui/formula.py
+msgid "long arrow above"
+msgstr "langer Pfeil darüber"
+
+#: src/opentex/gui/formula.py
+msgid "bold letters"
+msgstr "fette Buchstaben"
+
+#: src/opentex/gui/formula.py
+msgid "upright letters"
+msgstr "aufrechte Buchstaben"
+
+#: src/opentex/gui/formula.py
+msgid "blackboard letters"
+msgstr "Buchstaben mit Doppelstrich"
+
+#: src/opentex/gui/formula.py
+msgid "calligraphic letters"
+msgstr "kalligrafische Buchstaben"
+
+#: src/opentex/gui/formula.py
+msgid "Fraktur letters"
+msgstr "Frakturbuchstaben"
+
+#: src/opentex/gui/formula.py
+msgid "text within a formula"
+msgstr "Text in einer Formel"
+
+#: src/opentex/gui/formula.py
+msgid "thin space"
+msgstr "schmaler Abstand"
+
+#: src/opentex/gui/formula.py
+msgid "wide space"
+msgstr "breiter Abstand"
+
+#: src/opentex/gui/formula.py
+msgid "At the cursor's position in-text"
+msgstr "An der Stelle des Cursors im Text"
+
+#: src/opentex/gui/formula.py
+msgid "Search pieces and symbols, such as “infinity”"
+msgstr "Bausteine und Symbole suchen, etwa „unendlich“"
+
+#: src/opentex/gui/formula.py
+msgid "Search pieces and symbols"
+msgstr "Bausteine und Symbole suchen"
+
+#: src/opentex/gui/formula.py
+msgid "Click here to detach as a floating window"
+msgstr "Hier klicken, um es als schwebendes Fenster abzulösen"
+
+#: src/opentex/gui/formula.py
+msgid "Where is this formula going to go?"
+msgstr "Wohin soll diese Formel?"
+
+#: src/opentex/gui/formula.py
+msgid "Nothing here has that name. TeX commands can be typed into the formula itself."
+msgstr "Nichts hier heißt so. TeX-Befehle können in die Formel selbst geschrieben werden."
+
+#: src/opentex/gui/formula.py
+msgid "sum to infinity, infinite series"
+msgstr "Summe bis unendlich, unendliche Reihe"

@@ -45,6 +45,7 @@
         <button id="redo" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
         <strong id="title"></strong>
         <span class="grow"></span>
+        <button id="sigma" class="icon" style="--i: url(icons/sigma.svg)" aria-label="Formula editor"></button>
         <div id="view" class="segments" role="group" aria-label="Layout">
           <button class="icon" data-view="source" style="--i: url(icons/layout-source.svg)" aria-label="Source"></button>
           <button class="icon" data-view="split" style="--i: url(icons/layout-split.svg)" aria-label="Source and PDF"></button>
@@ -107,6 +108,38 @@
         <button id="panel-close" type="button" class="icon" style="--i: url(icons/close.svg)" aria-label="Close"></button>
       </header>
       <div id="panel-body"></div>
+    </dialog>
+    <dialog id="formula" aria-labelledby="formula-title">
+      <button id="formula-detach" type="button">Click here to detach as a floating window</button>
+      <header>
+        <h1 id="formula-title">Formula</h1>
+        <label>Where is this formula going to go?<select id="formula-kind"></select></label>
+        <span class="grow"></span>
+        <button id="formula-undo" type="button" class="icon" style="--i: url(icons/undo.svg)" aria-label="Undo"></button>
+        <button id="formula-redo" type="button" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
+        <button id="formula-close" type="button">Cancel</button>
+        <button id="formula-ok" type="button" class="primary">Insert</button>
+      </header>
+      <input id="formula-search" type="search" placeholder="Search pieces and symbols, such as “infinity”" aria-label="Search pieces and symbols" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" />
+      <div id="formula-tabs" role="tablist" aria-label="Pieces"></div>
+      <div id="formula-palette"></div>
+      <div id="formula-view" aria-label="The formula">
+        <div id="formula-chosen"></div><div id="formula-row"></div>
+        <div id="formula-math"></div>
+        <div id="formula-caret"></div><span id="formula-pending"></span>
+        <input id="formula-keys" aria-label="The formula" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      </div>
+      <div id="formula-moves">
+        <button id="formula-left" type="button" class="icon" style="--i: url(icons/chevron-left.svg)" aria-label="Back"></button>
+        <button id="formula-right" type="button" class="icon" style="--i: url(icons/chevron-right.svg)" aria-label="Forward"></button>
+        <button id="formula-next" type="button">Next empty box</button>
+        <span class="grow"></span>
+        <div id="formula-grid" hidden>
+          <button type="button" data-do="+row">+ Row</button><button type="button" data-do="+col">+ Column</button><button type="button" data-do="-row">− Row</button><button type="button" data-do="-col">− Column</button>
+        </div>
+      </div>
+      <textarea id="formula-tex" rows="2" aria-label="The formula as TeX" placeholder="The same as TeX" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <small id="formula-note" role="status"></small>
     </dialog>
     <dialog id="trouble" aria-labelledby="trouble-title">
       <form method="dialog">

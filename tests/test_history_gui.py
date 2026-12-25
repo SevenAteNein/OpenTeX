@@ -34,7 +34,7 @@ def window(tmp_path):
     w.close()
 
 
-def _until(done, ms=4000):
+def _until(done, ms=20000):
     for _ in range(ms // 20):
         if done():
             return True

@@ -206,3 +206,27 @@ def test_every_entry_of_the_palettes_is_tex(colours):
         p.tabs.setCurrentIndex(i)
         for tex, _, _ in p.entries(i):
             assert not any(n.kind == "raw" for n in F.parse(tex)), tex
+
+
+def test_searching_the_pieces(colours):
+    from opentex.gui.formula import NAMES, PALETTES, Palette
+
+    p = Palette(colours)
+    pieces = [t for _, items in PALETTES if items[0][0] in "\\^_" and items[0][1:] not in F.FUNCTIONS for t in items]
+    assert set(pieces) == set(NAMES)
+    assert {"\\infty", "\\sum_{}^{\\infty}"} <= {t for t, *_ in p.entries(1)}
+    first = {"infinity": "\\infty", "infty": "\\infty", "series": "\\sum_{}^{\\infty}", "square root": "\\sqrt{}", "alpha": "\\alpha", "\\alpha": "\\alpha", "sin": "\\sin"}
+    for words, tex in first.items():
+        assert p.found(words)[0][0] == tex, words
+    assert [t for t, *_ in p.found("infinity")] == ["\\infty", "\\sum_{}^{\\infty}"]
+    assert p.found("zzz") == []
+    got = []
+    p.chosen.connect(got.append)
+    p.search.setText("bold letters")
+    p.search.returnPressed.emit()
+    assert got == ["\\mathbf{}"] and p.search.text() == ""
+    p.search.setText("zzz")
+    p.search.returnPressed.emit()
+    assert len(got) == 1
+    p.tabs.tabBarClicked.emit(1)
+    assert p.search.text() == ""

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.14.0
+
+Tablets get what makes writing quicker:
+
+- **Completion** of commands, environments, labels, citations, and file names.
+- **The formula editor** (Σ), as on the desktop: tap the pieces together, or write the TeX.
+- **Macros**, those of the desktop's menu and your own, with shortcuts for a keyboard.
+- **Automatic compilation** when you pause. *Settings* can turn it off, and it stops by itself when a document takes very long.
+- **From the PDF to the source** with a double tap.
+- When TeX makes no PDF, the list of issues says why more often.
+
+The formula editor, everywhere:
+
+- It opens at its button, and *Click here to detach as a floating window* turns it into a window that you can move.
+- A search finds pieces and symbols by name, such as “infinity”, or by their TeX.
+- *Sums* has infinity, by itself and as the upper limit of a sum.
+- It asks where the formula is going to go.
+
 ## 0.13.0
 
 Tablets do much more by themselves, without the internet and without a computer:

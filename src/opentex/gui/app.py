@@ -735,7 +735,10 @@ class MainWindow(QMainWindow):
             self.formula_window.activateWindow()
             return
         self.formula_window = FormulaEditor(ed, self._dialect(ed), self.colors, self)
-        self.formula_window.show()
+        if self.b_formula.isVisible():
+            self.formula_window.attach(self.b_formula)
+        else:
+            self.formula_window.show()
 
     def _zoom_source(self, by: int) -> None:
         size = max(8, min(32, self.settings.editor_font_size + by))

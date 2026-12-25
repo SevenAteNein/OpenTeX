@@ -1,8 +1,9 @@
-// Two fingers make the pages larger or smaller, and two taps fit them into the window again.
+// Two fingers make the pages larger or smaller. Two taps fit them into the window again, or go to the source.
 export const MOST = 5;
 
-/** The pages in `pane`. `frame` gets the class "zoomed", and `settled` is called when the fingers are gone. */
-export function pinchable(pane, frame, settled) {
+/** The pages in `pane`. `frame` gets the class "zoomed", and `settled` is called when the fingers are gone.
+ * `pointed`: two taps on pages that fit the window already, as in the desktop app */
+export function pinchable(pane, frame, settled, pointed) {
   let by = 1; // 1: as wide as the window
   let resting;
   const zoom = {
@@ -46,6 +47,7 @@ export function pinchable(pane, frame, settled) {
     return [x - r.left, y - r.top];
   };
   const between = ([a, b]) => ({ apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+  const twice = (x, y) => (by > 1 ? zoom.to(1, ...place(x, y)) : pointed(x, y));
   let start = null; // of a pinch
   let last = null; // tap
   let down = null;
@@ -78,12 +80,12 @@ export function pinchable(pane, frame, settled) {
     if (last && e.timeStamp - last.at < 350 && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 40) {
       e.preventDefault();
       last = null;
-      zoom.to(1, ...place(t.clientX, t.clientY));
+      twice(t.clientX, t.clientY);
     } else last = { x: t.clientX, y: t.clientY, at: e.timeStamp };
   };
   pane.addEventListener("touchend", ends, { passive: false });
   pane.addEventListener("touchcancel", ends);
-  pane.addEventListener("dblclick", (e) => zoom.to(1, ...place(e.clientX, e.clientY))); // a mouse or trackpad
+  pane.addEventListener("dblclick", (e) => twice(e.clientX, e.clientY)); // a mouse or trackpad
   pane.addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return; // what a trackpad's pinch is, in Chrome
     e.preventDefault();

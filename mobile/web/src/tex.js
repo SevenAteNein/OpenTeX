@@ -6,6 +6,8 @@ const DRIVERS = { pdflatex: "pdftex_bibtex8", xelatex: "xetex_bibtex8_dvipdfmx",
 const url = (name) => new URL(`tex/${name}`, location.href).href;
 const PATIENCE = 180_000; // ms; a slow tablet takes a while to read 370 MB
 let ready = null;
+let give = null; // up the compilation that is under way
+export const stop = (why) => give?.(new Error(why));
 let more = null;
 
 /** What the package set lacks, beside the main file, where TeX looks first; the project's own files win. */
@@ -50,7 +52,7 @@ function start(say) {
   });
 }
 
-/** sources: [{ path, contents }]; → { pdf: Uint8Array | null, synctex: Uint8Array | null, log } */
+/** sources: [{ path, contents }]; → { pdf: Uint8Array | null, synctex: Uint8Array | null, log, partly }; partly: without the bibliography, only for what TeX says is wrong */
 export async function compile(sources, main, engine, say) {
   ready ??= start(say);
   let worker;
@@ -66,18 +68,22 @@ export async function compile(sources, main, engine, say) {
   const bibtex = biblatex || sources.some((f) => typeof f.contents === "string" && /^[^%\n]*\\bibliography\{/m.test(f.contents));
   return new Promise((done, failed) => {
     worker.onerror = (e) => stop(new Error(e.message));
-    const stop = (e) => {
+    const stop = (give = (e) => {
       worker.terminate(); // it may be in any state; the next compilation starts anew
-      ready = null;
+      ready = give = null;
       failed(e);
-    };
+    });
     worker.onmessage = ({ data }) => {
       if (data.exception) stop(new Error(data.exception));
       else if ("exit_code" in data) {
         const run = [...data.logs].reverse().find((l) => l.log);
-        done({ pdf: data.pdf?.length ? data.pdf : null, synctex: data.synctex?.length ? data.synctex : null, log: run?.log ?? data.log });
+        // What is wrong in the source can stop the bibliography first, and TeX's own words are missing then.
+        if (!data.pdf?.length && ask.bibtex && !/^!/m.test(run?.log ?? "")) return worker.postMessage((ask = { ...ask, bibtex: false, biber: false }));
+        give = null;
+        done({ pdf: data.pdf?.length ? data.pdf : null, synctex: data.synctex?.length ? data.synctex : null, log: run?.log ?? data.log, partly: bibtex && !ask.bibtex });
       }
     };
-    worker.postMessage({ files: all, main_tex_path: main, bibtex, biber: biblatex, makeindex: null, rerun: true, verbose: "silent", driver: DRIVERS[engine] ?? DRIVERS.pdflatex });
+    let ask = { files: all, main_tex_path: main, bibtex, biber: biblatex, makeindex: null, rerun: true, verbose: "silent", driver: DRIVERS[engine] ?? DRIVERS.pdflatex };
+    worker.postMessage(ask);
   });
 }

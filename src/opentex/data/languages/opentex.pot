@@ -2116,7 +2116,251 @@ msgid "A package or class of the project's own"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "In the text"
+msgid "fraction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "small fraction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "square root"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "nth root"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "binomial coefficient"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "superscript, power, or exponent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "subscript or index"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "subscript and superscript"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "something above"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "something below"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "sum with limits"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "sum to infinity, infinite series"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "sum over"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "infinity"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "product with limits"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "union of many"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "intersection of many"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "integral"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "integral with limits"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "double integral"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "triple integral"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "contour integral"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "limit"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "maximum"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "parentheses"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "square brackets"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "braces"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "absolute value or determinant"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "norm"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "angle brackets"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "floor, rounding down"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "ceiling, rounding up"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "brace on the left only"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "bar on the right, evaluated at"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "brace above"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "brace below"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "matrix without brackets"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "matrix in parentheses"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "matrix in square brackets"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "determinant"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "matrix with three rows and columns"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "column vector"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "cases"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "aligned lines"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "hat"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "bar"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "vector arrow"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "dot above, derivative"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "two dots above, second derivative"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "tilde"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "line above"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "line below"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "long arrow above"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "bold letters"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "upright letters"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "blackboard letters"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "calligraphic letters"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Fraktur letters"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "text within a formula"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "thin space"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "wide space"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "At the cursor's position in-text"
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -2177,6 +2421,18 @@ msgid "Formula"
 msgstr ""
 
 #: src/opentex/gui/formula.py
+msgid "Search pieces and symbols, such as “infinity”"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Search pieces and symbols"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Click here to detach as a floating window"
+msgstr ""
+
+#: src/opentex/gui/formula.py
 msgid "The formula’s TeX"
 msgstr ""
 
@@ -2193,6 +2449,14 @@ msgstr ""
 #: src/opentex/gui/sidepanel.py
 #: src/opentex/gui/workspace.py
 msgid "Close"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Where is this formula going to go?"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Nothing here has that name. TeX commands can be typed into the formula itself."
 msgstr ""
 
 #: src/opentex/gui/formula.py

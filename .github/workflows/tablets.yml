@@ -4,7 +4,7 @@ name: Tablets
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml", "src/opentex/data/templates/**", "src/opentex/data/translate.*", "src/opentex/core/**"]
+    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml", "src/opentex/data/templates/**", "src/opentex/data/translate.*", "src/opentex/data/latex_data.json", "src/opentex/gui/formula.py", "src/opentex/core/**"]
   pull_request:
     paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml"]
   workflow_dispatch:

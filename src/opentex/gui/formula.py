@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import re
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -37,6 +38,8 @@ from opentex.core import formula as F
 from opentex.core.i18n import N, tr
 from opentex.core.latex_data import symbol_groups
 
+from .bubble import BELOW, outline
+from .motion import fade_in
 from .theme import Colors, mono_family
 from .widgets import Dropdown
 
@@ -1099,7 +1102,7 @@ def _apart(rect: QRectF, x: float) -> float:
 
 PALETTES = (
     (N("Fractions"), ("\\frac{}{}", "\\tfrac{}{}", "\\sqrt{}", "\\sqrt[]{}", "\\binom{}{}", "^{}", "_{}", "_{}^{}", "\\overset{}{}", "\\underset{}{}")),
-    (N("Sums"), ("\\sum_{}^{}", "\\sum_{}", "\\prod_{}^{}", "\\bigcup_{}^{}", "\\bigcap_{}^{}", "\\int", "\\int_{}^{}", "\\iint_{}", "\\iiint_{}", "\\oint_{}", "\\lim_{}", "\\max_{}")),
+    (N("Sums"), ("\\sum_{}^{}", "\\sum_{}^{\\infty}", "\\sum_{}", "\\infty", "\\prod_{}^{}", "\\bigcup_{}^{}", "\\bigcap_{}^{}", "\\int", "\\int_{}^{}", "\\iint_{}", "\\iiint_{}", "\\oint_{}", "\\lim_{}", "\\max_{}")),
     (N("Brackets"), ("\\left(\\right)", "\\left[\\right]", "\\left\\{\\right\\}", "\\left|\\right|", "\\left\\|\\right\\|", "\\left\\langle\\right\\rangle",
                      "\\left\\lfloor\\right\\rfloor", "\\left\\lceil\\right\\rceil", "\\left\\{\\right.", "\\left.\\right|", "\\overbrace{}^{}", "\\underbrace{}_{}")),
     (N("Matrices"), ("\\begin{matrix}&\\\\&\\end{matrix}", "\\begin{pmatrix}&\\\\&\\end{pmatrix}", "\\begin{bmatrix}&\\\\&\\end{bmatrix}", "\\begin{vmatrix}&\\\\&\\end{vmatrix}",
@@ -1114,6 +1117,22 @@ PALETTES = (
     (N("Other"), ("Misc symbols", "Blackboard bold", "Calligraphic", "Fraktur")),
 )  # fmt: skip
 HOLLOW = {"\\mathbf{A}", "\\mathrm{A}", "\\text{Aa}"}  # shown with a letter, inserted without
+NAMES = {  # of the pieces, for the search and for screen readers
+    "\\frac{}{}": N("fraction"), "\\tfrac{}{}": N("small fraction"), "\\sqrt{}": N("square root"), "\\sqrt[]{}": N("nth root"), "\\binom{}{}": N("binomial coefficient"),
+    "^{}": N("superscript, power, or exponent"), "_{}": N("subscript or index"), "_{}^{}": N("subscript and superscript"), "\\overset{}{}": N("something above"), "\\underset{}{}": N("something below"),
+    "\\sum_{}^{}": N("sum with limits"), "\\sum_{}^{\\infty}": N("sum to infinity, infinite series"), "\\sum_{}": N("sum over"), "\\infty": N("infinity"), "\\prod_{}^{}": N("product with limits"),
+    "\\bigcup_{}^{}": N("union of many"), "\\bigcap_{}^{}": N("intersection of many"), "\\int": N("integral"), "\\int_{}^{}": N("integral with limits"), "\\iint_{}": N("double integral"),
+    "\\iiint_{}": N("triple integral"), "\\oint_{}": N("contour integral"), "\\lim_{}": N("limit"), "\\max_{}": N("maximum"),
+    "\\left(\\right)": N("parentheses"), "\\left[\\right]": N("square brackets"), "\\left\\{\\right\\}": N("braces"), "\\left|\\right|": N("absolute value or determinant"), "\\left\\|\\right\\|": N("norm"),
+    "\\left\\langle\\right\\rangle": N("angle brackets"), "\\left\\lfloor\\right\\rfloor": N("floor, rounding down"), "\\left\\lceil\\right\\rceil": N("ceiling, rounding up"),
+    "\\left\\{\\right.": N("brace on the left only"), "\\left.\\right|": N("bar on the right, evaluated at"), "\\overbrace{}^{}": N("brace above"), "\\underbrace{}_{}": N("brace below"),
+    "\\begin{matrix}&\\\\&\\end{matrix}": N("matrix without brackets"), "\\begin{pmatrix}&\\\\&\\end{pmatrix}": N("matrix in parentheses"), "\\begin{bmatrix}&\\\\&\\end{bmatrix}": N("matrix in square brackets"),
+    "\\begin{vmatrix}&\\\\&\\end{vmatrix}": N("determinant"), "\\begin{pmatrix}&&\\\\&&\\\\&&\\end{pmatrix}": N("matrix with three rows and columns"), "\\begin{pmatrix}\\\\{}\\end{pmatrix}": N("column vector"),
+    "\\begin{cases}&\\\\&\\end{cases}": N("cases"), "\\begin{aligned}&\\\\&\\end{aligned}": N("aligned lines"),
+    "\\hat{}": N("hat"), "\\bar{}": N("bar"), "\\vec{}": N("vector arrow"), "\\dot{}": N("dot above, derivative"), "\\ddot{}": N("two dots above, second derivative"), "\\tilde{}": N("tilde"),
+    "\\overline{}": N("line above"), "\\underline{}": N("line below"), "\\overrightarrow{}": N("long arrow above"), "\\mathbf{A}": N("bold letters"), "\\mathrm{A}": N("upright letters"),
+    "\\mathbb{R}": N("blackboard letters"), "\\mathcal{A}": N("calligraphic letters"), "\\mathfrak{A}": N("Fraktur letters"), "\\text{Aa}": N("text within a formula"), "\\,": N("thin space"), "\\quad": N("wide space"),
+}  # fmt: skip
 TIPS = {
     "\\frac{}{}": "Ctrl+F", "\\sqrt{}": "Ctrl+R", "\\sqrt[]{}": "Ctrl+T, N", "^{}": "Ctrl+H, ^", "_{}": "Ctrl+L, _", "_{}^{}": "Ctrl+J",
     "\\sum_{}^{}": "Ctrl+T, S", "\\prod_{}^{}": "Ctrl+T, P", "\\int": "Ctrl+I", "\\int_{}^{}": "Ctrl+T, I", "\\left(\\right)": "Ctrl+9",
@@ -1121,14 +1140,24 @@ TIPS = {
 }  # fmt: skip
 
 
+def _inserted(tex: str) -> str:
+    return re.sub(r"\{\w+\}$", "{}", tex) if tex in HOLLOW else tex
+
+
 class Palette(QWidget):
     chosen = Signal(str)
 
-    COLUMNS = 17
+    MOST = 120  # that a search shows
 
     def __init__(self, colours: Colors, parent=None):
         super().__init__(parent)
         self.c = colours
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(tr("Search pieces and symbols, such as “infinity”"))
+        self.search.setAccessibleName(tr("Search pieces and symbols"))
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._find)
+        self.search.returnPressed.connect(self._first)
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
@@ -1144,42 +1173,87 @@ class Palette(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
+        lay.addWidget(self.search)
         lay.addWidget(self.tabs)
         lay.addWidget(self.area)
-        self.tabs.currentChanged.connect(self.show_tab)
+        self.tabs.currentChanged.connect(self._to_tab)
+        self.tabs.tabBarClicked.connect(self._to_tab)  # also the one that is open already
         self.show_tab(0)
 
     def entries(self, index: int) -> list[tuple[str, str, str]]:
         """(TeX, name, package) of what a tab offers."""
         items = PALETTES[index][1]
         if items[0][0] in "\\^_":
-            return [(t, "", "") for t in items]
+            return [(t, NAMES.get(t, ""), "") for t in items]
         groups = {g["group"]: g["symbols"] for g in symbol_groups()}
         return [(s["cmd"], s.get("name") or "", s.get("package") or "") for g in items for s in groups[g] if re.fullmatch(r"\\[A-Za-z]+(\{\w\})?|\\.", s["cmd"])]
 
+    def _to_tab(self, index: int) -> None:
+        if index < 0:
+            return
+        if self.search.text():
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
+        self.show_tab(index)
+
+    def found(self, words: str) -> list[tuple[str, str, str]]:
+        """What the words are about, from all tabs: by name in English or the app's language, or by TeX. The best first."""
+        wanted = words.lower().split()
+        ranked: dict[str, tuple[int, tuple[str, str, str]]] = {}
+        for i in range(len(PALETTES)):
+            for entry in self.entries(i):
+                tex, name, _ = entry
+                said = f"{name} {tr(name) if name else ''} {tex} {tr(PALETTES[i][0]) if not name else ''}".lower()
+                if tex in ranked or not all(w in said for w in wanted):
+                    continue
+                parts = re.findall(r"\w+", said)
+                exactly = words.strip().lower().lstrip("\\") in (tex.lstrip("\\").lower(), name.lower(), tr(name).lower() if name else "")
+                ranked[tex] = (0 if exactly else 1 + sum(0 if w.lstrip("\\") in parts else 1 if any(p.startswith(w.lstrip("\\")) for p in parts) else 2 for w in wanted), entry)
+        return [e for _, e in sorted(ranked.values(), key=lambda x: x[0])][: self.MOST]
+
+    def _find(self, words: str) -> None:
+        if words.strip():
+            self.show_entries(self.found(words))
+        else:
+            self.show_tab(self.tabs.currentIndex())
+
+    def _first(self) -> None:
+        """Return takes the first of what was found."""
+        found = self.found(self.search.text()) if self.search.text().strip() else []
+        if found:
+            self.search.clear()
+            self.chosen.emit(_inserted(found[0][0]))
+
     def show_tab(self, index: int) -> None:
+        self.show_entries(self.entries(index))
+
+    def show_entries(self, entries: list[tuple[str, str, str]]) -> None:
         page = QWidget()
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(2)
-        entries = self.entries(index)
-        symbols = PALETTES[index][1][0][0] not in "\\^_"
-        words = entries[0][0][1:] in F.FUNCTIONS
+        words = any(e[0][1:] in F.FUNCTIONS for e in entries)
+        symbols = not words and not any(e[0] in NAMES and e[0] != "\\infty" for e in entries)
+        low = symbols or all(e[0][1:] in F.FUNCTIONS for e in entries)
         wide = 36 if symbols else 62 if words else 50
         columns = max(1, 646 // (wide + 2))
         for i, (tex, name, package) in enumerate(entries):
             b = QToolButton()
             b.setFocusPolicy(Qt.NoFocus)
             b.setAutoRaise(True)
-            b.setFixedSize(wide, 34 if symbols or words else 46)
-            b.setIconSize(QSize(wide - 4, 30 if symbols or words else 42))
+            b.setFixedSize(wide, 34 if low else 46)
+            b.setIconSize(QSize(wide - 4, 30 if low else 42))
             b.setIcon(self.picture(tex, b.iconSize()))
             tip = [x for x in (tr(name) if name else "", tex.replace("{}", "{…}"), TIPS.get(tex, ""), tr("needs {package}", package=package) if package else "") if x]
             b.setToolTip(" · ".join(tip))
             b.setAccessibleName(name or tex)
-            insert = re.sub(r"\{\w+\}$", "{}", tex) if tex in HOLLOW else tex
-            b.clicked.connect(lambda _=False, tex=insert: self.chosen.emit(tex))
+            b.clicked.connect(lambda _=False, tex=_inserted(tex): self.chosen.emit(tex))
             grid.addWidget(b, i // columns, i % columns)
+        if not entries:
+            nothing = QLabel(tr("Nothing here has that name. TeX commands can be typed into the formula itself."))
+            nothing.setObjectName("smallNote")
+            grid.addWidget(nothing, 0, 0)
         grid.setColumnStretch(columns, 1)
         grid.setRowStretch(len(entries) // columns + 1, 1)
         self.area.setWidget(page)
@@ -1209,17 +1283,34 @@ class Palette(QWidget):
 
 # ── the window ──
 
-KIND_NAMES = {"inline": N("In the text"), "display": N("On a line of its own"), "equation": N("Numbered")}
+KIND_NAMES = {"inline": N("At the cursor's position in-text"), "display": N("On a line of its own"), "equation": N("Numbered")}
 
 
 class FormulaEditor(QDialog):
-    """`target` is the editor of a TeX document: a formula at its cursor is taken up, and else a new one begins."""
+    """`target` is the editor of a TeX document: a formula at its cursor is taken up, and else a new one begins.
+    A window of its own, or, after `attach`, a popover at a button until somebody detaches it."""
+
+    ARROW = 13
+    EDGE = 2.5
 
     def __init__(self, target, dialect: str, colours: Colors, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Formula editor"))
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.target, self.dialect, self.c = target, dialect, colours
+        self.button: QWidget | None = None  # the one it is attached to
+        self._tip = 0.0
+        self.detach_link = QPushButton(tr("Click here to detach as a floating window"))
+        self.detach_link.setObjectName("detach")
+        self.detach_link.setFlat(True)
+        self.detach_link.setAutoDefault(False)
+        self.detach_link.setCursor(Qt.PointingHandCursor)
+        self.detach_link.setStyleSheet(
+            f"QPushButton#detach {{ border: none; background: transparent; padding: 0; min-height: 0; font-size: 11px; color: {colours.muted}; text-decoration: underline; }}"
+            f"QPushButton#detach:hover, QPushButton#detach:focus {{ color: {colours.text}; }}"
+        )
+        self.detach_link.clicked.connect(self.detach)
+        self.detach_link.hide()
         cur = target.textCursor()
         self.found = F.formula_at(target.text(), target.caret())
         self.canvas = Canvas(colours)
@@ -1261,22 +1352,31 @@ class FormulaEditor(QDialog):
         self.grid_box.setLayout(self.grid_bar)
         self.palette_.tabs.currentChanged.connect(self._tab)
         self._tab(0)
+        where = QLabel(tr("Where is this formula going to go?"))
+        where.setObjectName("smallNote")
+        where.setBuddy(self.kind)
+        self.kind.setAccessibleName(where.text())
+        going = QVBoxLayout()
+        going.setSpacing(4)
+        going.addWidget(where)
+        going.addWidget(self.kind)
         below = QHBoxLayout()
-        below.addWidget(self.kind)
+        below.addLayout(going)
         below.addStretch(1)
         for b in (self.b_copy, self.b_close, self.b_ok):
             b.setAutoDefault(False)
-            below.addWidget(b)
+            below.addWidget(b, 0, Qt.AlignBottom)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(10)
+        lay.addWidget(self.detach_link, 0, Qt.AlignHCenter)
         lay.addWidget(self.palette_)
         lay.addWidget(self.grid_box)
         lay.addWidget(self.area, 1)
         lay.addWidget(self.tex)
         lay.addWidget(self.note)
         lay.addLayout(below)
-        self.resize(700, 560)
+        self.resize(700, 620)
 
         self.lines = bool(self.found and self.found.lines)
         body = self.found.body.strip() if self.found else _selected(cur)
@@ -1300,6 +1400,72 @@ class FormulaEditor(QDialog):
         self.b_ok.clicked.connect(self.accept)
         target.destroyed.connect(self.close)
         self.canvas.setFocus()
+
+    # ── the popover ──
+
+    def attach(self, button: QWidget) -> None:
+        """Show it below `button`. A click elsewhere does not close it: a formula would be lost too easily."""
+        self.button = button
+        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setStyleSheet("FormulaEditor { background: transparent; }")
+        self.layout().setContentsMargins(18, self.ARROW + 10, 18, 16)
+        self.detach_link.show()
+        button.window().installEventFilter(self)
+        self._place()
+        fade_in(self)
+        self.show()
+        self.activateWindow()
+        self.canvas.setFocus()
+
+    def _place(self) -> None:
+        button = self.button
+        area = button.screen().availableGeometry()
+        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
+        self.resize(min(700, area.width() - 16), max(self.minimumSizeHint().height(), min(640, area.bottom() - tip.y() - 8)))
+        x = max(area.left() + 8, min(tip.x() - self.width() // 2, area.right() - 8 - self.width()))
+        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
+        self.move(x, min(tip.y(), max(area.top(), area.bottom() - self.height())))
+        self.update()
+
+    def detach(self) -> None:
+        """Into a window that can be moved away from what it covers."""
+        if not self.button:
+            return
+        self.button.window().removeEventFilter(self)
+        self.button = None
+        at = self.pos()
+        self.hide()
+        self.setWindowFlags(Qt.Dialog)
+        self.setAttribute(Qt.WA_TranslucentBackground, False)
+        self.setAttribute(Qt.WA_NoSystemBackground, False)
+        self.setStyleSheet("")
+        self.layout().setContentsMargins(16, 14, 16, 14)
+        self.detach_link.hide()
+        self.move(at + QPoint(24, 48))
+        self.show()
+        self.activateWindow()
+        self.canvas.setFocus()
+
+    def eventFilter(self, obj, ev):  # noqa: N802
+        if self.button and self.isVisible() and ev.type() in (QEvent.Move, QEvent.Resize) and obj is self.button.window():
+            self._place()
+        return super().eventFilter(obj, ev)
+
+    def done(self, result: int) -> None:
+        if self.button:
+            self.button.window().removeEventFilter(self)
+            self.button = None
+        super().done(result)
+
+    def paintEvent(self, ev):  # noqa: N802
+        if not self.button:
+            return super().paintEvent(ev)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(self.c.toolbar))
+        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(outline(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE))
 
     def _tab(self, index: int) -> None:
         self.grid_box.setVisible(PALETTES[index][0] == "Matrices")
