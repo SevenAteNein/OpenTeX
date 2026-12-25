@@ -71,7 +71,7 @@ li button.on { background: var(--card); }
 :root { --faint: color-mix(in srgb, var(--muted), var(--side) 35%); }
 aside h2 { position: relative; justify-content: center; font-size: 12px; letter-spacing: 0.4px; text-transform: uppercase; }
 aside h2 .icon { position: absolute; right: 0; }
-#files { --row: 40px; margin: 0 -8px 12px; color: var(--faint); }
+#files { --row: 32px; margin: 0 -8px 12px; color: var(--faint); }
 #files svg { display: block; fill: none; stroke: currentColor; }
 #files ul { margin: 0; padding-left: 12px; }
 #files ul ul { padding-left: 0; }
@@ -86,7 +86,7 @@ aside h2 .icon { position: absolute; right: 0; }
 #files .wave::before, #files .wave::after { content: ""; position: absolute; left: 20.5px; width: 2px; background: repeating-linear-gradient(currentColor 0 0.8px, transparent 0.8px 2.4px); }
 #files .wave::before { top: 0; height: 4.5px; }
 #files .wave::after { top: 20.5px; bottom: 0; }
-#files button { display: flex; align-items: center; gap: 8px; height: var(--row); padding: 0 17px 0 5px; border-radius: 0; color: inherit; font-size: 14px; }
+#files button { display: flex; align-items: center; gap: 8px; height: var(--row); min-height: 0; padding: 0 17px 0 5px; border-radius: 0; color: inherit; font-size: 14px; }
 #files button.on { background: none; color: var(--text); }
 #files button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #files button > small { flex: none; padding: 0 4.5px 0 5px; border: 1px solid var(--faint); border-radius: 5px; color: var(--faint); font: 500 9px/12px -apple-system, system-ui, Roboto, sans-serif; letter-spacing: 0.5px; }
@@ -107,6 +107,17 @@ li.warning button { color: var(--warning); }
 #here { position: absolute; inset: 0 auto auto 0; opacity: 0.28; pointer-events: none; } /* as a whole: where its parts overlap, it is no darker */
 #here i { position: absolute; border-radius: 4px; background: #8b7cf6; }
 [data-view="source"] #paper, [data-view="pdf"] #source { display: none; }
+/* from one view to another: the pages grow and shrink with their pane, and the source stays as large as it is */
+.gliding aside { view-transition-name: side; }
+.gliding #source { view-transition-name: source; }
+.gliding #paper { view-transition-name: paper; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 0.28s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); overflow: clip; }
+::view-transition-group(source) { background: var(--bg); }
+::view-transition-group(paper) { background: color-mix(in srgb, var(--bg), #000 18%); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.28s; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(source), ::view-transition-new(source) { width: 100%; height: 100%; object-fit: none; object-position: left top; }
 @media (orientation: portrait) {
   #panes { flex-wrap: wrap; }
   aside { width: 232px; }

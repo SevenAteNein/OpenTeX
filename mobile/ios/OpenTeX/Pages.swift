@@ -14,7 +14,7 @@ struct Pages: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> Room {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(Bundled(), forURLScheme: Self.scheme)
         config.userContentController.addScriptMessageHandler(context.coordinator.bridge, contentWorld: .page, name: "opentex")
@@ -31,14 +31,14 @@ struct Pages: UIViewRepresentable {
         view.cover()
         context.coordinator.bridge.shown = { [weak view] in view?.uncover() }
         view.load(URLRequest(url: URL(string: "\(Self.scheme)://app/index.html")!))
-        return view
+        return Room(view)
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {
+    func updateUIView(_ room: Room, context: Context) {
         guard let opened, opened != context.coordinator.last else { return }
         context.coordinator.last = opened
         context.coordinator.bridge.incoming = opened.url
-        view.evaluateJavaScript("globalThis.opentexIncoming?.()") // pages that aren't there yet ask by themselves
+        room.page.evaluateJavaScript("globalThis.opentexIncoming?.()") // pages that aren't there yet ask by themselves
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -59,11 +59,62 @@ struct Pages: UIViewRepresentable {
     }
 }
 
+/// Leaves room for a keyboard on the screen. With a keyboard that is attached, iPadOS shows only a small pill, which
+/// floats above the pages: a whole strip of the screen would be too much for it.
+final class Room: UIView {
+    let page: Page
+    private var covered: CGFloat = 0
+
+    init(_ page: Page) {
+        self.page = page
+        super.init(frame: .zero)
+        backgroundColor = .systemBackground
+        addSubview(page)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboard), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    }
+
+    @available(*, unavailable) required init?(coder _: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        page.frame = bounds.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: covered, right: 0))
+    }
+
+    @objc private func keyboard(_ note: Notification) {
+        guard let window, let screen = window.windowScene?.screen, let to = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+        // One that floats or is split covers what it covers.
+        let docked = to.height > 150 && to.maxY >= screen.bounds.maxY - 1 && to.width > screen.bounds.width * 0.9
+        let now = docked ? max(0, bounds.maxY - convert(to, from: screen.coordinateSpace).minY) : 0
+        guard now != covered else { return }
+        covered = now
+        setNeedsLayout()
+        UIView.animate(withDuration: note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25) { self.layoutIfNeeded() }
+    }
+}
+
 /// Shows the launch screen until the pages show the same, and tells them how much room the buttons of a window take in
 /// its corner: CSS only knows the edges.
 final class Page: WKWebView {
     private var told = ""
     private var launch: UIViewController?
+    private var still: NSKeyValueObservation?
+
+    /// Buttons for the next and the previous field, which an editor has no use for
+    override var inputAccessoryView: UIView? { nil }
+    override var inputAssistantItem: UITextInputAssistantItem {
+        let item = super.inputAssistantItem
+        item.leadingBarButtonGroups = []
+        item.trailingBarButtonGroups = []
+        return item
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // The pages scroll in their own panes. The web view would move all of them out of a keyboard's way.
+        still = still ?? scrollView.observe(\.contentOffset) { scroll, _ in
+            if scroll.contentOffset != .zero { scroll.contentOffset = .zero }
+        }
+    }
 
     func cover() {
         guard let same = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController(), let picture = same.view else { return }

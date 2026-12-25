@@ -8,7 +8,7 @@ struct OpenTeXApp: App {
         WindowGroup {
             Pages(opened: opened)
                 .onOpenURL { opened = Opened(url: $0) } // “Open in OpenTeX” in Files and elsewhere
-                .ignoresSafeArea(.container)
+                .ignoresSafeArea() // Room keeps clear of keyboards
                 .background(Color("Launch"))
         }
     }

@@ -533,9 +533,10 @@ const step = (way) => editor && way(editor);
 let following;
 function follow() {
   clearTimeout(following);
-  following = setTimeout(showPlace, 120);
+  following = setTimeout(showPlace, 120, true);
 }
-function showPlace() {
+/** `go`: scroll to it, if it is out of sight */
+function showPlace(go) {
   const pane = $("pdf");
   const line = settings.follow && open?.places && open.file && pane.clientWidth ? find(open.places, asTex(open.file), editor.state.doc.lineAt(editor.state.selection.main.head).number) : [];
   const sheets = pane.querySelectorAll("canvas");
@@ -556,6 +557,7 @@ function showPlace() {
     return part;
   }));
   const { top } = all[0];
+  if (!go) return;
   if (top < pane.scrollTop + 20 || top > pane.scrollTop + pane.clientHeight - 60) pane.scrollTo({ top: top - pane.clientHeight / 3, behavior: "smooth" });
 }
 
@@ -709,7 +711,6 @@ async function draw(data) {
   const doc = await pdfjs.getDocument({ data: data.slice(), standardFontDataUrl: `${base}standard_fonts/`, cMapUrl: `${base}cmaps/`, cMapPacked: true, isEvalSupported: false }).promise;
   const pane = $("pdf");
   const { scrollTop: top, scrollLeft: left } = pane;
-  const width = Math.max(200, pane.clientWidth - 32);
   const pages = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
@@ -732,9 +733,10 @@ async function draw(data) {
   pane.replaceChildren(...pages);
   shown?.loadingTask.destroy();
   shown = doc;
-  zoom.fit = width;
+  zoom.fit = breadth();
   zoom.lay();
   [pane.scrollTop, pane.scrollLeft] = [top, left];
+  zoom.mark();
   // Only the pages in sight are drawn: a long thesis would not fit into a tablet's memory.
   sight?.disconnect();
   sight = new IntersectionObserver(
@@ -742,7 +744,7 @@ async function draw(data) {
       for (const { target: c, isIntersecting } of seen) {
         c.seen = isIntersecting;
         if (isIntersecting) paint(c);
-        else {
+        else if (pane.clientWidth) { // or else it only waits behind the source
           c.job?.cancel();
           c.job = c.drawn = null;
           c.width = c.height = 0;
@@ -779,16 +781,24 @@ async function paint(c) {
   }
 }
 const zoom = pinchable($("pdf"), $("paper"), () => {
+  showPlace();
   for (const c of $("pdf").querySelectorAll("canvas")) if (c.seen) paint(c);
-  follow();
 }, (x, y) => open && guard(pointed)(x, y));
-let turned;
-addEventListener("resize", () => {
-  clearTimeout(turned);
-  turned = setTimeout(() => open?.pdf && !$("pdf").matches(".hidden") && $("pdf").clientWidth && draw(open.pdf).then(follow), 250);
-});
+const breadth = () => Math.max(200, $("pdf").clientWidth - 32);
+addEventListener("resize", () => open?.pdf && $("pdf").clientWidth && (zoom.refit(breadth()), showPlace()));
 
+/** The panes move to their new places, where the web engine can do that. `change` has to change the page at once. */
+let gliding;
+function glide(change) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  const all = document.documentElement.classList;
+  all.add("gliding");
+  const mine = (gliding = document.startViewTransition(change));
+  mine.ready.catch(() => {}); // another one has begun
+  mine.finished.catch(() => {}).then(() => mine === gliding && all.remove("gliding"));
+}
 function view(which) {
+  zoom.mark();
   $("panes").dataset.view = which;
   for (const b of $("view").children) b.classList.toggle("on", b.dataset.view === which);
   dispatchEvent(new Event("resize"));
@@ -1405,8 +1415,12 @@ globalThis.opentexIncoming = () =>
     }),
   ));
 
-for (const b of $("view").children) b.onclick = () => view(b.dataset.view);
-$("side").onclick = () => ($("panes").classList.toggle("no-side"), dispatchEvent(new Event("resize")));
+for (const b of $("view").children) b.onclick = () => b.classList.contains("on") || glide(() => view(b.dataset.view));
+$("side").onclick = () => glide(() => {
+  zoom.mark();
+  $("panes").classList.toggle("no-side");
+  dispatchEvent(new Event("resize"));
+});
 $("back").onclick = guard(home);
 $("undo").onclick = () => step(undo);
 $("redo").onclick = () => step(redo);

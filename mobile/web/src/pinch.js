@@ -6,6 +6,7 @@ export const MOST = 5;
 export function pinchable(pane, frame, settled, pointed) {
   let by = 1; // 1: as wide as the window
   let resting;
+  let top = { page: 0, past: -16 }; // what is at the upper edge: a place on a page, or some pixels above it
   const zoom = {
     fit: 0, // the width of a page that is not zoomed
     get by() {
@@ -18,6 +19,28 @@ export function pinchable(pane, frame, settled, pointed) {
         c.style.height = `${wide * c.shape}px`;
       }
       frame.classList.toggle("zoomed", by > 1);
+    },
+    /** Remember what is at the upper edge. While the pane is hidden, it can't be asked. */
+    mark() {
+      if (!pane.clientWidth) return;
+      const pages = [...pane.querySelectorAll("canvas")];
+      const page = pages.findIndex((c) => c.offsetTop + c.offsetHeight > pane.scrollTop);
+      if (page < 0) return;
+      const past = pane.scrollTop - pages[page].offsetTop;
+      top = { page, past: past > 0 ? past / pages[page].offsetHeight : past };
+    },
+    /** The pages in a pane that is `width` wide now, with the same words at its upper edge */
+    refit(width) {
+      const same = width === zoom.fit;
+      const across = pane.scrollLeft / zoom.fit;
+      zoom.fit = width;
+      if (!same) zoom.lay();
+      const page = pane.querySelectorAll("canvas")[top.page];
+      if (page) pane.scrollTop = page.offsetTop + top.past * (top.past > 0 ? page.offsetHeight : 1);
+      if (same) return;
+      pane.scrollLeft = across * width;
+      clearTimeout(resting);
+      resting = setTimeout(settled, 300);
     },
     /** `x`, `y`: the place in the pane that stays where it is. */
     to(next, x, y) {
@@ -48,6 +71,7 @@ export function pinchable(pane, frame, settled, pointed) {
   };
   const between = ([a, b]) => ({ apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
   const twice = (x, y) => (by > 1 ? zoom.to(1, ...place(x, y)) : pointed(x, y));
+  pane.addEventListener("scroll", zoom.mark, { passive: true });
   let start = null; // of a pinch
   let last = null; // tap
   let down = null;

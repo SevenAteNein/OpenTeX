@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.1
+
+On tablets:
+
+- Changing between the source, the PDF, and both no longer jolts: the page has its new size at once, keeps its place, and moves there smoothly on iPadOS 18 and later.
+- The Files sidebar's entries are closer together.
+- With an attached keyboard, an iPad no longer gives up a black strip at the bottom of the screen.
+
 ## 0.16.0
 
 The formula editor (Σ) writes Typst too, on the desktop and on tablets:
