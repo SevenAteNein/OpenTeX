@@ -7,8 +7,7 @@
 
 **A free and open-source TeX/LaTeX, Typst, and TeXmacs studio for Linux, BSD, macOS and Windows.** Write in LaTeX right beside a live-compiled PDF preview using your preferred local distribution of TeX. (But don't fear if you lack one — [TinyTeX](https://github.com/rstudio/tinytex-releases) comes included!) Your projects are kept as ordinary folders on your disk, with no need for an account, server, nor telemetry.
 
-**OpenTeX** began long ago as a 1:1(~ish) port of [TeXit](https://github.com/fernandevdaza/texit) from JavaScript to Python — a language I was far more comfortable and familiar with using for on-device app design. (see [NOTICE.md](NOTICE.md)) Beyond its now alien codebase, OpenTex significantly diverges in scope, appearance, data structure, and philosophy. (One could say: OpenTeX is to MacOS what TeXit is to Unix.) Nevertheless, OpenTeX enthusiastically remains
-licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its progenitor.
+**OpenTeX** began long ago as a 1:1(~ish) port of [TeXit](https://github.com/fernandevdaza/texit) from JavaScript to Python — a language I was far more comfortable and familiar with using for on-device app design. (see [NOTICE.md](NOTICE.md)) Beyond its now-alien codebase, OpenTex significantly diverges in almost every paradigm imaginable — from scope, appearance, and data structure, to philosophy and target audience. (One could say: OpenTeX is to MacOS what TeXit is to Unix.) Nevertheless, OpenTeX enthusiastically remains licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its progenitor.
 
 > See the [roadmap](#roadmap) for what features will be coming to OpenTeX in time, (or that I would like any contributors to help us realize).
 
