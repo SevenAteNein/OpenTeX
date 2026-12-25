@@ -2510,7 +2510,7 @@ msgid "UPDATES"
 msgstr "UPDATES"
 
 #: src/opentex/gui/dialogs.py
-msgid "Manually check for any new updates"
+msgid "Manually check for new updates"
 msgstr "Jetzt nach neuen Updates suchen"
 
 #: src/opentex/gui/dialogs.py
@@ -2565,8 +2565,8 @@ msgid "ver.{version} is available."
 msgstr "Ver.{version} ist verfügbar."
 
 #: src/opentex/gui/updates.py
-msgid "OpenTeX is up to date."
-msgstr "OpenTeX ist aktuell."
+msgid "OpenTeX is up to date!"
+msgstr "OpenTeX ist aktuell!"
 
 #: src/opentex/gui/updates.py
 msgid "your system's package manager"
@@ -3529,3 +3529,47 @@ msgstr ""
 #: src/opentex/gui/dashboard.py
 msgid "Join live session"
 msgstr "Sitzung beitreten"
+
+#: src/opentex/gui/exporting.py
+msgid "The project as .zip"
+msgstr "Das Projekt als .zip"
+
+#: src/opentex/gui/filetree.py
+msgid "ROOT"
+msgstr "HAUPTDATEI"
+
+#: src/opentex/gui/filetree.py
+msgid "The main document: what is compiled"
+msgstr "Das Hauptdokument: es wird kompiliert"
+
+#: src/opentex/gui/filetree.py
+msgid "OUTPUT"
+msgstr "AUSGABE"
+
+#: src/opentex/gui/filetree.py
+msgid "What the last compilation made"
+msgstr "Was beim letzten Kompilieren entstand"
+
+#: src/opentex/gui/filetree.py
+msgid "FORMAT"
+msgstr "FORMAT"
+
+#: src/opentex/gui/filetree.py
+msgid "The document's formatting: its packages and settings"
+msgstr "Die Formatierung des Dokuments: seine Pakete und Einstellungen"
+
+#: src/opentex/gui/filetree.py
+msgid "BIB'GRAPHY"
+msgstr "LITERATUR"
+
+#: src/opentex/gui/filetree.py
+msgid "The entries of the bibliography"
+msgstr "Die Einträge des Literaturverzeichnisses"
+
+#: src/opentex/gui/filetree.py
+msgid "PKG. SOURCE"
+msgstr "PAKETQUELLE"
+
+#: src/opentex/gui/filetree.py
+msgid "A package or class of the project's own"
+msgstr "Ein eigenes Paket oder eine eigene Klasse des Projekts"

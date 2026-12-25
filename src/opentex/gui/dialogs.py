@@ -51,7 +51,7 @@ from .net import relay_host
 from .texsetup import has_tex
 from .theme import default_font, mono_family, title_family
 from .updates import Updater
-from .widgets import FadeLine, FlowLayout, LogoLabel
+from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel
 
 
 def _swatch(pal, dark: bool) -> QIcon:
@@ -77,7 +77,7 @@ def _swatch(pal, dark: bool) -> QIcon:
 
 
 def _combo(values, current) -> QComboBox:
-    c = QComboBox()
+    c = Dropdown()
     for v in values:
         c.addItem(v, v)
     i = c.findData(current)
@@ -263,7 +263,7 @@ class SettingsForm(QWidget):
         g = QWidget()
         f = QFormLayout(g)
         _section(f, tr("FUNCTIONALITY"), first=True)
-        self.language = QComboBox()
+        self.language = Dropdown()
         self.language.addItem(tr("The system's"), "")
         for code, name in i18n.languages().items():
             self.language.addItem(name, code)
@@ -596,16 +596,17 @@ class SettingsForm(QWidget):
         _section(form, tr("UPDATES"))
         form.addRow(self.check_updates)
         form.addRow(self.update_on_close)
-        self.b_check = QPushButton(tr("Manually check for any new updates"))
+        self.b_check = QPushButton(tr("Manually check for new updates"))
         self.b_check.setAutoDefault(False)
         self.update_state = QLabel()
         self.update_state.setObjectName("muted")
         self.update_state.setWordWrap(True)
         self.update_state.linkActivated.connect(self._update_link)
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        row.addWidget(self.b_check)
-        row.addWidget(self.update_state, 1)
+        self.update_state.setAlignment(Qt.AlignCenter)
+        row = QVBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.b_check, 0, Qt.AlignHCenter)
+        row.addWidget(self.update_state)
         form.addRow(row)
         if updater is None:
             self.b_check.setEnabled(False)

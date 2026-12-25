@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout, QWidget
 
 from opentex.core.i18n import tr
 
@@ -25,7 +25,7 @@ class SidePanel(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.page: QWidget | None = None
         self.title = QLabel()
-        self.title.setObjectName("sidePanelTitle")
+        self.title.setObjectName("sidebarTitle")
         self.b_close = QToolButton()
         self.b_close.setToolTip(tr("Close"))
         self.b_close.setIconSize(QSize(18, 18))
@@ -34,10 +34,10 @@ class SidePanel(QWidget):
         head.setObjectName("sidebarTabs")
         head.setAttribute(Qt.WA_StyledBackground, True)
         head.setFixedHeight(STRIP + 1)
-        row = QHBoxLayout(head)
-        row.setContentsMargins(16, 0, 10, 0)
-        row.addWidget(self.title, 1)
-        row.addWidget(self.b_close)
+        row = QGridLayout(head)  # in one cell: the title is in the middle whatever is beside it
+        row.setContentsMargins(10, 0, 10, 0)
+        row.addWidget(self.title, 0, 0, Qt.AlignCenter)
+        row.addWidget(self.b_close, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(0)
@@ -59,7 +59,7 @@ class SidePanel(QWidget):
     def put(self, page: QWidget, title: str) -> None:
         self.take()
         self.page = page
-        self.title.setText(title)
+        self.title.setText(title.upper())
         self.lay.addWidget(page, 1)
         self.setMinimumWidth(max(320, page.minimumSizeHint().width()))
         page.show()

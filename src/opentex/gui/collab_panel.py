@@ -12,6 +12,8 @@ from opentex.core.i18n import tr
 from opentex.core.settings import Settings
 
 from .collab import addresses
+from .theme import mono_family
+from .widgets import Dropdown
 
 
 def _title(text: str) -> QLabel:
@@ -48,7 +50,7 @@ class CollabPanel(QWidget):
         lay.addWidget(self.name)
         lay.addSpacing(8)
         lay.addWidget(_title(tr("SHARE THIS PROJECT")))
-        self.address = QComboBox()
+        self.address = Dropdown()
         self.address.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         lay.addWidget(self.address)
         self.b_share = QPushButton(tr("Start co-working"))
@@ -62,7 +64,8 @@ class CollabPanel(QWidget):
         self.invitation.setAccessibleName(tr("Invitation address"))
         self.invitation.returnPressed.connect(self._join)
         lay.addWidget(self.invitation)
-        lay.addWidget(_note(tr("The invitation address, with or without opentex:// at the start.")))
+        said = tr("The invitation address, with or without opentex:// at the start.")
+        lay.addWidget(_note(said.replace("opentex://", f"<span style=\"font-family:'{mono_family()}'\">opentex://</span>")))
         b = QPushButton(tr("Join"))
         b.clicked.connect(self._join)
         lay.addWidget(b)

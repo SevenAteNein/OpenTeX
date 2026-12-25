@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.12
+
+- In *Files*, small capsules say what a file is to the document: *ROOT*, *OUTPUT*, *FORMAT*, *BIB'GRAPHY* and *PKG. SOURCE*
+  (a package or class of the project's own). The compiled PDF is listed even where it is kept in the `.tmp` folder.
+- The export button opens a popover like the others, *Export as…*.
+- Every sidebar has its name in the middle at its top.
+- *Issues* says that nothing went wrong also when a project is opened again, and when TeX only found lines a little too full or empty.
+- *Manually check for new updates* is in the middle, with its answer below.
+- Co-working over the internet could, very rarely, end the app while data arrived.
+- `opentex://` is set in the typewriter font where the invitation is explained.
+- Dropdown lists show all their entries at once instead of scrolling.
+- A sidebar that slides open or shut is no longer seen twice on its way.
+
 ## 0.10.11
 
 - *Join live session* is a button on the desktop's project page, too, to the left of *Import .zip*.

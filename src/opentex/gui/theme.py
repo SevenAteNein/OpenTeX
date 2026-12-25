@@ -316,11 +316,12 @@ def stylesheet(c: Colors) -> str:
     QTreeView#fileTree::item {{ padding: 3px 2px; border-radius: 0; }}
     QTreeView#fileTree::item:hover, QTreeView#fileTree::item:selected {{ background: transparent; }}
     QLabel#smallNote {{ color: {c.muted}; font-size: 11px; }}
+    QLabel#sidebarTitle {{ color: {c.muted}; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; }}
+    QWidget#sidebar QLabel#sidebarTitle {{ padding: 13px 14px 5px 14px; }}
     QLabel#sectionTitle {{ color: {c.muted}; font-size: 11px; font-weight: 600; letter-spacing: 0.4px; }}
 
     /* the column at the right edge */
     QWidget#sidePanel {{ background: {c.bg}; }}
-    QLabel#sidePanelTitle {{ font-family: '{title}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
     QToolButton#pageButton {{ border-radius: 7px; padding: 5px 11px; color: {c.muted}; }}
     QToolButton#pageButton:checked {{ background: {c.surface2}; color: {c.text}; }}
     QListWidget#palette::item {{ padding: 0; }}
@@ -376,7 +377,7 @@ def stylesheet(c: Colors) -> str:
     QMenuBar::item:selected {{ background: {c.hover}; border-radius: 5px; }}
     QStatusBar {{ background: {c.toolbar}; color: {c.muted}; border-top: 1px solid {c.border}; }}
     QDockWidget {{ color: {c.text}; }}
-    QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; }}
+    QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; text-align: center; }}
     QLabel#muted {{ color: {c.muted}; }}
     QFrame#texNotice {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; }}
     QFrame#texNotice QLabel {{ background: transparent; }}

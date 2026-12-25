@@ -645,5 +645,16 @@ class Compiler:
         return res
 
 
+def earlier_result(project: Project) -> CompileResult | None:
+    """What the log of the last TeX run says, for a project that is only just being opened."""
+    pdf = project.pdf_path()
+    log = Compiler._read(pdf.with_suffix(".log"))
+    if not log or not pdf.is_file():
+        return None
+    log += "\n" + Compiler._read(pdf.with_suffix(".blg"))
+    found = parse_latex_log(log, project.files(), project.meta.main)
+    return CompileResult(not any(d.severity == "error" for d in found), None, pdf=pdf, log=log, diagnostics=found)
+
+
 def compile_project(project: Project, **kw) -> CompileResult:
     return Compiler(project, **kw).run()

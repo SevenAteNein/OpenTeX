@@ -841,6 +841,7 @@ msgid "Export as {format}…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/exporting.py
 msgid "Export as"
 msgstr ""
 
@@ -1570,7 +1571,7 @@ msgid "UPDATES"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Manually check for any new updates"
+msgid "Manually check for new updates"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1832,6 +1833,10 @@ msgid "Exporting {name}…"
 msgstr ""
 
 #: src/opentex/gui/exporting.py
+msgid "The project as .zip"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
 #, python-brace-format
 msgid ""
 "Could not export {name}:\n"
@@ -1846,6 +1851,46 @@ msgstr ""
 #: src/opentex/gui/exporting.py
 #: src/opentex/gui/workspace.py
 msgid "and"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "ROOT"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "The main document: what is compiled"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "OUTPUT"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "What the last compilation made"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "FORMAT"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "The document's formatting: its packages and settings"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "BIB'GRAPHY"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "The entries of the bibliography"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "PKG. SOURCE"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "A package or class of the project's own"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -2874,7 +2919,7 @@ msgid "ver.{version} is available."
 msgstr ""
 
 #: src/opentex/gui/updates.py
-msgid "OpenTeX is up to date."
+msgid "OpenTeX is up to date!"
 msgstr ""
 
 #: src/opentex/gui/updates.py

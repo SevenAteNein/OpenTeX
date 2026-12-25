@@ -95,7 +95,7 @@ class Updater(QObject):
             self.version = version
             self._set(AVAILABLE, tr("ver.{version} is available.", version=version))
         else:
-            self._set(CURRENT, tr("OpenTeX is up to date."))
+            self._set(CURRENT, tr("OpenTeX is up to date!"))
         self.ended.emit()
 
     # ── installing ──

@@ -6,10 +6,24 @@ from __future__ import annotations
 from functools import lru_cache
 from importlib import resources
 
-from PySide6.QtCore import Property, QByteArray, QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    Property,
+    QByteArray,
+    QCoreApplication,
+    QElapsedTimer,
+    QEvent,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QWidget
 
 from .motion import Pill
 
@@ -92,6 +106,33 @@ class LogoLabel(QWidget):
 
 
 # ───────────────────────────── segmented control ─────────────────────────────
+
+
+class Dropdown(QComboBox):
+    """Its list shows every entry at once, as far as the screen has room."""
+
+    def showPopup(self):  # noqa: N802
+        self.setMaxVisibleItems(max(1, self.count()))
+        super().showPopup()
+        view = self.view()
+        # Qt does not count the padding that the style sheet gives the list
+        rows = sum(view.sizeHintForRow(i) for i in range(self.count()))
+        box, area = view.window(), self.screen().availableGeometry()
+        grown = False
+        for _ in range(4):  # the padding only shows once the list was laid out, and the arrows for scrolling go once it fits
+            QCoreApplication.sendPostedEvents(box, QEvent.LayoutRequest)
+            if box.layout():
+                box.layout().activate()
+            missing = rows - view.viewport().height()
+            if missing == 0 or (missing < 0 and not grown):
+                break
+            grown = True
+            r = box.geometry()
+            r.setHeight(min(r.height() + missing, area.height()))
+            r.moveTop(max(area.top(), min(r.top(), area.bottom() + 1 - r.height())))
+            box.setGeometry(r)
+        if rows <= view.viewport().height():
+            view.scrollToTop()
 
 
 class Segmented(QFrame):

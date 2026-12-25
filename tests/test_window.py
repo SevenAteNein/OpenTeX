@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QPoint, QRect, QSize  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QEvent, QLocale, QPoint, QRect, QSize, Qt  # noqa: E402
 from PySide6.QtGui import QHelpEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialogButtonBox  # noqa: E402
@@ -339,6 +339,17 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
     at = acts.index(w.a_share)
     assert acts[at - 1] is w.a_options and acts[at + 1] is w.tb_sep and w.a_share.isEnabled()
     assert len([a for a in w.export_menu.actions() if not a.isSeparator()]) == len(FORMATS) + 1
+    wanted = []
+    monkeypatch.setattr(w.exporter, "ask", wanted.append)
+    monkeypatch.setattr(w, "export_zip", lambda: wanted.append("the project"))
+    for row in (1, len(FORMATS)):
+        w.a_share.trigger()
+        pop = next(p for p in w.findChildren(exporting.ExportPopover) if p.isVisible())
+        assert pop.title.text() == "Export as…" and pop.list.count() == len(FORMATS) + 1
+        QTest.mouseClick(pop.list.viewport(), Qt.LeftButton, pos=pop.list.visualItemRect(pop.list.item(row)).center())
+        assert not pop.isVisible()
+    assert wanted == [FORMATS[1], "the project"]
+    monkeypatch.undo()
     said = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a: said.append(a[2]))
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: said.append(a[2]))

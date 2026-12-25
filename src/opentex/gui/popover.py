@@ -25,7 +25,7 @@ from .about_tools import InfoDot
 from .bubble import BELOW, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
-from .widgets import FadeLine
+from .widgets import Dropdown, FadeLine
 
 ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
 FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX", "typst": "Typst", "texmacs": "GNU TeXmacs"}
@@ -329,7 +329,7 @@ class ProjectPopover(Popover):
 
     @staticmethod
     def _combo(names: dict[str, str], current: str) -> QComboBox:
-        box = QComboBox()
+        box = Dropdown()
         for key, name in names.items():
             box.addItem(tr(name), key)
         box.setCurrentIndex(max(0, box.findData(current)))

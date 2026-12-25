@@ -89,8 +89,9 @@ class _Drawer(_Veil):
         rest = QRect(seen if self.left else 0, 0, w - seen, h)
         p.setClipRect(rest)
         p.drawPixmap(rest.x(), 0, bare)
-        p.setOpacity(shown)
-        p.drawPixmap(rest.x() - (wide if self.left else 0), 0, full)
+        # Only while the column is almost all there: longer, and the page would be seen twice, old and new.
+        p.setOpacity(max(0.0, (shown - 0.7) / 0.3))  # without the column in it, which slides in below: it would be seen twice
+        p.drawPixmap(rest.x(), 0, full, wide if self.left else 0, 0, w - wide, h)
         p.setOpacity(1.0)
         p.setClipRect(QRect(0 if self.left else w - seen, 0, seen, h))
         p.drawPixmap(seen - wide if self.left else wide - seen, 0, full)

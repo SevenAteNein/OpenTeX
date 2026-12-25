@@ -57,7 +57,7 @@ from PySide6.QtWidgets import (
 from opentex.core import autosave, synctex
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
-from opentex.core.compiler import Compiler, CompileResult
+from opentex.core.compiler import Compiler, CompileResult, earlier_result
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.notstarted import NAMES as PROGRAMS
@@ -71,7 +71,7 @@ from . import motion
 from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
-from .filetree import FileTree, Fork, GeneratedFiles
+from .filetree import CAPSULE, ROLES, FileTree, Fork, GeneratedFiles, role_of
 from .launchreport import launch_report
 from .linked import Linked
 from .motion import SmoothTabs
@@ -98,6 +98,7 @@ class _Sources(QSortFilterProxyModel):
         self.generated: set[str] = set()
         self.current: str | None = None
         self.bright, self.dim = QColor("white"), QColor("gray")
+        self.role = lambda rel: ""  # one of ROLES
 
     def _rel(self, source_index) -> str:
         path, root = self.sourceModel().filePath(source_index), str(self.root).replace("\\", "/")
@@ -113,6 +114,9 @@ class _Sources(QSortFilterProxyModel):
             return None
         if role == Qt.ForegroundRole:
             return self.bright if self._rel(self.mapToSource(index)) == self.current else self.dim
+        if role in (CAPSULE, Qt.ToolTipRole):
+            what = self.role(self._rel(self.mapToSource(index)))
+            return (what if role == CAPSULE else tr(ROLES[what][1])) if what else None
         return super().data(index, role)
 
     def set_generated(self, files: set[str]) -> None:
@@ -181,6 +185,7 @@ class Workspace(QWidget):
         self.colors = colors
         self.editors: dict[str, CodeEditor] = {}
         self.last_result: CompileResult | None = None
+        self._reported: CompileResult | None = None  # what the issues are of
         self._syncdata: synctex.SyncTexData | None = None
         self._thread: QThread | None = None
         self._worker: _CompileWorker | None = None
@@ -210,6 +215,8 @@ class Workspace(QWidget):
         self.fs.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
         self.proxy = _Sources(project.root, self)
         self.proxy.setSourceModel(self.fs)
+        self._preambles: set[str] = set()  # files that load packages and have no document of their own
+        self.proxy.role = lambda rel: role_of(rel, project.meta.main, self._preambles)
         self.tree = FileTree()
         self.tree.setModel(self.proxy)
         self.tree.setRootIndex(self.proxy.mapFromSource(self.fs.index(str(project.root))))
@@ -322,7 +329,19 @@ class Workspace(QWidget):
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(0)
         ll.addWidget(strip)
-        ll.addWidget(self.side_stack, 1)
+        self.side_title = QLabel()
+        self.side_title.setObjectName("sidebarTitle")
+        self.side_title.setAlignment(Qt.AlignCenter)
+        self.side_stack.currentChanged.connect(self._name_page)
+        self._name_page(0)
+        self.side_page = QWidget()  # moves as one
+        self.side_page.setObjectName("sidebar")
+        pl = QVBoxLayout(self.side_page)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(0)
+        pl.addWidget(self.side_title)
+        pl.addWidget(self.side_stack, 1)
+        ll.addWidget(self.side_page, 1)
         self.left.setMinimumWidth(240)
 
         # ── center: editors ──
@@ -462,6 +481,9 @@ class Workspace(QWidget):
         self.refresh_totals()
         if project.pdf_path().is_file():
             self._load_pdf(project.pdf_path(), project.synctex_path())
+            self._reported = earlier_result(project)
+            if self._reported:
+                self._fill_problems(self._reported)
 
     # ───────────────────────────── files ─────────────────────────────
 
@@ -830,6 +852,8 @@ class Workspace(QWidget):
         if family_of(rel) != FAMILY[self.project.meta.format]:
             self.project.meta.format = {"tex": "latex"}.get(family_of(rel), family_of(rel))
         self.project.save_meta()
+        self.refresh_generated()
+        self.tree.viewport().update()
         self.status.emit(tr("Main document: {rel}", rel=rel))
         self.title_changed.emit()
 
@@ -1064,7 +1088,7 @@ class Workspace(QWidget):
             self.compile(live=self._pending_live)
 
     def _compiled(self, res: CompileResult):
-        self.last_result = res
+        self.last_result = self._reported = res
         self.rawlog.setPlainText(res.log)
         self._fill_problems(res)
         if res.pdf:
@@ -1136,8 +1160,10 @@ class Workspace(QWidget):
                 + (f"<br><span class='loc'>{html.escape(loc)}</span>" if loc else "")
                 + "</p>"
             )
-        self.problems.setHtml("".join(parts))
         clear = res.ok and not res.diagnostics
+        if res.ok and not clear and all(d.severity == "badbox" for d in res.diagnostics):  # lines a little too full or empty: no complication
+            parts.insert(1, f"<p align='center' style='margin: 6px 10px 18px 10px; color:{c.muted}'>{html.escape(tr(ALL_CLEAR))}</p>")
+        self.problems.setHtml("".join(parts))
         self.issues.setCurrentWidget(self.all_clear if clear else self.problems)
         self._update_counts(len(res.errors), len(res.warnings))
 
@@ -1220,7 +1246,10 @@ class Workspace(QWidget):
 
     def _side_page(self, i: int) -> None:
         step = (i > self.side_stack.currentIndex()) - (i < self.side_stack.currentIndex())
-        motion.change(self.side_stack, lambda: self.side_stack.setCurrentIndex(i), shift=22 * step, ground=self.colors.sidebar)
+        motion.change(self.side_page, lambda: self.side_stack.setCurrentIndex(i), shift=22 * step, ground=self.colors.sidebar)
+
+    def _name_page(self, i: int) -> None:
+        self.side_title.setText(self.side_tabs.items[i][1].upper())
 
     def toggle_sidebar(self) -> None:
         def do():
@@ -1268,7 +1297,10 @@ class Workspace(QWidget):
     def refresh_generated(self) -> None:
         made = self.project.generated()
         self.proxy.set_generated(set(made))
-        self.made.set_files(made)
+        pdf, output = self.project.pdf_path(), ""
+        if pdf.is_file():  # shown even where it is kept in .tmp
+            output = pdf.relative_to(self.project.root).as_posix()
+        self.made.set_files([*([output] if output and output not in made else []), *made], output)
         self._fit_timer.start()
 
     def refresh_totals(self) -> None:
@@ -1295,9 +1327,11 @@ class Workspace(QWidget):
                         r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M
                     )
                     n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
+                (self._preambles.add if preamble else self._preambles.discard)(rel)
                 self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
             lines += self._totals[rel][1]
             words += self._totals[rel][2]
+        self.tree.viewport().update()
         amount = f"{size}B" if size < 1024 else f"{size / 1024:.0f}KiB" if size < 1024**2 else f"{size / 1024**2:.1f}MiB"
         number = QLocale().toString
         self.totals = ntr(
@@ -1682,8 +1716,8 @@ class Workspace(QWidget):
         for w in self.texmacs_pages():
             w.set_colors(colors)
         self._set_status(getattr(self, "_state", "idle"), self._status_msg)
-        if self.last_result:
-            self._fill_problems(self.last_result)
+        if self._reported:
+            self._fill_problems(self._reported)
         else:
             self._update_counts(0, 0)
 

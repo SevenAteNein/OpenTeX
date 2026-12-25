@@ -156,21 +156,15 @@ class HoldButton(QToolButton):
         ev.accept()
 
 
-class _List(QListWidget):
-    """Everything down to the pointer lights up, for all of that is undone together."""
+class PointedList(QListWidget):
+    """The entry under the pointer lights up, and a click or Return chooses it."""
 
     def __init__(self):
         super().__init__()
         self.setMouseTracking(True)
-        self.setSelectionMode(QListWidget.MultiSelection)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setVerticalScrollMode(QListWidget.ScrollPerPixel)
         self.setTextElideMode(Qt.ElideRight)
-        self.currentRowChanged.connect(self._light)
-
-    def _light(self, row: int) -> None:
-        for i in range(self.count()):
-            self.item(i).setSelected(i <= row)
 
     def mouseMoveEvent(self, ev):  # noqa: N802
         i = self.indexAt(ev.position().toPoint())
@@ -193,6 +187,19 @@ class _List(QListWidget):
             self.setCurrentRow(max(0, min(self.count() - 1, self.currentRow() + (1 if ev.key() == Qt.Key_Down else -1))))
         else:
             super().keyPressEvent(ev)
+
+
+class _List(PointedList):
+    """Everything down to the pointer lights up, for all of that is undone together."""
+
+    def __init__(self):
+        super().__init__()
+        self.setSelectionMode(QListWidget.MultiSelection)
+        self.currentRowChanged.connect(self._light)
+
+    def _light(self, row: int) -> None:
+        for i in range(self.count()):
+            self.item(i).setSelected(i <= row)
 
 
 class StepsPopover(Popover):

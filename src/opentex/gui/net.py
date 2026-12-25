@@ -18,8 +18,9 @@ import binascii
 import importlib.util
 import re
 import threading
+from collections import deque
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 
 from opentex.core.i18n import tr
 
@@ -52,8 +53,9 @@ _busy: set = set()  # endpoints being closed: waited for when the app quits
 
 
 def _run(coro):
-    global _loop
+    global _loop, _post
     if _loop is None:
+        _post = _Post()  # here, in the window's thread
         _loop = asyncio.new_event_loop()
         threading.Thread(target=_loop.run_forever, name="opentex-iroh", daemon=True).start()
         atexit.register(_finish)
@@ -69,11 +71,39 @@ def _finish() -> None:
     _loop.call_soon_threadsafe(_loop.stop)
 
 
-def _tell(signal, *args) -> None:
-    try:
-        signal.emit(*args)
-    except RuntimeError:  # the window is gone
-        pass
+class _Post(QObject):
+    """Takes what the background thread has to say to the window's thread. Only an empty signal crosses over, from an
+    object that is always there: sending Python objects straight from the other thread crashed Qt now and then."""
+
+    rung = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._mail: deque = deque()
+        self._ringing = False
+        self.rung.connect(self._open, Qt.QueuedConnection)
+
+    def put(self, who: QObject, signal: str, args: tuple) -> None:
+        self._mail.append((who, signal, args))
+        if not self._ringing:
+            self._ringing = True
+            self.rung.emit()
+
+    def _open(self) -> None:
+        self._ringing = False  # first: whatever comes from now on rings again
+        for _ in range(len(self._mail)):
+            who, signal, args = self._mail.popleft()
+            try:
+                getattr(who, signal).emit(*args)
+            except RuntimeError:  # the window is gone
+                pass
+
+
+_post: _Post | None = None
+
+
+def _tell(who: QObject, signal: str, *args) -> None:
+    _post.put(who, signal, args)
 
 
 # ───────────────────────────── connections ─────────────────────────────
@@ -121,10 +151,10 @@ class IrohWire(QObject):
     async def _read(self) -> None:
         try:
             while data := await self._recv.read(READ):
-                _tell(self.got, bytes(data))
+                _tell(self, "got", bytes(data))
         except Exception:  # noqa: BLE001 - iroh's errors all mean the same here
             pass
-        _tell(self.lost, tr("The connection was closed."))
+        _tell(self, "lost", tr("The connection was closed."))
 
     async def _write(self) -> None:
         try:
@@ -194,12 +224,12 @@ class Node(QObject):
             addr = ep.addr()
             self.direct = addr.direct_addresses()
             key = base64.urlsafe_b64encode(ep.id().to_bytes()).decode().rstrip("=")
-            _tell(self.online, key, relay_host(addr.relay_url() or "") or "")
+            _tell(self, "online", key, relay_host(addr.relay_url() or "") or "")
         except asyncio.TimeoutError:
-            _tell(self.failed, tr("No relay answered. Is this computer connected to the internet?"))
+            _tell(self, "failed", tr("No relay answered. Is this computer connected to the internet?"))
             return
         except Exception as e:  # noqa: BLE001 - includes a library that does not load
-            _tell(self.failed, tr("iroh could not start: {error}", error=e))
+            _tell(self, "failed", tr("iroh could not start: {error}", error=e))
             return
         waiting = set()
         while not self._closed:
@@ -226,7 +256,7 @@ class Node(QObject):
             parts = await asyncio.wait_for(go(), GREET_S)
         except Exception:  # noqa: BLE001 - not somebody we know
             return
-        _tell(self.connected, parts)
+        _tell(self, "connected", parts)
 
     async def _dial(self, key: str, relay: str, direct: list[str]) -> None:
         try:
@@ -236,7 +266,7 @@ class Node(QObject):
             try:
                 who = iroh.EndpointId.from_bytes(base64.urlsafe_b64decode(key + "="))
             except (binascii.Error, iroh.IrohError):
-                _tell(self.failed, tr("The invitation is not complete."))
+                _tell(self, "failed", tr("The invitation is not complete."))
                 return
             addr = iroh.EndpointAddr(who, f"https://{relay}/" if relay else None, direct)
             conn = await asyncio.wait_for(ep.connect(addr, PROTOCOL), DIAL_S)
@@ -244,11 +274,11 @@ class Node(QObject):
             send, recv = bi.send(), bi.recv()
             await send.write_all(b"!")  # a stream only opens on the other side once it carries something
         except ImportError:
-            _tell(self.failed, tr("This copy of OpenTeX was installed without iroh, which this invitation needs."))
+            _tell(self, "failed", tr("This copy of OpenTeX was installed without iroh, which this invitation needs."))
         except Exception:  # noqa: BLE001
-            _tell(self.failed, tr("The host cannot be reached. Is it still sharing, and are both computers online?"))
+            _tell(self, "failed", tr("The host cannot be reached. Is it still sharing, and are both computers online?"))
         else:
-            _tell(self.connected, (conn, send, recv))
+            _tell(self, "connected", (conn, send, recv))
 
     async def _close(self) -> None:
         for w in self.wires:

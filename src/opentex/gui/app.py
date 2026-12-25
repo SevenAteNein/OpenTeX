@@ -51,7 +51,7 @@ from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
 from .editor import CodeEditor
 from .exporting import NAMES as EXPORTS
-from .exporting import Exporter
+from .exporting import ZIP, Exporter, ExportPopover
 from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
@@ -888,10 +888,9 @@ class MainWindow(QMainWindow):
         self.open_project(str(p.root))
 
     def _show_exports(self) -> None:
-        menu = self._exports_menu(QMenu(self))
-        menu.setAttribute(Qt.WA_DeleteOnClose)
-        button = self.toolbar.widgetForAction(self.a_share)
-        menu.popup(button.mapToGlobal(button.rect().bottomLeft()) if button and button.isVisible() else QCursor.pos())
+        pop = ExportPopover(self.colors, self)
+        pop.chosen.connect(lambda to: self.export_zip() if to == ZIP else self.exporter.ask(to))
+        pop.show_below(self.toolbar.widgetForAction(self.a_share) or self.toolbar)
 
     def _exports_menu(self, menu: QMenu) -> QMenu:
         """The formats without “Export as”, which the button and the menu's title say already."""

@@ -12,7 +12,6 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -46,7 +45,7 @@ from .dashboard import CARD, KINDS, _Grid, _scroll, pdf_thumbnail, template_pixm
 from .importbox import ImportBox
 from .motion import SmoothTabBar
 from .theme import Colors
-from .widgets import FadeLine, LogoLabel, TiltCard, icon
+from .widgets import Dropdown, FadeLine, LogoLabel, TiltCard, icon
 
 ALL, BUILTIN, CUSTOM = "", "@builtin", "@custom"  # what is not a category
 INDENT = Qt.UserRole + 1
@@ -133,7 +132,7 @@ class TemplateForm(QDialog):
         self.name = QLineEdit(name)
         self.name.setMaxLength(80)
         f.addRow(tr("Name"), self.name)
-        self.engine = QComboBox()
+        self.engine = Dropdown()
         for e in tpl.ENGINES if fmt in ("latex", "plain") else (KINDS[fmt],):
             self.engine.addItem(e, e)
         self.engine.setCurrentIndex(max(0, self.engine.findData(engine)))
