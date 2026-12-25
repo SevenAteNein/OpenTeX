@@ -293,6 +293,17 @@ def test_the_column_does_not_widen_the_window(window):
     assert window.width() <= needed() and window.side.isVisible()
 
 
+def test_the_main_screen_says_at_once_how_wide_it_has_to_be(window):
+    window.close_project()
+    QTest.qWait(30)
+    page = window.dashboard
+    for rows in (1, 2, 1):
+        page._in_rows(rows)
+        at_once = page.minimumSizeHint().width()
+        page.layout().activate()
+        assert at_once == page.minimumSizeHint().width()
+
+
 def test_the_palette_in_the_column(window):
     window.a_settings_side.trigger()
     window.a_palette.trigger()

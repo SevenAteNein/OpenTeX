@@ -227,6 +227,9 @@ class Dashboard(QWidget):
         self._rows = rows
         for i, b in enumerate(self.b_new.group):
             self.ways.addWidget(b, *divmod(i, 4 // rows), Qt.AlignBottom)
+        # Otherwise they say for a moment that they need the width they had before, and the window grows to it.
+        self.head.invalidate()
+        self.layout() and self.layout().invalidate()
 
     def _spared(self) -> int:
         """How much narrower two rows are than one"""
