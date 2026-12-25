@@ -64,19 +64,12 @@ float some(vec2 n) { return fract(sin(dot(n, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   float unit = min(size.x, size.y);
   vec2 p = vec2(size.x - gl_FragCoord.x, gl_FragCoord.y) / unit, all = size / unit; // from the lower right corner
-  vec2 to = vec2(0.5, 0.866);
-  float along = dot(p, vec2(to.y, -to.x));
-  float edge = mix(-0.25, dot(all, to) + 0.25, level) + 0.09 * sin(along * 2.4 + time * 1.6) + 0.035 * sin(along * 5.3 - time * 1.2);
-  float inside = edge - dot(p, to);
+  float inside = mix(-0.01, all.x + all.y + 0.01, level) - p.x - p.y; // a straight diagonal
   float there = smoothstep(-0.75, 0.75, inside * unit);
   if (there == 0.0) discard;
   const vec3 purple = vec3(0.443, 0.275, 0.898), blue = vec3(0.361, 0.820, 0.965), deep = vec3(0.14, 0.05, 0.46);
   vec3 colour = mix(blue, purple, smoothstep(-3.0, 3.0, at.x));
   colour = mix(colour, deep, clamp(at.z, -0.25, 0.9));
-  // The edge curls: a shadow in the fold, and light on its rim.
-  float curl = 1.0 - level * level * level;
-  colour = mix(colour, deep, 0.6 * curl * exp(-pow((inside - 0.13) / 0.07, 2.0)));
-  colour = mix(colour, vec3(1.0), 0.35 * curl * exp(-pow((inside - 0.03) / 0.035, 2.0)));
   colour += (some(gl_FragCoord.xy) - 0.5) / 255.0;
   // The lower right corner of a page of 768 by 1056, as large as fits.
   float scale = min(size.x / 768.0, size.y / 1056.0);

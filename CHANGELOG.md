@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.9
+
+- The sheet at the start on tablets sweeps in and out along a straight diagonal with a sharp edge.
+
 ## 0.10.8
 
 - The start on tablets is a sheet that folds like silk, in place of lava: it sweeps in behind the logo and folds back.
