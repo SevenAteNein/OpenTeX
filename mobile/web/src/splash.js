@@ -47,12 +47,12 @@ float noise(vec3 p) { // smooth, about -1 to 1
   return 1.7 * mix(y.x, y.y, u.x);
 }
 void main() {
-  vec2 sheet = a * 5.0;
+  vec2 sheet = a * 8.0; // reaches the corners of any window, however high it folds
   at = vec3(sheet, 1.8 * noise(vec3(sheet * 0.086, 0.0) + 2.0 + time * 0.24));
   // Turned by 235 degrees, and seen from 3.9 away, 25 degrees from below.
   vec3 p = vec3(-0.5736 * at.x + 0.8192 * at.y - 0.5, -0.8192 * at.x - 0.5736 * at.y + 0.1, at.z);
   vec3 seen = vec3(-p.x, 0.9063 * p.y - 0.4226 * p.z, 3.9 + 0.4226 * p.y + 0.9063 * p.z);
-    gl_Position = vec4(seen.xy * 2.4142 * vec2(size.y / size.x, 1.0), (seen.z - 0.2) * 1.02 - 0.2, seen.z);
+  gl_Position = vec4(seen.xy * 2.4142 * vec2(size.y / size.x, 1.0), (seen.z - 0.2) * 1.02 - 0.2, seen.z);
 }`;
   const shader = `
 precision highp float;
