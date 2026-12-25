@@ -53,6 +53,13 @@ jobs:
       - name: TeX
         working-directory: mobile/web
         run: npm run tex
+      - uses: actions/cache@v4
+        with:
+          path: mobile/web/cache/programs
+          key: programs-${{ hashFiles('mobile/web/programs.json') }}
+      - name: Typst, Pandoc, and R
+        working-directory: mobile/web
+        run: npm run programs && npm test
       - name: App
         working-directory: mobile/android
         run: gradle --no-daemon lintDebug assembleDebug

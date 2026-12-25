@@ -35,7 +35,18 @@ for (const [name, p] of Object.entries(all)) {
     await writeFile(join(into, "fonts.json"), JSON.stringify(got.map(([f]) => f).filter((f) => f !== "NOTICE")));
     continue;
   }
+  if (p.files_as_they_are) {
+    const got = await Promise.all(Object.entries(p.files_as_they_are).map(async ([f, sha]) => [f, (await get(p.url + f, sha)).data]));
+    for (const [f, data] of got) await writeFile(join(into, f), data);
+    await writeFile(join(into, "index.json"), JSON.stringify(got.map(([f]) => f)));
+    continue;
+  }
   const { kept, data } = await get(p.url, p.sha256);
+  if (p.unpack) {
+    const done = spawnSync("tar", ["-xzf", kept, "-C", into, "--strip-components=1", ...p.unpack.only.map((f) => p.unpack.from + f)], { stdio: "inherit" });
+    if (done.status !== 0) throw new Error(`tar could not unpack ${p.url}`);
+    continue;
+  }
   const zip = p.url.endsWith(".zip") && unzipSync(data);
   for (const [from, to] of Object.entries(p.files)) {
     const out = zip ? zip[from] : spawnSync("tar", ["-xzOf", kept, from], { maxBuffer: 1e9 }).stdout;

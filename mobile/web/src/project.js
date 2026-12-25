@@ -1,5 +1,6 @@
 // Projects as the desktop app keeps them: a folder of sources with .opentex/project.json in it.
 import { files } from "./host.js";
+import { allow, mayRun } from "./settings.js";
 import { strToU8, unzipSync, zipSync } from "fflate";
 
 const META = ".opentex/project.json";
@@ -10,7 +11,7 @@ export const isText = (path) => {
   return TEXT.has(ext) || TEXT.has(ext.toLowerCase());
 };
 /** Whether a document can begin in it */
-export const isMain = (path) => /\.(tex|typ)$/i.test(path);
+export const isMain = (path) => /\.(tex|typ|Rnw|Rtex)$/i.test(path);
 export const isTypst = (path) => /\.typ$/i.test(path);
 export const PDF = ".tmp/main.pdf";
 export const SYNCTEX = ".tmp/main.synctex.gz";
@@ -45,7 +46,7 @@ export async function about(id, names) {
     return { name: id, main: "main.tex", engine: "pdflatex", ...JSON.parse(await files.text(`${id}/${META}`)) };
   } catch {
     // Somebody else's folder: the document is the file that begins one, the outermost first.
-    const texs = names.filter((n) => n.endsWith(".tex")).sort((a, b) => a.split("/").length - b.split("/").length || (b === "main.tex") - (a === "main.tex") || a.localeCompare(b));
+    const texs = names.filter((n) => /\.(tex|Rnw|Rtex)$/.test(n)).sort((a, b) => a.split("/").length - b.split("/").length || (b === "main.tex") - (a === "main.tex") || a.localeCompare(b));
     let main = texs[0] ?? "main.tex";
     let engine = "pdflatex";
     for (const n of texs.slice(0, 50)) {
@@ -67,6 +68,7 @@ export async function free(name) {
   const taken = new Set((await files.list()).map((f) => f.path.split("/")[0].toLowerCase()));
   let id = tidy(name);
   for (let n = 2; taken.has(id.toLowerCase()); n++) id = `${tidy(name)} ${n}`;
+  if (mayRun(id)) allow(id, false); // that was for another project of this name
   return id;
 }
 
@@ -89,7 +91,7 @@ export function unpack(data) {
 
 export async function fromZip({ name, data }) {
   const entries = unpack(data);
-  if (!entries.some(([p]) => isMain(p))) throw new Error("There is no .tex or .typ file in this archive.");
+  if (!entries.some(([p]) => isMain(p))) throw new Error("There is no .tex, .Rnw, or .typ file in this archive.");
   const id = await free(name.replace(/\.zip$/i, ""));
   for (const [p, d] of entries) await files.write(`${id}/${p}`, d);
   return id;

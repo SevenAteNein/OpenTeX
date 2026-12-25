@@ -1,6 +1,6 @@
 // What somebody has chosen for the app on this tablet.
 const KEY = "opentex";
-const DEFAULTS = { size: 15, look: "system", updates: true, follow: false, name: "" };
+const DEFAULTS = { size: 15, look: "system", updates: true, follow: false, name: "", runs: [] };
 let kept = {};
 try {
   kept = JSON.parse(localStorage.getItem(KEY)) ?? {};
@@ -15,6 +15,10 @@ export function apply() {
   else root.dataset.look = settings.look;
   document.body.style.setProperty("--size", `${settings.size}px`);
 }
+/** Whether a project's R code may run. It is kept here and not in the project, or a project from somebody else could allow it itself. */
+export const mayRun = (id) => settings.runs.includes(id);
+export const allow = (id, yes) => choose({ runs: [...settings.runs.filter((x) => x !== id), ...(yes ? [id] : [])] });
+
 export function choose(changes) {
   Object.assign(settings, changes);
   try {

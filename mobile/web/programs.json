@@ -42,5 +42,35 @@
       "pandoc-3.15-wasm/COPYING.md": "COPYING.md",
       "pandoc-3.15-wasm/COPYRIGHT": "COPYRIGHT"
     }
+  },
+  "r": {
+    "about": "R 4.6.0 in WebAssembly, by the webR project (GPL-3.0, MIT): https://github.com/r-wasm/webr",
+    "url": "https://registry.npmjs.org/webr/-/webr-0.6.1.tgz",
+    "sha256": "f9b59c8e179f2348110d74c6422f672912ada2df27ce32a902bfb4f3610de89b",
+    "unpack": {
+      "from": "package/",
+      "only": [
+        "LICENSE.md",
+        "dist/webr.js",
+        "dist/webr-worker.js",
+        "dist/R.js",
+        "dist/R.wasm",
+        "dist/libRblas.so",
+        "dist/libRlapack.so",
+        "dist/vfs"
+      ]
+    }
+  },
+  "r-packages": {
+    "about": "knitr (GPL) and what it needs: evaluate (MIT), highr (GPL), xfun (MIT), and yaml (BSD-3-Clause), built by the webR project",
+    "url": "https://repo.r-wasm.org/bin/emscripten/contrib/4.6/",
+    "into": "r/packages",
+    "files_as_they_are": {
+      "evaluate_1.0.5.tgz": "78e951393968c4d2298d9ea380bb06ab31f037dc9eaf74fac9b59a77c3801c3c",
+      "highr_0.12.tgz": "007f33651dca953ffa35db7362776aa8a00993c6f3986c46cfdc2e0759581871",
+      "knitr_1.52.tgz": "7d6a45ce61a39380eae654dbcf1cc79b9a4f4d3d06560e20c08fd017faaf80ac",
+      "xfun_0.61.tgz": "62e6499ecbf49a3a2fc7343ac836c91c80f4d6bab5edeaed97fc1450230ff686",
+      "yaml_2.3.12.tgz": "027e4bd87fcd16d0ba744dd41c51e2eb711c07d873f6050e65c8daf454d74f13"
+    }
   }
 }

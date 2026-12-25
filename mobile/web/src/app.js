@@ -3,7 +3,6 @@ import { Annotation, StateEffect, StateField, Transaction } from "@codemirror/st
 import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
 import { indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
-import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
@@ -11,11 +10,13 @@ import { Guest, Host, normal, parseInvitation } from "./cowork.js";
 import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import * as C from "./count.js";
+import { latex } from "./knitr-mode.js";
 import * as N from "./notes.js";
 import * as ot from "./ot.js";
 import { outline } from "./outline.js";
 import * as P from "./project.js";
-import { apply, choose as set, settings } from "./settings.js";
+import { asTex, hasR, knit, stop as stopR } from "./r.js";
+import { allow, apply, choose as set, mayRun, settings } from "./settings.js";
 import { find, parse } from "./synctex.js";
 import { compile } from "./tex.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
@@ -73,7 +74,7 @@ function choose(options) {
   $("menu-items").replaceChildren(...options.map(button));
   menu.showModal();
 }
-$("menu").onclick = (e) => e.target === $("menu") && $("menu").close();
+$("menu").onclick = (e) => void (e.target === $("menu") && $("menu").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 const guard = (do_) => async (...a) => {
   try {
     await do_(...a);
@@ -118,7 +119,7 @@ async function home() {
           choose([
             ["Rename…", () => rename(p.id, meta)],
             ["Share as .zip", async () => share(`${P.tidy(meta.name)}.zip`, await P.toZip(p.id))],
-            ["Delete…", async () => (await ask(`Delete “${meta.name}” and all of its files? This can't be undone.`, undefined, "Delete")) && (await files.remove(p.id), home()), true],
+            ["Delete…", async () => (await ask(`Delete “${meta.name}” and all of its files? This can't be undone.`, undefined, "Delete")) && (await files.remove(p.id), allow(p.id, false), home()), true],
           ]),
         );
         return card;
@@ -243,7 +244,7 @@ async function edit(name, line) {
       extensions: [
         basicSetup,
         keymap.of([{ key: "Mod-Enter", run: () => (guard(run)(), true) }, indentWithTab]),
-        StreamLanguage.define(P.isTypst(name ?? "") ? typst : stex),
+        StreamLanguage.define(P.isTypst(name ?? "") ? typst : latex),
         syntaxHighlighting(look),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "true" }),
@@ -314,15 +315,32 @@ async function run() {
     }
     const start = performance.now();
     const isTypst = P.isTypst(meta.main);
-    const { pdf, synctex, log, found = issues(log) } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(sources, meta.main, engine(), say);
+    let code = { sources, found: [], knitted: [] };
+    const withR = isTypst ? null : [...texts].find(([f, t]) => hasR(f, t));
+    if (withR && mayRun(id) && !live) {
+      Object.assign($("compile"), { textContent: "Stop", disabled: false });
+      try {
+        code = await knit(sources, meta.main, say);
+      } finally {
+        Object.assign($("compile"), { textContent: "Compile", disabled: true });
+      }
+    } else if (withR) {
+      const why = live ? "This document contains R code, which does not run while co-working." : "This document contains R code, which was not run. Allow it in the project options.";
+      code.found.push({ kind: "warning", text: why, line: null, near: "", file: withR[0] });
+      code.sources = sources.map((f) => ({ ...f, path: asTex(f.path) }));
+    }
+    const { pdf, synctex, log, found = issues(log) } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
     if (open?.id !== id) return;
+    // The results moved the lines: only what TeX quotes tells where something is in the source.
+    if (code.knitted.length) for (const i of found) if (![...texts].some(([, t]) => i.near && t.split("\n")[i.line - 1]?.includes(i.near))) i.line = null;
+    found.unshift(...code.found);
     const errors = found.filter((i) => i.kind === "error").length;
     count(found);
     if (!pdf && !errors) found.unshift({ kind: "error", text: `${isTypst ? "Typst" : "TeX"} made no PDF.`, line: null, near: "" });
     $("issues").replaceChildren(
       ...found.map((i) => {
-        const at = isTypst ? (texts.has(i.file) ? i.file : null) : fileOf(i, texts, meta.main);
-        const b = el("button", { textContent: i.text + (at ? ` (${at}, line ${i.line})` : "") });
+        const at = i.file || isTypst ? (texts.has(i.file) ? i.file : null) : fileOf(i, texts, meta.main);
+        const b = el("button", { textContent: i.text + (at ? ` (${at}${i.line ? `, line ${i.line}` : ""})` : "") });
         if (at) b.onclick = guard(() => edit(at, i.line));
         return el("li", { className: i.kind }, b);
       }),
@@ -334,8 +352,8 @@ async function run() {
     }
     say(`Compiled in ${((performance.now() - start) / 1000).toFixed(1)} s`, errors ? "warning" : "ok");
     await files.write(`${id}/${P.PDF}`, pdf);
-    open.places = synctex && parse(synctex);
-    if (synctex) await files.write(`${id}/${P.SYNCTEX}`, synctex);
+    open.places = synctex && !code.knitted.length ? parse(synctex) : null;
+    await files.write(`${id}/${P.SYNCTEX}`, open.places ? synctex : ""); // an older one would point to the wrong places
     await draw(pdf);
     follow();
   } catch (e) {
@@ -483,7 +501,7 @@ function more() {
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
   $("more").showModal();
 }
-$("more").onclick = (e) => e.target === $("more") && $("more").close();
+$("more").onclick = (e) => void (e.target === $("more") && $("more").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 $("nine").onclick = more;
 
 function panel(title, ...content) {
@@ -492,7 +510,7 @@ function panel(title, ...content) {
   if (!$("panel").open) $("panel").showModal();
 }
 $("panel-close").onclick = () => $("panel").close();
-$("panel").onclick = (e) => e.target === $("panel") && $("panel").close();
+$("panel").onclick = (e) => void (e.target === $("panel") && $("panel").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 const row = (title, about, control) => el("label", {}, el("span", {}, title, ...(about ? [el("small", { textContent: about })] : [])), control);
 const select = (options, value, onchange) => {
   const s = el("select", { onchange: () => guard(onchange)(s.value) }, ...options.map(([v, t]) => el("option", { value: v, textContent: t })));
@@ -546,12 +564,15 @@ const engine = () => (open.meta.engine in ENGINES ? open.meta.engine : "pdflatex
 function options() {
   const name = el("input", { value: open.meta.name, autocomplete: "off" });
   name.onchange = guard(async () => (name.value.trim() ? change({ name: name.value.trim() }) : (name.value = open.meta.name)));
+  const code = el("input", { type: "checkbox", checked: mayRun(open.id) && !live, disabled: !!live });
+  code.onchange = () => allow(open.id, code.checked);
   const mains = open.names.filter(P.isMain);
   panel(
     "Project options",
     row("Name", "", name),
     row("Main file", "Where the document begins", select(mains.map((n) => [n, n]), open.meta.main, async (main) => (await change(asMain(main)), options()))),
-    ...(P.isTypst(open.meta.main) ? [] : [row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine })))]),
+    ...(P.isTypst(open.meta.main) ? [] : [row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine }))),
+      row("Compile embedded R code?", live ? "Off while co-working." : "Runs the code of this document on the tablet, by knitr. Allow it only if you trust the document: the code can use the internet.", code)]),
   );
 }
 
@@ -1053,8 +1074,11 @@ $("back").onclick = guard(home);
 $("undo").onclick = () => step(undo);
 $("redo").onclick = () => step(redo);
 $("folder").onclick = guard(async () => {
+  const before = new Set((await P.projects()).map((p) => p.id));
   const id = await pickFolder();
-  if (id) await show(id);
+  if (!id) return;
+  if (!before.has(id)) allow(id, false);
+  await show(id);
 });
 $("update").onclick = guard(() => visit(PAGE));
 $("where").textContent = `Projects folder: ${WHERE}`;
@@ -1077,7 +1101,7 @@ $("import").onclick = guard(async () => {
   const f = await pick();
   if (f) await show(await P.fromZip(f));
 });
-$("compile").onclick = guard(run);
+$("compile").onclick = guard(() => (busy ? stopR() : run()));
 $("add").onclick = guard(async () => {
   let name = (await ask("What should the file be called?", P.isTypst(open.meta.main) ? "chapter.typ" : "chapter.tex"))?.split("/").map(P.tidy).join("/");
   if (!name) return;
