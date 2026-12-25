@@ -444,6 +444,8 @@ text that people see stands in `tr("…")`. The messages of TeX and the other pr
 
 ## Roadmap
 
+OpenTeX seeks to do it all! From where things stand now, the developmental road ahead prioritizes adding the following features, though if you have ideas of your own, don't hesitate to develop them and/or make a PR:
+
 ### Next
 
 - **0.11.0** — linked scrolling between a Typst source and its PDF.
@@ -612,6 +614,6 @@ TexIt features that are not in this preview yet:
 
 ## License
 
-OpenTeX is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
+OpenTeX is free and open-source software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
 License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
-version. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+version. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) if you'd like to know more.
