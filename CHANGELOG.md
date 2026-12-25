@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.8
+
+- The start on tablets is a sheet that folds like silk, in place of lava: it sweeps in behind the logo and folds back.
+  It moves as [ShaderGradient](https://github.com/ruucm/shadergradient) (MIT) does.
+
 ## 0.10.7
 
 - On tablets, the app starts with lava in the colours of OpenTeX: it rises behind the white logo, flows while the app loads,
