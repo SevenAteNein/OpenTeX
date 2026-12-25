@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.11
+
+- *Join live session* is a button on the desktop's project page, too, to the left of *Import .zip*.
+  Where four buttons have no room beside each other, they stand two and two, so the window still fits half a screen.
+
 ## 0.10.10
 
 - Tablets start with the sheet and the logo at once, without a white page before them; it only sweeps out.

@@ -2649,7 +2649,7 @@ msgstr "Animationen minimieren"
 
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
-msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations at <a href='{weblate}'>Weblate</a>!"
+msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations on <a href='{weblate}'>Weblate</a>!"
 msgstr "Sieh dir den Quelltext auf <a href='{repository}'>{repository}</a> an oder trage dazu bei, oder hilf uns auf <a href='{weblate}'>Weblate</a> zu natürlicheren und vielfältigeren Übersetzungen!"
 
 #: src/opentex/gui/dialogs.py
@@ -3525,3 +3525,7 @@ msgstr ""
 "<li>Jeder kompiliert auf dem eigenen Computer: Ein fehlendes Paket oder eine fehlende Schrift fehlt nur dort.</li>\n"
 "<li>Wer mit dir teilt, kann deine IP-Adresse sehen. Relays sehen sie auch, aber nie deinen Text.</li>\n"
 "</ul>\n"
+
+#: src/opentex/gui/dashboard.py
+msgid "Join live session"
+msgstr "Sitzung beitreten"

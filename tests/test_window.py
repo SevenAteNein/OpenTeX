@@ -302,12 +302,26 @@ def test_fonts_of_the_interface(window):
         w.reapply_theme()
 
 
-def test_buttons_of_the_main_page_are_equally_wide(window):
-    d = window[0].dashboard
-    three = (d.b_zip, d.b_open, d.b_new)
+def test_buttons_of_the_main_page_are_equally_wide(window, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    w = window[0]
+    d = w.dashboard
+    four = (d.b_join, d.b_zip, d.b_open, d.b_new)
+    asked = []
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (asked.append(a[1]), ("", False))[1])
+    d.b_join.click()
+    assert asked == ["Join a live co-working session"]
+    w.close_project()
+    for width, rows in ((1440, 1), (300, 2), (1440, 1)):  # narrow: as narrow as it gets, which fits half a laptop's screen
+        w.resize(width, 700)
+        QApplication.processEvents()
+        assert len({b.y() for b in four}) == rows and len({b.width() for b in four}) == 1
+        assert d.b_new.x() == max(b.x() for b in four) and d.b_new.y() == max(b.y() for b in four)
+        assert rows == 1 or w.width() < 800
     for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_zip, "One that is longer than either of them")):
         b.setText(words)
-        assert len({x.sizeHint().width() for x in three}) == 1 and b.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)
+        assert len({x.sizeHint().width() for x in four}) == 1 and b.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)
 
 
 def test_export_from_the_toolbar(window, monkeypatch, tmp_path):

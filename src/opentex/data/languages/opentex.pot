@@ -1277,6 +1277,10 @@ msgid "Simple but powerful typesetting for all."
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
+msgid "Join live session"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
 msgid "Import .zip"
 msgstr ""
 
@@ -1619,7 +1623,7 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
-msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations at <a href='{weblate}'>Weblate</a>!"
+msgid "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and diverse translations on <a href='{weblate}'>Weblate</a>!"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py

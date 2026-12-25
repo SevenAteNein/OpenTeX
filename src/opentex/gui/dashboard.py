@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -119,6 +120,7 @@ class _Equal(QPushButton):
 class Dashboard(QWidget):
     open_project = Signal(str)
     new_project = Signal()
+    join_session = Signal()
     import_zip = Signal()
     open_folder = Signal()
 
@@ -137,25 +139,32 @@ class Dashboard(QWidget):
         self.search.setMaximumWidth(240)
         self.search.setMinimumWidth(96)
         self.search.textChanged.connect(self._filter)
+        self.b_join = _Equal(tr("Join live session"))
+        self.b_join.clicked.connect(self.join_session)
         self.b_zip = _Equal(tr("Import .zip"))
         self.b_zip.clicked.connect(self.import_zip)
         self.b_open = _Equal(tr("Open Folder"))
         self.b_open.clicked.connect(self.open_folder)
         self.b_new = _Equal(tr("New Project"))
         self.b_new.setObjectName("primary")
-        for b in (group := (self.b_zip, self.b_open, self.b_new)):
+        for b in (group := (self.b_join, self.b_zip, self.b_open, self.b_new)):
             b.group = group
         self.b_new.clicked.connect(self.new_project)
 
-        head = QHBoxLayout()
+        head = self.head = QHBoxLayout()
         brand = QVBoxLayout()
         brand.setSpacing(4)
         brand.addWidget(self.logo)
         brand.addWidget(self.tagline)
         head.addLayout(brand)
+        head.setAlignment(brand, Qt.AlignBottom)  # logo and line stay together beside two rows of buttons
         head.addStretch(1)
-        for w in (self.search, self.b_zip, self.b_open, self.b_new):
-            head.addWidget(w, 3 if w is self.search else 0, Qt.AlignBottom)
+        head.addWidget(self.search, 3, Qt.AlignBottom)
+        self.ways = QGridLayout()
+        self.ways.setSpacing(head.spacing() if head.spacing() > 0 else 12)
+        head.addLayout(self.ways)
+        self._rows = 0
+        self._in_rows(1)
 
         self.section = QLabel(tr("PROJECTS"))
         self.section.setObjectName("sectionTitle")
@@ -209,8 +218,27 @@ class Dashboard(QWidget):
         out.sort(key=lambda p: p.meta.updated, reverse=True)
         return out
 
+    def _in_rows(self, rows: int) -> None:
+        """The buttons in one row, or two and two where that has no room."""
+        if rows == self._rows:
+            return
+        self._rows = rows
+        for i, b in enumerate(self.b_new.group):
+            self.ways.addWidget(b, *divmod(i, 4 // rows), Qt.AlignBottom)
+
+    def _spared(self) -> int:
+        """How much narrower two rows are than one"""
+        return 2 * (self.b_new.sizeHint().width() + self.ways.spacing())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        s = super().minimumSizeHint()
+        return QSize(s.width() - self._spared(), s.height()) if self._rows == 1 else s
+
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
+        m = self.layout().contentsMargins()
+        needs = self.head.minimumSize().width() + m.left() + m.right() + (self._spared() if self._rows == 2 else 0)
+        self._in_rows(1 if self.width() >= needs else 2)
         self._centre()
 
     def _centre(self) -> None:

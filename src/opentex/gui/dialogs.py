@@ -111,7 +111,7 @@ class AboutDialog(QDialog):
             (
                 tr(
                     "Visit and/or contribute to source at <a href='{repository}'>{repository}</a>, or help us achieve more natural and "
-                    "diverse translations at <a href='{weblate}'>Weblate</a>!",
+                    "diverse translations on <a href='{weblate}'>Weblate</a>!",
                     repository=REPOSITORY,
                     weblate=WEBLATE,
                 ),

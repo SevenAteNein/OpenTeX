@@ -164,6 +164,7 @@ class MainWindow(QMainWindow):
         self.dashboard = Dashboard(settings, self.colors)
         self.dashboard.open_project.connect(self.open_project)
         self.dashboard.new_project.connect(self.new_project)
+        self.dashboard.join_session.connect(self.join_dialog)
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
         shared = app.findChild(Updater, options=Qt.FindDirectChildrenOnly)
