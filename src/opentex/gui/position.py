@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QRectF, QTimer
 
 from opentex.core import synctex
 from opentex.core.i18n import tr
-from opentex.core.translate import FAMILY
+from opentex.core.translate import FAMILY, SYNCED
 
 from .linked import Glide
 from .pdfview import Mark
@@ -72,7 +72,7 @@ class Position(QObject):
     def show(self) -> None:
         ws = self.ws
         follow, self._follow = self._follow, False
-        if not self.on or not ws._syncdata or not ws.pdf.pages or FAMILY[ws.project.meta.format] != "tex":
+        if not self.on or not ws._syncdata or not ws.pdf.pages or FAMILY[ws.project.meta.format] not in SYNCED:
             ws.pdf.set_marks([])
             return
         marks: list[Mark] = []

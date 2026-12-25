@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
 const data = join(here, "../../src/opentex/data");
-const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "sync", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble"];
+const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "sync", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble", "info"];
 
 await mkdir(dist, { recursive: true });
 await build({
@@ -45,7 +45,7 @@ const templates = [];
 const JOURNALS = ["journal-ieee", "journal-ams"]; // the tablets' TeX has no other journal's class
 for (const id of index.order) {
   const about = JSON.parse(await readFile(join(from, id, "template.json"), "utf8"));
-  if ((about.format ?? "latex") !== "latex") continue; // no Typst or TeXmacs on tablets yet
+  if (!["latex", "amslatex", "revtex"].includes(about.format ?? "latex")) continue; // only LaTeX on tablets so far
   if (about.category === "journal" && !JOURNALS.includes(id)) continue;
   await cp(join(from, id, "files"), join(dist, "templates", id, "files"), { recursive: true });
   await cp(join(from, id, "preview.png"), join(dist, "templates", id, "preview.png"));

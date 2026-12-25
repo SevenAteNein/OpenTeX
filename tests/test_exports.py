@@ -1,4 +1,4 @@
-"""The document as SVG, EPUB, ODT, DOCX and PPTX."""
+"""The document in other formats."""
 
 import re
 import zipfile
@@ -8,8 +8,9 @@ from test_pdfrender import _minimal_pdf
 
 from opentex.core import exports
 from opentex.core.compiler import which
-from opentex.core.exports import PANDOC, _slides, export
+from opentex.core.exports import export
 from opentex.core.project import create_project
+from opentex.core.rewrite import slides
 from opentex.core.translate import TranslateError
 
 needs_pandoc = pytest.mark.skipif(not which("pandoc"), reason="needs Pandoc")
@@ -23,7 +24,7 @@ def _slide_texts(pptx):
 
 
 def test_frames_become_headings():
-    tex = _slides(
+    tex = slides(
         r"""\begin{frame}[plain]
   \titlepage
 \end{frame}
@@ -47,9 +48,6 @@ def test_what_cannot_be(tmp_path):
             export(p, tmp_path / name)
     with pytest.raises(TranslateError, match="xyz"):
         export(p, tmp_path / "a.xyz")
-    p.meta.format = "plain"
-    with pytest.raises(TranslateError, match="Plain TeX"):
-        export(p, tmp_path / "a.docx")
 
 
 def test_pages_as_svg(tmp_path):
@@ -72,7 +70,7 @@ def test_many_pages_get_a_folder(tmp_path, monkeypatch):
 
 
 @needs_pandoc
-@pytest.mark.parametrize("fmt", PANDOC)
+@pytest.mark.parametrize("fmt", ("epub", "odt", "docx", "pptx"))
 def test_an_article(tmp_path, fmt):
     p = create_project(tmp_path, "Demo", "article")
     before = {f: (p.root / f).read_bytes() for f in p.files()}
@@ -114,3 +112,91 @@ def test_a_typst_document(tmp_path):
     p.meta.main, p.meta.format = "main.typ", "typst"
     with zipfile.ZipFile(export(p, tmp_path / "a.docx").path) as z:
         assert "Hello" in z.read("word/document.xml").decode()
+
+
+FULL = r"""\documentclass{article}\usepackage{graphicx}
+\title{A \emph{fine} title}\author{Ada}
+\begin{document}\maketitle
+\section{First}\label{sec:first}
+See \ref{sec:first}. Prices: 5\% \& more. $a^2+b^2$ and $a^2+b^2$ and
+
+\[ \int_0^1 x\,dx \]
+
+\includegraphics{dot.png}
+\begin{itemize}\item yes \item no: 1\end{itemize}
+\end{document}
+"""
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc0f01f0005050102cfa02e4d0000000049454e44ae426082"
+)
+
+
+@needs_pandoc
+@pytest.mark.parametrize("fmt", ["html", "xhtml", "xml", "yaml", "mathml", "opendocument", "docbook", "tei"])
+def test_formats_for_the_web_and_for_programs(tmp_path, fmt):
+    from xml.etree import ElementTree as ET
+
+    p = create_project(tmp_path, "Demo", "blank")
+    p.write_text("main.tex", FULL)
+    (p.root / "dot.png").write_bytes(PNG)
+    dest = tmp_path / f"out.{exports.SUFFIXES[fmt]}"
+    made = export(p, dest, fmt)
+    if fmt == "mathml":
+        files = sorted(made.path.iterdir())
+        assert [f.name for f in files] == ["out-1.mml", "out-2.mml"]  # the same one only once
+        assert all(ET.parse(f).getroot().tag == "{http://www.w3.org/1998/Math/MathML}math" for f in files)
+        return
+    text = dest.read_text(encoding="utf-8")
+    assert made.path == dest and "title" in text and "Ada" in text
+    if fmt == "yaml":
+        assert "title: A *fine* title" in text or 'title: "A *fine* title"' in text
+        assert 'formula: "\\\\int_0^1 x\\\\,dx"' in text and '"no: 1"' in text and "- \"yes\"" in text
+    elif fmt == "html":
+        assert text.startswith("<!DOCTYPE html>") and "<math" in text and "data:image/png;base64," in text
+    else:
+        ET.fromstring(re.sub(r"<!DOCTYPE[^>]*>", "", text))
+    if fmt == "opendocument":
+        assert "<office:binary-data>iVBOR" in text and "<math" in text and 'office:mimetype="application/vnd.oasis.opendocument.text"' in text
+    if fmt == "xhtml":
+        assert 'xmlns="http://www.w3.org/1999/xhtml"' in text and "<math" in text and "base64" in text
+    if fmt in exports.BESIDE:
+        pictures = tmp_path / "out-pictures"
+        assert len(list(pictures.iterdir())) == 1 and "out-pictures/" in text and str(tmp_path) not in text
+    if fmt in ("docbook", "tei"):
+        assert 'xml:id="sec-first"' in text
+
+
+@pytest.mark.skipif(not which("pandoc"), reason="needs Pandoc")
+@pytest.mark.parametrize(
+    "fmt, main, text",
+    [
+        ("plain", "main.tex", "\\beginsection 1. First\n\nSome {\\it words}: $${a\\over b}$$\n\\bye\n"),
+        ("context", "main.mkiv", "\\starttext\n\\startsection[title={First}]\nSome {\\em words}: \\startformula \\frac{a}{b} \\stopformula\n\\stopsection\n\\stoptext\n"),
+    ],
+)
+def test_plain_and_context(tmp_path, fmt, main, text):
+    p = create_project(tmp_path, "Demo", "blank")
+    p.meta.format, p.meta.main = fmt, main
+    p.write_text(main, text)
+    export(p, tmp_path / "a.html")
+    page = (tmp_path / "a.html").read_text(encoding="utf-8")
+    assert "First</h" in page and "<em>words</em>" in page and "<mfrac>" in page
+
+
+@needs_pandoc
+def test_asciimath(tmp_path):
+    p = create_project(tmp_path, "Demo", "blank")
+    p.write_text("main.tex", FULL)
+    made = export(p, tmp_path / "out.asciimath")
+    lines = made.path.read_text(encoding="utf-8").splitlines()
+    assert lines and lines == [*dict.fromkeys(lines)] and "`int_0^1 x d x`" in lines, lines
+    p.write_text("main.tex", "\\documentclass{article}\\begin{document}$\\unheard{x}$ and $x$\\end{document}")
+    assert "parts of 1 formula" in export(p, tmp_path / "b.am").lost
+
+
+def test_no_formulas(tmp_path):
+    p = create_project(tmp_path, "Demo", "blank")
+    p.write_text("main.tex", "\\documentclass{article}\\begin{document}Hi\\end{document}")
+    if which("pandoc"):
+        with pytest.raises(TranslateError, match="no formulas"):
+            export(p, tmp_path / "a.mml")

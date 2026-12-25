@@ -178,11 +178,11 @@ def test_popover_files_column_and_remote_edits(tmp_path):
     # the popover: choices go to the project, permissions to this machine's settings only
     pop = ProjectPopover(ws.project, s, w.colors)
     pop.engine.setCurrentIndex(pop.engine.findData("lualatex"))
-    pop.format.setCurrentIndex(pop.format.findData("plain"))
+    pop.format.setCurrentIndex(pop.format.findData("amslatex"))
     pop.hide_temp.click()
     pop.shell.click()
     saved = Project(p.root)
-    assert (saved.meta.engine, saved.meta.format, saved.meta.hide_temp) == ("lualatex", "plain", False)
+    assert (saved.meta.engine, saved.meta.format, saved.meta.hide_temp) == ("lualatex", "amslatex", False)
     assert Settings.load().permitted(saved.root) == {"shell"}
     assert "shell" not in (p.root / ".opentex" / "project.json").read_text()
     pop.close()

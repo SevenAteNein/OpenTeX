@@ -1,0 +1,1386 @@
+"""The formula editor: build a formula from pieces, and see its TeX at the same time; or write the TeX, and see the formula."""
+
+from __future__ import annotations
+
+import copy
+import re
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontDatabase,
+    QFontMetricsF,
+    QGuiApplication,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
+from PySide6.QtWidgets import (
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QTabBar,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from opentex.core import formula as F
+from opentex.core.i18n import N, tr
+from opentex.core.latex_data import symbol_groups
+
+from .theme import Colors, mono_family
+from .widgets import Dropdown
+
+FONTS = ("STIX Two Text", "STIXGeneral", "Latin Modern Roman", "Cambria", "Times New Roman", "Liberation Serif", "DejaVu Serif")
+SMALLER, LEAST = 0.72, 0.5
+
+
+def _family() -> str:
+    try:
+        there = set(QFontDatabase.families())
+    except TypeError:  # Qt 5: not without an object
+        there = set(QFontDatabase().families())
+    return next((f for f in FONTS if f in there), "serif")
+
+
+# ── drawing ──
+
+
+class Box:
+    """What takes up room: its width, how far it reaches above and below the line, and what is drawn at which place in it."""
+
+    __slots__ = ("w", "up", "down", "parts", "row", "stops")
+
+    def __init__(self, w: float = 0.0, up: float = 0.0, down: float = 0.0):
+        self.w, self.up, self.down = w, up, down
+        self.parts: list = []  # (x, y, Box or a function that draws)
+        self.row: F.Row | None = None
+        self.stops: list[float] = []  # where the cursor can be, for a row
+
+    def add(self, x: float, y: float, part) -> None:
+        self.parts.append((x, y, part))
+
+    def walk(self, x: float, y: float, draw: list, rows: list) -> None:
+        if self.row is not None:
+            rows.append((self.row, QRectF(x, y - self.up, self.w, self.up + self.down), y, [x + s for s in self.stops]))
+        for px, py, part in self.parts:
+            if isinstance(part, Box):
+                part.walk(x + px, y + py, draw, rows)
+            else:
+                draw.append((x + px, y + py, part))
+
+
+class Setter:
+    """Lays formulas out, roughly as TeX does."""
+
+    def __init__(self, size: float, colours: Colors):
+        self.size, self.c, self.family = size, colours, _family()
+        self.mono = mono_family()
+        self._fonts: dict = {}
+
+    def font(self, scale: float, italic=False, bold=False, mono=False) -> tuple[QFont, QFontMetricsF]:
+        key = (round(scale, 3), italic, bold, mono)
+        if key not in self._fonts:
+            f = QFont(self.mono if mono else self.family)
+            f.setPixelSize(max(6, round(self.size * scale)))
+            f.setItalic(italic)
+            f.setBold(bold)
+            self._fonts[key] = (f, QFontMetricsF(f))
+        return self._fonts[key]
+
+    def letters(self, text: str, scale: float, italic=False, bold=False, mono=False, colour: str | None = None) -> Box:
+        font, m = self.font(scale, italic, bold, mono)
+        r = m.tightBoundingRect(text)
+        em = self.size * scale
+        w, shift = m.horizontalAdvance(text), 0.0
+        if len(text) == 1 and not text.isalnum() and not text.isspace():  # some fonts leave much room around their symbols
+            w, shift = r.width() + em * 0.12, em * 0.06 - r.left()
+        box = Box(w, max(-r.top(), em * 0.45), max(r.bottom(), em * 0.05))
+        colour = colour or self.c.text
+
+        def draw(p: QPainter, x: float, y: float) -> None:
+            p.setFont(font)
+            p.setPen(QColor(colour))
+            p.drawText(QPointF(x + shift, y), text)
+
+        box.add(0, 0, draw)
+        return box
+
+    def stretched(self, char: str, up: float, down: float, scale: float) -> Box:
+        """A bracket as tall as what it holds."""
+        em = self.size * scale
+        axis = em * 0.25
+        half = max(up - axis, down + axis, em * 0.42)
+        w = em * {"{": 0.42, "}": 0.42, "‖": 0.36, "|": 0.22}.get(char, 0.34)
+        box = Box(w, half + axis, half - axis)
+
+        def draw(p: QPainter, x: float, y: float) -> None:
+            top, bottom, mid = y - axis - half, y - axis + half, y - axis
+            left, right = x + w * 0.25, x + w * 0.8
+            path = QPainterPath()
+            if char in "({[⟨⌊⌈":
+                near, far = left, right
+            else:
+                near, far = right, left
+            if char in "()":
+                path.moveTo(far, top)
+                path.cubicTo(near, top + half * 0.5, near, bottom - half * 0.5, far, bottom)
+            elif char in "[]⌊⌋⌈⌉":
+                path.moveTo(far if char not in "⌊⌋" else near, top)
+                path.lineTo(near, top)
+                path.lineTo(near, bottom)
+                if char not in "⌈⌉":
+                    path.lineTo(far, bottom)
+            elif char in "⟨⟩":
+                path.moveTo(far, top)
+                path.lineTo(near, mid)
+                path.lineTo(far, bottom)
+            elif char in "{}":
+                centre, bend = (near + far) / 2, min(half * 0.45, em * 0.3)
+                path.moveTo(far, top)
+                path.quadTo(centre, top, centre, top + bend)
+                path.lineTo(centre, mid - bend)
+                path.quadTo(centre, mid, near, mid)
+                path.quadTo(centre, mid, centre, mid + bend)
+                path.lineTo(centre, bottom - bend)
+                path.quadTo(centre, bottom, far, bottom)
+            elif char == "/" or char == "\\":
+                a, b = (right, left) if char == "/" else (left, right)
+                path.moveTo(a, top)
+                path.lineTo(b, bottom)
+            else:
+                for at in (x + w * 0.3, x + w * 0.7) if char == "‖" else (x + w / 2,):
+                    path.moveTo(at, top)
+                    path.lineTo(at, bottom)
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(self.c.text), max(1.0, em * 0.055), Qt.SolidLine, Qt.FlatCap, Qt.MiterJoin))
+            p.drawPath(path)
+
+        if char == "." or not char.strip():
+            return Box()
+        if char not in "()[]{}⟨⟩⌊⌋⌈⌉|‖/\\":
+            return self.letters(char, scale)
+        box.add(0, 0, draw)
+        return box
+
+    def row(self, row: F.Row, scale: float, big: bool, style: dict | None = None) -> Box:
+        """`big`: as in a displayed formula, with the limits of sums above and below them."""
+        style = style or {}
+        em = self.size * scale
+        out = Box(0, em * 0.55, em * 0.12)
+        out.row = row
+        out.stops = [0.0]
+        x, i = 0.0, 0
+        if not row:
+            out.w = em * 0.6
+            out.up, out.down = em * 0.62, em * 0.1
+
+            def empty(p: QPainter, x: float, y: float) -> None:
+                p.setPen(QPen(QColor(self.c.muted), 1, Qt.DotLine))
+                p.setBrush(QColor(self.c.hover))
+                p.drawRect(QRectF(x + em * 0.06, y - em * 0.56, em * 0.48, em * 0.6))
+
+            out.add(0, 0, empty)
+            return out
+        while i < len(row):
+            node = row[i]
+            box = self.node(node, scale, big, style, row, i)
+            after = row[i + 1] if i + 1 < len(row) else None
+            limits = after is not None and after.kind == "script" and big and (node.tex in F.SUMS or node.tex in F.LIMITS or node.tex in ("\\operatorname*", "\\underbrace", "\\overbrace"))
+            if limits:
+                box, middle = self.limits(box, after, scale)
+                self._put(out, x, box)
+                out.stops += [x + middle, x + box.w]
+                i += 2
+            else:
+                if node.kind == "script":  # hangs on what is before it
+                    box = self.scripts(node, scale, out.parts[-1][2] if out.parts else None)
+                self._put(out, x, box)
+                out.stops.append(x + box.w)
+                i += 1
+            x += box.w
+        out.w = x
+        return out
+
+    @staticmethod
+    def _put(out: Box, x: float, box: Box) -> None:
+        out.add(x, 0, box)
+        out.up, out.down = max(out.up, box.up), max(out.down, box.down)
+
+    def limits(self, op: Box, script: F.Node, scale: float) -> tuple[Box, float]:
+        small = max(LEAST, scale * SMALLER)
+        gap = self.size * scale * 0.12
+        slots = {script.tex[k]: self.row(script.slots[k], small, False) for k in range(len(script.slots))}
+        w = max(op.w, *(b.w for b in slots.values())) + gap
+        out = Box(w, op.up, op.down)
+        out.add((w - op.w) / 2, 0, op)
+        if "^" in slots:
+            b = slots["^"]
+            out.add((w - b.w) / 2, -(op.up + gap + b.down), b)
+            out.up += gap + b.down + b.up
+        if "_" in slots:
+            b = slots["_"]
+            out.add((w - b.w) / 2, op.down + gap + b.up, b)
+            out.down += gap + b.up + b.down
+        return out, (w + op.w) / 2
+
+    def scripts(self, script: F.Node, scale: float, base: Box | None) -> Box:
+        small = max(LEAST, scale * SMALLER)
+        em = self.size * scale
+        up, down = (base.up, base.down) if base else (em * 0.6, 0)
+        out = Box()
+        for k in range(len(script.slots)):
+            b = self.row(script.slots[k], small, False)
+            y = -max(em * 0.36, up - em * 0.28) - b.down * 0.3 if script.tex[k] == "^" else max(em * 0.2, down + em * 0.08, b.up - em * 0.38)
+            if script.tex == "_^" and script.tex[k] == "_":
+                y = max(y, em * 0.24)
+            out.add(em * 0.04, y, b)
+            out.w = max(out.w, b.w + em * 0.08)
+            out.up, out.down = max(out.up, b.up - y), max(out.down, b.down + y)
+        return out
+
+    def rule(self, w: float, thick: float, colour: str | None = None):
+        def draw(p: QPainter, x: float, y: float) -> None:
+            p.fillRect(QRectF(x, y - thick / 2, w, thick), QColor(colour or self.c.text))
+
+        return draw
+
+    def symbol(self, tex: str, scale: float, big: bool, style: dict, binary: bool) -> Box:
+        em = self.size * scale
+        if tex in F.SPACES:
+            return Box(max(em * 0.05, em * F.SPACES[tex]), em * 0.3, 0)
+        char = F.look(tex)
+        if tex in F.SUMS or tex in F.INTEGRALS:
+            factor = (1.5 if tex in F.SUMS else 1.9) if big else 1.15
+            glyph = self.letters(char, scale * factor)
+            shift = (glyph.down - glyph.up) / 2 + em * 0.25  # its middle is at the height of a minus
+            out = Box(glyph.w + em * 0.12, glyph.up + shift, glyph.down - shift)
+            out.add(em * 0.04, -shift, glyph)
+            return out
+        named = tex[0] == "\\" and tex[1:] in F.FUNCTIONS
+        italic = style.get("italic", len(char) == 1 and char.isalpha() and not named and not ("Α" <= char <= "Ω"))
+        glyph = self.letters(char, scale, italic=italic, bold=style.get("bold", False), mono=style.get("mono", False))
+        around = em * (0.26 if binary else 0.1 if named or char == "," else 0.02)
+        out = Box(glyph.w + (around if char == "," else 2 * around), glyph.up, glyph.down)
+        out.add(0 if char == "," else around, 0, glyph)
+        return out
+
+    def node(self, n: F.Node, scale: float, big: bool, style: dict, row: F.Row, at: int) -> Box:
+        em = self.size * scale
+        line = max(1.0, em * 0.05)
+        if n.kind == "sym":
+            wide = n.tex in _WIDE or n.tex in F._relations() or n.tex in _binaries()
+            wide = wide and scale > 0.8 and not style and at > 0 and row[at - 1].tex not in _WIDE | {"(", "[", ","}
+            return self.symbol(n.tex, scale, big, style, wide)
+        if n.kind == "raw":
+            words = " ".join(n.tex.split())
+            glyph = self.letters(words if len(words) < 42 else words[:40] + "…", scale * 0.62, mono=True, colour=self.c.muted)
+            out = Box(glyph.w + em * 0.3, em * 0.62, em * 0.2)
+
+            def chip(p: QPainter, x: float, y: float) -> None:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(self.c.hover))
+                p.drawRoundedRect(QRectF(x + em * 0.04, y - em * 0.56, glyph.w + em * 0.22, em * 0.74), 4, 4)
+
+            out.add(0, 0, chip)
+            out.add(em * 0.15, 0, glyph)
+            return out
+        if n.kind == "script":
+            return Box()
+        if n.kind == "group":
+            return self._around(self.row(n.slots[0], scale, big, style))
+        if n.kind in ("text", "style"):
+            how = {"italic": False}
+            if n.kind == "style":
+                how = {"\\mathbf": {"italic": False, "bold": True}, "\\boldsymbol": {"bold": True}, "\\bm": {"bold": True}, "\\mathit": {"italic": True},
+                       "\\mathtt": {"italic": False, "mono": True}, "\\mathcal": {"italic": True, "bold": True},
+                       "\\mathscr": {"italic": True, "bold": True}}.get(n.tex, how)  # fmt: skip
+                if n.tex in ("\\mathbb", "\\mathcal", "\\mathfrak") and len(n.slots[0]) == 1:
+                    char = _letter(n.tex, n.slots[0][0].tex)
+                    if char:
+                        box = Box()
+                        box.row, glyph = n.slots[0], self.letters(char, scale)
+                        box.w, box.up, box.down, box.stops = glyph.w, glyph.up, glyph.down, [0.0, glyph.w]
+                        box.add(0, 0, glyph)
+                        return self._around(box)
+            elif n.tex in ("\\textbf", "\\textit"):
+                how = {"italic": n.tex == "\\textit", "bold": n.tex == "\\textbf"}
+            return self._around(self.row(n.slots[0], scale, big, how), em * 0.08)
+        if n.kind == "frac":
+            inner = scale if big and n.tex != "\\tfrac" else max(LEAST, scale * SMALLER)
+            a, b = (self.row(s, inner, False) for s in n.slots)
+            w, axis, gap = max(a.w, b.w) + em * 0.24, em * 0.25, em * 0.14
+            binom = "binom" in n.tex
+            out = Box(w, axis + gap + a.down + a.up, gap + b.up + b.down - axis)
+            out.add((w - a.w) / 2, -(axis + gap + a.down), a)
+            out.add((w - b.w) / 2, gap + b.up - axis, b)
+            if not binom:
+                out.add(em * 0.04, -axis, self.rule(w - em * 0.08, line))
+                return out
+            return self.fenced(out, "(", ")", scale)
+        if n.kind == "stack":
+            small = max(LEAST, scale * SMALLER)
+            a, b = self.row(n.slots[0], small, False), self.row(n.slots[1], scale, big)
+            w = max(a.w, b.w) + em * 0.08
+            out = Box(w, b.up, b.down)
+            out.add((w - b.w) / 2, 0, b)
+            if n.tex == "\\underset":
+                out.add((w - a.w) / 2, b.down + a.up + em * 0.1, a)
+                out.down += em * 0.1 + a.up + a.down
+            else:
+                out.add((w - a.w) / 2, -(b.up + a.down + em * 0.1), a)
+                out.up += em * 0.1 + a.up + a.down
+            return out
+        if n.kind in ("sqrt", "root"):
+            body = self.row(n.slots[-1], scale, big, style)
+            index = self.row(n.slots[0], max(LEAST, scale * 0.55), False) if n.kind == "root" else None
+            before = max(0.0, index.w - em * 0.22) if index else 0.0
+            hook, over = em * 0.62, em * 0.14
+            up, down = max(body.up, em * 0.6) + over, max(body.down, em * 0.1)
+            out = Box(before + hook + body.w + em * 0.1, up + line, down)
+            out.add(before + hook, 0, body)
+
+            def sign(p: QPainter, x: float, y: float) -> None:
+                path = QPainterPath(QPointF(x + em * 0.06, y - (up - down) * 0.42))
+                path.lineTo(x + em * 0.18, y - (up - down) * 0.48)
+                path.lineTo(x + em * 0.36, y + down)
+                path.lineTo(x + hook - em * 0.05, y - up)
+                path.lineTo(x + hook + body.w + em * 0.05, y - up)
+                p.setBrush(Qt.NoBrush)
+                p.setPen(QPen(QColor(self.c.text), line, Qt.SolidLine, Qt.FlatCap, Qt.MiterJoin))
+                p.drawPath(path)
+
+            out.add(before, 0, sign)
+            if index:
+                y = -(up - down) * 0.5 - index.down - em * 0.08
+                out.add(0, y, index)
+                out.up = max(out.up, index.up - y)
+            return out
+        if n.kind == "accent":
+            return self.accent(n, scale, big, style)
+        if n.kind == "fence":
+            left, right = n.tex.split(" ")
+            return self.fenced(self.row(n.slots[0], scale, big, style), F.look(left), F.look(right), scale)
+        return self.matrix(n, scale, big)
+
+    def _around(self, box: Box, room: float = 0.0) -> Box:
+        out = Box(box.w + 2 * room, box.up, box.down)
+        out.add(room, 0, box)
+        return out
+
+    def fenced(self, body: Box, left: str, right: str, scale: float) -> Box:
+        a, b = self.stretched(left, body.up, body.down, scale), self.stretched(right, body.up, body.down, scale)
+        out = Box(a.w + body.w + b.w, max(a.up, b.up, body.up), max(a.down, b.down, body.down))
+        out.add(0, 0, a)
+        out.add(a.w, 0, body)
+        out.add(a.w + body.w, 0, b)
+        return out
+
+    def accent(self, n: F.Node, scale: float, big: bool, style: dict) -> Box:
+        em = self.size * scale
+        body = self.row(n.slots[0], scale, big, style)
+        what, line = F.ACCENTS[n.tex], max(1.0, em * 0.05)
+        out = Box(body.w, body.up, body.down)
+        out.add(0, 0, body)
+        inside = [part.up for _, _, part in body.parts if isinstance(part, Box)]
+        top = max(inside) if inside else body.up  # a line of text is taken to be higher than an x is
+        if what in ("line", "¯"):
+            out.add(em * 0.05, -(top + em * 0.12), self.rule(max(em * 0.2, body.w - em * 0.1), line))
+        elif what == "under":
+            out.add(em * 0.05, body.down + em * 0.1, self.rule(max(em * 0.2, body.w - em * 0.1), line))
+            out.down += em * 0.2
+            return out
+        elif what in ("brace", "underbrace"):
+            down = what == "underbrace"
+            y = body.down + em * 0.08 if down else -(top + em * 0.08)
+            way = 1 if down else -1
+
+            def brace(p: QPainter, x: float, y: float) -> None:
+                h, w, mid = em * 0.13 * way, body.w, x + body.w / 2
+                path = QPainterPath(QPointF(x, y))
+                path.quadTo(x, y + h, x + abs(h), y + h)
+                path.lineTo(mid - abs(h), y + h)
+                path.quadTo(mid, y + h, mid, y + 2 * h)
+                path.quadTo(mid, y + h, mid + abs(h), y + h)
+                path.lineTo(x + w - abs(h), y + h)
+                path.quadTo(x + w, y + h, x + w, y)
+                p.setBrush(Qt.NoBrush)
+                p.setPen(QPen(QColor(self.c.text), line))
+                p.drawPath(path)
+
+            out.add(0, y, brace)
+            if down:
+                out.down += em * 0.4
+            else:
+                out.up += em * 0.4
+            return out
+        elif what in "→←":
+            w, way = max(em * 0.4, body.w - em * 0.04), 1 if what == "→" else -1
+
+            def arrow(p: QPainter, x: float, y: float) -> None:
+                a, b = (x, x + w) if way > 0 else (x + w, x)
+                p.setPen(QPen(QColor(self.c.text), line))
+                p.drawLine(QPointF(a, y), QPointF(b, y))
+                for d in (-1, 1):
+                    p.drawLine(QPointF(b, y), QPointF(b - way * em * 0.12, y + d * em * 0.09))
+
+            out.add((body.w - w) / 2 + em * 0.04, -(top + em * 0.16), arrow)
+        else:
+            mark = self.letters(what if what != "…" else "⋯", scale * 0.9)
+            _, m = self.font(scale * 0.9)
+            r = m.tightBoundingRect(what if what != "…" else "⋯")
+            # The marks differ in height from font to font: put the lowest point just above the letter.
+            out.add((body.w - mark.w) / 2 + em * 0.05, -(top + em * 0.09) - r.bottom(), mark)
+        out.up += em * 0.28
+        return out
+
+    def matrix(self, n: F.Node, scale: float, big: bool) -> Box:
+        em = self.size * scale
+        lines = [n.slots[i : i + n.cols] for i in range(0, len(n.slots), n.cols)]
+        inner = scale * (SMALLER if n.tex == "smallmatrix" else 1)
+        cells = [[self.row(c, inner, big and n.tex in ("", "aligned", "gathered", "split")) for c in r] for r in lines]
+        widths = [max(r[k].w for r in cells) for k in range(n.cols)]
+        gap, lead = em * (0.8 if n.tex not in ("", "aligned", "split") else 0.25), em * 0.24
+        heights = [(max(b.up for b in r), max(b.down for b in r)) for r in cells]
+        total = sum(u + d for u, d in heights) + lead * (len(cells) - 1)
+        out = Box(sum(widths) + gap * (n.cols - 1), total / 2 + em * 0.25, total / 2 - em * 0.25)
+        y = -out.up
+        for r, (up, down) in zip_same(cells, heights):
+            y += up
+            x = 0.0
+            for k, b in enumerate(r):
+                free = widths[k] - b.w
+                if n.tex in ("", "aligned", "split"):
+                    free *= 1 - k % 2 if n.cols > 1 else 0.5
+                elif n.tex == "cases":
+                    free = 0
+                else:
+                    free /= 2
+                out.add(x + free, y, b)
+                x += widths[k] + gap
+            y += down + lead
+        left, right = F.MATRICES.get(n.tex, ("", ""))
+        return self.fenced(out, F.look(left) if left else ".", F.look(right) if right else ".", scale) if left or right else out
+
+
+def zip_same(a: list, b: list):
+    return ((a[i], b[i]) for i in range(len(a)))
+
+
+_WIDE = {"=", "+", "-", "<", ">"}
+
+
+def _binaries() -> frozenset:
+    global _BINARY
+    if _BINARY is None:
+        _BINARY = frozenset(s["cmd"] for g in symbol_groups() if g["group"] == "Binary operators" for s in g["symbols"])
+    return _BINARY
+
+
+_BINARY: frozenset | None = None
+
+
+def _letter(style: str, letter: str) -> str | None:
+    """The character that the symbol table has for \\mathbb{R} and the like."""
+    wanted = f"{style}{{{letter}}}"
+    return next((s.get("char") for g in symbol_groups() for s in g["symbols"] if s["cmd"] == wanted), None)
+
+
+# ── the canvas ──
+
+
+class Canvas(QWidget):
+    """The formula. Typing goes where the cursor is."""
+
+    changed = Signal()
+    left = Signal()  # Escape
+    accepted = Signal()
+
+    PAD = 26
+
+    def __init__(self, colours: Colors, parent=None):
+        super().__init__(parent)
+        self.c = colours
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setCursor(Qt.IBeamCursor)
+        self.setAttribute(Qt.WA_InputMethodEnabled)
+        self.setAccessibleName(tr("Formula"))
+        self.big = True
+        self.root = F.Row()
+        self.at: tuple[F.Row, int] = (self.root, 0)
+        self.anchor: int | None = None  # the other end of a selection, in the same row
+        self.pending = ""  # a command that is being typed, with its backslash
+        self.prefix = ""  # Ctrl+G or Ctrl+T, which wait for a letter
+        self.past: list = []
+        self.future: list = []
+        self._shown = True
+        self._blink = QTimer(self, interval=530, timeout=self._wink)
+        self._rows: list = []
+        self._draw: list = []
+        self.lay()
+
+    # state
+
+    def set_formula(self, root: F.Row, keep: bool = False) -> None:
+        if keep:
+            self._remember()
+        self.root, self.at, self.anchor, self.pending = root, (root, len(root)), None, ""
+        self.lay()
+
+    def _remember(self) -> None:
+        self.past.append(self._snapshot())
+        del self.past[:-200]
+        self.future.clear()
+
+    def _snapshot(self):
+        return copy.deepcopy((self.root, self.at))
+
+    def undo(self) -> None:
+        self._swap(self.past, self.future)
+
+    def redo(self) -> None:
+        self._swap(self.future, self.past)
+
+    def _swap(self, a: list, b: list) -> None:
+        if a:
+            b.append(self._snapshot())
+            self.root, self.at = a.pop()
+            self.anchor, self.pending = None, ""
+            self._edited()
+
+    def _edited(self) -> None:
+        self.lay()
+        self.changed.emit()
+
+    def lay(self) -> None:
+        setter = Setter(30, self.c)
+        box = setter.row(self.root, 1.0, self.big)
+        self._draw, self._rows = [], []
+        wide, high = box.w + 2 * self.PAD, box.up + box.down + 2 * self.PAD
+        self.setMinimumSize(round(wide), round(max(high, 120)))
+        self._box = box
+        self._place()
+        self._shown = True
+        self.update()
+
+    def _place(self) -> None:
+        self._draw, self._rows = [], []
+        b = self._box
+        x = max(self.PAD, (self.width() - b.w) / 2)
+        y = max(self.PAD + b.up, (self.height() + b.up - b.down) / 2)
+        b.walk(x, y, self._draw, self._rows)
+
+    def resizeEvent(self, ev):  # noqa: N802
+        self._place()
+        super().resizeEvent(ev)
+
+    def cursor_rect(self) -> QRectF:
+        row, i = self.at
+        for r, rect, _, stops in self._rows:
+            if r is row:
+                return QRectF(stops[min(i, len(stops) - 1)], rect.top(), 1.6, rect.height())
+        return QRectF()
+
+    def _wink(self) -> None:
+        self._shown = not self._shown or not self.hasFocus()
+        self.update()
+
+    def focusInEvent(self, ev):  # noqa: N802
+        self._shown = True
+        self._blink.start()
+        super().focusInEvent(ev)
+
+    def focusOutEvent(self, ev):  # noqa: N802
+        self._blink.stop()
+        self.commit()
+        self.update()
+        super().focusOutEvent(ev)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor(self.c.bg))
+        row, i = self.at
+        for r, rect, _, stops in self._rows:
+            if r is row and self.hasFocus() and r is not self.root:
+                p.fillRect(QRectF(rect.left(), rect.bottom() + 1, rect.width(), 1), QColor(self.c.accent))
+            if r is row and self.anchor is not None and self.anchor != i:
+                a, b = sorted((stops[self.anchor], stops[i]))
+                colour = QColor(self.c.accent)
+                colour.setAlpha(70)
+                p.fillRect(QRectF(a, rect.top(), b - a, rect.height()), colour)
+        for x, y, draw in self._draw:
+            draw(p, x, y)
+        at = self.cursor_rect()
+        if self.pending:
+            f = QFont(mono_family())
+            f.setPixelSize(15)
+            p.setFont(f)
+            m = QFontMetricsF(f)
+            box = QRectF(at.left(), at.center().y() - 12, m.horizontalAdvance(self.pending) + 10, 24)
+            box.moveLeft(max(0.0, min(box.left(), self.width() - box.width())))
+            p.setPen(QColor(self.c.accent))
+            p.setBrush(QColor(self.c.bg))
+            p.drawRoundedRect(box, 5, 5)
+            p.drawText(box, Qt.AlignCenter, self.pending)
+        elif self._shown and self.hasFocus():
+            p.fillRect(at, QColor(self.c.accent))
+
+    # moving
+
+    def _nearest(self, pos: QPointF) -> tuple[F.Row, int]:
+        """The innermost row under the mouse, else the closest one."""
+        best, far = (self.root, len(self.root)), None
+        for r, rect, _, stops in self._rows:
+            dx = max(rect.left() - pos.x(), 0, pos.x() - rect.right())
+            dy = max(rect.top() - pos.y(), 0, pos.y() - rect.bottom())
+            d = (dx + dy, rect.width() * rect.height())
+            if far is None or d < far:
+                far = d
+                best = (r, min(range(len(r) + 1), key=lambda k, stops=stops: abs(stops[min(k, len(stops) - 1)] - pos.x())))
+        return best
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        self.commit()
+        self.setFocus()
+        here = self._nearest(_where(ev))
+        keep = ev.modifiers() & Qt.ShiftModifier and here[0] is self.at[0]
+        self.anchor = (self.anchor if self.anchor is not None else self.at[1]) if keep else None
+        self.at = here
+        self._moved()
+
+    def mouseMoveEvent(self, ev):  # noqa: N802
+        row, i = self.at
+        for r, _, _, stops in self._rows:
+            if r is row and r:
+                if self.anchor is None:
+                    self.anchor = i
+                x = _where(ev).x()
+                self.at = (r, min(range(len(r) + 1), key=lambda k: abs(stops[k] - x)))
+        self._moved()
+
+    def mouseDoubleClickEvent(self, _ev):  # noqa: N802
+        self.anchor, self.at = 0, (self.at[0], len(self.at[0]))
+        self._moved()
+
+    def _moved(self) -> None:
+        self._shown = True
+        self.update()
+        area = self.parent().parent() if self.parent() else None
+        if isinstance(area, QScrollArea):
+            r = self.cursor_rect().toRect()
+            area.ensureVisible(r.center().x(), r.center().y(), 40, 40)
+
+    def step(self, way: int) -> None:
+        row, i = self.at
+        if self.anchor is not None and self.anchor != i:
+            self.at = (row, max(i, self.anchor) if way > 0 else min(i, self.anchor))
+        elif way > 0 and i < len(row):
+            node = row[i]
+            self.at = (node.slots[0], 0) if node.slots else (row, i + 1)
+        elif way < 0 and i > 0:
+            node = row[i - 1]
+            self.at = (node.slots[-1], len(node.slots[-1])) if node.slots else (row, i - 1)
+        elif row.owner:
+            node = row.owner
+            k = next(k for k, s in enumerate(node.slots) if s is row) + way
+            if 0 <= k < len(node.slots):
+                self.at = (node.slots[k], 0 if way > 0 else len(node.slots[k]))
+            else:
+                self.at = (node.row, node.row.place(node) + (way > 0))
+        self.anchor = None
+        self._moved()
+
+    def select_step(self, way: int) -> None:
+        row, i = self.at
+        if self.anchor is None:
+            self.anchor = i
+        self.at = (row, max(0, min(len(row), i + way)))
+        self._moved()
+
+    def rise(self, way: int) -> None:
+        """Up or down: to the row there whose place is the nearest."""
+        here = self.cursor_rect()
+        rows = [(r, rect, stops) for r, rect, _, stops in self._rows if r is not self.at[0]]
+        beyond = [x for x in rows if (x[1].center().y() - here.center().y()) * way > 2 and not _within(self.at[0], x[0])]
+        if beyond:
+            r, _, stops = min(beyond, key=lambda x: (abs(x[1].center().y() - here.center().y()) + _apart(x[1], here.left()) * 2))
+            self.at, self.anchor = (r, min(range(len(r) + 1), key=lambda k: abs(stops[min(k, len(stops) - 1)] - here.left()))), None
+            self._moved()
+
+    def next_empty(self, way: int) -> None:
+        """Tab: to the next place that is still empty, else out of this one."""
+        order = [r for r, *_ in self._rows]
+        i = next((k for k, r in enumerate(order) if r is self.at[0]), 0)
+        for r in (order[i + 1 :] + order[:i]) if way > 0 else (order[:i][::-1] + order[i + 1 :][::-1]):
+            if not r and r is not self.root:
+                self.at, self.anchor = (r, 0), None
+                self._moved()
+                return
+        self.leave()
+
+    def leave(self) -> None:
+        row = self.at[0]
+        if row.owner:
+            self.at, self.anchor = (row.owner.row, row.owner.row.place(row.owner) + 1), None
+            self._moved()
+
+    # editing
+
+    def selection(self) -> tuple[int, int]:
+        i = self.at[1]
+        return (i, i) if self.anchor is None else (min(i, self.anchor), max(i, self.anchor))
+
+    def _cut_out(self) -> list[F.Node]:
+        row = self.at[0]
+        a, b = self.selection()
+        taken = row[a:b]
+        del row[a:b]
+        self.at, self.anchor = (row, a), None
+        return taken
+
+    def in_text(self) -> bool:
+        return bool(self.at[0].owner and self.at[0].owner.kind == "text")
+
+    def insert(self, nodes: list[F.Node], into: bool = True) -> None:
+        """Put pieces at the cursor. What is selected goes into the first empty slot of a structure."""
+        self._remember()
+        taken = self._cut_out()
+        row, i = self.at
+        hollow = next((s for n in nodes for s in n.slots if not s), None) if into else None
+        if taken and hollow is not None:
+            hollow.put(0, taken)
+            hollow = next((s for n in nodes for s in n.slots if not s), None)
+        end = row.put(i, nodes)
+        self.at = (hollow, 0) if hollow is not None else (row, end)
+        self._edited()
+
+    def insert_tex(self, tex: str) -> bool:
+        try:
+            self.insert(list(F.parse(tex)))
+        except (F.FormulaError, RecursionError):
+            return False
+        return True
+
+    def script(self, which: str) -> None:
+        """A subscript or superscript, of what is before the cursor. An existing one is opened."""
+        row, i = self.at
+        a, b = self.selection()
+        if a != b:  # of all that is selected
+            self._remember()
+            taken = self._cut_out()
+            row, i = self.at
+            i = row.put(i, taken if len(taken) == 1 else [F.Node("group", "", [taken])])
+            self.at = (row, i)
+        last = row[i] if i < len(row) and row[i].kind == "script" else row[i - 1] if i and row[i - 1].kind == "script" else None
+        if last:
+            if which not in last.tex:
+                self._remember()
+                last = self.at[0][i if i < len(row) and row[i] is last else i - 1]
+                F.add_script(last, which, F.Row())
+            slot = last.slots[last.tex.index(which)]
+            self.at = (slot, len(slot))
+            self._edited()
+            return
+        self.insert([F.Node("script", which, [[]])])
+
+    def backspace(self) -> None:
+        row, i = self.at
+        a, b = self.selection()
+        if a != b:
+            self._remember()
+            self._cut_out()
+            self._edited()
+        elif i > 0:
+            if row[i - 1].slots and any(row[i - 1].slots):  # first show what would go
+                self.anchor = i - 1
+                self._moved()
+                return
+            self._remember()
+            del row[i - 1]
+            self.at = (row, i - 1)
+            self._edited()
+        elif row.owner:
+            node = row.owner
+            if any(node.slots):
+                if node.kind in ("group", "accent", "style", "sqrt", "fence", "script") and len(node.slots) == 1:  # only the outside goes
+                    self._remember()
+                    node = self.at[0].owner
+                    outer, k = node.row, node.row.place(node)
+                    inside = list(self.at[0])
+                    del outer[k]
+                    outer.put(k, inside)
+                    self.at = (outer, k)
+                    self._edited()
+                else:
+                    self.step(-1)
+                return
+            self._remember()
+            node = self.at[0].owner
+            outer, k = node.row, node.row.place(node)
+            del outer[k]
+            self.at = (outer, k)
+            self._edited()
+
+    def delete(self) -> None:
+        a, b = self.selection()
+        if a == b:
+            row, i = self.at
+            if i >= len(row):
+                return
+            self.anchor, self.at = i, (row, i + 1)
+            if any(row[i].slots):
+                self._moved()
+                return
+        self.backspace()
+
+    def grid(self, what: str) -> None:
+        """Add or remove a line or a column of the matrix that the cursor is in."""
+        row = self.at[0]
+        while row.owner and row.owner.kind != "matrix":
+            row = row.owner.row
+        if not row.owner:
+            return
+        k = next(k for k, s in enumerate(row.owner.slots) if s is row)
+        self._remember()
+        node = row.owner
+        cols, lines = node.cols, len(node.slots) // node.cols
+        line, col = divmod(k, cols)
+        cells = [node.slots[i : i + cols] for i in range(0, len(node.slots), cols)]
+        if what == "+row":
+            cells.insert(line + 1, [F.Row() for _ in range(cols)])
+            line += 1
+        elif what == "+col":
+            for r in cells:
+                r.insert(col + 1, F.Row())
+            cols, col = cols + 1, col + 1
+        elif what == "-row" and lines > 1:
+            del cells[line]
+            line = min(line, lines - 2)
+        elif what == "-col" and cols > 1:
+            for r in cells:
+                del r[col]
+            cols, col = cols - 1, min(col, cols - 2)
+        else:
+            self.past.pop()
+            return
+        node.cols, node.slots = cols, [c for r in cells for c in r]
+        for s in node.slots:
+            s.owner = node
+        self.at, self.anchor = (cells[line][col], 0), None
+        self._edited()
+
+    # keys
+
+    def commit(self) -> None:
+        """End the command that is being typed."""
+        word, self.pending = self.pending, ""
+        if len(word) > 1:
+            known = word in F.FRACTIONS or word in F.STACKS or word == "\\sqrt" or word in F.ACCENTS or word in F.STYLES or word in F.TEXTS
+            holes = 2 if word in F.FRACTIONS or word in F.STACKS else 1 if known else 0
+            if word in ("\\text", "\\textrm", "\\mbox", "\\hbox"):
+                self.insert([F.Node("text", word, [[]])])
+            elif word[1:] in F.MATRICES:
+                self.insert([F.Node("matrix", word[1:], [[], [], [], []], 2)])
+            else:
+                self.insert_tex(word + "{}" * holes)
+        elif word:
+            self.insert([F.Node("sym", "\\backslash")])
+        self.update()
+
+    SHORT = {
+        "F": "\\frac{}{}", "R": "\\sqrt{}", "9": "\\left(\\right)", "(": "\\left(\\right)", "[": "\\left[\\right]", "{": "\\left\\{\\right\\}",
+        "I": "\\int", "/": "\\tfrac{}{}",
+    }  # fmt: skip
+    TEMPLATES = {"N": "\\sqrt[]{}", "S": "\\sum_{}^{}", "P": "\\prod_{}^{}", "M": "\\begin{pmatrix}&\\\\&\\end{pmatrix}", "I": "\\int_{}^{}"}
+    GREEK = dict(zip("abgdezhqiklmnxprstufcyw", "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi omega".split()))  # fmt: skip  # noqa: B905
+
+    def event(self, ev) -> bool:
+        if ev.type() == ev.Type.ShortcutOverride:  # the main window has some of the same shortcuts
+            ev.accept()
+            return True
+        if ev.type() == ev.Type.KeyPress and ev.key() in (Qt.Key_Tab, Qt.Key_Backtab):
+            self.keyPressEvent(ev)
+            return True
+        return super().event(ev)
+
+    def keyPressEvent(self, ev):  # noqa: N802
+        key, text, mods = ev.key(), ev.text(), ev.modifiers()
+        ctrl = bool(mods & Qt.ControlModifier) and not mods & Qt.AltModifier
+        if key in (Qt.Key_Shift, Qt.Key_Control, Qt.Key_Meta, Qt.Key_Alt, Qt.Key_AltGr):
+            return
+        prefix, self.prefix = self.prefix, ""
+        if prefix == "G" and text.isalpha() or (prefix == "G" and Qt.Key_A <= key <= Qt.Key_Z):
+            letter = chr(key).lower()
+            name = self.GREEK.get(letter)
+            if name:
+                capital = "\\" + name.capitalize()
+                self.insert_tex(capital if mods & Qt.ShiftModifier and capital in F.characters() else "\\" + name)
+            return
+        if prefix == "T" and Qt.Key_A <= key <= Qt.Key_Z:
+            if chr(key) in self.TEMPLATES:
+                self.insert_tex(self.TEMPLATES[chr(key)])
+            return
+        for std, do in (
+            (QKeySequence.Undo, self.undo), (QKeySequence.Redo, self.redo), (QKeySequence.Copy, self.copy), (QKeySequence.Cut, self.cut),
+            (QKeySequence.Paste, self.paste), (QKeySequence.SelectAll, self.select_all),
+        ):  # fmt: skip
+            if ev.matches(std):
+                self.commit()
+                do()
+                return
+        if key in (Qt.Key_Return, Qt.Key_Enter):
+            if ctrl:
+                self.commit()
+                self.accepted.emit()
+            elif self.pending:
+                self.commit()
+            else:
+                self.grid("+row")
+            return
+        if key == Qt.Key_Escape:
+            if self.pending:
+                self.pending = ""
+                self.update()
+            else:
+                self.left.emit()
+            return
+        if ctrl:
+            name = chr(key) if 32 < key < 127 else ""
+            self.commit()
+            if name in ("G", "T"):
+                self.prefix = name
+            elif name == "H":
+                self.script("^")
+            elif name == "L":
+                self.script("_")
+            elif name == "J":
+                self.insert([F.Node("script", "_^", [[], []])])
+            elif name in self.SHORT:
+                self.insert_tex(self.SHORT[name])
+            else:
+                ev.ignore()
+            return
+        if self.pending:
+            if text.isalpha() and text.isascii():
+                self.pending += text
+                self.update()
+                return
+            if key == Qt.Key_Backspace:
+                self.pending = self.pending[:-1]
+                self.update()
+                return
+            if self.pending == "\\" and text and text in ",:;!{}|%&#_$ ":
+                self.pending = ""
+                self.insert_tex("\\" + text)
+                return
+            self.commit()
+            if key == Qt.Key_Space:
+                return
+        moves = {
+            Qt.Key_Left: lambda: self.select_step(-1) if mods & Qt.ShiftModifier else self.step(-1),
+            Qt.Key_Right: lambda: self.select_step(1) if mods & Qt.ShiftModifier else self.step(1),
+            Qt.Key_Up: lambda: self.rise(-1),
+            Qt.Key_Down: lambda: self.rise(1),
+            Qt.Key_Home: lambda: self._go((self.at[0], 0)),
+            Qt.Key_End: lambda: self._go((self.at[0], len(self.at[0]))),
+            Qt.Key_Tab: lambda: self.next_empty(1),
+            Qt.Key_Backtab: lambda: self.next_empty(-1),
+            Qt.Key_Backspace: self.backspace,
+            Qt.Key_Delete: self.delete,
+        }
+        if key in moves:
+            moves[key]()
+        elif text and text.isprintable():
+            self.type_text(text)
+        else:
+            ev.ignore()
+
+    def _go(self, at: tuple[F.Row, int]) -> None:
+        self.at, self.anchor = at, None
+        self._moved()
+
+    def inputMethodEvent(self, ev):  # noqa: N802
+        if ev.commitString():
+            self.type_text(ev.commitString())
+        ev.accept()
+
+    def type_text(self, text: str) -> None:
+        for c in text:
+            if self.in_text():
+                if c not in "\\{}$%&#_^~":
+                    self.insert([F.Node("sym", c)])
+            elif c == "\\":
+                self.pending = "\\"
+                self.update()
+            elif c in "^_":
+                self.script(c)
+            elif c == " ":
+                self.leave()
+            elif c in "{}":
+                self.insert([F.Node("sym", "\\" + c)])
+            elif c in "%#&$":
+                self.insert([F.Node("sym", "\\" + c)])
+            elif c == "~":
+                self.insert([F.Node("sym", "\\sim")])
+            else:
+                self.insert([F.Node("sym", c)])
+                if c.isalpha():
+                    self._functions()
+
+    def _functions(self) -> None:
+        """“sin” is typed as three letters and meant as one word."""
+        row, i = self.at
+        if row.owner and row.owner.kind == "style":
+            return
+        tail, start = "", i
+        while start > 0 and row[start - 1].kind == "sym" and (row[start - 1].tex.isalpha() or row[start - 1].tex[1:] in F.FUNCTIONS) and i - start < 7:
+            start -= 1
+        for a in range(start, i - 1):
+            tail = "".join(n.tex.lstrip("\\") for n in row[a:i])
+            if tail in F.FUNCTIONS:
+                del row[a:i]
+                self.at = (row, row.put(a, [F.Node("sym", "\\" + tail)]))
+                self._edited()
+                return
+
+    # clipboard
+
+    def copy(self) -> None:
+        a, b = self.selection()
+        if a != b:
+            QGuiApplication.clipboard().setText(F.to_tex(F.Row(copy.deepcopy(list(self.at[0][a:b])))))
+
+    def cut(self) -> None:
+        a, b = self.selection()
+        if a != b:
+            self.copy()
+            self.backspace()
+
+    def paste(self) -> None:
+        text = QGuiApplication.clipboard().text().strip()
+        found = F.formula_at(text, 0)
+        text = found.body.strip() if found and found.start == 0 and found.end == len(text) else text
+        if text and not self.insert_tex(text):
+            self.type_text(text)
+
+    def select_all(self) -> None:
+        self.anchor, self.at = 0, (self.at[0], len(self.at[0]))
+        self._moved()
+
+
+def _where(ev) -> QPointF:
+    return ev.position() if hasattr(ev, "position") else QPointF(ev.pos())
+
+
+def _within(row: F.Row, other: F.Row) -> bool:
+    """Whether `other` is around `row`."""
+    while row.owner:
+        row = row.owner.row
+        if row is other:
+            return True
+    return False
+
+
+def _apart(rect: QRectF, x: float) -> float:
+    return max(rect.left() - x, 0.0, x - rect.right())
+
+
+# ── the palettes ──
+
+PALETTES = (
+    (N("Fractions"), ("\\frac{}{}", "\\tfrac{}{}", "\\sqrt{}", "\\sqrt[]{}", "\\binom{}{}", "^{}", "_{}", "_{}^{}", "\\overset{}{}", "\\underset{}{}")),
+    (N("Sums"), ("\\sum_{}^{}", "\\sum_{}", "\\prod_{}^{}", "\\bigcup_{}^{}", "\\bigcap_{}^{}", "\\int", "\\int_{}^{}", "\\iint_{}", "\\iiint_{}", "\\oint_{}", "\\lim_{}", "\\max_{}")),
+    (N("Brackets"), ("\\left(\\right)", "\\left[\\right]", "\\left\\{\\right\\}", "\\left|\\right|", "\\left\\|\\right\\|", "\\left\\langle\\right\\rangle",
+                     "\\left\\lfloor\\right\\rfloor", "\\left\\lceil\\right\\rceil", "\\left\\{\\right.", "\\left.\\right|", "\\overbrace{}^{}", "\\underbrace{}_{}")),
+    (N("Matrices"), ("\\begin{matrix}&\\\\&\\end{matrix}", "\\begin{pmatrix}&\\\\&\\end{pmatrix}", "\\begin{bmatrix}&\\\\&\\end{bmatrix}", "\\begin{vmatrix}&\\\\&\\end{vmatrix}",
+                     "\\begin{pmatrix}&&\\\\&&\\\\&&\\end{pmatrix}", "\\begin{pmatrix}\\\\{}\\end{pmatrix}", "\\begin{cases}&\\\\&\\end{cases}", "\\begin{aligned}&\\\\&\\end{aligned}")),
+    (N("Accents"), ("\\hat{}", "\\bar{}", "\\vec{}", "\\dot{}", "\\ddot{}", "\\tilde{}", "\\overline{}", "\\underline{}", "\\overrightarrow{}", "\\mathbf{A}", "\\mathrm{A}",
+                               "\\mathbb{R}", "\\mathcal{A}", "\\mathfrak{A}", "\\text{Aa}", "\\,", "\\quad")),
+    (N("Functions"), tuple("\\" + f for f in F.FUNCTIONS)),
+    (N("Greek"), ("Greek (lowercase)", "Greek (variants)", "Greek (uppercase)")),
+    (N("Relations"), ("Relations", "Negated relations")),
+    (N("Operators"), ("Binary operators", "Sets & logic", "Dots")),
+    (N("Arrows"), ("Arrows",)),
+    (N("Other"), ("Misc symbols", "Blackboard bold", "Calligraphic", "Fraktur")),
+)  # fmt: skip
+HOLLOW = {"\\mathbf{A}", "\\mathrm{A}", "\\text{Aa}"}  # shown with a letter, inserted without
+TIPS = {
+    "\\frac{}{}": "Ctrl+F", "\\sqrt{}": "Ctrl+R", "\\sqrt[]{}": "Ctrl+T, N", "^{}": "Ctrl+H, ^", "_{}": "Ctrl+L, _", "_{}^{}": "Ctrl+J",
+    "\\sum_{}^{}": "Ctrl+T, S", "\\prod_{}^{}": "Ctrl+T, P", "\\int": "Ctrl+I", "\\int_{}^{}": "Ctrl+T, I", "\\left(\\right)": "Ctrl+9",
+    "\\left[\\right]": "Ctrl+[", "\\left\\{\\right\\}": "Ctrl+{", "\\begin{pmatrix}&\\\\&\\end{pmatrix}": "Ctrl+T, M", "\\tfrac{}{}": "Ctrl+/",
+}  # fmt: skip
+
+
+class Palette(QWidget):
+    chosen = Signal(str)
+
+    COLUMNS = 17
+
+    def __init__(self, colours: Colors, parent=None):
+        super().__init__(parent)
+        self.c = colours
+        self.tabs = QTabBar()
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setElideMode(Qt.ElideNone)
+        for name, _ in PALETTES:
+            self.tabs.addTab(tr(name))
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QScrollArea.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.area.setFixedHeight(122)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        lay.addWidget(self.tabs)
+        lay.addWidget(self.area)
+        self.tabs.currentChanged.connect(self.show_tab)
+        self.show_tab(0)
+
+    def entries(self, index: int) -> list[tuple[str, str, str]]:
+        """(TeX, name, package) of what a tab offers."""
+        items = PALETTES[index][1]
+        if items[0][0] in "\\^_":
+            return [(t, "", "") for t in items]
+        groups = {g["group"]: g["symbols"] for g in symbol_groups()}
+        return [(s["cmd"], s.get("name") or "", s.get("package") or "") for g in items for s in groups[g] if re.fullmatch(r"\\[A-Za-z]+(\{\w\})?|\\.", s["cmd"])]
+
+    def show_tab(self, index: int) -> None:
+        page = QWidget()
+        grid = QGridLayout(page)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(2)
+        entries = self.entries(index)
+        symbols = PALETTES[index][1][0][0] not in "\\^_"
+        words = entries[0][0][1:] in F.FUNCTIONS
+        wide = 36 if symbols else 62 if words else 50
+        columns = max(1, 646 // (wide + 2))
+        for i, (tex, name, package) in enumerate(entries):
+            b = QToolButton()
+            b.setFocusPolicy(Qt.NoFocus)
+            b.setAutoRaise(True)
+            b.setFixedSize(wide, 34 if symbols or words else 46)
+            b.setIconSize(QSize(wide - 4, 30 if symbols or words else 42))
+            b.setIcon(self.picture(tex, b.iconSize()))
+            tip = [x for x in (tr(name) if name else "", tex.replace("{}", "{…}"), TIPS.get(tex, ""), tr("needs {package}", package=package) if package else "") if x]
+            b.setToolTip(" · ".join(tip))
+            b.setAccessibleName(name or tex)
+            insert = re.sub(r"\{\w+\}$", "{}", tex) if tex in HOLLOW else tex
+            b.clicked.connect(lambda _=False, tex=insert: self.chosen.emit(tex))
+            grid.addWidget(b, i // columns, i % columns)
+        grid.setColumnStretch(columns, 1)
+        grid.setRowStretch(len(entries) // columns + 1, 1)
+        self.area.setWidget(page)
+
+    def picture(self, tex: str, room: QSize) -> QIcon:
+        """The piece itself, with dotted boxes for what goes into it."""
+        size = 18.0
+        row = F.parse("\\text{␣}" if tex in ("\\,", "\\quad") else "x" + tex if tex[0] in "^_" else tex)
+        for _ in range(6):
+            setter = Setter(size, self.c)
+            box = setter.row(row, 1.0, True)
+            if box.w <= room.width() - 4 and box.up + box.down <= room.height() - 2:
+                break
+            size *= 0.85
+        pm = QPixmap(room * 2)
+        pm.setDevicePixelRatio(2)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        draw: list = []
+        box.walk((room.width() - box.w) / 2, (room.height() + box.up - box.down) / 2, draw, [])
+        for x, y, d in draw:
+            d(p, x, y)
+        p.end()
+        return QIcon(pm)
+
+
+# ── the window ──
+
+KIND_NAMES = {"inline": N("In the text"), "display": N("On a line of its own"), "equation": N("Numbered")}
+
+
+class FormulaEditor(QDialog):
+    """`target` is the editor of a TeX document: a formula at its cursor is taken up, and else a new one begins."""
+
+    def __init__(self, target, dialect: str, colours: Colors, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Formula editor"))
+        self.setAttribute(Qt.WA_DeleteOnClose, False)
+        self.target, self.dialect, self.c = target, dialect, colours
+        cur = target.textCursor()
+        self.found = F.formula_at(target.text(), target.caret())
+        self.canvas = Canvas(colours)
+        self.palette_ = Palette(colours)
+        self.palette_.chosen.connect(self._insert)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setWidget(self.canvas)
+        self.area.setMinimumHeight(170)
+        self.tex = QPlainTextEdit()
+        self.tex.setObjectName("plain")
+        self.tex.setAccessibleName(tr("The formula’s TeX"))
+        self.tex.setPlaceholderText(tr("The formula’s TeX. You can write here too."))
+        f = QFont(mono_family())
+        f.setPixelSize(13)
+        self.tex.setFont(f)
+        self.tex.setFixedHeight(74)
+        self.tex.setTabChangesFocus(True)
+        self.note = QLabel()
+        self.note.setObjectName("smallNote")
+        self.note.setWordWrap(True)
+        self.kind = Dropdown()
+        for kind in F.KINDS.get(dialect, F.KINDS["latex"]):
+            self.kind.addItem(tr(KIND_NAMES[kind]), kind)
+        self.b_copy = QPushButton(tr("Copy TeX"))
+        self.b_ok = QPushButton(tr("Update") if self.found else tr("Insert"))
+        self.b_ok.setDefault(True)
+        self.b_close = QPushButton(tr("Close"))
+        self.grid_bar = QHBoxLayout()
+        self.grid_bar.setSpacing(6)
+        for text, what in ((N("Add row"), "+row"), (N("Add column"), "+col"), (N("Remove row"), "-row"), (N("Remove column"), "-col")):
+            b = QPushButton(tr(text))
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _=False, what=what: (self.canvas.grid(what), self.canvas.setFocus()))
+            self.grid_bar.addWidget(b)
+        self.grid_bar.addStretch(1)
+        self.grid_box = QWidget()
+        self.grid_bar.setContentsMargins(0, 0, 0, 0)
+        self.grid_box.setLayout(self.grid_bar)
+        self.palette_.tabs.currentChanged.connect(self._tab)
+        self._tab(0)
+        below = QHBoxLayout()
+        below.addWidget(self.kind)
+        below.addStretch(1)
+        for b in (self.b_copy, self.b_close, self.b_ok):
+            b.setAutoDefault(False)
+            below.addWidget(b)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(10)
+        lay.addWidget(self.palette_)
+        lay.addWidget(self.grid_box)
+        lay.addWidget(self.area, 1)
+        lay.addWidget(self.tex)
+        lay.addWidget(self.note)
+        lay.addLayout(below)
+        self.resize(700, 560)
+
+        self.lines = bool(self.found and self.found.lines)
+        body = self.found.body.strip() if self.found else _selected(cur)
+        kind = self.found.kind if self.found else "display" if not cur.block().text().strip() else "inline"
+        if self.kind.findData(kind) < 0:  # align and the like stay what they are
+            self.kind.addItem(kind, kind)
+        self.kind.setCurrentIndex(self.kind.findData(kind))
+        self.kind.setEnabled(not self.lines)
+        self._busy = False
+        self._body = body
+        self.tex.setPlainText(body)
+        self._from_tex(first=True)
+        self._size_up()
+        self.canvas.changed.connect(self._from_canvas)
+        self.canvas.left.connect(self.close)
+        self.canvas.accepted.connect(self.accept)
+        self.tex.textChanged.connect(self._from_tex)
+        self.kind.currentIndexChanged.connect(self._size_up)
+        self.b_copy.clicked.connect(self._copy)
+        self.b_close.clicked.connect(self.close)
+        self.b_ok.clicked.connect(self.accept)
+        target.destroyed.connect(self.close)
+        self.canvas.setFocus()
+
+    def _tab(self, index: int) -> None:
+        self.grid_box.setVisible(PALETTES[index][0] == "Matrices")
+
+    def _size_up(self, *_) -> None:
+        self.canvas.big = self.kind.currentData() != "inline"
+        self.canvas.lay()
+
+    def _insert(self, tex: str) -> None:
+        self.canvas.commit()
+        if tex in ("^{}", "_{}"):
+            self.canvas.script(tex[0])
+        else:
+            self.canvas.insert_tex(tex)
+        self.canvas.setFocus()
+
+    def _from_canvas(self) -> None:
+        self._busy = True
+        self.tex.setPlainText(F.to_tex(self.canvas.root, self.dialect))
+        self._busy = False
+        self._judge(True)
+
+    def _from_tex(self, first: bool = False) -> None:
+        if self._busy:
+            return
+        try:
+            root = F.parse(self.tex.toPlainText(), self.lines)
+        except (F.FormulaError, RecursionError):
+            self._judge(False)
+            return
+        self.canvas.set_formula(root, keep=not first)
+        self._judge(True)
+
+    def _judge(self, whole: bool) -> None:
+        """What is to be said about the TeX."""
+        self.b_ok.setEnabled(whole and bool(self.tex.toPlainText().strip()))
+        if not whole:
+            self.note.setText(tr("This is not complete yet: a brace, a bracket or an argument is missing."))
+            return
+        need = F.packages(self.canvas.root) if self.dialect == "latex" else []
+        self.note.setText(tr("Needs in the preamble: {packages}", packages=", ".join(need)) if need else "")
+
+    def _copy(self) -> None:
+        self.canvas.commit()
+        QGuiApplication.clipboard().setText(self.tex.toPlainText())
+
+    def accept(self) -> None:
+        """Into the document. A formula that was there is replaced, if it is still the same."""
+        self.canvas.commit()
+        tex, kind = self.tex.toPlainText().strip(), self.kind.currentData()
+        if not self.b_ok.isEnabled():
+            return
+        ed = self.target
+        text = ed.text()
+        old = self.found
+        if old and F.formula_at(text, old.inner[0]) is not None and text[old.inner[0] : old.inner[1]] == old.body:
+            if kind != old.kind:
+                ed.replace_range(old.start, old.end, F.wrap(tex, kind, self.dialect))
+            elif tex != old.body.strip():
+                a = old.inner[0] + len(old.body) - len(old.body.lstrip())
+                ed.replace_range(a, old.inner[1] - (len(old.body) - len(old.body.rstrip())), tex)
+        else:
+            new = F.wrap(tex, kind, self.dialect)
+            line = ed.textCursor().block().text()
+            if kind != "inline" and line.strip():
+                new = "\n" + new + "\n"
+            ed.textCursor().insertText(new)
+        window = self.parent()
+        if self.dialect == "latex" and window is not None:
+            window.need_packages(ed, F.packages(self.canvas.root))
+        super().accept()
+        ed.setFocus()
+
+
+def _selected(cur) -> str:
+    """The selection, if it could be a formula: it is replaced then."""
+    text = cur.selectedText().replace("\u2029", "\n").strip()
+    if not text or len(text) > 2000:
+        return ""
+    try:
+        F.parse(text)
+    except (F.FormulaError, RecursionError):
+        return ""
+    return text

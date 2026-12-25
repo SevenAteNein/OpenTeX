@@ -4,6 +4,7 @@
   "description": "An article with a theorem for the journals of the American Mathematical Society, with amsart.",
   "category": "journal",
   "engine": "pdflatex",
+  "format": "amslatex",
   "main": "main.tex",
   "tags": [
     "journal",

@@ -19,7 +19,7 @@ import { apply, choose as set, settings } from "./settings.js";
 import { find, parse } from "./synctex.js";
 import { compile } from "./tex.js";
 import { MEANING, NotStarted, REPORT, STEPS } from "./trouble.js";
-import { newer, PAGE, VERSION } from "./updates.js";
+import { FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
 import { dial, listen } from "./wire.js";
 import { pinchable } from "./pinch.js";
@@ -461,7 +461,7 @@ function view(which) {
   dispatchEvent(new Event("resize"));
 }
 
-// ── the six buttons under the nine dots, as in the desktop app's toolbar ──
+// ── the buttons under the nine dots, as in the desktop app's toolbar ──
 function more() {
   const tile = (icon, title, about, do_, set = {}) => {
     const b = el("button", { type: "button", onclick: () => ($("more").close(), guard(do_)()), ...set }, el("b", { textContent: title }), el("span", { textContent: about }));
@@ -475,6 +475,7 @@ function more() {
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance and updates", preferences),
+    tile("info", "About OpenTeX", `Version ${VERSION}`, about, { className: "wide" }),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
   $("more").showModal();
@@ -573,6 +574,7 @@ function commands() {
     ["Share", () => $("share").click()],
     ["Project options", options],
     ["Settings", preferences],
+    ["About OpenTeX", about],
     ["All projects", home],
   ];
   const field = el("input", { type: "search", placeholder: "Search commands", ariaLabel: "Search commands", autocomplete: "off" });
@@ -586,6 +588,23 @@ function commands() {
   show();
   panel("Commands", field, found);
   field.focus();
+}
+
+/** As in the desktop app: AboutDialog in gui/dialogs.py. */
+function about() {
+  const link = (text, url) => el("a", { href: url, textContent: text, onclick: (e) => (e.preventDefault(), guard(visit)(url)) });
+  const p = (...content) => el("p", {}, ...content);
+  panel(
+    "About OpenTeX",
+    el("div", { className: "about" },
+      el("div", { className: "logo", role: "img", ariaLabel: "OpenTeX" }),
+      el("small", { textContent: `Version ${VERSION}` }),
+      p("A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."),
+      p("Licensed under the GNU Affero General Public License v3.0", el("br"), "by Anton-August Macklin"),
+      el("hr"),
+      p("Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations ", link("here", FEEDBACK), "!"),
+      p("Visit and/or contribute to source at ", link(REPOSITORY, REPOSITORY), ", or help us achieve more natural and diverse translations on ", link("Weblate", WEBLATE), "!")),
+  );
 }
 
 function preferences() {
@@ -820,7 +839,7 @@ async function join(text) {
     live = s;
     await show(id);
     began("Joined");
-    if (s.info.format !== "latex") tell("This is not a LaTeX project. You can edit it here, but compile it only in the desktop app so far.");
+    if (!["latex", "amslatex", "revtex"].includes(s.info.format)) tell("This is not a LaTeX project. You can edit it here, but compile it only in the desktop app so far.");
   } catch (e) {
     if (live && live === s) await stop();
     else if (s) await s.leave().catch(() => {});

@@ -2,6 +2,7 @@
   "order": [
     "blank",
     "article",
+    "context-article",
     "report",
     "thesis",
     "beamer",

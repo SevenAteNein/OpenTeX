@@ -4,6 +4,7 @@
   "description": "An article for Physical Review Letters and the other journals of the American Physical Society, with REVTeX.",
   "category": "journal",
   "engine": "pdflatex",
+  "format": "revtex",
   "main": "main.tex",
   "tags": [
     "journal",

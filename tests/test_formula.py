@@ -1,0 +1,208 @@
+"""The formula editor: TeX in, pieces, TeX out."""
+
+import os
+
+import pytest
+
+from opentex.core import formula as F
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+SAME = [
+    r"x^2",
+    r"\frac{a}{b}",
+    r"\sqrt[3]{x + 1}",
+    r"\left(\frac{1}{2}\right)^n",
+    r"\sum_{i = 1}^nx_i",
+    r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}",
+    r"\mycommand[a]{b}{c}",
+    r"\begin{array}{c|c} 1 & 2 \\ \hline 3 & 4 \end{array}",
+    r"\text{if $x$}",
+    r"\label{eq:a}x",
+    "a% why\nb",
+    r"\operatorname*{argmin}_x",
+    r"\left.x\right|_0",
+    r"\left\langle x\right\rangle",
+    r"\alpha b\beta 2",
+]
+
+
+@pytest.mark.parametrize("tex", SAME)
+def test_what_is_opened_comes_back(tex):
+    once = F.to_tex(F.parse(tex))
+    assert F.to_tex(F.parse(once)) == once
+    assert "".join(once.split()) == "".join(tex.split())
+
+
+@pytest.mark.parametrize("tex", [r"\frac{a}", "{a", "a}", r"\left(a", r"\begin{pmatrix}a", r"\sqrt[3", "x^", r"\end{x}"])
+def test_what_is_not_finished_is_an_error(tex):
+    with pytest.raises(F.FormulaError):
+        F.parse(tex)
+
+
+def test_other_kinds_of_tex():
+    row = F.parse(r"\frac{a}{b} + \sqrt[3]{x} + \begin{bmatrix}1&2\\3&4\end{bmatrix} + \text{so} + \mathbf{v}")
+    plain = F.to_tex(row, "plain")
+    assert r"{a \over b}" in plain and r"\root 3 \of {x}" in plain and r"\left[\matrix{1 & 2 \cr 3 & 4 \cr}\right]" in plain
+    assert r"\hbox{so}" in plain and r"{\bf v}" in plain
+    assert r"\startmatrix[left={\left[},right={\right]}] \NC 1 \NC 2 \NR" in F.to_tex(row, "context")
+    assert F.to_tex(F.parse(r"{a \over b}")) == r"\frac{a}{b}"
+
+
+def test_packages():
+    assert F.packages(F.parse(r"\mathbb{R}\binom{a}{b}")) == ["amsmath", "amssymb"]
+    assert F.packages(F.parse(r"\frac{a}{b}\sum x")) == []
+
+
+TEXT = r"""Costs \$5 and $a+b$ and \verb|$no$|. % $not$
+\begin{verbatim}
+$no$
+\end{verbatim}
+\[ x \] \begin{equation}\label{e} y \end{equation}
+\begin{align*} a &= b \\ c &= d \end{align*} $$z$$ \(w\)"""
+
+
+@pytest.mark.parametrize(
+    "word,kind,body",
+    [("+b", "inline", "a+b"), ("x \\]", "display", " x "), (" y ", "equation", "\\label{e} y "), ("c &", "align*", None), ("z$$", "display", "z"), ("w\\)", "inline", "w")],
+)
+def test_the_formula_at_the_cursor(word, kind, body):
+    found = F.formula_at(TEXT, TEXT.index(word) + 1)
+    assert found.kind == kind and (body is None or found.body == body) and TEXT[found.inner[0] : found.inner[1]] == found.body
+
+
+@pytest.mark.parametrize("word", ["$5", "$no$|", "$not$", "$no$\n", "Costs"])
+def test_no_formula(word):
+    assert F.formula_at(TEXT, TEXT.index(word) + 1) is None
+
+
+def test_lines_of_a_formula():
+    row = F.parse("a &= b \\\\ c &= d \\\\", lines=True)
+    assert F.to_tex(row).split() == "a & =b \\\\ c & =d".split()
+
+
+def test_wrapping():
+    assert F.wrap("x", "inline") == "$x$" and F.wrap("x", "display", "plain").startswith("$$")
+    assert "\\startplaceformula" in F.wrap("x", "equation", "context") and "\\begin{equation}" in F.wrap("x", "equation")
+
+
+# ── the window ──
+
+
+@pytest.fixture
+def colours():
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    from opentex.gui.theme import colors_for
+
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    yield colors_for(False)
+    app.processEvents()
+
+
+@pytest.fixture
+def canvas(colours):
+    from opentex.gui.formula import Canvas
+
+    c = Canvas(colours)
+    c.resize(500, 200)
+    return c
+
+
+def _type(widget, text):
+    from PySide6.QtTest import QTest
+
+    QTest.keyClicks(widget, text)
+
+
+def _key(widget, key, *mods):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    QTest.keyClick(widget, getattr(Qt, "Key_" + key), mods[0] if mods else Qt.NoModifier)
+
+
+def _tex(c):
+    return F.to_tex(c.root)
+
+
+def test_typing_a_formula(canvas):
+    from PySide6.QtCore import Qt
+
+    _type(canvas, "x^2 ")
+    _type(canvas, "+")
+    _key(canvas, "F", Qt.ControlModifier)
+    _type(canvas, "a")
+    _key(canvas, "Tab")
+    _type(canvas, "\\beta ")
+    _key(canvas, "Right")
+    _type(canvas, "sinx")
+    assert _tex(canvas) == r"x^2 + \frac{a}{\beta}\sin x"
+    canvas.undo()
+    assert _tex(canvas) == r"x^2 + \frac{a}{\beta}\sin"
+    canvas.redo()
+    assert _tex(canvas).endswith("x")
+
+
+def test_greek_scripts_and_removing(canvas):
+    from PySide6.QtCore import Qt
+
+    _key(canvas, "G", Qt.ControlModifier)
+    _type(canvas, "a")
+    _type(canvas, "_i")
+    _key(canvas, "Space")
+    _type(canvas, "^n")
+    assert _tex(canvas) == r"\alpha_i^n"
+    _key(canvas, "Backspace")
+    _key(canvas, "Space")
+    _key(canvas, "Backspace")  # shows what would go
+    assert canvas.selection() == (1, 2)
+    _key(canvas, "Backspace")
+    assert _tex(canvas) == r"\alpha"
+
+
+def test_a_selection_goes_into_the_new_piece(canvas):
+    _type(canvas, "a+b")
+    canvas.select_all()
+    canvas.insert_tex("\\sqrt{}")
+    assert _tex(canvas) == r"\sqrt{a + b}"
+    canvas.select_all()
+    canvas.script("^")
+    _type(canvas, "2")
+    assert _tex(canvas) == r"\sqrt{a + b}^2"
+
+
+def test_matrices_grow_and_shrink(canvas):
+    canvas.insert_tex("\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}")
+    canvas.at = (canvas.root[0].slots[3], 0)
+    canvas.grid("+col")
+    canvas.grid("+row")
+    assert (canvas.root[0].cols, len(canvas.root[0].slots)) == (3, 9)
+    canvas.grid("-col")
+    canvas.grid("-row")
+    assert _tex(canvas) == r"\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}"
+
+
+def test_every_place_can_be_reached(canvas):
+    canvas.set_formula(F.parse(r"\frac{a}{\sqrt[3]{b}}^{x_1}\hat{y}\begin{cases}1&2\\3&4\end{cases}\left(\binom nk\right)\foo{x}"))
+    canvas.at = (canvas.root, 0)
+    seen = {id(canvas.root)}
+    for _ in range(80):
+        canvas.step(1)
+        assert canvas.cursor_rect().height() > 0
+        seen.add(id(canvas.at[0]))
+    assert canvas.at == (canvas.root, len(canvas.root))
+    assert seen == {id(r) for r, *_ in canvas._rows}
+    for _ in range(80):
+        canvas.step(-1)
+    assert canvas.at[0] is canvas.root and canvas.at[1] == 0
+    canvas.grab()
+
+
+def test_every_entry_of_the_palettes_is_tex(colours):
+    from opentex.gui.formula import PALETTES, Palette
+
+    p = Palette(colours)
+    for i in range(len(PALETTES)):
+        p.tabs.setCurrentIndex(i)
+        for tex, _, _ in p.entries(i):
+            assert not any(n.kind == "raw" for n in F.parse(tex)), tex

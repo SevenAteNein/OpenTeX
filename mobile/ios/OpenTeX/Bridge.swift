@@ -30,7 +30,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         case "pick": pick(.zip, reply)
         case "folder": pick(.folder, reply)
         case "visit":
-            if let url = URL(string: path), url.scheme == "https", url.host() == "github.com" { UIApplication.shared.open(url) }
+            if let url = URL(string: path), url.scheme == "https", ["github.com", "www.github.com", "hosted.weblate.org"].contains(url.host()) { UIApplication.shared.open(url) }
             reply(nil, nil)
         case "awake": // while co-working: a tablet that sleeps drops out
             UIApplication.shared.isIdleTimerDisabled = !path.isEmpty

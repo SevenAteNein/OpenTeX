@@ -31,15 +31,16 @@ from opentex import APP_NAME, __version__
 from opentex.core import history, opening, relaunch, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
+from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
 from opentex.core.i18n import ntr, tr
 from opentex.core.macapp import ensure_app
 from opentex.core.palettes import desktop_palette_path
-from opentex.core.project import BIB_TOOLS, FORMATS, Project, create_project, unique_dir
+from opentex.core.project import BIB_TOOLS, FORMATS, OTHER_FORMATS, Project, create_project, unique_dir
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 from opentex.core.translate import start_empty
 from opentex.core.winassoc import ensure_registered
-from opentex.core.zipio import export_zip, import_zip
+from opentex.core.zipio import import_zip
 from opentex.plugins import Registry, load_plugins
 
 from . import language, motion, native
@@ -51,10 +52,12 @@ from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
 from .editor import CodeEditor
 from .exporting import NAMES as EXPORTS
-from .exporting import ZIP, Exporter, ExportPopover
+from .exporting import PACKED, Exporter, ExportPopover
+from .formula import FormulaEditor
 from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
+from .macros import MacroDialog, MacrosDialog, as_macro
 from .popover import ProjectPopover
 from .sidepanel import CommandPalette, PaletteEntry, SidePanel
 from .texmacs_bar import TexmacsBar
@@ -227,10 +230,12 @@ class MainWindow(QMainWindow):
 
     def _build_actions(self):
         A = self._act
+        self._macro_actions: list[QAction] = []
+        self.formula_window: FormulaEditor | None = None
         self.a_new = A(tr("New project…"), self.new_project, "Ctrl+Shift+N")
         self.a_open = A(tr("Open folder…"), self.open_folder, "Ctrl+O")
         self.a_import = A(tr("Import .zip…"), self.import_zip)
-        self.a_export = A(tr("Export .zip…"), self.export_zip)
+        self.a_export = A(tr("Export .zip…"), lambda: self.exporter.ask("zip"))
         self.exporter = Exporter(self)
         self.a_exports = [
             A(tr("Export as {format}…", format=tr(name)), lambda _=False, fmt=fmt: self.exporter.ask(fmt)) for fmt, name in EXPORTS.items()
@@ -253,8 +258,13 @@ class MainWindow(QMainWindow):
         self.a_clean = A(tr("Clean build files"), self.clean_build)
         self.a_find = A(tr("Find"), lambda: self._find(False), QKeySequence.Find)
         self.a_replace = A(tr("Find and replace"), lambda: self._find(True), "Ctrl+H")
-        self.a_bold = A(tr("Bold"), lambda: self._wrap("\\textbf{", "}"), "Ctrl+B")
-        self.a_italic = A(tr("Italic"), lambda: self._wrap("\\emph{", "}"), "Ctrl+I")
+        self.a_bold = A(tr("Bold"), lambda: self.style_text("bold"), "Ctrl+B")
+        self.a_italic = A(tr("Italic"), lambda: self.style_text("italic"), "Ctrl+I")
+        self.a_underline = A(tr("Underline"), lambda: self.style_text("underline"), "Ctrl+U")
+        self.a_strike = A(tr("Strikethrough"), lambda: self.style_text("strike"), "Ctrl+Shift+X")
+        self.a_add_macro = A(tr("Add a custom macro"), self.add_macro)
+        self.a_macros = A(tr("Remove or change a custom macro"), self.change_macros)
+        self.a_formula = A(tr("Formula editor…"), self.formula, "Ctrl+Alt+F")
         self.a_comment = A(tr("Toggle comment"), lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
         self.a_goto = A(tr("Go to line…"), self.go_to_line, "Ctrl+G")
         self.a_complete = A(tr("Trigger completion"), lambda: self.ed and self.ed.show_completions(True))
@@ -303,8 +313,7 @@ class MainWindow(QMainWindow):
             self.a_replace,
             self.a_goto,
             None,
-            self.a_bold,
-            self.a_italic,
+            self.a_formula,
             self.a_comment,
             self.a_complete,
             None,
@@ -345,6 +354,8 @@ class MainWindow(QMainWindow):
         for cmd in self.registry.commands.values():
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
+        self.macro_menu = mb.addMenu(tr("&Macros"))
+        self._fill_macros()
         self.help_menu = m = mb.addMenu(tr("&Help"))
         m.aboutToShow.connect(lambda: native.drop_apples_feedback(m.title().replace("&", "")))
         self.a_feedback = self._act(tr("Send {app_name} feedback…", app_name=APP_NAME), lambda: self._visit(FEEDBACK))
@@ -385,6 +396,12 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _=False, way=way: self._step(way))
             b.held.connect(lambda way=way: self._show_steps(way))
             tb.addWidget(b)
+        self.sigma_sep = tb.addSeparator()
+        self.b_formula = QToolButton()
+        self.b_formula.setFocusPolicy(Qt.NoFocus)
+        self.b_formula.setAccessibleName(tr("Formula editor"))
+        self.b_formula.clicked.connect(self.formula)
+        tb.addWidget(self.b_formula)
 
         def spacer() -> QWidget:
             w = QWidget()
@@ -425,7 +442,7 @@ class MainWindow(QMainWindow):
         self.a_follow.setToolTip(tr("Show the cursor's position in the PDF as it moves (Ctrl+Alt+K)"))
         self.a_history.setToolTip(tr("Version history and provenance"))
         self.a_options.setToolTip(tr("Project options: engine, format, citations, permissions"))
-        self.a_share.setToolTip(tr("Export: PDF, SVG, EPUB, ODT, DOCX, PPTX or .zip"))
+        self.a_share.setToolTip(tr("Export: PDF, SVG, DOCX, HTML, XML and more, or an archive"))
         self.a_palette.setToolTip(tr("Command palette (Ctrl+Shift+P)"))
         self.a_settings_side.setToolTip(tr("Settings"))
         self.apply_icons()
@@ -465,7 +482,7 @@ class MainWindow(QMainWindow):
             logo.setIsMask(True)  # macOS draws it in the colour of its menus
             a.setIcon(logo)
             a.setIconVisibleInMenu(True)
-        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo")):
+        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma")):
             b.setIcon(icon(name, c.text))
         self.side.set_colors(c)
         self.tm_bar.colours = c
@@ -520,6 +537,16 @@ class MainWindow(QMainWindow):
         page = isinstance(w, TexmacsPage)  # its engine knows, and does nothing if there is nothing
         self.b_undo.setEnabled(page or bool(doc and doc.isUndoAvailable()))
         self.b_redo.setEnabled(page or bool(doc and doc.isRedoAvailable()))
+        tex = bool(doc) and self._dialect(w) != "typst"
+        self.b_formula.setEnabled(tex)
+        self.a_formula.setEnabled(tex)
+        self.b_formula.setToolTip(
+            tr("Formula editor: build a formula and see its TeX (Ctrl+Alt+F)") if tex or not self.workspace else tr("The formula editor writes TeX: open a TeX file first.")
+        )
+        for a in (self.a_bold, self.a_italic, self.a_underline, self.a_strike):
+            a.setEnabled(page or bool(doc))
+        for a in self._macro_actions:
+            a.setEnabled(bool(doc))
 
     def _build_docks(self):
         self.docks: list[QDockWidget] = []
@@ -615,14 +642,100 @@ class MainWindow(QMainWindow):
     def ed(self):
         return self.workspace.current_editor() if self.workspace else None
 
-    def _wrap(self, a, b):
+    # ── macros ──
+
+    def _dialect(self, ed: CodeEditor) -> str:
+        """Which commands a file wants: a key of dialects.AROUND."""
+        fmt = self.workspace.project.meta.format
+        suffix = ed.path.suffix if ed.path else ""
+        if suffix in OTHER_FORMATS:
+            return OTHER_FORMATS[suffix]
+        return fmt if fmt in ("plain", "context") else "latex"
+
+    def style_text(self, style: str) -> None:
         page = self.ws and self.ws.tabs.currentWidget()
         if isinstance(page, TexmacsPage):
-            page.act("with", "bold" if "bf" in a else "italic")
-        elif self.ed:
-            if self.ed.typst:
-                a, b = {"\\textbf{": ("*", "*"), "\\emph{": ("_", "_")}.get(a, (a, b))
-            self.ed.wrap_selection(a, b)
+            page.act("with", style)
+            return
+        ed = self.ed
+        if not ed:
+            return
+        kind = self._dialect(ed)
+        ed.wrap_selection(*AROUND.get(kind, AROUND["latex"])[style])
+        if style == "strike" and kind == "latex":
+            self.need_packages(ed, ["ulem"])
+
+    def need_packages(self, ed: CodeEditor, names: list[str]) -> None:
+        """Load packages where this file has the preamble; else say that they are wanted."""
+        ws = self.workspace
+        texts = [ws.editors[f].text() if f in ws.editors else ws.project.read_text(f) for f in ws.project.files() if f.endswith((".tex", ".sty", ".cls"))]
+        names = [n for n in names if lacks_package(texts, n)]
+        if not names:
+            return
+        lines = [load_package(n) for n in names]
+        at = preamble_end(ed.text())
+        if at < 0:
+            what = " ".join(f"<tt>{line}</tt>" for line in lines)
+            self.flash(tr("This needs something in the preamble: {lines}", lines=what), 15000)
+            return
+        ed.insert_beside(at, "".join(line + "\n" for line in lines))
+        self.flash(tr("Added to the preamble: {packages}", packages=", ".join(names)), 8000)
+
+    def _shortcuts(self, macros: list[dict]) -> dict[str, str]:
+        """What is taken already, by which command."""
+        ours = {a.shortcut().toString(QKeySequence.PortableText): a.text().replace("&", "") for a in self.actions() if a not in self._macro_actions}
+        return {k: name for k, name in {**ours, **{m["shortcut"]: m["name"] for m in macros}}.items() if k}
+
+    def _fill_macros(self) -> None:
+        for a in self._macro_actions:
+            self.removeAction(a)
+            a.deleteLater()
+        self.macro_menu.clear()
+        self._macro_actions = []
+        for a in (self.a_bold, self.a_italic, self.a_underline, self.a_strike):
+            self.macro_menu.addAction(a)
+        for m in filter(None, map(as_macro, self.settings.macros)):
+            a = self._act(m["name"].replace("&", "&&"), lambda _=False, m=m: self.ed and self.ed.wrap_selection(m["before"], m["after"]), m["shortcut"])
+            self._macro_actions.append(a)
+            self.macro_menu.addAction(a)
+        self.macro_menu.addSeparator()
+        self.macro_menu.addAction(self.a_add_macro)
+        self.macro_menu.addAction(self.a_macros)
+        self.a_macros.setEnabled(bool(self._macro_actions))
+
+    def _keep_macros(self, macros: list[dict]) -> None:
+        self.settings.macros = macros
+        self.settings.save()
+        self._fill_macros()
+        self._show_undo()
+
+    def add_macro(self) -> None:
+        macros = list(filter(None, map(as_macro, self.settings.macros)))
+        dialog = MacroDialog(self._shortcuts(macros), None, self)
+        if dialog.exec():
+            self._keep_macros([*macros, dialog.value()])
+
+    def change_macros(self) -> None:
+        macros = list(filter(None, map(as_macro, self.settings.macros)))
+        if macros:
+            dialog = MacrosDialog(macros, self._shortcuts, self)
+            dialog.exec()
+            if dialog.macros != macros:
+                self._keep_macros(dialog.macros)
+
+    # ── formulas ──
+
+    def formula(self) -> None:
+        """Open the formula at the cursor, or begin a new one."""
+        ed = self.ed
+        if not ed or self._dialect(ed) == "typst":
+            return
+        if self.formula_window and self.formula_window.isVisible():
+            self.formula_window.raise_()
+            self.formula_window.activateWindow()
+            return
+        self.formula_window = FormulaEditor(ed, self._dialect(ed), self.colors, self)
+        self.formula_window.show()
 
     def _zoom_source(self, by: int) -> None:
         size = max(8, min(32, self.settings.editor_font_size + by))
@@ -889,7 +1002,7 @@ class MainWindow(QMainWindow):
 
     def _show_exports(self) -> None:
         pop = ExportPopover(self.colors, self)
-        pop.chosen.connect(lambda to: self.export_zip() if to == ZIP else self.exporter.ask(to))
+        pop.chosen.connect(self.exporter.ask)
         pop.show_below(self.toolbar.widgetForAction(self.a_share) or self.toolbar)
 
     def _exports_menu(self, menu: QMenu) -> QMenu:
@@ -897,18 +1010,9 @@ class MainWindow(QMainWindow):
         for fmt, name in EXPORTS.items():
             menu.addAction(tr(name) + "…", lambda fmt=fmt: self.exporter.ask(fmt))
         menu.addSeparator()
-        menu.addAction(tr("The project as .zip…"), self.export_zip)
+        for kind, name in PACKED.items():
+            menu.addAction(name + "…", lambda kind=kind: self.exporter.ask(kind))
         return menu
-
-    def export_zip(self):
-        if not self.workspace:
-            return
-        p = self.workspace.project
-        self.workspace.save_all(compile_after=False)
-        dest, _ = QFileDialog.getSaveFileName(self, tr("Export project"), str(Path.home() / f"{p.name}.zip"), tr("Zip archives (*.zip)"))
-        if dest:
-            export_zip(p, dest)
-            self.flash(tr("Exported to {dest}", dest=dest), 6000)
 
     def toggle_compile(self):
         if not self.workspace:
@@ -944,6 +1048,7 @@ class MainWindow(QMainWindow):
             pop.changed.connect(self._sync_ui)
             pop.changed.connect(self.workspace.options_changed)
             pop.format_wanted.connect(self.change_format)
+            pop.class_wanted.connect(self._offer_class)
             pop.format.setEnabled(self.workspace.translation is None)
             pop.show_below(self.toolbar.widgetForAction(self.a_options) or self.toolbar)
 
@@ -960,18 +1065,35 @@ class MainWindow(QMainWindow):
                 return
         ws.change_format(fmt)
 
+    def _offer_class(self, fmt: str) -> None:
+        """Another kind of LaTeX is mostly another document class."""
+        ws = self.workspace
+        main = ws.project.meta.main
+        text = ws.editors[main].text() if main in ws.editors else ws.project.read_text(main)
+        change = with_class(text, fmt)
+        if not change:
+            return
+        for pop in self.findChildren(ProjectPopover):
+            pop.close()
+        old, new = " ".join(text[change[0] : change[1]].split()), change[2]
+        say = tr("The document begins with {old}. Change that to {new}?", old=f"<tt>{html.escape(old)}</tt>", new=f"<tt>{html.escape(new)}</tt>")
+        note = tr("You can undo it. The title and the authors may need other commands in the new class.")
+        if QMessageBox.question(self, tr("Document format"), f"<qt>{say}<br><br>{note}</qt>") == QMessageBox.Yes:
+            ws.give_class(fmt)
+
     def _not_translated(self, fmt: str, why: str):
         ws = self.workspace
         for pop in self.findChildren(ProjectPopover):  # it shows the format that did not come about
             pop.close()
         text = tr("{main} could not be translated, and nothing was changed.\n\n{why}", main=ws.project.meta.main, why=why)
-        if fmt != "typst":
+        name = {"typst": "Typst", "context": "ConTeXt"}.get(fmt)
+        if not name:
             QMessageBox.warning(self, tr("Document format"), text)
         elif (
-            QMessageBox.question(self, tr("Document format"), text + "\n\n" + tr("Start an empty Typst document beside it instead?"))
+            QMessageBox.question(self, tr("Document format"), text + "\n\n" + tr("Start an empty {name} document beside it instead?", name=name))
             == QMessageBox.Yes
         ):
-            ws.take_up(start_empty(ws.project))
+            ws.take_up(start_empty(ws.project, fmt))
 
     # ───────────────────────────── co-working ─────────────────────────────
 

@@ -31,7 +31,7 @@ def _switch(p: Project, fmt: str) -> tr.Outcome:
 def copying(monkeypatch):
     """Translation without the tools: the text with a mark."""
 
-    def step(source, target, root):
+    def step(source, target, root, *_):
         target.write_text(f"[{target.suffix}] " + source.read_text(encoding="utf-8"), encoding="utf-8")
         return []
 
@@ -48,7 +48,7 @@ def test_nothing_is_overwritten(tmp_path, copying):
     p = Project(p.root)
     # Edited: a translation of its own, and the original stays.
     (p.root / "main.typ").write_text("new", encoding="utf-8")
-    assert _switch(p, "plain") == tr.Outcome("main-from-typst.tex", "latex", True)
+    assert _switch(p, "latex") == tr.Outcome("main-from-typst.tex", "latex", True)
     assert (p.root / "main.tex").read_bytes() == original
     assert (p.root / "main-from-typst.tex").read_text(encoding="utf-8") == "[.tex] new"
     # Edits of the translation survive going back and forth.
@@ -58,7 +58,12 @@ def test_nothing_is_overwritten(tmp_path, copying):
     # Between the two that are not TeX.
     p.meta.main, p.meta.format = "main.typ", "typst"
     assert _switch(p, "texmacs").main == "main.tm"
-    assert (p.root / "main.tm").read_text(encoding="utf-8") == "[.tm] [.tex] new"
+    assert (p.root / "main.tm").read_text(encoding="utf-8") == "[.tm] new"
+    # Plain TeX is a format of its own, though its files end like LaTeX's.
+    p.meta.main, p.meta.format = "main.tex", "latex"
+    assert _switch(p, "plain") == tr.Outcome("main-from-latex.tex", "plain", True)
+    assert _switch(p, "latex") == tr.Outcome("main.tex", "latex", False)
+    assert (p.root / "main.tex").read_bytes() == original
     assert not list(p.root.glob(".opentex-translation*"))
 
 
@@ -96,7 +101,7 @@ def test_typst(tmp_path):
     p = create_project(tmp_path, "P", "article")
     out = _switch(p, "typst")
     text = (p.root / out.main).read_text(encoding="utf-8")
-    assert out.lost == ["1 drawing"] and "begin{align}" not in text and "@" in text and "#ref(<sec:model>)" in text
+    assert out.lost == ["1 drawing"] and "begin{align}" not in text and "@" in text and "#ref(<sec:model>" in text
     assert "= Introduction" in text and '#bibliography(("references.bib", ))' in text
     res = compile_project(p)
     assert res.ok and res.pdf.stat().st_size > 5000, res.output

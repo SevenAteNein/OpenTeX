@@ -8,11 +8,13 @@ Backends:
 * ``engine``   – runs pdflatex/xelatex/lualatex directly, then BibTeX or Biber,
   makeindex, and reruns until cross-references settle.
 
+e-TeX and Omega (as Aleph) write DVI, which dvipdfmx turns into the PDF.
+
 Output goes to ``<project>/.tmp`` so the source folder stays clean, or beside the
 sources when the project turns that off. Documents in plain TeX always run the
-engine directly. Typst and TeXmacs documents go to their own programs.
+engine directly. ConTeXt, Typst and TeXmacs documents go to their own programs.
 
-Shell escape, R code and the user's scripts need a permission that is stored in
+Shell escape, embedded code and the user's scripts need a permission that is stored in
 the user's settings for that folder, never in the project.
 """
 
@@ -31,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import tinytex
+from . import embedded, tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
 from .logparser import Diagnostic, parse_latex_log
@@ -47,20 +49,46 @@ TOOLS = (
     "pdflatex",
     "xelatex",
     "lualatex",
+    "latex",
+    "etex",
+    "aleph",
+    "dvipdfmx",
+    "context",
     "bibtex",
     "biber",
     "makeindex",
     "synctex",
     "kpsewhich",
     "Rscript",
+    "python3",
+    "racket",
+    "scribble",
+    "maple",
+    "wolframscript",
+    "sage",
     "typst",
     "pandoc",
     "texmacs",
 )
-MAKERS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "pdftex", "xetex", "luatex", "typst", "texmacs")  # of the PDF
-PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex"}
+MAKERS = ("latexmk", "tectonic", "pdflatex", "xelatex", "lualatex", "pdftex", "xetex", "luatex", "latex", "etex", "aleph", "lamed",
+          "dvipdfmx", "context", "typst", "texmacs")  # of the PDF  # fmt: skip
+PLAIN = {"pdflatex": "pdftex", "xelatex": "xetex", "lualatex": "luatex", "etex": "etex", "omega": "aleph"}
+BY_DVI = {"etex": "latex", "omega": "lamed"}  # what they are called when they read LaTeX
+SCRIBBLE = (  # its style file, without the packages it would load
+    "\\begingroup\\makeatletter\\@for\\x:=packageGraphicx,packageHyperref,renewrmdefault,packageRelsize,packageAmsmath,packageMathabx,packageWasysym,"
+    "packageTxfonts,packageTextcomp,packageFramed,packageHyphenat,packageColor,doHypersetup,packageTocstyle,packageCJK\\do"
+    "{\\expandafter\\let\\csname\\x\\endcsname\\relax}\\input{scribble/scribble.tex}\\makeatother\n"
+)
+CODE = ("r", "sympy", "scribble", "maple", "wolfram")  # permissions to run what is embedded in a document
+MAY_RUN = ("shell", *CODE)  # what nobody else may cause here
+# Packages for graphics and links assume dvips otherwise.
+DVIPDFMX = "".join(f"\\PassOptionsToPackage{{dvipdfmx}}{{{p}}}" for p in ("graphics", "graphicx", "color", "xcolor", "hyperref", "geometry"))
+DVIPDFMX += "\\def\\pgfsysdriver{pgfsys-dvipdfmx.def}"
 RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|warning): (?P<text>.*)$")
 RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
+RX_SAGETEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bsagetex\b", re.M)
+RX_PYTHONTEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bpythontex\b", re.M)
+RX_CONTEXT = re.compile(r"^(?:tex|lua|mp) error\s*> (?:\w+ error )?on line (?P<line>\d+) in file (?P<file>.+?): (?P<text>.*)$")
 
 
 def _extra_bin_dirs() -> list[str]:
@@ -74,6 +102,9 @@ def _extra_bin_dirs() -> list[str]:
             str(home / ".nix-profile/bin"),
             "/run/current-system/sw/bin",
             "/nix/var/nix/profiles/default/bin",
+            *sorted(glob.glob("/Applications/Racket v*/bin"), reverse=True),
+            "/Library/Frameworks/Maple.framework/Versions/Current/bin",
+            *(f"/Applications/{name}.app/Contents/MacOS" for name in ("Wolfram", "Mathematica", "Wolfram Engine")),
         ]
     elif sys.platform == "win32":
         la = os.environ.get("LOCALAPPDATA", "")
@@ -85,6 +116,10 @@ def _extra_bin_dirs() -> list[str]:
             *sorted(glob.glob(r"C:\texlive\*\bin\win64"), reverse=True),
             *sorted(glob.glob(r"C:\texlive\*\bin\win32"), reverse=True),
             os.path.join(la, r"Programs\tectonic"),
+            os.path.join(pf, "Racket"),
+            *sorted(glob.glob(os.path.join(pf, r"Maple *\bin.X86_64_WINDOWS")), reverse=True),
+            os.path.join(pf, r"Wolfram Research\WolframScript"),
+            *sorted(glob.glob(os.path.join(pf, r"Wolfram Research\*\*\wolframscript.exe\..")), reverse=True),
         ]
     else:
         dirs = [
@@ -130,6 +165,11 @@ def which(tool: str) -> str | None:
     return found
 
 
+def first_of(*tools: str) -> str | None:
+    """The first of these that is installed: some have another name on Windows."""
+    return next((t for t in tools if which(t)), None)
+
+
 def program(tool: str) -> str | None:
     """What to start for a tool: TeXmacs in the background."""
     found = which(tool)
@@ -146,6 +186,11 @@ def _has_perl(latexmk: str | None) -> bool:
 
 def resolve_backend(requested: str, engine: str) -> str | None:
     """Pick a backend that is installed. None if nothing usable is found."""
+    if engine in BY_DVI:
+        engine = BY_DVI[engine]
+        if not which(engine):
+            return None
+        requested = "auto" if requested == "tectonic" else requested
     if requested == "latexmk" and which("latexmk") and which(engine):
         return "latexmk"
     if requested == "tectonic" and which("tectonic"):
@@ -184,6 +229,12 @@ class CompileResult:
     @property
     def warnings(self) -> list[Diagnostic]:
         return [d for d in self.diagnostics if d.severity == "warning"]
+
+
+def _sagetex_sum(code: str) -> str:
+    """What SageTeX writes at the end of its results: of which code they are."""
+    quiet = (" _st_.goboom", "print('SageT", " _st_.current_tex_line", "_st_.current_tex_line")
+    return "%" + hashlib.md5("".join(x for x in code.splitlines(True) if not x.startswith(quiet)).encode()).hexdigest() + "%"
 
 
 class Compiler:
@@ -297,6 +348,7 @@ class Compiler:
 
     def _knit(self, build: Path) -> None:
         """Run the R chunks (<<…>>=) of the sources through knitr, into <build>/knit."""
+        self._knit_dir = None
         files = []
         for rel in self.project.files():
             if rel.endswith(SOURCE_SUFFIXES) and (rel.endswith((".Rnw", ".Rtex")) or RX_CHUNK.search(self.project.read_text(rel))):
@@ -330,6 +382,236 @@ class Compiler:
             if rel == self.project.meta.main:
                 self._source = str(dest)
         self._knit_dir = out
+
+    # ── Racket, Scribble, Maple, Wolfram, Python and SageMath ──
+
+    def _embed(self) -> None:
+        """Run the code that core/embedded.py knows, and put copies with its results into <build>/knit."""
+        texts = {}
+        for rel in self.project.files():
+            if rel.endswith(SOURCE_SUFFIXES):
+                knitted = self._knit_dir / Path(rel).with_suffix(".tex") if self._knit_dir else None
+                texts[rel] = self._read(knitted) if knitted and knitted.is_file() else self.project.read_text(rel)
+        pieces = embedded.find(texts, self.project.meta.main)
+        if not pieces:
+            return
+        out = self.project.root / TMP_DIR / "knit"
+        out.mkdir(parents=True, exist_ok=True)
+        ran: set[str] = set()
+        results: dict[int, str] = {}
+        for language in embedded.LANGUAGES:
+            ours = [p for p in pieces if p.language == language]
+            if not ours:
+                continue
+            if language in self.permits:
+                ran.add(language)
+                getattr(self, "_run_" + language)(pieces, out, results)
+                continue
+            if language == "maple":
+                msg = tr("This document contains Maple code, which was not run. Allow it with “Compile embedded Maple code” in the project popover.")
+            elif language == "wolfram":
+                msg = tr(
+                    "This document contains Wolfram code, which was not run. Allow it with “Compile embedded Wolfram Mathematica code” "
+                    "in the project popover."
+                )
+            else:
+                msg = tr(
+                    "This document contains Scribble or Racket code, which was not run. Allow it with “Compile embedded "
+                    "Scribble(/Racket) code” in the project popover."
+                )
+            self._notes.append(Diagnostic("warning", msg, file=ours[0].file, line=ours[0].line, code=f"{language}-not-permitted"))
+        for n, p in enumerate(pieces):
+            if p.kind in ("racketcode", "maplecode", "wolframcode") and p.result is not None:
+                results[n] = self._result_file(out, n, p.result)
+        needs = "\\usepackage{graphicx}\\usepackage{relsize}\\usepackage{textcomp}\\usepackage{framed}\\usepackage{xcolor}"
+        links = any(p.kind == "scribble" and re.search(r"\\(?:href|hyper\w+)\b", p.result or "") for p in pieces)
+        needs += "\\usepackage{hyperref}" if links else ""
+        preamble = needs if any(p.kind == "scribble" and p.result is not None for p in pieces) else ""
+        for rel, text in embedded.weave(texts, pieces, ran, results, preamble).items():
+            dest = out / Path(rel).with_suffix(".tex")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(text, encoding="utf-8", newline="")
+            if rel == self.project.meta.main:
+                self._source = str(dest)
+        self._knit_dir = out
+
+    @staticmethod
+    def _result_file(out: Path, n: int, text: str) -> str:
+        (out / f"embedded-{n}.tex").write_text(text + "\n", encoding="utf-8", newline="")
+        return f"embedded-{n}"
+
+    def _failed(self, language: str, errors: list[tuple[str, int, str]]) -> None:
+        for file, line, why in errors:
+            msg = {
+                "maple": lambda: tr("The Maple code failed: {why}", why=why),  # noqa: B023
+                "wolfram": lambda: tr("The Wolfram code failed: {why}", why=why),  # noqa: B023
+            }.get(language, lambda: tr("The Racket code failed: {why}", why=why))()  # noqa: B023
+            self._notes.append(Diagnostic("error", msg, file=file, line=line, code=f"{language}-failed"))
+
+    def _run_scribble(self, pieces: list, out: Path, results: dict[int, str]) -> None:
+        racket = [p for p in pieces if p.kind in ("racketcode", "racket")]
+        texts = [(n, p) for n, p in enumerate(pieces) if p.kind == "scribble"]
+        first = min((p for p in pieces if p.language == "scribble"), key=pieces.index)
+        if not which("racket") or (texts and not which("scribble")):
+            msg = tr("This document contains Scribble or Racket code, but Racket was not found. It is free: {site}", site="racket-lang.org")
+            self._notes.append(Diagnostic("error", msg, file=first.file, line=first.line, code="no-racket"))
+            return
+        if racket:
+            script, places = embedded.racket_script(pieces)
+            (out / "racket.rkt").write_text(script, encoding="utf-8", newline="")
+            n = len(self._output)
+            code = self._run(["racket", str(out / "racket.rkt")], self.project.root)
+            said = "\n".join(self._output[n + 1 :])
+            embedded.take_results(said, pieces)
+            if code != 0:
+                self._failed("scribble", embedded.racket_errors(said, places, pieces))
+        if not texts:
+            return
+        for n, p in texts:
+            (out / f"scribble-{n}.scrbl").write_text(embedded.scribble_source(p), encoding="utf-8", newline="")
+        made = out / "scribble"
+        n = len(self._output)
+        names = [str(out / f"scribble-{n}.scrbl") for n, _ in texts]
+        code = self._run(["scribble", "--quiet", "--latex-section", "1", "--dest", str(made), *names], self.project.root)
+        said = "\n".join(self._output[n + 1 :])
+        if code != 0:
+            m = re.search(r"scribble-(\d+)\.scrbl:(\d+):\d*:?\s*(.*)", said)
+            p = pieces[int(m[1])] if m and int(m[1]) < len(pieces) else first
+            self._failed("scribble", [(p.file, p.line + (int(m[2]) - 1 if m else 0), (m and m[3]) or said.strip().split("\n")[0])])
+            return
+        for n, p in texts:
+            p.result = self._read(made / f"scribble-{n}.tex")
+            # Its macros change LaTeX's tables: they must not outlive the piece.
+            around = SCRIBBLE + "%s\n\\par\\endgroup"
+            results[n] = self._result_file(out, n, around.replace("%s", p.result))
+
+    def _run_maple(self, pieces: list, out: Path, results: dict[int, str]) -> None:
+        tool = first_of("maple", "cmaple")
+        if not tool:
+            first = next(p for p in pieces if p.language == "maple")
+            msg = tr("This document contains Maple code, but Maple was not found.")
+            self._notes.append(Diagnostic("error", msg, file=first.file, line=first.line, code="no-maple"))
+            return
+        (out / "maple.mpl").write_text(embedded.maple_script(pieces), encoding="utf-8", newline="")
+        n = len(self._output)
+        self._run([tool, "-q", str(out / "maple.mpl")], self.project.root)
+        self._take("maple", pieces, n)
+
+    def _run_wolfram(self, pieces: list, out: Path, results: dict[int, str]) -> None:
+        tool = first_of("wolframscript", "WolframKernel", "MathKernel", "wolfram", "math")
+        if not tool:
+            first = next(p for p in pieces if p.language == "wolfram")
+            msg = tr("This document contains Wolfram code, but neither Mathematica nor the Wolfram Engine was found.")
+            self._notes.append(Diagnostic("error", msg, file=first.file, line=first.line, code="no-wolfram"))
+            return
+        script = out / "wolfram.wl"
+        script.write_text(embedded.wolfram_script(pieces), encoding="utf-8", newline="")
+        n = len(self._output)
+        self._run([tool, *(("-file",) if "script" in tool.lower() else ("-noprompt", "-script")), str(script)], self.project.root)
+        self._take("wolfram", pieces, n)
+
+    def _take(self, language: str, pieces: list, since: int) -> None:
+        """What a program that goes on after errors printed."""
+        said = "\n".join(self._output[since + 1 :])
+        embedded.take_results(said, pieces)
+        errors = getattr(embedded, f"{language}_errors")(pieces)
+        if not errors and embedded.MARK not in said:  # it did not even begin: no licence, for example
+            first = next(p for p in pieces if p.language == language)
+            errors = [(first.file, first.line, next((x.strip() for x in reversed(said.splitlines()) if x.strip()), "?"))]
+        self._failed(language, errors)
+
+    def _pythontex(self, build: Path) -> bool:
+        """Python by way of the package pythontex. True if there are results that TeX has not seen yet."""
+        rel = self._that_loads(RX_PYTHONTEX)
+        stem = Path(self.project.meta.main).stem
+        if rel is None or self._cancel.is_set():
+            return False
+        if "sympy" not in self.permits:
+            msg = tr(
+                "This document contains Python code, which was not run. Allow it with “Compile embedded SageMath and SymPy-compliant "
+                "Python code” in the project popover."
+            )
+            self._notes.append(Diagnostic("warning", msg, file=rel, code="sympy-not-permitted"))
+            return False
+        if not (build / f"{stem}.pytxcode").is_file():
+            return False
+        python, script = which(first_of("python3", "python") or "python3"), self._pythontex_script()
+        if not python or not script:
+            msg = tr("This document contains Python code, but Python was not found.") if script else tr("The program pythontex was not found. It belongs to the LaTeX package of that name.")
+            self._notes.append(Diagnostic("error", msg, file=rel, code="no-python"))
+            return False
+        made = build / f"pythontex-files-{re.sub(' ', '-', stem)}"
+
+        def state() -> dict[str, bytes]:
+            return {f.name: f.read_bytes() for f in made.glob("*") if f.suffix in (".pytxmcr", ".pytxpyg", ".stdout", ".stderr")}
+
+        before, n = state(), len(self._output)
+        interpreters = f"python:{python}" + (f", sage:{sage}" if (sage := which("sage")) else "")
+        code = self._run([python, script, "--interpreter", interpreters, stem], build)
+        said = "\n".join(self._output[n + 1 :])
+        self._python_errors(said, code, rel)
+        return state() != before
+
+    def _sagetex(self, build: Path) -> bool:
+        """SageMath by way of its own package. True if there are results that TeX has not seen yet."""
+        rel = self._that_loads(RX_SAGETEX)
+        if rel is None or self._cancel.is_set():
+            return False
+        if "sympy" not in self.permits:
+            msg = tr(
+                "This document contains SageMath code, which was not run. Allow it with “Compile embedded SageMath and SymPy-compliant "
+                "Python code” in the project popover."
+            )
+            self._notes.append(Diagnostic("warning", msg, file=rel, code="sympy-not-permitted"))
+            return False
+        stem = Path(self.project.meta.main).stem
+        code, results = build / f"{stem}.sagetex.sage", build / f"{stem}.sagetex.sout"
+        if not code.is_file():
+            return False
+        if not which("sage"):
+            msg = tr("This document contains SageMath code, but SageMath was not found. It is free: {site}", site="sagemath.org")
+            self._notes.append(Diagnostic("error", msg, file=rel, code="no-sage"))
+            return False
+        if results.is_file() and _sagetex_sum(self._read(code)) in self._read(results):  # of the same code
+            return False
+        before, n = results.read_bytes() if results.is_file() else b"", len(self._output)
+        status = self._run(["sage", code.name], build)
+        if status != 0:
+            said = "\n".join(self._output[n + 1 :])
+            m = re.search(r"Error in Sage code on line (\d+)", said)
+            words = [x.strip() for x in said.splitlines() if x.strip() and not x.startswith("****")]
+            why = words[-1] if words else str(status)
+            self._notes.append(Diagnostic("error", tr("The SageMath code failed: {why}", why=why), file=rel, line=int(m[1]) if m else None, code="sympy-failed"))
+        return results.is_file() and results.read_bytes() != before
+
+    def _that_loads(self, package: re.Pattern) -> str | None:
+        return next((f for f in self.project.files() if f.endswith(SOURCE_SUFFIXES) and package.search(self.project.read_text(f))), None)
+
+    def _pythontex_script(self) -> str | None:
+        n = len(self._output)
+        self._run(["kpsewhich", "--format=texmfscripts", "pythontex.py"], self.project.root)
+        found = next((line.strip() for line in self._output[n + 1 :] if line.strip().endswith("pythontex.py")), None)
+        return found if found and Path(found).is_file() else None
+
+    def _python_errors(self, said: str, code: int, rel: str) -> None:
+        if m := re.search(r"No module named '?(sympy|pygments)", said):
+            msg = tr("Python lacks a module that this document needs: {name}. Install it with: {command}", name=m[1], command=f"python3 -m pip install {m[1]}")
+            self._notes.append(Diagnostic("error", msg, file=rel, code="no-python-module"))
+            return
+        lines = said.splitlines()
+        for i, line in enumerate(lines):
+            m = re.search(r"\* PythonTeX (?:stderr|code error)[^\n]*?on line (\d+)", line)
+            if m:
+                block = []
+                for more in lines[i + 1 :]:
+                    if more and not more.startswith(" "):
+                        break
+                    block.append(more.strip())
+                why = next((b for b in reversed(block) if b), "")
+                self._notes.append(Diagnostic("error", tr("The Python code failed: {why}", why=why), file=rel, line=int(m[1]), code="sympy-failed"))
+        if code != 0 and not any(n.code == "sympy-failed" for n in self._notes):
+            why = next((x.strip() for x in reversed(lines) if x.strip()), str(code))
+            self._notes.append(Diagnostic("error", tr("The Python code failed: {why}", why=why), file=rel, code="sympy-failed"))
 
     def _scripts(self, stage: str, build: Path, pdf: Path, ok: bool | None = None) -> None:
         if "scripts" not in self.permits or not scripts_supported():
@@ -394,7 +676,11 @@ class Compiler:
 
     def _latexmk(self, build: Path) -> None:
         flag = {"pdflatex": "-pdf", "xelatex": "-xelatex", "lualatex": "-lualatex"}.get(self.engine, "-pdf")
-        args = ["latexmk", flag, "-f", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", f"-outdir={build}"]
+        by_dvi = []
+        if self.engine in BY_DVI:
+            flag = "-pdfdvi"
+            by_dvi = ["-e", f"$latex = q({self._exe()} %O %P);", "-e", "$dvipdf = q(dvipdfmx %O -o %D %S);", f"-usepretex={DVIPDFMX}"]
+        args = ["latexmk", flag, *by_dvi, "-f", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", f"-outdir={build}"]
         if self.project.meta.bib_tool == "none":
             args.append("-bibtex-")
         if self._again:
@@ -414,18 +700,29 @@ class Compiler:
     def _engine(self, build: Path) -> None:
         main = self.project.meta.main
         stem = Path(main).stem
-        exe = PLAIN.get(self.engine, "pdftex") if self.plain else self.engine
-        args = [exe, "-synctex=1", "-interaction=nonstopmode", "-file-line-error", f"-output-directory={build}"]
+        exe = self._exe()
+        args = [exe, *([] if self.engine == "omega" else ["-synctex=1"]), "-interaction=nonstopmode", "-file-line-error"]
+        args.append(f"-output-directory={build}")
         if "shell" in self.permits:
             args.append("-shell-escape")
-        args.append(self._source)
+        if self.engine in BY_DVI and not self.plain:
+            args += [f"-jobname={stem}", f"{DVIPDFMX}\\input{{{Path(self._source).as_posix()}}}"]
+        else:
+            args.append(self._source)
         env = self._tex_env()
         root = str(self.project.root)
 
+        aux = build / f"{stem}.aux"
+        known = self._read(aux)
         self._run(args, self.project.root, env)
+        if self.plain:  # nothing there says that the references have changed
+            for _ in range(3):
+                if self._read(aux) == known:
+                    break
+                known = self._read(aux)
+                self._run(args, self.project.root, env)
         bib = self.project.meta.bib_tool
         ran_bib = False
-        aux = build / f"{stem}.aux"
         bcf = build / f"{stem}.bcf"
         if bib in ("auto", "biber") and bcf.is_file() and which("biber"):
             ran_bib = self._run(["biber", "--input-directory", root, "--output-directory", str(build), stem], build, env) >= 0
@@ -441,16 +738,26 @@ class Compiler:
             self._run(args, self.project.root, env)
             if i >= 1:
                 ran_bib = False
+        if self.engine in BY_DVI and (build / f"{stem}.dvi").is_file():
+            self._run(["dvipdfmx", "-o", str(build / f"{stem}.pdf"), str(build / f"{stem}.dvi")], self.project.root, env)
 
     # ── while typing ──
 
     def _can_hurry(self, build: Path, backend: str) -> bool:
         stem = Path(self.project.meta.main).stem
         whole = all((build / f"{stem}.{x}").is_file() for x in ("aux", "pdf"))
-        return self.live and whole and backend in ("latexmk", "engine") and self._source == self.project.meta.main and bool(which(self._exe()))
+        return self.live and whole and backend in ("latexmk", "engine") and self.engine not in BY_DVI and self._source == self.project.meta.main and bool(which(self._exe()))
 
     def _exe(self) -> str:
-        return PLAIN.get(self.engine, "pdftex") if self.plain else self.engine
+        return PLAIN.get(self.engine, "pdftex") if self.plain else BY_DVI.get(self.engine, self.engine)
+
+    def _need(self, tool: str, package: str) -> None:
+        """TinyTeX has some programs in packages of their own."""
+        if not which(tool) and self.packages and tinytex.is_ours(which("pdftex")):
+            try:
+                tinytex.add([package], self._emit, self._cancel.is_set)
+            except tinytex.TinyTexError as e:
+                self._emit(str(e))
 
     def _hurry(self, build: Path) -> bool:
         """One run. True if it leaves something to a whole compile: references, the contents, the bibliography."""
@@ -488,13 +795,49 @@ class Compiler:
                 diags.append(Diagnostic(m["kind"], m["text"], file=file, line=int(m["line"]) if m["line"] else None, code="typst"))
         return diags
 
+    def _context(self, build: Path, pdf: Path) -> list[Diagnostic]:
+        root, main = self.project.root, self.project.root / self.project.meta.main
+        env = tool_env()
+        for var in ("TEXINPUTS", "BIBINPUTS"):  # the sandbox lets it read what is in the first
+            env[var] = os.pathsep.join([str(root), env.get(var, "")])
+        # Its documents can start programs, by Lua too: in the sandbox they cannot.
+        safe = [] if "shell" in self.permits else ["--sandbox"]
+        args = ["context", *safe, "--synctex", f"--path={root},{main.parent}", str(main)]
+        n = len(self._output)
+        code = self._run(args, build, env)
+        if code != 0 and "unknown script" in "\n".join(self._output[n:]):  # its list of files has never been made
+            self._run(["mtxrun", "--generate"], build, env)
+            n = len(self._output)
+            code = self._run(args, build, env)
+        if code != 0 and not self._cancel.is_set() and self._context_errors(n):
+            # It stopped at the first error. In this mode it goes on to the end, but writes no SyncTeX.
+            n = len(self._output)
+            self._run(["context", *safe, "--batchmode", *args[1 + len(safe) :]], build, env)
+        return self._context_errors(n)
+
+    def _context_errors(self, since: int) -> list[Diagnostic]:
+        found: dict[tuple, Diagnostic] = {}
+        root = self.project.root.as_posix()
+        for line in self._output[since:]:
+            if m := RX_CONTEXT.match(line):
+                file = m["file"].replace("\\", "/")
+                file = os.path.normpath(file).replace("\\", "/")
+                file = file[len(root) + 1 :] if file.startswith(root + "/") else file
+                found.setdefault((file, m["line"], m["text"]), Diagnostic("error", m["text"], file=file, line=int(m["line"]), code="context"))
+        return list(found.values())
+
     def _texmacs(self, build: Path, pdf: Path) -> list[Diagnostic]:
         root = self.project.root
-        code = self._run(
-            ["texmacs", "-s", "-c", str(root / self.project.meta.main), str(pdf), "-q"],
-            root,
-            {**tool_env(), "QT_QPA_PLATFORM": "offscreen"},
-        )
+        main, env = root / self.project.meta.main, {**tool_env(), "QT_QPA_PLATFORM": "offscreen"}
+        code = 0
+        if re.search(rb"<\\?(?:bibliography|table-of-contents|the-index|the-glossary|list-of-figures|list-of-tables|bib-list|cite|cite-detail)[*|]", main.read_bytes() if main.is_file() else b""):
+            # These are made from the pages, and then change them: set it, collect them, and again, now that all are in their place.
+            into, out = (f'(system->url "{Path(p).as_posix()}")'.replace("\\", "") for p in (main, pdf))
+            again = f"(generate-all-aux) (update-current-buffer) (print-to-file {out})"
+            script = f"(begin (load-buffer {into}) (print-to-file {out}) {again} {again} (quit-TeXmacs))"
+            code = self._run(["texmacs", "-s", "-x", script], root, env)
+        if not pdf.is_file() and not self._cancel.is_set():
+            code = self._run(["texmacs", "-s", "-c", str(main), str(pdf), "-q"], root, env)
         if code != 0 and not self._cancel.is_set():
             return [
                 Diagnostic(
@@ -514,7 +857,8 @@ class Compiler:
 
     def _run_other(self, fmt: str) -> CompileResult:
         t0 = time.time()
-        name, site = {"typst": ("Typst", "typst.app/open-source"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[fmt]
+        name, site = {"typst": ("Typst", "typst.app/open-source"), "texmacs": ("GNU TeXmacs", "www.texmacs.org"),
+                      "context": ("ConTeXt", "contextgarden.net")}[fmt]  # fmt: skip
         if not which(fmt):
             msg = tr("{name} was not found on this computer. Install it ({site}), then compile again.", name=name, site=site)
             return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-tool")])
@@ -533,11 +877,12 @@ class Compiler:
             diags.append(
                 Diagnostic("error", tr("{name} made no PDF. See the output.", name=name), file=self.project.meta.main, code="no-pdf")
             )
+        syn = pdf.with_suffix(".synctex")
         ok = fresh and not errors and not self._cancel.is_set()
         if not self._cancel.is_set():
             self._scripts("post", build, pdf, ok)
         res = CompileResult(
-            ok, fmt, pdf if pdf.is_file() else None, None, "\n".join(self._output), "\n".join(self._output), self._notes + diags,
+            ok, fmt, pdf if pdf.is_file() else None, syn if fmt == "context" and syn.is_file() else None, "\n".join(self._output), "\n".join(self._output), self._notes + diags,
             time.time() - t0, self._cancel.is_set(),
         )  # fmt: skip
         if res.cancelled:
@@ -550,7 +895,7 @@ class Compiler:
             res.message = ntr("Compiled with {n} error.", "Compiled with {n} errors.", len(res.errors))
         else:
             res.message = tr(
-                "Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool="TeXmacs" if fmt == "texmacs" else fmt
+                "Compiled in {seconds}s with {tool}", seconds=f"{res.duration:.1f}", tool={"texmacs": "TeXmacs", "context": "ConTeXt"}.get(fmt, fmt)
             )
         return res
 
@@ -568,11 +913,20 @@ class Compiler:
     # ── entry point ──
 
     def run(self) -> CompileResult:
-        if self.project.meta.format in ("typst", "texmacs"):
+        if self.project.meta.format in ("typst", "texmacs", "context"):
             return self._run_other(self.project.meta.format)
         t0 = time.time()
+        if self.engine in BY_DVI:
+            self._need("dvipdfmx", "dvipdfmx")
+            if self.engine == "omega":
+                self._need("aleph", "aleph")
+                if not which(self._exe()) and (which("pdftex") or not self.plain):
+                    msg = tr("Omega (Aleph) was not found on this computer. TeX Live has it in its package “aleph”.")
+                    if not self.plain:
+                        msg = tr("Omega can no longer read LaTeX: that needs newer commands than it has. Choose Plain TeX as the document’s format, or another TeX distribution.")
+                    return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-omega")])
         if self.plain:
-            backend = "engine" if which(PLAIN.get(self.engine, "pdftex")) else None
+            backend = "engine" if which(self._exe()) else None
         else:
             backend = resolve_backend(self.requested, self.engine)
         if backend is None:
@@ -587,6 +941,7 @@ class Compiler:
         before = set(self.project.files())
         self._scripts("pre", build, pdf)
         self._knit(build)
+        self._embed()
         asked: set[str] = set()
         old_log = self._stamp(build / f"{stem}.log")
         hurried = self._can_hurry(build, backend)
@@ -598,6 +953,9 @@ class Compiler:
             if len(asked) > 200 or not self._fetch_missing(build, asked):
                 break
             self._again = True
+        if any([self._pythontex(build), self._sagetex(build)]):
+            self._again = True
+            getattr(self, "_" + backend)(build)
         new = set(self.project.files()) - before
         self.project.record_generated({f for f in new if not f.endswith((*SOURCE_SUFFIXES, ".bib", ".sty", ".cls"))})
 

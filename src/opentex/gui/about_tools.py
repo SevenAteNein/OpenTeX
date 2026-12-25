@@ -19,6 +19,31 @@ ABOUT = {
           "Most journals and universities expect it."),
         "https://www.latex-project.org/",
     ),
+    "amslatex": (
+        N("AMS-LaTeX is LaTeX with the document classes and formulas of the American Mathematical Society. It suits mathematical papers and "
+          "books."),
+        "https://www.ams.org/arc/resources/amslatex-about.html",
+    ),
+    "revtex": (
+        N("REVTeX is LaTeX with the document class of the American Physical Society. The Physical Review and AIP journals expect it. Its "
+          "bibliography needs BibTeX."),
+        "https://journals.aps.org/revtex",
+    ),
+    "context": (
+        N("ConTeXt is a complete typesetting system on top of TeX, with a consistent set of commands and close control of the design. LaTeX "
+          "packages do not work in it."),
+        "https://wiki.contextgarden.net/",
+    ),
+    "etex": (
+        N("e-TeX is TeX with additions that LaTeX relies on today. It writes a DVI file, which is then turned into the PDF: the way for "
+          "documents from before pdfTeX."),
+        "https://ctan.org/pkg/etex",
+    ),
+    "omega": (
+        N("Omega was the first TeX for Unicode and for scripts that run in other directions. It lives on as Aleph, which is what runs here. "
+          "It is only for documents in Plain TeX, as LaTeX has outgrown it."),
+        "https://ctan.org/pkg/aleph",
+    ),
     "plain": (
         N("Plain TeX is TeX with only Donald Knuth’s own small set of commands. It suits those who want to decide everything themselves."),
         "https://ctan.org/pkg/plain",

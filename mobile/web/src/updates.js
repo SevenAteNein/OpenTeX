@@ -1,6 +1,10 @@
 // The one thing the app asks the internet for, and only if the settings allow it: whether there is a newer version.
 export const VERSION = globalThis.OPENTEX_VERSION ?? "0"; // filled in by build.mjs
 const LATEST = "https://api.github.com/repos/SevenAteNein/OpenTeX/releases/latest";
+// As in the desktop app: gui/help.py.
+export const REPOSITORY = "https://www.github.com/SevenAteNein/OpenTeX";
+export const FEEDBACK = "https://github.com/SevenAteNein/OpenTeX/issues/new";
+export const WEBLATE = "https://hosted.weblate.org/engage/opentex/";
 export const PAGE = "https://github.com/SevenAteNein/OpenTeX/releases/latest";
 
 export function isNewer(a, b) {

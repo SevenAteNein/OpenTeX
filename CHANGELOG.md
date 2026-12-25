@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.0
+
+- Three more formats: ConTeXt, AMS-LaTeX and REVTeX. *New Project* has an article in ConTeXt.
+- Every format can be translated into every other, Plain TeX and ConTeXt included, and much more comes along than before:
+  labels, references and numbered formulas, how lists count, quantities, theorems, captions, authors, abstracts, the language,
+  citations with their pages, and files that the document reads. What does not is named instead of only counted.
+  A new test passes one document through all 42 pairs of formats in a row and compares it after every step.
+- Bibliographies, and the numbers that cite them, show in the PDFs of TeXmacs documents.
+- Two more distributions: e-TeX, and Omega in its present form, Aleph, for documents in Plain TeX.
+- *Export as…* has HTML, XHTML, XML (JATS), YAML, MathML, OpenDocument in a single file, DocBook, TEI, and ASCIIMath of
+  the formulas. ConTeXt and Plain TeX documents can be exported, too.
+- *Export as…* has two columns: the document's formats, and archives of the project, now also TAR, TAR.GZ, TAR.BZ2 and TAR.XZ.
+- Embedded Python with SymPy, SageMath, Scribble and Racket, Maple, and Wolfram Mathematica run if you permit them in the project options.
+- The Σ button beside redo opens a formula editor in the manner of MathType: build a formula and see its TeX, or the reverse.
+- A *Macros* menu with bold, italic (both were in *Edit*), underline and strikethrough, and with macros of your own.
+- `opentex export` takes a `--format`.
+- Tablets have *About OpenTeX* under the nine dots.
+- The roadmap names what 22 other editors and MathType have for TeX and Typst that OpenTeX lacks.
+
 ## 0.10.13
 
 - *New Project* has *Journal-specified templates*, indented under *Academic*: IEEE, Nature, Elsevier, ACM, APS, AIP, ACS, AAS,

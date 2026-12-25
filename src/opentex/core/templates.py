@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .paths import config_dir
 
-ENGINES = ("pdflatex", "xelatex", "lualatex")
+ENGINES = ("pdflatex", "xelatex", "lualatex", "etex", "omega")
 
 
 @dataclass
@@ -36,7 +36,7 @@ class Template:
     files: dict[str, str | bytes]  # project-relative path → content
     tags: list[str] = field(default_factory=list)
     colors: list[str] = field(default_factory=list)
-    format: str = "latex"  # latex | plain | typst | texmacs
+    format: str = "latex"  # one of project.FORMATS
     bib_tool: str = "auto"
     folder: Path | None = None  # of one of the user's own, whose files are in there and not in `files`
     more: list[str] = field(default_factory=list)  # further categories
@@ -90,6 +90,7 @@ def _load_builtin() -> tuple[list[Template], list[dict]]:
                     engine=meta["engine"],
                     main=meta["main"],
                     files=files,
+                    format=meta.get("format", "latex"),
                     tags=meta.get("tags", []),
                     colors=meta.get("colors", []),
                     preview=(d / "preview.png") if (d / "preview.png").is_file() else None,
@@ -218,7 +219,7 @@ def _engine_in(text: str, engine: str) -> str:
 
 def add_custom(folder: Path, name: str, engine: str, description: str = "", into: list[str] | None = None) -> Template:
     """Copy the project in `folder`, as a template."""
-    from .project import slugify, unique_dir
+    from .project import TEX, slugify, unique_dir
 
     project, names = survey(Path(folder).resolve())
     into = [c for c in into or [] if c not in _fixed()]
@@ -231,7 +232,7 @@ def add_custom(folder: Path, name: str, engine: str, description: str = "", into
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(project.root / rel, to)
         main = fresh / "files" / meta.main
-        if meta.format in ("latex", "plain"):
+        if meta.format in TEX:
             old = main.read_bytes()
             new = _engine_in(old.decode("utf-8", "surrogateescape"), engine).encode("utf-8", "surrogateescape")
             if new != old:

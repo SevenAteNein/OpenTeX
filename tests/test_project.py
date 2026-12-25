@@ -6,7 +6,7 @@ from opentex.core import history
 from opentex.core.latex import mask_latex
 from opentex.core.project import Project, create_project, detect_main_file, list_projects
 from opentex.core.templates import get_template, list_templates
-from opentex.core.zipio import export_zip, import_zip
+from opentex.core.zipio import ARCHIVES, archive_of, export_archive, export_zip, import_zip
 
 
 def test_templates_load():
@@ -15,6 +15,9 @@ def test_templates_load():
     for t in ts:
         assert t.main in t.files and t.engine in ("pdflatex", "xelatex", "lualatex")
         assert "TexIt" not in "".join(v for v in t.files.values() if isinstance(v, str))
+        assert t.preview_bytes()
+        if t.format == "context":
+            continue
         # the preamble lives in formatting.tex; main.tex loads it after \documentclass
         assert "formatting.tex" in t.files
         main = mask_latex(t.files[t.main])  # comments blanked
@@ -61,6 +64,27 @@ def test_zip_roundtrip_strips_top_folder_and_blocks_zip_slip(tmp_path):
     assert not (tmp_path / "evil.txt").exists()
     out = export_zip(p, tmp_path / "out.zip")
     assert sorted(zipfile.ZipFile(out).namelist()) == ["img/a.png", "main.tex"]
+
+
+def test_archives_of_a_project(tmp_path):
+    import tarfile
+
+    p = create_project(tmp_path, "Ünder: way", "blank")
+    (p.root / "img").mkdir()
+    (p.root / "img" / "a.bin").write_bytes(bytes(range(256)) * 40)
+    for kind in ARCHIVES:
+        out = p.root / f"packed.{kind}"  # in the project itself: it must not contain itself, but the earlier ones
+        before = set(p.files())
+        export_archive(p, out)
+        export_archive(p, out)  # over the first
+        if kind == "zip":
+            assert set(zipfile.ZipFile(out).namelist()) == before
+            continue
+        with tarfile.open(out, "r:" + ARCHIVES[kind]) as tar:
+            assert {m.name for m in tar.getmembers()} == {f"Ünder- way/{f}" for f in before}
+            assert all(m.isfile() and (m.uid, m.gid, m.uname, m.gname) == (0, 0, "", "") for m in tar.getmembers())
+            assert tar.extractfile("Ünder- way/img/a.bin").read() == bytes(range(256)) * 40
+    assert [archive_of(n) for n in ("a.ZIP", "a.tgz", "b.tar.gz", "b.tar", "c.txz", "d.tbz2", "a.pdf", "tar")] == ["zip", "tar.gz", "tar.gz", "tar", "tar.xz", "tar.bz2", "", ""]
 
 
 def test_history_save_diff_restore(tmp_path):

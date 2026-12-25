@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
-from .project import META_DIR, META_FILE, SOURCE_SUFFIXES, Project, detect_engine, unique_dir
-
-FORMATS = {".typ": "typst", ".tm": "texmacs"}
+from .project import META_DIR, META_FILE, OTHER_FORMATS, SOURCE_SUFFIXES, Project, detect_engine, format_of, unique_dir
 
 
 def home_of(file: Path) -> Path | None:
@@ -25,9 +24,9 @@ def _lead(project: Project, name: str) -> None:
     """In a folder that was no project until now, the file that was opened is the main one, if it can be."""
     path = project.root / name
     text = path.read_text(encoding="utf-8", errors="replace")
-    if path.suffix in FORMATS or (path.suffix in SOURCE_SUFFIXES and "\\documentclass" in text):
+    if path.suffix in OTHER_FORMATS or (path.suffix in SOURCE_SUFFIXES and re.search(r"\\(?:documentclass|starttext)\b", text)):
         project.meta.main = name
-        project.meta.format = FORMATS.get(path.suffix, "latex")
+        project.meta.format = format_of(path)
         project.meta.engine = detect_engine(path) or project.meta.engine
 
 

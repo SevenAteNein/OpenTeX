@@ -4,6 +4,7 @@
   "description": "An article with a theorem for the Annals of Mathematics, with the journal's own class.",
   "category": "journal",
   "engine": "pdflatex",
+  "format": "amslatex",
   "main": "main.tex",
   "tags": [
     "journal",

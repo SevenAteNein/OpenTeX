@@ -15,11 +15,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from opentex.core.compiler import CODE, which
 from opentex.core.i18n import N, tr
-from opentex.core.project import Project
+from opentex.core.project import LATEX, Project
 from opentex.core.scripts import scripts_dir, scripts_supported
 from opentex.core.settings import LIVE, Settings
-from opentex.core.translate import FAMILY
+from opentex.core.translate import FAMILY, needs_translation
 
 from .about_tools import InfoDot
 from .bubble import BELOW, outline
@@ -27,8 +28,16 @@ from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import Dropdown, FadeLine
 
-ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
-FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX", "typst": "Typst", "texmacs": "GNU TeXmacs"}
+ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "etex": "e-TeX", "omega": "Omega", "tectonic": "Tectonic"}
+FORMAT_NAMES = {
+    "latex": "LaTeX",
+    "amslatex": "AMS-LaTeX",
+    "revtex": "REVTeX",
+    "plain": "Plain TeX",
+    "context": "ConTeXt",
+    "typst": "Typst",
+    "texmacs": "GNU TeXmacs",
+}
 DOT = 22  # an "i" and the space before it
 BIB_NAMES = {"auto": N("automatic"), "biber": "biber", "bibtex": "BibTeX", "none": N("none")}
 
@@ -99,6 +108,7 @@ class ProjectPopover(Popover):
     WIDE = 356
     changed = Signal()
     format_wanted = Signal(str)
+    class_wanted = Signal(str)  # another kind of LaTeX: the document class may not fit
 
     def __init__(self, project: Project, settings: Settings, colours: Colors, sharing: bool = False, parent=None):
         super().__init__(colours, parent)
@@ -173,6 +183,10 @@ class ProjectPopover(Popover):
         self.hide_temp = CrossBox(m.hide_temp, c, tr("Hide temporary files inside a .tmp folder"))
         self.shell = CrossBox("shell" in granted, c, tr("Permit the use of --shell-escape and \\write18"))
         self.r = CrossBox("r" in granted, c, tr("Compile embedded R code"))
+        self.sympy = CrossBox("sympy" in granted, c, tr("Compile embedded SageMath and SymPy-compliant Python code"))
+        self.scribble = CrossBox("scribble" in granted, c, tr("Compile embedded Scribble(/Racket) code"))
+        self.maple = CrossBox("maple" in granted, c, tr("Compile embedded Maple code"))
+        self.wolfram = CrossBox("wolfram" in granted, c, tr("Compile embedded Wolfram Mathematica code"))
         self.scripts = CrossBox("scripts" in granted, c, tr("Permit custom *nix bash scripts"))
         warn = tr("This can potentially leave your system’s shell open to compromise!")
         if sharing:
@@ -182,6 +196,10 @@ class ProjectPopover(Popover):
             (self.live, tr("Use live compilation when available?"), None),
             (self.hide_temp, tr("Hide temporary files inside a {mono} folder?", mono=mono % ".tmp"), None),
             (self.r, tr("Compile embedded R&nbsp;code?"), tr("Off while co-working.") if sharing else None),
+            (self.sympy, tr("Compile embedded SageMath and SymPy-compliant Python&nbsp;code?"), tr("Off while co-working.") if sharing else None),
+            (self.scribble, tr("Compile embedded Scribble(/Racket) code?"), tr("Off while co-working.") if sharing else None),
+            (self.maple, tr("Compile embedded Maple&nbsp;code?"), tr("Off while co-working.") if sharing else None),
+            (self.wolfram, tr("Compile embedded Wolfram Mathematica&nbsp;code?"), tr("Off while co-working.") if sharing else None),
             (
                 self.shell,
                 tr("Permit the use of {mono} and {mono2}?", mono=mono % "--shell-escape", mono2=mono % (chr(92) + "write18")),
@@ -220,8 +238,6 @@ class ProjectPopover(Popover):
             tr("Compiles while you type, if a run takes no more than {seconds} seconds. Otherwise it waits for a pause.", seconds=LIVE)
         )
         lay.addLayout(column)
-        for box in (self.shell, self.r):
-            box.setEnabled(not sharing)
         for w in (self.scripts, self.b_scripts):
             w.setEnabled(scripts_supported())
         self._halve()
@@ -235,16 +251,30 @@ class ProjectPopover(Popover):
 
     def _only_for_tex(self, fmt: str) -> None:
         tex = FAMILY[fmt] == "tex"
-        for box, on in ((self.bib, True), (self.shell, not self._sharing), (self.r, not self._sharing)):
-            box.setEnabled(tex and on)
-            box.setToolTip("" if tex else tr("Only for TeX documents"))
+        for box, fits, on in (
+            (self.bib, tex, True),
+            (self.shell, tex or fmt == "context", not self._sharing),
+            (self.r, tex, not self._sharing),
+            *((box, fmt in LATEX, not self._sharing) for box in (self.sympy, self.scribble, self.maple, self.wolfram)),
+        ):
+            box.setEnabled(fits and on)
+            box.setToolTip("" if fits else tr("Only for LaTeX documents") if tex else tr("Only for TeX documents"))
+        # Omega cannot read today's LaTeX, unless some distribution still has a format for it.
+        omega = self.engine.findData("omega")
+        fits = fmt == "plain" or bool(which("lamed"))
+        self.engine.model().item(omega).setEnabled(fits)
+        self.engine.setItemData(omega, "" if fits else tr("Only for Plain TeX documents"), Qt.ToolTipRole)
+        if not fits and tex and self.engine.currentIndex() == omega:
+            self.engine.setCurrentIndex(0)
 
     def _choose_format(self, *_):
         fmt = self.format.currentData()
-        if FAMILY[fmt] == FAMILY[self.p.meta.format]:
+        if not needs_translation(self.p, fmt):
             self.p.meta.format = fmt
-            self._apply()
             self.show_format(fmt)
+            self._apply()
+            if fmt in LATEX:
+                self.class_wanted.emit(fmt)
             return
         if "texmacs" in (fmt, self.p.meta.format):
             self.close()  # a question follows
@@ -347,8 +377,8 @@ class ProjectPopover(Popover):
         m.bib_tool = self.bib.currentData()
         m.hide_temp = self.hide_temp.isChecked()
         self.p.save_meta()
-        for what, box in (("shell", self.shell), ("r", self.r), ("scripts", self.scripts)):
-            self.s.permit(self.p.root, what, box.isChecked())
+        for what in ("shell", "scripts", *CODE):
+            self.s.permit(self.p.root, what, getattr(self, what).isChecked())
         self.s.auto_compile, self.s.live_compile = self.auto.isChecked(), self.live.isChecked()
         self.s.save()
         self.changed.emit()

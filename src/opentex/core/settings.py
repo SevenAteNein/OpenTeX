@@ -54,9 +54,12 @@ class Settings:
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"
     disabled_plugins: list[str] = field(default_factory=list)
-    # What each project folder may do on this machine: "shell", "r", "scripts".
+    # What each project folder may do on this machine: "shell", "scripts", and the languages in
+    # compiler.CODE.
     # Kept here and not in the project, so a downloaded project cannot grant itself anything.
     permits: dict[str, list[str]] = field(default_factory=dict)
+    # The Macros menu, beyond what it has by itself: name, before, after, shortcut.
+    macros: list[dict] = field(default_factory=list)
     collab_name: str = ""  # shown to the people you co-work with
     person: str = ""  # a random id by which the others' computers know whose changes are whose
     collab_relay: str = ""  # an iroh relay of one's own; empty = the public ones

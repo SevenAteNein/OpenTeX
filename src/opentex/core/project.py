@@ -21,10 +21,14 @@ from .templates import ENGINES, Template, get_template, write_template
 META_DIR = ".opentex"
 META_FILE = "project.json"
 TMP_DIR = ".tmp"
-FORMATS = ("latex", "plain", "typst", "texmacs")
+FORMATS = ("latex", "amslatex", "revtex", "plain", "context", "typst", "texmacs")
+LATEX = ("latex", "amslatex", "revtex")  # the same language, with other classes
+TEX = (*LATEX, "plain")  # what an engine of TeX's own is chosen for
 TEXT_EXTENSIONS = {
     "tex",
     "typ",
+    "mkiv",
+    "mkxl",
     "Rnw",
     "Rtex",
     "ltx",
@@ -70,11 +74,13 @@ TEXT_EXTENSIONS = {
 IGNORED_DIRS = {META_DIR, TMP_DIR, ".git", "__pycache__", "_minted", "node_modules"}
 BIB_TOOLS = ("auto", "bibtex", "biber", "none")
 SOURCE_SUFFIXES = (".tex", ".Rnw", ".Rtex")
+CONTEXT_SUFFIXES = (".mkiv", ".mkxl")
+OTHER_FORMATS = {".typ": "typst", ".tm": "texmacs", **dict.fromkeys(CONTEXT_SUFFIXES, "context")}  # known by their names
 # What TeX and its helpers write next to a document called <stem>.
 GENERATED_SUFFIXES = (
     ".aux", ".log", ".out", ".toc", ".lof", ".lot", ".lol", ".bbl", ".blg", ".bcf", ".run.xml", "-blx.bib", ".fls", ".fdb_latexmk",
     ".synctex.gz", ".synctex", ".synctex(busy)", ".idx", ".ind", ".ilg", ".nav", ".snm", ".vrb", ".xdv", ".dvi", ".thm", ".glo", ".gls",
-    ".glg", ".ist", ".acn", ".acr", ".alg", ".nlo", ".nls",
+    ".glg", ".ist", ".acn", ".acr", ".alg", ".nlo", ".nls", ".tuc", ".pytxcode", "-error.log",
 )  # fmt: skip
 
 
@@ -85,7 +91,7 @@ class ProjectMeta:
     engine: str = "pdflatex"
     bib_tool: str = "auto"
     backend: str = "auto"  # auto | latexmk | tectonic | engine
-    format: str = "latex"  # latex | plain | typst | texmacs
+    format: str = "latex"  # one of FORMATS
     hide_temp: bool = True  # build files in .tmp rather than beside the sources
     translations: list[dict] = field(default_factory=list)  # between formats (core/translate.py)
     tags: list[str] = field(default_factory=list)
@@ -151,7 +157,7 @@ class Project:
         if main:
             meta.main = main
             meta.engine = detect_engine(self.root / main) or meta.engine
-            meta.format = {".typ": "typst", ".tm": "texmacs"}.get(Path(main).suffix, "latex")
+            meta.format = format_of(self.root / main)
         return meta
 
     def save_meta(self) -> None:
@@ -194,7 +200,7 @@ class Project:
 
     def _built(self, files: list[str]) -> set[str]:
         """Those of `files` that TeX wrote for one of the project's documents."""
-        stems = {f[: -len(s)] for f in files for s in SOURCE_SUFFIXES if f.endswith(s)}
+        stems = {f[: -len(s)] for f in files for s in (*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES) if f.endswith(s)}
         stems |= {Path(s).name for s in stems}
         built = set()
         for f in files:
@@ -245,13 +251,14 @@ class Project:
         except OSError:
             magic = {}
         prog = magic.get("program", "").strip().lower()
-        return prog if prog in ENGINES else self.meta.engine
+        return _program(prog) or self.meta.engine
 
     def pdf_path(self) -> Path:
         return self.build_dir / (Path(self.meta.main).stem + ".pdf")
 
     def synctex_path(self) -> Path:
-        return self.build_dir / (Path(self.meta.main).stem + ".synctex.gz")
+        path = self.build_dir / (Path(self.meta.main).stem + ".synctex.gz")
+        return path if self.meta.format != "context" else path.with_suffix("")  # ConTeXt does not compress it
 
     def clean_build(self) -> None:
         shutil.rmtree(self.root / TMP_DIR, ignore_errors=True)
@@ -265,6 +272,28 @@ class Project:
 # ── creation and discovery ──
 
 _DOCCLASS = re.compile(r"^[^%\n]*\\documentclass", re.M)
+_CONTEXT = re.compile(r"^[^%\n]*\\start(?:text|component|product|project)\b", re.M)
+_CLASS = re.compile(r"^[^%\n]*\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*([\w-]+)", re.M)
+_AMS = ("amsart", "amsbook", "amsproc", "aomart")
+
+
+def _program(name: str) -> str | None:
+    """The engine that a `% !TEX program` means."""
+    name = {"aleph": "omega", "lamed": "omega"}.get(name, name)
+    return name if name in ENGINES else None
+
+
+def format_of(path: Path, otherwise: str = "latex") -> str:
+    """The format of a document, by its name and by how it begins. `otherwise` is for TeX that does not tell."""
+    if path.suffix in OTHER_FORMATS:
+        return OTHER_FORMATS[path.suffix]
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")[:20000]
+    except OSError:
+        return otherwise
+    if m := _CLASS.search(text):
+        return "amslatex" if m[1] in _AMS else "revtex" if m[1].startswith("revtex") else "latex"
+    return "context" if _CONTEXT.search(text) else otherwise
 
 
 def detect_main_file(root: Path) -> str | None:
@@ -278,12 +307,12 @@ def detect_main_file(root: Path) -> str | None:
             head = p.read_text(encoding="utf-8", errors="replace")[:20000]
         except OSError:
             continue
-        if _DOCCLASS.search(head):
+        if _DOCCLASS.search(head) or _CONTEXT.search(head):
             score = (0 if p.name.lower() in ("main.tex", "paper.tex", "thesis.tex", "document.tex") else 1, len(rel.parts), rel.as_posix())
             cands.append((score, rel.as_posix()))
     if cands:
         return min(cands)[1]
-    for suffix in (".typ", ".tm"):  # no LaTeX: a Typst or TeXmacs project
+    for suffix in OTHER_FORMATS:  # no LaTeX: a project in another format
         rels = [p.relative_to(root) for p in root.rglob("*" + suffix)]
         rels = [r for r in rels if not any(part in IGNORED_DIRS for part in r.parts)]
         if rels:
@@ -296,8 +325,7 @@ def detect_engine(main: Path) -> str | None:
         text = main.read_text(encoding="utf-8", errors="replace")[:20000]
     except OSError:
         return None
-    prog = parse_magic_comments(text).get("program", "").lower()
-    if prog in ENGINES:
+    if prog := _program(parse_magic_comments(text).get("program", "").strip().lower()):
         return prog
     if re.search(r"\\usepackage(?:\[[^\]]*\])?\{[^}]*\b(?:fontspec|unicode-math|polyglossia|xeCJK)\b", text):
         return "xelatex"
@@ -334,7 +362,7 @@ def create_project(parent: str | Path, name: str, template: str | Template = "bl
 def is_project_dir(p: Path) -> bool:
     if (p / META_DIR / META_FILE).is_file():
         return True
-    return any(any(p.glob(pattern)) for pattern in ("*.tex", "*.typ", "*.tm"))
+    return any(any(p.glob(pattern)) for pattern in ("*.tex", *("*" + s for s in OTHER_FORMATS)))
 
 
 def list_projects(parent: str | Path) -> list[Project]:

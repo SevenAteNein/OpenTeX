@@ -7,7 +7,9 @@ opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex update                     install the newest version
 opentex relaunch                   save, close and start OpenTeX again, after asking
-opentex export [PATH] -o OUT.zip   export a project's sources, or its document: .pdf .svg .epub .odt .docx .pptx
+opentex export [PATH] -o OUT.zip   export a project's sources (or OUT.tar, .tar.gz,
+                                   .tar.bz2, .tar.xz), or its document: .pdf .svg .epub .odt .docx .pptx
+                                   .html .xhtml .xml .yaml .mml .asciimath .fodt .dbk .tei
 opentex doctor                     show the TeX tools OpenTeX can use
 opentex install-tex                set up TinyTeX, for those without a TeX
 opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)
@@ -51,14 +53,13 @@ def cmd_new(a) -> int:
 
 def cmd_compile(a) -> int:
     from opentex.core.compiler import compile_project
-    from opentex.core.project import Project
+    from opentex.core.project import OTHER_FORMATS, TEX, Project, format_of
 
     target = Path(a.path).resolve()
     project = Project(target.parent if target.is_file() else target)
-    if target.is_file() and target.suffix in (".tex", ".typ", ".tm"):
+    if target.is_file() and target.suffix in (".tex", *OTHER_FORMATS):
         project.meta.main = target.relative_to(project.root).as_posix()
-        other = {".typ": "typst", ".tm": "texmacs"}.get(target.suffix)
-        project.meta.format = other or (project.meta.format if project.meta.format in ("latex", "plain") else "latex")
+        project.meta.format = format_of(target, project.meta.format if project.meta.format in TEX else "latex")
     if a.engine:
         project.meta.engine = a.engine
     on_output = (lambda line: print(line, file=sys.stderr)) if a.verbose else None
@@ -100,15 +101,15 @@ def cmd_import(a) -> int:
 
 def cmd_export(a) -> int:
     from opentex.core.project import Project
-    from opentex.core.zipio import export_zip
+    from opentex.core.zipio import archive_of, export_archive
 
     p = Project(a.path)
-    if a.output and not a.output.lower().endswith(".zip"):
+    if a.output and (a.format or not archive_of(a.output)):
         from opentex.core.exports import export
         from opentex.core.translate import TranslateError
 
         try:
-            made = export(p, a.output)
+            made = export(p, a.output, a.format or "")
         except TranslateError as e:
             print(e, file=sys.stderr)
             return 1
@@ -116,7 +117,7 @@ def cmd_export(a) -> int:
         if made.lost:
             print("left out: " + ", ".join(made.lost), file=sys.stderr)
         return 0
-    out = export_zip(p, a.output or f"{p.name}.zip", include_pdf=a.pdf)
+    out = export_archive(p, a.output or f"{p.name}.zip", include_pdf=a.pdf)
     print(out)
     return 0
 
@@ -129,7 +130,7 @@ def cmd_doctor(_a) -> int:
     tools = find_tools()
     for name, path in tools.items():
         print(f"  {'✓' if path else '✗'} {name:<10} {path or '-'}")
-    for eng in ("pdflatex", "xelatex", "lualatex"):
+    for eng in ("pdflatex", "xelatex", "lualatex", "etex"):
         print(f"  auto backend for {eng}: {resolve_backend('auto', eng) or 'none'}")
     try:
         import PySide6
@@ -258,6 +259,8 @@ def cmd_gui(a) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from opentex.core.exports import FORMATS
+
     ap = argparse.ArgumentParser(prog="opentex", description=f"{APP_NAME}: a local-first LaTeX studio.")
     ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     sub = ap.add_subparsers(dest="command")
@@ -272,7 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--offline", action="store_true", help="fetch no missing LaTeX packages (TinyTeX)")
     p.add_argument("-b", "--backend", choices=("auto", "latexmk", "tectonic", "engine"))
-    p.add_argument("-e", "--engine", choices=("pdflatex", "xelatex", "lualatex"))
+    p.add_argument("-e", "--engine", choices=("pdflatex", "xelatex", "lualatex", "etex", "omega"))
     p.add_argument("-v", "--verbose", action="store_true", help="stream the TeX output")
     p.add_argument("-a", "--all", action="store_true", help="include bad boxes")
     p.add_argument("--json", action="store_true", help="machine-readable output")
@@ -280,9 +283,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("zip")
     p.add_argument("-n", "--name")
     p.add_argument("-d", "--dir")
-    p = sub.add_parser("export", help="export a project as .zip, or its document as .pdf, .svg, .epub, .odt, .docx or .pptx")
+    p = sub.add_parser("export", help="export a project as .zip, .tar, .tar.gz, .tar.bz2 or .tar.xz, or its document: .pdf, .svg, .docx, .html, .xml, … (see --format)")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("-o", "--output")
+    p.add_argument("-f", "--format", choices=FORMATS, help="if the name's ending does not tell, as with .xml")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")
     sub.add_parser("doctor", help="check the TeX installation")
     p = sub.add_parser("update", help="install the newest version of OpenTeX")

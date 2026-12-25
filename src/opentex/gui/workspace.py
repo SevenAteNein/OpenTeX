@@ -57,15 +57,16 @@ from PySide6.QtWidgets import (
 from opentex.core import autosave, synctex
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
-from opentex.core.compiler import Compiler, CompileResult, earlier_result
+from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
+from opentex.core.dialects import class_change, context_heads
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.notstarted import NAMES as PROGRAMS
 from opentex.core.progress import Progress
-from opentex.core.project import IGNORED_DIRS, SOURCE_SUFFIXES, Project, is_text_file
+from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES, TEX, Project, format_of, is_text_file
 from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import LIVE, Settings
-from opentex.core.translate import FAMILY, NAMES, Outcome, TranslateError, family_of, translate
+from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
 
 from . import motion
 from .collab import COLOURS, Session, normal, shareable
@@ -83,7 +84,7 @@ from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
 LINK = "<a href='issues'"  # in a status message
-TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|typst|texmacs|TeXmacs"
+TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|latex|etex|aleph|context|typst|texmacs|TeXmacs"
 ALL_CLEAR = N("The most recent compilation harboured no complications. Isn't that wonderful?")
 NOTES = 4  # the comments' place among the sidebar's tabs
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
@@ -664,7 +665,7 @@ class Workspace(QWidget):
     def can_be_live(self) -> bool:
         """Whether a compile can keep up with the typing, as far as is known."""
         s = self.settings
-        quiet = not {"scripts", "r"} & s.permitted(self.project.root)  # those may do anything, and as often as this
+        quiet = not {"scripts", *CODE} & s.permitted(self.project.root)  # those may do anything, and as often as this
         return s.live_compile and self.project.meta.format != "texmacs" and quiet and self._slow < 2
 
     def options_changed(self) -> None:
@@ -849,8 +850,8 @@ class Workspace(QWidget):
 
     def set_main(self, rel: str):
         self.project.meta.main = rel
-        if family_of(rel) != FAMILY[self.project.meta.format]:
-            self.project.meta.format = {"tex": "latex"}.get(family_of(rel), family_of(rel))
+        fmt = self.project.meta.format
+        self.project.meta.format = format_of(self.project.root / rel, fmt if fmt in TEX else "latex")
         self.project.save_meta()
         self.refresh_generated()
         self.tree.viewport().update()
@@ -897,9 +898,13 @@ class Workspace(QWidget):
             self._typst_outline(ed.text())
             self._apply_diagnostics(ed)
             return
+        text = ed.toPlainText() if ed else ""
+        if ed and (str(ed.path).endswith(CONTEXT_SUFFIXES) or (self.project.meta.format == "context" and str(ed.path).endswith(".tex"))):
+            self._heads_outline(context_heads(text))
+            self._apply_diagnostics(ed)
+            return
         if not ed or not str(ed.path).endswith(".tex"):
             return
-        text = ed.toPlainText()
         a = analyze_latex(text)
         stack: list[tuple[int, QTreeWidgetItem]] = []
         for o in a.outline:
@@ -918,15 +923,20 @@ class Workspace(QWidget):
         self._apply_diagnostics(ed, lint=lint_latex(text))
 
     def _typst_outline(self, text: str) -> None:
-        stack: list[tuple[int, QTreeWidgetItem]] = []
-        raw = False
+        raw, heads = False, []
         for n, line in enumerate(text.split("\n"), 1):
             raw ^= line.count("```") % 2 == 1
             m = None if raw else re.match(r"\s*(=+)\s+(.+?)(?:\s*<[\w:.-]+>)?\s*$", line)
             if not m:
                 continue
-            level = len(m[1])
-            it = QTreeWidgetItem([m[2]])
+            heads.append((len(m[1]), n, m[2]))
+        self._heads_outline(heads)
+
+    def _heads_outline(self, heads: list[tuple[int, int, str]]) -> None:
+        """Of (level, line, title)."""
+        stack: list[tuple[int, QTreeWidgetItem]] = []
+        for level, n, title in heads:
+            it = QTreeWidgetItem([title])
             it.setData(0, Qt.UserRole, n)
             it.setToolTip(0, tr("line {n}", n=n))
             while stack and stack[-1][0] >= level:
@@ -952,7 +962,7 @@ class Workspace(QWidget):
         self.save_all(compile_after=False, wait=True)
         self.translation = _Translation(self)
         self.translation.done.connect(lambda result: self._translated(fmt, result))
-        self._set_status("busy", tr("Translating to {names}…", names=NAMES[FAMILY[fmt]]))
+        self._set_status("busy", tr("Translating to {names}…", names=NAMES[fmt if fmt == "plain" else FAMILY[fmt]]))
         self.translation.start(self.project, fmt)
 
     def _translated(self, fmt: str, result: Outcome | TranslateError) -> None:
@@ -963,6 +973,17 @@ class Workspace(QWidget):
             self.not_translated.emit(fmt, str(result))
             return
         self.take_up(result)
+
+    def give_class(self, fmt: str) -> None:
+        """Give the document a class of that kind of LaTeX: a step that can be undone."""
+        rel = self.project.meta.main
+        self.open_file(rel)
+        ed = self.editors.get(rel)
+        change = ed and class_change(ed.text(), fmt)
+        if change:
+            ed.replace_range(*change)
+            self.save_all(compile_after=False)
+            self.compile()
 
     def take_up(self, new: Outcome) -> None:
         old = self.project.meta.main
@@ -1013,7 +1034,7 @@ class Workspace(QWidget):
         self._thread = QThread(self)
         permits = self.settings.permitted(self.project.root)
         if self.session:  # others can edit the document: it must not run commands here
-            permits -= {"shell", "r"}
+            permits -= set(MAY_RUN)
         self._worker = _CompileWorker(self.project, backend, permits, live)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
@@ -1315,13 +1336,13 @@ class Workspace(QWidget):
             size += st.st_size
             if not is_text_file(rel) or st.st_size > 5_000_000:
                 continue
-            if rel.endswith((*SOURCE_SUFFIXES, ".typ")) and family_of(rel) != FAMILY[self.project.meta.format]:
+            if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ")) and not in_format(rel, self.project):
                 continue  # the same document in another format
             stamp = (st.st_mtime_ns, st.st_size)
             if self._totals.get(rel, (None,))[0] != stamp:
                 text = self.project.read_text(rel)
                 preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
-                n = count_words(text).words if rel.endswith((".tex", ".Rnw", ".Rtex")) and not preamble else 0
+                n = count_words(text).words if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES)) and not preamble else 0
                 if rel.endswith(".typ"):
                     prose = re.sub(
                         r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M
@@ -1650,7 +1671,7 @@ class Workspace(QWidget):
         self.scroll_link = on
         if on:
             if not self._syncdata:
-                tex = FAMILY[self.project.meta.format] == "tex"
+                tex = FAMILY[self.project.meta.format] in SYNCED
                 self.flash(tr("Linked scrolling starts after the first typeset.") if tex else tr("Linked scrolling needs a TeX document."))
             self.linked.pdf_to_editor()
         else:
@@ -1665,7 +1686,7 @@ class Workspace(QWidget):
 
     def forward_search(self):
         ed = self.current_editor()
-        if FAMILY[self.project.meta.format] != "tex":
+        if FAMILY[self.project.meta.format] not in SYNCED:
             self.flash(tr("Only TeX documents can show their position in the PDF."))
             return
         if not ed or not self._syncdata:
@@ -1680,7 +1701,7 @@ class Workspace(QWidget):
     def set_live_position(self, on: bool) -> None:
         """Whether the PDF shows where the cursors are all the time."""
         self.position.set_on(on)
-        if on and FAMILY[self.project.meta.format] != "tex":
+        if on and FAMILY[self.project.meta.format] not in SYNCED:
             self.flash(tr("Only TeX documents can show their position in the PDF."))
         elif on and not self._syncdata:
             self.flash(tr("The cursor's position shows in the PDF after the first compile."))

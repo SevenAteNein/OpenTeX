@@ -4,6 +4,7 @@
   "description": "An article for The Journal of Chemical Physics and the other journals of AIP Publishing, with REVTeX.",
   "category": "journal",
   "engine": "pdflatex",
+  "format": "revtex",
   "main": "main.tex",
   "tags": [
     "journal",

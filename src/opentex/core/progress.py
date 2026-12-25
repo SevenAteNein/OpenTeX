@@ -8,7 +8,7 @@ import time
 
 # A first compile runs TeX, then the bibliography or index, then TeX again until the references settle.
 STEPS = (0.0, 0.5, 0.72, 0.86, 0.93, 0.97)
-RX_TEX = re.compile(r"Run number \d+ of rule '(?:pdf|xe|lua)|^\$ (?:pdflatex|xelatex|lualatex|pdftex|xetex|luatex|tectonic)\b")
+RX_TEX = re.compile(r"Run number \d+ of rule '(?:pdf|xe|lua)?(?:la)?tex|^\$ (?:pdflatex|xelatex|lualatex|pdftex|xetex|luatex|latex|etex|aleph|tectonic)\b|executing runner 'run (?:luameta|lua)tex format'")
 LINES, SECONDS = 160, 9.0  # after which two thirds of a step are probably done
 
 

@@ -45,15 +45,20 @@
 - **Compiles on your machine.** Uses the TeX you already have, or sets up a small one and gets the packages your
   document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
-  comments are honoured. Plain TeX and R chunks (knitr) work too. Build files go to a hidden `.tmp`
+  comments are honoured. e-TeX and Omega (as Aleph) are there for documents that want them. Build files go to a hidden `.tmp`
   folder, so your sources stay clean, or beside them if you prefer.
 - **Compiles by itself.** After every pause, or live while you type: then a single run of TeX does, with a whole compile
   once references or the contents need one. Where a run takes longer than 1.5 seconds, live waits for a pause as well. A
   dot in the toolbar says how it goes: green, blinking yellow while it runs, yellow for warnings, red for errors. Both
   choices are in the popover under the sliders button.
 - **Undo to any point.** Hold down the undo or redo button for the list of changes, and pick how far to go.
-- **Typst and GNU TeXmacs, too.** Change a project's document format in the popover under the sliders button, and it is
-  translated into a new file (see [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
+- **Many formats.** LaTeX, AMS-LaTeX, REVTeX, Plain TeX, ConTeXt, Typst and GNU TeXmacs. Change a project's document format
+  in the popover under the sliders button, and it is translated into a new file where that is needed (see
+  [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
+- **Formulas built by hand.** The Σ button opens a formula editor: put fractions, roots, sums, matrices and symbols
+  together, and watch the TeX appear, or write the TeX and watch the formula (see [Formulas and macros](#formulas-and-macros)).
+- **Code in the document.** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
+  (see [Embedded code](#embedded-code)).
 - **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments and 190 packages plus the labels, citation
   keys, images and files in your project. Hover a command for its description, or an imported package for what it is and
@@ -66,7 +71,7 @@
 - **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
-  projects from **32 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
+  projects from **33 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
   report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
 - **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
 - **Autosaves.** While a project is open, a copy of its sources goes into the *autosaves* folder every 15 minutes, if
@@ -96,7 +101,8 @@ in addition are fetched by themselves. If you have TeX Live, MacTeX, MiKTeX or
 not run, the commands below bring a TeX Live.)
 
 Optional, for [other formats](#other-formats) and [exporting](#exporting): [Typst](https://typst.app/open-source), [Pandoc](https://pandoc.org/) and
-[GNU TeXmacs](https://www.texmacs.org/). The Nix package has all three.
+[GNU TeXmacs](https://www.texmacs.org/). The Nix package has all three. ConTeXt comes with a full TeX Live, or from
+[contextgarden.net](https://wiki.contextgarden.net/Installation).
 
 ### Nix
 
@@ -268,7 +274,9 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click (a zoomed PDF goes back to its width first) |
 | Link PDF and source scrolling (on / off) | <kbd>Ctrl+Alt+L</kbd> |
 | Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
-| Bold · italic · comment | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+/</kbd> |
+| Bold · italic · underline · strikethrough | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+U</kbd> · <kbd>Ctrl+Shift+X</kbd> |
+| Formula editor | <kbd>Ctrl+Alt+F</kbd> |
+| Comment out | <kbd>Ctrl+/</kbd> |
 | Find · replace · go to line | <kbd>Ctrl+F</kbd> · <kbd>Ctrl+H</kbd> · <kbd>Ctrl+G</kbd> |
 | Completion | <kbd>Ctrl+Space</kbd> (also opens by itself after `\`, `{` and `,`) |
 | Save version | <kbd>Ctrl+Alt+S</kbd> |
@@ -282,13 +290,34 @@ A project is a folder with your sources plus `.opentex/` (`project.json` with th
 bibliography tool and backend; `history/`) and `.tmp/` with the build files. Delete both and the folder is plain LaTeX
 again.
 
+### Formulas and macros
+
+**The formula editor** (Σ, beside undo and redo) takes up the formula at the cursor, or begins a new one. Click the pieces
+together, or type: `^` and `_` make scripts, `\` begins a command, <kbd>Tab</kbd> goes to the next empty place and
+<kbd>Space</kbd> leaves one. As in MathType, <kbd>Ctrl+F</kbd> makes a fraction, <kbd>Ctrl+R</kbd> a root,
+<kbd>Ctrl+H</kbd> and <kbd>Ctrl+L</kbd> scripts, <kbd>Ctrl+9</kbd> parentheses, and <kbd>Ctrl+G</kbd> followed by a letter a
+Greek one. The TeX below follows, and can be written in as well. Commands the editor does not know are kept as they are. It
+writes LaTeX, Plain TeX or ConTeXt, as the document needs, and adds missing packages to the preamble.
+
+**The *Macros* menu** has bold, italic, underline and strikethrough in the words of each format, and macros of your own: a
+name, what goes before and after the selection, and a shortcut if you like.
+
 ### Other formats
 
-| From → to | Translated by | Known to get lost |
+Every format can become every other. LaTeX, AMS-LaTeX and REVTeX are the same language: changing between them offers to
+change the document class, and moves authors and the abstract to where that class wants them. All others are translated:
+
+| Format | Read and written by | What to know |
 |---|---|---|
-| LaTeX ↔ Typst | Pandoc | TikZ drawings, own macros, some formulas and references |
-| LaTeX ↔ TeXmacs | TeXmacs | packages it does not know |
-| Typst ↔ TeXmacs | both, by way of LaTeX | all of the above |
+| LaTeX, AMS-LaTeX, REVTeX | Pandoc, or TeXmacs on the way to and from TeXmacs | commands of common packages (siunitx, enumitem, csquotes, natbib, tcolorbox, Beamer …) are said in LaTeX's own words first |
+| Typst | Pandoc | |
+| Plain TeX, ConTeXt | OpenTeX itself | they get citations and the bibliography written out, as they have no BibTeX of their own here |
+| GNU TeXmacs | TeXmacs | where it would lose words, OpenTeX goes by way of Pandoc instead |
+
+Text, headings, lists and how they count, tables, figures, footnotes, formulas and their numbers, references, citations,
+links, code, the title block and the language come along. The tests pass one document through all 42 ordered pairs of formats, one after
+the other, and compare it with the original after every step. The design does not come along: colours, fonts, columns and spacing.
+What else is lost is named when it happens: TikZ drawings, the addresses that some journals' classes take, and commands nobody knows.
 
 The original is never changed. The translation is a file beside it (`main.typ`, `main.tm`, or `main-from-typst.tex` if
 that name is taken), and becomes the main document. Read it through before you rely on it.
@@ -298,7 +327,7 @@ unmodified, in the background and shows its page, caret and menus; they talk ove
 secret made for each start. Its buttons, fonts and menus are in the toolbar. What TeXmacs has only as a window or a
 toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
 pages, tables and macros. Comments, linked scrolling and writing together need a text source, so they do not work
-there. SyncTeX is for TeX documents only.
+there. SyncTeX is for TeX and ConTeXt documents only.
 
 <p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
 
@@ -310,19 +339,41 @@ The button beside the project options exports the document; so do *File → Expo
 | Format | Made from | What to expect |
 |---|---|---|
 | PDF, SVG | the compiled pages | exactly what you see; SVG makes one picture per page, in a folder if there are several |
-| EPUB, ODT, DOCX, PPTX | the sources, by [Pandoc](https://pandoc.org/) | text, headings, tables, formulas, pictures and citations, but not the look. TikZ drawings and some own macros get lost |
+| EPUB, ODT, DOCX, PPTX, OpenDocument | the sources, by [Pandoc](https://pandoc.org/) | text, headings, tables, formulas, pictures and citations, but not the look. TikZ drawings and some own macros get lost. *OpenDocument* is the same as ODT in a single XML file (`.fodt`) |
+| HTML (HTML5), XHTML | the sources, by Pandoc | one page with its pictures inside and the formulas as MathML |
+| XML, DocBook, TEI | the sources, by Pandoc | for other programs and archives; XML is JATS, which journals use. Pictures go into a folder beside the file |
+| YAML | the sources, by Pandoc | the title, authors and abstract, then every heading, paragraph, formula, list and table in order |
+| MathML | the sources, by Pandoc | each formula as a file of its own (`.mml`), in a folder if there are several |
+| ASCIIMath | the sources, by Pandoc and OpenTeX | every formula on a line of its own between backticks, in one text file (`.asciimath`) |
+
+The project itself, with all its sources, can be packed as ZIP, which Overleaf reads, or as TAR, alone or compressed with gzip, bzip2 or xz.
 
 OpenTeX says how many formulas, drawings and pictures did not come along. Read the result through before you send it to somebody.
 
 ### Permissions and scripts
 
 The popover under the sliders button decides, for each project folder, whether the document may use shell escape
-(`\write18`), whether its R chunks (`<<…>>=`, through knitr) run, and whether your bash scripts do. All three are off at
-first and are stored in your own settings, so a project you downloaded cannot turn them on. Positions in the PDF and in
-error messages refer to the knitted copy for files that contain R code.
+(`\write18`), which [embedded code](#embedded-code) runs, and whether your bash scripts do. All of it is off at
+first and stored in your own settings, so a project you downloaded cannot turn it on, and it is off while you co-work.
+Without shell escape, ConTeXt runs in its sandbox.
 
 Scripts live in the `scripts` folder of the config directory (*Open scripts folder*): `pre-*.sh` run before a compile,
 `post-*.sh` after it, with `OPENTEX_PROJECT`, `OPENTEX_MAIN`, `OPENTEX_BUILD`, `OPENTEX_PDF` and `OPENTEX_OK` set.
+
+### Embedded code
+
+| Language | In the document | Needs |
+|---|---|---|
+| R | `<<…>>=` … `@` (knitr) | R with knitr |
+| Python, SymPy | `\usepackage{pythontex}`, then `\begin{sympycode}`, `\sympy{…}`, `\py{…}` and the rest of [PythonTeX](https://ctan.org/pkg/pythontex) | Python with SymPy and Pygments, and the package |
+| SageMath | `\usepackage{sagetex}`, then `\sage{…}`, `\begin{sageblock}` and the rest of [SageTeX](https://doc.sagemath.org/html/en/tutorial/sagetex.html); or PythonTeX's `\begin{sagecode}` | [SageMath](https://www.sagemath.org/), and its `sagetex.sty` where TeX finds it, for example in the project |
+| Racket | `\begin{racketcode}` … `\end{racketcode}`, whose output goes into the text, and `\racket{(expt 2 10)}` for a value | [Racket](https://racket-lang.org/) |
+| Scribble | `\begin{scribble}` … `\end{scribble}`, a passage in Scribble's own markup | Racket |
+| Maple | `\begin{maplecode}` … `\end{maplecode}`, and `$\maple{int(x^2, x)}$` for a result as TeX | Maple |
+| Wolfram | `\begin{wolframcode}` … `\end{wolframcode}`, whose `Print` goes into the text, and `$\wolfram{Integrate[x^2, x]}$` for a result as TeX | Mathematica, or the [Wolfram Engine](https://www.wolfram.com/engine/) with WolframScript |
+
+What an earlier piece defines, a later one can use. Until you permit a language, its code is shown as text and nothing runs.
+Errors name the line in your source; for R, positions refer to the knitted copy.
 
 ## Co-working
 
@@ -447,8 +498,8 @@ OpenTeX seeks to do it all! From where things stand now, the developmental road 
 
 ### Next
 
-- **0.11.0** — linked scrolling between a Typst source and its PDF.
-- **0.12.0** — comments in TeXmacs documents.
+- **0.12.0** — linked scrolling between a Typst source and its PDF.
+- **0.13.0** — comments in TeXmacs documents.
 - **Tablets** — linked scrolling, Typst and the interface's other languages on iPad and Android, then their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
@@ -533,7 +584,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - Every place a label is used, and renaming it everywhere.
   - One table of contents across all included files, with the appendix set apart.
 - **Macros**
-  - Macros of text, environments or scripts, with their own shortcut and abbreviation, run by what you type (a regular
+  - Macros of environments or scripts, with an abbreviation, run by what you type (a regular
     expression, if wanted only in math, comments or a given environment) or by events such as opening a file; import,
     export, and a public collection to fetch them from.
 - **Compiling**
@@ -558,7 +609,7 @@ most of what it has is here already or in the lists above. What is left:
 - A LaTeX reference to look things up in, offline.
 - Selecting, commenting out or deleting a whole section, figure or table from the outline, and opening the file or image
   an entry there refers to.
-- PDFs by way of DVI and PostScript (`latex`, `dvips`, `ps2pdf`), and DVI or PostScript as the result.
+- PDFs by way of PostScript (`latex`, `dvips`, `ps2pdf`), for PSTricks, and DVI or PostScript as the result.
 - Cleaning up build files by itself when a document is closed, with a list of what counts as one.
 - A backup copy of each file as it was before saving; a document moved to a window of its own.
 - A setting for how many letters it takes until completion opens.
@@ -570,7 +621,7 @@ Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can
 - **Writing LaTeX without seeing it**
   - A visual editor for LaTeX documents, in which the structure shows and the code does not, with plain LaTeX anywhere
     it is wanted. (On TeXmacs pages this works already; there it is not LaTeX.)
-  - Formulas entered by mouse or by LaTeX commands and drawn as you type; matrices, equation arrays, theorems,
+  - Formulas drawn and edited within the text itself, without the formula editor's window; equation arrays, theorems,
     algorithms and your own math macros the same way.
   - Tables edited in place: merged and multi-row cells, borders, long tables, column types.
   - Images cropped, rotated and scaled by hand; subfigures and wrapped or rotated floats, with shared settings.
@@ -592,14 +643,96 @@ Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can
     right-to-left writing (Arabic, Hebrew) and CJK in the editor.
   - A thesaurus.
 - **Formats**
-  - Export to DocBook, EPUB, HTML, OpenDocument, Word, RTF and plain text, and import from them, with converters you
-    can set up yourself. PDF bookmarks and document information from a dialog.
+  - Export to RTF and plain text, and import from DocBook, HTML, OpenDocument and Word, with converters you can set up
+    yourself. PDF bookmarks and document information from a dialog.
   - Previews for more image formats: EPS, XFig, Dia.
   - Opening and saving LyX' own `.lyx` files.
 - **Interface**
   - Every command bound to any key, with ready-made sets of key bindings, and toolbars to arrange.
   - A document settings dialog instead of a preamble: class, fonts, margins, language, numbering, bibliography, PDF.
   - Any part of a document previewed in place, without compiling all of it.
+
+### From other editors
+
+What these have for TeX and Typst that OpenTeX does not, beyond the lists above. A feature that several share is named once.
+
+- **[AUCTeX](https://www.gnu.org/software/auctex/)** (Emacs)
+  - Formulas, figures and headings replaced by their preview within the source itself, and shown as code again when the
+    cursor enters them.
+  - Commands displayed as what they mean (α for `\alpha`, a real superscript for `^2`) while the file stays TeX.
+  - Prompts for each argument of a command or environment, learnt from the packages the document loads; a one-key math mode.
+  - RefTeX: labels made by themselves with a prefix for their kind, and a menu of all labels or citations with their context.
+- **[Authorea](https://www.authorea.com/)**
+  - LaTeX, Markdown and rich text side by side in one article, block by block.
+  - Data, code and notebooks kept behind the figures they made.
+  - A preprint with a DOI, and submission to a journal from the editor.
+- **[Bibby AI](https://trybibby.com/)**
+  - Citations found for a passage in Semantic Scholar and CrossRef, checked, and added to the `.bib` file.
+  - Tables, equations and TikZ drawings from a description; an abstract from the text; a review before submission.
+- **[CoCalc](https://cocalc.com/)**
+  - SageTeX, and Jupyter notebooks beside the document.
+  - Errors and positions of knitr documents traced back to the lines of the `.Rnw` file.
+  - A slider through every past state of a document, with its PDF.
+- **[Gummi](https://github.com/alexandervdm/gummi)**
+  - The bibliography checked and listed in a tab of its own, with its entries inserted at a click.
+- **[Kile](https://kile.sourceforge.io/)**
+  - Files that are missing or not used by the project pointed out; a project's extra files packed for submission.
+  - A *mouse-over* preview of images named in the source, and references completed with the section they are in.
+- **[LaTeX Pro](https://plugins.jetbrains.com/plugin/33154)** and **[TeXiFy](https://plugins.jetbrains.com/plugin/9473-texify-idea)** (JetBrains)
+  - Inspections with a fix at a keystroke: a missing package, `\cite` without a tie, `$$` in LaTeX, a label by the wrong
+    convention.
+  - A formatter for `.tex` and `.bib` files with a style per project; run configurations.
+  - Going to a command's definition within the project or the package that has it, and its documentation from there.
+- **[LaTeXWriter](https://latexwriter.com/)**
+  - A keyboard of symbols on the screen, to be arranged by hand.
+- **[Notepad++](https://notepad-plus-plus.org/)**
+  - Language definitions of one's own, for dialects of TeX, with colours, folding and completion.
+  - Macros recorded from what is typed, and played as often as wanted.
+- **[Overleaf](https://www.overleaf.com/)**
+  - A visual editor with tracked changes in the same document as the code, and comments resolved within a review panel.
+  - A history of labelled versions that several people made, with the differences shown.
+  - References synced from Zotero, Mendeley and Papers; projects synced with Git and GitHub.
+  - Fast draft compiles without images, stopping at the first error, and the TeX Live year chosen per project.
+  - Symbols found by drawing them or by their name; a word count by section.
+- **[Prism](https://openai.com/prism/)**
+  - A photo of a formula, a table or a sketch on a whiteboard turned into LaTeX or TikZ.
+  - Dictation, and edits asked for by voice.
+- **[Scientific WorkPlace](https://www.mackichan.com/)**
+  - Computation on a formula where it stands: evaluate, simplify, solve, integrate or plot it, with the result behind it.
+  - Exams with random numbers and choices, marked by the program.
+- **[Sublime Text](https://www.sublimetext.com/)** (LaTeXTools)
+  - Environments wrapped around a selection by a short abbreviation; every option chosen per file, project or person.
+  - `texcount`, the package's own PDF manual and the log's full text from the command palette.
+- **[Texmaker](https://www.xm1math.net/texmaker/)**
+  - Assistants for Asymptote, MetaPost, PSTricks and GeoGebra figures, and compiling them.
+  - A table of contents of the PDF beside the page, and LaTeX to HTML with a page per section.
+- **[TeXnicCenter](https://www.texniccenter.org/)**
+  - Output profiles: named chains of programs with their arguments, viewer and post-processors, chosen from the toolbar.
+- **[TeXShop](https://pages.uoregon.edu/koch/texshop/)**
+  - Engine files: small scripts, each an engine in the menu, picked by a magic comment.
+  - A matrix panel and a LaTeX panel of one's own buttons; the PDF compared page by page with its last version.
+- **[TeXworks](https://tug.org/texworks/)**
+  - Scripts in Lua, Python or JavaScript that run at a hook, and a search in the PDF that is also one in the source.
+- **[Verbosus](https://www.verbosus.com/)**
+  - Compiling without a network on Android and iOS with packages of one's own, and Dropbox or Git on the phone.
+- **[Vim and Neovim](https://github.com/lervag/vimtex)** (VimTeX, TexLab, Tinymist)
+  - Text objects and motions for commands, environments, delimiters and formulas; toggling a star, `\left…\right`, a
+    fraction, or inline and display.
+  - Concealment, and matching of delimiters through the whole construct.
+- **[Visual Studio Code](https://code.visualstudio.com/)** (LaTeX Workshop, Tinymist)
+  - Recipes for compiling, and a container as the place where TeX runs.
+  - Snippets such as `@a` for `\alpha` and `fr` for a fraction, and a panel in which formulas move with their numbers.
+  - For Typst: renaming a label or function everywhere, going to its definition, help with a function's arguments, colours by
+    meaning, hints for parameters, a formatter, pages exported as images, and a preview that jumps both ways.
+- **[WinEdt](https://www.winedt.com/)**
+  - Trees of all labels, citations, TODOs and commands of a project, gathered as one types.
+  - Error by error through the log with the source beside it, and a spelling dictionary per document.
+- **[WinShell](https://www.winshell.org/)**
+  - A form for tables and one for BibTeX entries, with every program's arguments set per project.
+- **[MathType](https://www.wiris.com/en/mathtype/)**
+  - Formulas written by hand, and formulas pasted as MathML, from Word or from the web.
+  - Palettes to arrange, favourites with a shortcut each, and sizes and spacing for a whole document.
+  - Numbers and references to a formula inserted along with it, and all of a document's formulas changed at once.
 
 ### From TexIt
 

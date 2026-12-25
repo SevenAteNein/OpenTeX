@@ -332,23 +332,29 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
 
     from opentex.core.exports import FORMATS, Exported
     from opentex.core.translate import TranslateError
+    from opentex.core.zipio import ARCHIVES
     from opentex.gui import exporting
 
     w = window[0]
     acts = w.toolbar.actions()
     at = acts.index(w.a_share)
     assert acts[at - 1] is w.a_options and acts[at + 1] is w.tb_sep and w.a_share.isEnabled()
-    assert len([a for a in w.export_menu.actions() if not a.isSeparator()]) == len(FORMATS) + 1
+    assert len([a for a in w.export_menu.actions() if not a.isSeparator()]) == len(FORMATS) + len(ARCHIVES)
     wanted = []
     monkeypatch.setattr(w.exporter, "ask", wanted.append)
-    monkeypatch.setattr(w, "export_zip", lambda: wanted.append("the project"))
-    for row in (1, len(FORMATS)):
+    for column, row in (("list", 1), ("packed", 2)):
         w.a_share.trigger()
         pop = next(p for p in w.findChildren(exporting.ExportPopover) if p.isVisible())
-        assert pop.title.text() == "Export as…" and pop.list.count() == len(FORMATS) + 1
-        QTest.mouseClick(pop.list.viewport(), Qt.LeftButton, pos=pop.list.visualItemRect(pop.list.item(row)).center())
+        assert pop.title.text() == "Export as…" and pop.list.count() == len(FORMATS) and pop.packed.count() == len(ARCHIVES)
+        assert pop.list.item(1).text() == "SVG (images)" and pop.packed.x() > pop.list.x() and pop.packed.y() == pop.list.y()
+        QTest.keyClick(pop.list, Qt.Key_Right)
+        assert (pop.list.currentRow(), pop.packed.currentRow()) == (-1, 0)
+        QTest.keyClick(pop.packed, Qt.Key_Left)
+        assert (pop.list.currentRow(), pop.packed.currentRow()) == (0, -1)
+        at = getattr(pop, column)
+        QTest.mouseClick(at.viewport(), Qt.LeftButton, pos=at.visualItemRect(at.item(row)).center())
         assert not pop.isVisible()
-    assert wanted == [FORMATS[1], "the project"]
+    assert wanted == [FORMATS[1], "tar.gz"]
     monkeypatch.undo()
     said = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a: said.append(a[2]))
@@ -356,6 +362,12 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
     w.exporter.ask("svg")
     assert "no PDF yet" in said.pop()
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "out"), ""))
+    w.exporter.ask("tar.xz")
+    for _ in range(200):
+        QTest.qWait(10)
+        if not w.exporter.busy:
+            break
+    assert (tmp_path / "out.tar.xz").is_file() and not said
     asked = []
 
     def export(project, dest, fmt):

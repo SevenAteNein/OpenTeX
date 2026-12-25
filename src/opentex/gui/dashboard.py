@@ -83,7 +83,7 @@ def _scroll(inner: QWidget) -> QScrollArea:
     return sa
 
 
-KINDS = {"typst": "Typst", "texmacs": "GNU TeXmacs"}
+KINDS = {"typst": "Typst", "texmacs": "GNU TeXmacs", "context": "ConTeXt"}
 
 
 class _Grid(QWidget):

@@ -59,6 +59,11 @@ def _fmt(color: str, bold: bool = False, italic: bool = False) -> QTextCharForma
     return f
 
 
+def _units(text: str) -> int:
+    """How long Qt thinks a text is: it counts in UTF-16."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
 class LatexHighlighter(QSyntaxHighlighter):
     RX_CMD = re.compile(r"\\(?:[A-Za-z@]+\*?|.)")
     RX_ENV = re.compile(r"\\(begin|end)\s*\{([^}]*)\}")
@@ -700,6 +705,23 @@ class CodeEditor(QPlainTextEdit):
         if not text:
             cur.movePosition(QTextCursor.Left, n=len(after))
         cur.endEditBlock()
+        self.setTextCursor(cur)
+
+    def insert_beside(self, at: int, text: str) -> None:
+        """Insert elsewhere in the file as part of the last step, with the cursor staying where it is."""
+        cur = QTextCursor(self.document())
+        cur.joinPreviousEditBlock()
+        cur.setPosition(_units(self.text()[:at]))
+        cur.insertText(text)
+        cur.endEditBlock()
+
+    def replace_range(self, start: int, end: int, text: str) -> None:
+        """Offsets are of the text in Python's characters; Qt counts in UTF-16."""
+        have = self.text()
+        cur = self.textCursor()
+        cur.setPosition(_units(have[:start]))
+        cur.setPosition(_units(have[:end]), QTextCursor.KeepAnchor)
+        cur.insertText(text)
         self.setTextCursor(cur)
 
     def toggle_comment(self) -> None:

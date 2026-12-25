@@ -1,0 +1,21 @@
+{
+  "id": "context-article",
+  "name": "ConTeXt article",
+  "description": "An article in ConTeXt, with a formula, a table and references to them.",
+  "category": "basic",
+  "engine": "pdflatex",
+  "format": "context",
+  "main": "main.mkiv",
+  "tags": [
+    "article",
+    "context",
+    "starter"
+  ],
+  "colors": [
+    "#0f766e",
+    "#134e4a"
+  ],
+  "files": [
+    "main.mkiv"
+  ]
+}

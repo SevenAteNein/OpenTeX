@@ -35,7 +35,7 @@ from opentex.core import templates as tpl
 from opentex.core.compiler import compile_project, resolve_backend
 from opentex.core.i18n import tr
 from opentex.core.overleaf import Found
-from opentex.core.project import create_project
+from opentex.core.project import TEX, create_project
 from opentex.core.zipio import import_zip
 
 from . import motion, native
@@ -95,7 +95,7 @@ class Previews(QObject):
         """`pdf`: the document is compiled already."""
         if pdf and pdf.is_file():
             self._draw(t, pdf)
-        elif t.format != "texmacs" and (t.format == "typst" or resolve_backend("auto", t.engine)):
+        elif t.format != "texmacs" and (t.format in KINDS or resolve_backend("auto", t.engine)):
             threading.Thread(target=self._compile, args=(t,), daemon=True).start()
 
     def _compile(self, t: tpl.Template) -> None:
@@ -133,7 +133,7 @@ class TemplateForm(QDialog):
         self.name.setMaxLength(80)
         f.addRow(tr("Name"), self.name)
         self.engine = Dropdown()
-        for e in tpl.ENGINES if fmt in ("latex", "plain") else (KINDS[fmt],):
+        for e in tpl.ENGINES if fmt in TEX else (KINDS[fmt],):
             self.engine.addItem(e, e)
         self.engine.setCurrentIndex(max(0, self.engine.findData(engine)))
         self.engine.setEnabled(self.engine.count() > 1)
@@ -146,7 +146,7 @@ class TemplateForm(QDialog):
         beside.addWidget(self.engine, 0, Qt.AlignTop)
         beside.addWidget(self.explained, 1)
         f.addRow(tr("Preferred TeX engine"), beside)
-        self._keys = {"Typst": "typst", "GNU TeXmacs": "texmacs", "TeXmacs": "texmacs"}
+        self._keys = {name: key for key, name in KINDS.items()}
         self.engine.currentIndexChanged.connect(self._explain)
         self._explain()
         self.about = QLineEdit(placeholderText=tr("Optional"))

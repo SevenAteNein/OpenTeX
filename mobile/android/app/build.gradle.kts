@@ -11,7 +11,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 1
-        versionName = "0.10.13"
+        versionName = "0.11.0"
     }
     // The pages of mobile/web, TeX included. TeX's data is not packed again: it is read in pieces.
     sourceSets["main"].assets.srcDir("../../web/dist")

@@ -697,10 +697,6 @@ msgstr ""
 "{error}"
 
 #: src/opentex/gui/app.py
-msgid "Start an empty Typst document beside it instead?"
-msgstr "Stattdessen daneben ein leeres Typst-Dokument beginnen?"
-
-#: src/opentex/gui/app.py
 #, python-brace-format
 msgid "Plugin panel failed: {error}"
 msgstr "Die Erweiterung lässt sich nicht anzeigen: {error}"
@@ -1154,10 +1150,6 @@ msgstr "Literatur"
 #: src/opentex/gui/dialogs.py
 msgid "Backend"
 msgstr "Kompilieren mit"
-
-#: src/opentex/gui/dialogs.py
-msgid "Shell escape, R code and scripts are permitted in the popover under the sliders button."
-msgstr "Shell-Escape, R-Code und Skripte erlaubst du unter dem Knopf mit den Schiebereglern."
 
 #: src/opentex/gui/dialogs.py
 msgid "Restore this version"
@@ -3338,10 +3330,6 @@ msgstr[0] "{n} Bild"
 msgstr[1] "{n} Bilder"
 
 #: src/opentex/core/exports.py
-msgid "Plain TeX has no headings or lists that could be told apart, so only its pages can be exported."
-msgstr "In Plain TeX sind Überschriften und Listen nicht zu erkennen, daher lassen sich nur die Seiten exportieren."
-
-#: src/opentex/core/exports.py
 #, python-brace-format
 msgid "OpenTeX does not export to {format}."
 msgstr "OpenTeX exportiert nicht nach {format}."
@@ -3349,14 +3337,6 @@ msgstr "OpenTeX exportiert nicht nach {format}."
 #: src/opentex/gui/app.py
 msgid "Export"
 msgstr "Exportieren"
-
-#: src/opentex/gui/app.py
-msgid "Export: PDF, SVG, EPUB, ODT, DOCX, PPTX or .zip"
-msgstr "Exportieren: PDF, SVG, EPUB, ODT, DOCX, PPTX oder .zip"
-
-#: src/opentex/gui/app.py
-msgid "The project as .zip…"
-msgstr "Das Projekt als .zip…"
 
 #: src/opentex/gui/app.py
 #, python-brace-format
@@ -3372,8 +3352,8 @@ msgid "PDF"
 msgstr "PDF"
 
 #: src/opentex/gui/exporting.py
-msgid "SVG pictures of the pages"
-msgstr "SVG-Bilder der Seiten"
+msgid "SVG (images)"
+msgstr "SVG (Bilder)"
 
 #: src/opentex/gui/exporting.py
 msgid "EPUB e-book"
@@ -3529,10 +3509,6 @@ msgstr ""
 #: src/opentex/gui/dashboard.py
 msgid "Join live session"
 msgstr "Sitzung beitreten"
-
-#: src/opentex/gui/exporting.py
-msgid "The project as .zip"
-msgstr "Das Projekt als .zip"
 
 #: src/opentex/gui/filetree.py
 msgid "ROOT"
@@ -3713,3 +3689,432 @@ msgstr "Quantum"
 #: src/opentex/data/templates/journal-quantum/template.json
 msgid "A two-column article for the open journal Quantum, with its quantumarticle class."
 msgstr "Ein zweispaltiger Artikel für die offene Zeitschrift Quantum, mit deren Klasse quantumarticle."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "This document contains Scribble or Racket code, but Racket was not found. It is free: {site}"
+msgstr "Dieses Dokument enthält Scribble- oder Racket-Code, aber Racket wurde nicht gefunden. Es ist kostenlos: {site}"
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Maple code, but Maple was not found."
+msgstr "Dieses Dokument enthält Maple-Code, aber Maple wurde nicht gefunden."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "Python lacks a module that this document needs: {name}. Install it with: {command}"
+msgstr "Python fehlt ein Modul, das dieses Dokument braucht: {name}. Installiere es mit: {command}"
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Maple code, which was not run. Allow it with “Compile embedded Maple code” in the project popover."
+msgstr "Dieses Dokument enthält Maple-Code, der nicht ausgeführt wurde. Erlaube ihn mit „Eingebetteten Maple-Code ausführen“ in den Projektoptionen."
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Scribble or Racket code, which was not run. Allow it with “Compile embedded Scribble(/Racket) code” in the project popover."
+msgstr "Dieses Dokument enthält Scribble- oder Racket-Code, der nicht ausgeführt wurde. Erlaube ihn mit „Eingebetteten Scribble(/Racket)-Code ausführen“ in den Projektoptionen."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The Maple code failed: {why}"
+msgstr "Der Maple-Code ist fehlgeschlagen: {why}"
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The Racket code failed: {why}"
+msgstr "Der Racket-Code ist fehlgeschlagen: {why}"
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Python code, but Python was not found."
+msgstr "Dieses Dokument enthält Python-Code, aber Python wurde nicht gefunden."
+
+#: src/opentex/core/compiler.py
+msgid "The program pythontex was not found. It belongs to the LaTeX package of that name."
+msgstr "Das Programm pythontex wurde nicht gefunden. Es gehört zum gleichnamigen LaTeX-Paket."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The Python code failed: {why}"
+msgstr "Der Python-Code ist fehlgeschlagen: {why}"
+
+#: src/opentex/core/compiler.py
+msgid "Omega (Aleph) was not found on this computer. TeX Live has it in its package “aleph”."
+msgstr "Omega (Aleph) wurde auf diesem Computer nicht gefunden. TeX Live hat es in seinem Paket „aleph“."
+
+#: src/opentex/core/compiler.py
+msgid "Omega can no longer read LaTeX: that needs newer commands than it has. Choose Plain TeX as the document’s format, or another TeX distribution."
+msgstr "Omega kann LaTeX nicht mehr lesen: Das braucht neuere Befehle, als es hat. Wähle Plain TeX als Dokumentformat oder eine andere TeX-Distribution."
+
+#: src/opentex/core/exports.py
+msgid "There are no formulas in this document."
+msgstr "In diesem Dokument gibt es keine Formeln."
+
+#: src/opentex/gui/about_tools.py
+msgid "AMS-LaTeX is LaTeX with the document classes and formulas of the American Mathematical Society. It suits mathematical papers and books."
+msgstr "AMS-LaTeX ist LaTeX mit den Dokumentklassen und Formeln der American Mathematical Society. Es eignet sich für mathematische Artikel und Bücher."
+
+#: src/opentex/gui/about_tools.py
+msgid "REVTeX is LaTeX with the document class of the American Physical Society. The Physical Review and AIP journals expect it. Its bibliography needs BibTeX."
+msgstr "REVTeX ist LaTeX mit der Dokumentklasse der American Physical Society. Die Zeitschriften der Physical Review und des AIP erwarten es. Sein Literaturverzeichnis braucht BibTeX."
+
+#: src/opentex/gui/about_tools.py
+msgid "ConTeXt is a complete typesetting system on top of TeX, with a consistent set of commands and close control of the design. LaTeX packages do not work in it."
+msgstr "ConTeXt ist ein vollständiges Satzsystem auf der Grundlage von TeX, mit einheitlichen Befehlen und genauer Kontrolle über die Gestaltung. LaTeX-Pakete funktionieren darin nicht."
+
+#: src/opentex/gui/about_tools.py
+msgid "e-TeX is TeX with additions that LaTeX relies on today. It writes a DVI file, which is then turned into the PDF: the way for documents from before pdfTeX."
+msgstr "e-TeX ist TeX mit Ergänzungen, auf die sich LaTeX heute verlässt. Es schreibt eine DVI-Datei, aus der dann das PDF wird: der Weg für Dokumente aus der Zeit vor pdfTeX."
+
+#: src/opentex/gui/about_tools.py
+msgid "Omega was the first TeX for Unicode and for scripts that run in other directions. It lives on as Aleph, which is what runs here. It is only for documents in Plain TeX, as LaTeX has outgrown it."
+msgstr "Omega war das erste TeX für Unicode und für Schriften mit anderer Laufrichtung. Es lebt als Aleph weiter, und das läuft hier. Es ist nur für Dokumente in Plain TeX, denn LaTeX ist ihm entwachsen."
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "The document begins with {old}. Change that to {new}?"
+msgstr "Das Dokument beginnt mit {old}. In {new} ändern?"
+
+#: src/opentex/gui/app.py
+msgid "You can undo it. The title and the authors may need other commands in the new class."
+msgstr "Du kannst es rückgängig machen. Titel und Autoren brauchen in der neuen Klasse vielleicht andere Befehle."
+
+#: src/opentex/gui/app.py
+msgid "Underline"
+msgstr "Unterstrichen"
+
+#: src/opentex/gui/app.py
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/macros.py
+msgid "Add a custom macro"
+msgstr "Eigenes Makro hinzufügen"
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/macros.py
+msgid "Remove or change a custom macro"
+msgstr "Eigenes Makro entfernen oder ändern"
+
+#: src/opentex/gui/app.py
+msgid "Formula editor…"
+msgstr "Formeleditor…"
+
+#: src/opentex/gui/app.py
+msgid "&Macros"
+msgstr "&Makros"
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/formula.py
+msgid "Formula editor"
+msgstr "Formeleditor"
+
+#: src/opentex/gui/app.py
+msgid "Export: PDF, SVG, DOCX, HTML, XML and more, or an archive"
+msgstr "Exportieren: PDF, SVG, DOCX, HTML, XML und mehr, oder ein Archiv"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Added to the preamble: {packages}"
+msgstr "Zur Präambel hinzugefügt: {packages}"
+
+#: src/opentex/gui/app.py
+msgid "Formula editor: build a formula and see its TeX (Ctrl+Alt+F)"
+msgstr "Formeleditor: eine Formel zusammensetzen und ihr TeX sehen (Strg+Alt+F)"
+
+#: src/opentex/gui/app.py
+msgid "The formula editor writes TeX: open a TeX file first."
+msgstr "Der Formeleditor schreibt TeX: Öffne zuerst eine TeX-Datei."
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "This needs something in the preamble: {lines}"
+msgstr "Das braucht etwas in der Präambel: {lines}"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Start an empty {name} document beside it instead?"
+msgstr "Stattdessen daneben ein leeres {name}-Dokument beginnen?"
+
+#: src/opentex/gui/dialogs.py
+msgid "Shell escape, embedded code and scripts are permitted in the popover under the sliders button."
+msgstr "Shell-Escape, eingebetteten Code und Skripte erlaubst du in den Projektoptionen unter dem Reglerknopf."
+
+#: src/opentex/gui/exporting.py
+msgid "HTML (HTML5)"
+msgstr "HTML (HTML5)"
+
+#: src/opentex/gui/exporting.py
+msgid "XHTML"
+msgstr "XHTML"
+
+#: src/opentex/gui/exporting.py
+msgid "XML (JATS)"
+msgstr "XML (JATS)"
+
+#: src/opentex/gui/exporting.py
+msgid "YAML"
+msgstr "YAML"
+
+#: src/opentex/gui/exporting.py
+msgid "MathML of the formulas"
+msgstr "MathML der Formeln"
+
+#: src/opentex/gui/exporting.py
+msgid "OpenDocument (.fodt)"
+msgstr "OpenDocument (.fodt)"
+
+#: src/opentex/gui/exporting.py
+msgid "DocBook"
+msgstr "DocBook"
+
+#: src/opentex/gui/exporting.py
+msgid "TEI"
+msgstr "TEI"
+
+#: src/opentex/gui/formula.py
+msgid "In the text"
+msgstr "Im Text"
+
+#: src/opentex/gui/formula.py
+msgid "On a line of its own"
+msgstr "In eigener Zeile"
+
+#: src/opentex/gui/formula.py
+msgid "Numbered"
+msgstr "Nummeriert"
+
+#: src/opentex/gui/formula.py
+msgid "Fractions"
+msgstr "Brüche"
+
+#: src/opentex/gui/formula.py
+msgid "Sums"
+msgstr "Summen"
+
+#: src/opentex/gui/formula.py
+msgid "Brackets"
+msgstr "Klammern"
+
+#: src/opentex/gui/formula.py
+msgid "Matrices"
+msgstr "Matrizen"
+
+#: src/opentex/gui/formula.py
+msgid "Accents"
+msgstr "Akzente"
+
+#: src/opentex/gui/formula.py
+msgid "Functions"
+msgstr "Funktionen"
+
+#: src/opentex/gui/formula.py
+msgid "Greek"
+msgstr "Griechisch"
+
+#: src/opentex/gui/formula.py
+msgid "Relations"
+msgstr "Relationen"
+
+#: src/opentex/gui/formula.py
+msgid "Operators"
+msgstr "Operatoren"
+
+#: src/opentex/gui/formula.py
+msgid "Arrows"
+msgstr "Pfeile"
+
+#: src/opentex/gui/formula.py
+msgid "Formula"
+msgstr "Formel"
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s TeX"
+msgstr "Das TeX der Formel"
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s TeX. You can write here too."
+msgstr "Das TeX der Formel. Du kannst auch hier schreiben."
+
+#: src/opentex/gui/formula.py
+msgid "Copy TeX"
+msgstr "TeX kopieren"
+
+#: src/opentex/gui/formula.py
+msgid "Insert"
+msgstr "Einfügen"
+
+#: src/opentex/gui/formula.py
+msgid "Add row"
+msgstr "Zeile hinzufügen"
+
+#: src/opentex/gui/formula.py
+msgid "Add column"
+msgstr "Spalte hinzufügen"
+
+#: src/opentex/gui/formula.py
+msgid "Remove row"
+msgstr "Zeile entfernen"
+
+#: src/opentex/gui/formula.py
+msgid "Remove column"
+msgstr "Spalte entfernen"
+
+#: src/opentex/gui/formula.py
+msgid "This is not complete yet: a brace, a bracket or an argument is missing."
+msgstr "Das ist noch nicht vollständig: Eine Klammer oder ein Argument fehlt."
+
+#: src/opentex/gui/formula.py
+#, python-brace-format
+msgid "Needs in the preamble: {packages}"
+msgstr "Braucht in der Präambel: {packages}"
+
+#: src/opentex/gui/formula.py
+#, python-brace-format
+msgid "needs {package}"
+msgstr "braucht {package}"
+
+#: src/opentex/gui/macros.py
+#, python-brace-format
+msgid "Remove the macro “{name}”?"
+msgstr "Das Makro „{name}“ entfernen?"
+
+#: src/opentex/gui/macros.py
+msgid "Before the selection"
+msgstr "Vor der Auswahl"
+
+#: src/opentex/gui/macros.py
+msgid "After the selection"
+msgstr "Nach der Auswahl"
+
+#: src/opentex/gui/macros.py
+msgid "Shortcut (optional)"
+msgstr "Tastenkürzel (optional)"
+
+#: src/opentex/gui/macros.py
+msgid "The macro puts these around what is selected, or around the cursor. Leave the second one empty to insert only the first."
+msgstr "Das Makro setzt beides um die Auswahl oder um den Cursor. Lass das zweite leer, um nur das erste einzufügen."
+
+#: src/opentex/gui/macros.py
+msgid "Change…"
+msgstr "Ändern…"
+
+#: src/opentex/gui/macros.py
+msgid "Remove"
+msgstr "Entfernen"
+
+#: src/opentex/gui/macros.py
+msgid "Change a custom macro"
+msgstr "Eigenes Makro ändern"
+
+#: src/opentex/gui/macros.py
+msgid "Vector"
+msgstr "Vektor"
+
+#: src/opentex/gui/macros.py
+#, python-brace-format
+msgid "“{keys}” already belongs to “{name}”."
+msgstr "„{keys}“ gehört schon zu „{name}“."
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Scribble(/Racket) code"
+msgstr "Eingebetteten Scribble(/Racket)-Code ausführen"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Maple code"
+msgstr "Eingebetteten Maple-Code ausführen"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Scribble(/Racket) code?"
+msgstr "Eingebetteten Scribble(/Racket)-Code ausführen?"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Maple&nbsp;code?"
+msgstr "Eingebetteten Maple-Code ausführen?"
+
+#: src/opentex/gui/popover.py
+msgid "Only for Plain TeX documents"
+msgstr "Nur für Dokumente in Plain TeX"
+
+#: src/opentex/gui/popover.py
+msgid "Only for LaTeX documents"
+msgstr "Nur für LaTeX-Dokumente"
+
+#: src/opentex/data/templates/context-article/template.json
+msgid "ConTeXt article"
+msgstr "ConTeXt-Artikel"
+
+#: src/opentex/data/templates/context-article/template.json
+msgid "An article in ConTeXt, with a formula, a table and references to them."
+msgstr "Ein Artikel in ConTeXt, mit einer Formel, einer Tabelle und Verweisen darauf."
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Wolfram code, but neither Mathematica nor the Wolfram Engine was found."
+msgstr "Dieses Dokument enthält Wolfram-Code, aber weder Mathematica noch die Wolfram Engine wurde gefunden."
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Python code, which was not run. Allow it with “Compile embedded SageMath and SymPy-compliant Python code” in the project popover."
+msgstr "Dieses Dokument enthält Python-Code, der nicht ausgeführt wurde. Erlaube ihn mit „Eingebetteten SageMath- und SymPy-tauglichen Python-Code ausführen“ in den Projektoptionen."
+
+#: src/opentex/core/compiler.py
+msgid "This document contains SageMath code, which was not run. Allow it with “Compile embedded SageMath and SymPy-compliant Python code” in the project popover."
+msgstr "Dieses Dokument enthält SageMath-Code, der nicht ausgeführt wurde. Erlaube ihn mit „Eingebetteten SageMath- und SymPy-tauglichen Python-Code ausführen“ in den Projektoptionen."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "This document contains SageMath code, but SageMath was not found. It is free: {site}"
+msgstr "Dieses Dokument enthält SageMath-Code, aber SageMath wurde nicht gefunden. Es ist kostenlos: {site}"
+
+#: src/opentex/core/compiler.py
+msgid "This document contains Wolfram code, which was not run. Allow it with “Compile embedded Wolfram Mathematica code” in the project popover."
+msgstr "Dieses Dokument enthält Wolfram-Code, der nicht ausgeführt wurde. Erlaube ihn mit „Eingebetteten Wolfram-Mathematica-Code ausführen“ in den Projektoptionen."
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The SageMath code failed: {why}"
+msgstr "Der SageMath-Code ist fehlgeschlagen: {why}"
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "The Wolfram code failed: {why}"
+msgstr "Der Wolfram-Code ist fehlgeschlagen: {why}"
+
+#: src/opentex/core/exports.py
+#, python-brace-format
+msgid "parts of {n} formula"
+msgid_plural "parts of {n} formulas"
+msgstr[0] "Teile von {n} Formel"
+msgstr[1] "Teile von {n} Formeln"
+
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{n} character"
+msgid_plural "{n} characters"
+msgstr[0] "{n} Zeichen"
+msgstr[1] "{n} Zeichen"
+
+#: src/opentex/gui/exporting.py
+msgid "ASCIIMath of the formulas"
+msgstr "ASCIIMath der Formeln"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded SageMath and SymPy-compliant Python code"
+msgstr "Eingebetteten SageMath- und SymPy-tauglichen Python-Code ausführen"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Wolfram Mathematica code"
+msgstr "Eingebetteten Wolfram-Mathematica-Code ausführen"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded SageMath and SymPy-compliant Python&nbsp;code?"
+msgstr "Eingebetteten SageMath- und SymPy-tauglichen Python-Code ausführen?"
+
+#: src/opentex/gui/popover.py
+msgid "Compile embedded Wolfram Mathematica&nbsp;code?"
+msgstr "Eingebetteten Wolfram-Mathematica-Code ausführen?"
+
+#: src/opentex/gui/exporting.py
+msgid "DOCUMENTATION"
+msgstr "DOKUMENTATION"
+
+#: src/opentex/gui/exporting.py
+msgid "ARCHIVAL FORMATS"
+msgstr "ARCHIVFORMATE"

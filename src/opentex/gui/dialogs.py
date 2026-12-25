@@ -718,7 +718,7 @@ class ProjectSettingsDialog(QDialog):
         f.addRow(tr("Bibliography"), self.bib)
         self.backend = _combo(BACKENDS, project.meta.backend)
         f.addRow(tr("Backend"), self.backend)
-        n = QLabel(tr("Shell escape, R code and scripts are permitted in the popover under the sliders button."))
+        n = QLabel(tr("Shell escape, embedded code and scripts are permitted in the popover under the sliders button."))
         n.setObjectName("muted")
         n.setWordWrap(True)
         f.addRow(n)

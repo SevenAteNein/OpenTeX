@@ -252,7 +252,10 @@
     ((quit) (quit-TeXmacs))))
 
 (define (toggle-bold-italic what)
-  (if (string=? what "bold") (toggle-bold) (toggle-italic)))
+  (cond ((string=? what "bold") (toggle-bold))
+        ((string=? what "italic") (toggle-italic))
+        ((string=? what "underline") (make 'underline))
+        ((string=? what "strike") (make 'strike-through))))
 
 (define (opentex-insert s)
   (insert (opentex-cork s)))

@@ -62,7 +62,7 @@ class Bridge(private val activity: ComponentActivity) {
             }
             "visit" -> {
                 val url = Uri.parse(what.getString("path"))
-                if (url.scheme == "https" && url.host == "github.com") activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url)) } }
+                if (url.scheme == "https" && url.host in setOf("github.com", "www.github.com", "hosted.weblate.org")) activity.runOnUiThread { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, url)) } }
                 answer(id) { null }
             }
             else -> answer(id) { files(what) }

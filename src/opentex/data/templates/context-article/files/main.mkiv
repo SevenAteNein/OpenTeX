@@ -1,0 +1,75 @@
+% ConTeXt article. Its commands come in pairs of \start… and \stop…, and each \setup… changes a part of the design.
+\mainlanguage[en]
+\setuppapersize[A4]
+\setupbodyfont[pagella,11pt]
+\setuplayout[topspace=2.2cm,header=1cm,footer=1cm,backspace=3cm,width=middle,height=middle]
+\setuppagenumbering[location={footer,middle}]
+\setupwhitespace[medium]
+\setupinteraction[state=start,color=darkblue,style=]
+
+\setuphead[title][style=\bfd,align=middle,after={\blank[small]}]
+\setuphead[section][style=\bfb,before={\blank[2*big]},after={\blank[medium]}]
+\setuphead[subsection][style=\bfa,before={\blank[big]},after={\blank[small]}]
+
+\starttext
+
+\starttitle[title={A Short Article in ConTeXt}]
+
+\startalignment[middle]
+  Your Name \par
+  {\em Your Institution} \par
+  \currentdate
+\stopalignment
+
+\blank[big]
+
+\startnarrower
+  {\bf Abstract.} In a few sentences, say what this text is about, how you went about it, and what you found.
+\stopnarrower
+
+\stoptitle
+
+\startsection[title={Introduction},reference=sec:introduction]
+
+ConTeXt is a typesetting system on top of \TEX. You write what you mean, such as {\em emphasis} or {\bf strong
+words}, and set up how it looks in one place. A blank line begins a new paragraph.
+
+\startitemize[packed]
+  \startitem Sections, figures and formulas are numbered by themselves. \stopitem
+  \startitem References such as \in{section}[sec:formulas] follow them. \stopitem
+\stopitemize
+
+\stopsection
+
+\startsection[title={Formulas and tables},reference=sec:formulas]
+
+Within the text you write $a^2 + b^2 = c^2$. On a line of its own, a formula can have a number:
+
+\startplaceformula[reference=eq:gauss]
+  \startformula
+    \int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}
+  \stopformula
+\stopplaceformula
+
+\in{Equation}[eq:gauss] is the Gaussian integral. \in{Table}[tab:results] shows how a table is made.
+
+\startplacetable[title={A small table},reference=tab:results,location=force]
+  \starttabulate[|l|c|r|]
+    \HL
+    \NC {\bf Item} \NC {\bf Group} \NC {\bf Value} \NC\NR
+    \HL
+    \NC First  \NC A \NC 12.5 \NC\NR
+    \NC Second \NC B \NC  7.1 \NC\NR
+    \HL
+  \stoptabulate
+\stopplacetable
+
+\stopsection
+
+\startsection[title={Conclusion}]
+
+Say what follows from it, and what remains to be done.\footnote{The manuals at contextgarden.net explain every command.}
+
+\stopsection
+
+\stoptext

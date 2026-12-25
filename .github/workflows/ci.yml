@@ -102,4 +102,4 @@ jobs:
       - name: Other document formats
         run: >
           nix shell --inputs-from . nixpkgs#typst nixpkgs#pandoc nixpkgs#texmacs nixpkgs#xvfb-run -c
-          xvfb-run -a nix develop -c pytest -q -rs tests/test_formats.py
+          xvfb-run -a nix develop -c pytest -q -rs tests/test_formats.py tests/test_chains.py tests/test_translation_parts.py
