@@ -16,6 +16,8 @@
   # GNU TeXmacs, run in the background for TeXmacs documents. An own installation wins.
   withTexmacs ? true,
   texmacs,
+  # Writes pages as SVG where PyMuPDF is missing.
+  poppler-utils,
   # PDF rendering. On Linux nixpkgs' PySide6 includes QtPdf, so PyMuPDF (whose
   # nixpkgs build pulls in tesseract with every OCR language) is not needed.
   withPyMuPDF ? !stdenv.hostPlatform.isLinux,
@@ -28,7 +30,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.10.4";
+  version = "0.10.5";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -93,6 +95,12 @@ python3Packages.buildPythonApplication {
       typst
       pandoc
     ])
+  ]
+  ++ lib.optionals (!withPyMuPDF) [
+    "--suffix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ poppler-utils ])
   ]
   ++ lib.optionals withTexmacs [
     "--suffix"

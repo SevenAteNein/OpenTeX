@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import os
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMenuBar,
     QMessageBox,
     QSizePolicy,
@@ -48,6 +50,8 @@ from .collab import Guest, Host, shareable
 from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
 from .editor import CodeEditor
+from .exporting import NAMES as EXPORTS
+from .exporting import Exporter
 from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
@@ -226,6 +230,10 @@ class MainWindow(QMainWindow):
         self.a_open = A(tr("Open folder…"), self.open_folder, "Ctrl+O")
         self.a_import = A(tr("Import .zip…"), self.import_zip)
         self.a_export = A(tr("Export .zip…"), self.export_zip)
+        self.exporter = Exporter(self)
+        self.a_exports = [
+            A(tr("Export as {format}…", format=tr(name)), lambda _=False, fmt=fmt: self.exporter.ask(fmt)) for fmt, name in EXPORTS.items()
+        ]
         self.a_close = A(tr("Close project"), self.close_project, "Ctrl+Shift+W")
         self.a_save = A(tr("Save"), lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
         self.a_as_template = A(tr("Save as a custom template…"), self.save_as_template)
@@ -280,13 +288,14 @@ class MainWindow(QMainWindow):
             self.a_save,
             self.a_as_template,
             None,
-            self.a_export,
             self.a_close,
             None,
             self.a_settings,
             self.a_quit,
         ):
             m.addSeparator() if a is None else m.addAction(a)
+        self.export_menu = self._exports_menu(QMenu(tr("Export as"), m))
+        m.insertMenu(self.a_close, self.export_menu)
         m = mb.addMenu(tr("&Edit"))
         for a in (
             self.a_find,
@@ -396,7 +405,9 @@ class MainWindow(QMainWindow):
         self.auto_status.clicked.connect(self._auto_clicked)
         self.auto_act = tb.addWidget(self.auto_status)
         self.auto_act.setVisible(False)
-        for a in (self.a_follow, self.a_history, self.a_options):
+        self.a_share = QAction(tr("Export"), self)
+        self.a_share.triggered.connect(self._show_exports)
+        for a in (self.a_follow, self.a_history, self.a_options, self.a_share):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
         self.a_ai = self.docks_ai_action = QAction(tr("AI assistant"), self)
@@ -413,6 +424,7 @@ class MainWindow(QMainWindow):
         self.a_follow.setToolTip(tr("Show the cursor's position in the PDF as it moves (Ctrl+Alt+K)"))
         self.a_history.setToolTip(tr("Version history and provenance"))
         self.a_options.setToolTip(tr("Project options: engine, format, citations, permissions"))
+        self.a_share.setToolTip(tr("Export: PDF, SVG, EPUB, ODT, DOCX, PPTX or .zip"))
         self.a_palette.setToolTip(tr("Command palette (Ctrl+Shift+P)"))
         self.a_settings_side.setToolTip(tr("Settings"))
         self.apply_icons()
@@ -444,7 +456,7 @@ class MainWindow(QMainWindow):
     def apply_icons(self):
         c = self.colors
         for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_follow, "sync"),
-                        (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_ai, "sparkles"),
+                        (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_share, "export"), (self.a_ai, "sparkles"),
                         (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
         for a, name in ((self.a_feedback, "feedback"), (self.a_github, "github"), (self.a_weblate, "weblate")):
@@ -628,6 +640,8 @@ class MainWindow(QMainWindow):
     def _sync_ui(self):
         has = self.workspace is not None
         for a in (
+            *self.a_exports,
+            self.a_share,
             self.a_export,
             self.a_close,
             self.a_save,
@@ -648,6 +662,7 @@ class MainWindow(QMainWindow):
             self.a_goto,
         ):
             a.setEnabled(has)
+        self.export_menu.setEnabled(has)
         page = has and self.workspace.tabs.currentWidget()
         self.tm_bar.set_page(page if isinstance(page, TexmacsPage) else None)
         self.toolbar.setVisible(has)
@@ -870,6 +885,20 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, tr("Could not import {name}:\n{error}", name=Path(f).name, error=e))
             return
         self.open_project(str(p.root))
+
+    def _show_exports(self) -> None:
+        menu = self._exports_menu(QMenu(self))
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        button = self.toolbar.widgetForAction(self.a_share)
+        menu.popup(button.mapToGlobal(button.rect().bottomLeft()) if button and button.isVisible() else QCursor.pos())
+
+    def _exports_menu(self, menu: QMenu) -> QMenu:
+        """The formats without “Export as”, which the button and the menu's title say already."""
+        for fmt, name in EXPORTS.items():
+            menu.addAction(tr(name) + "…", lambda fmt=fmt: self.exporter.ask(fmt))
+        menu.addSeparator()
+        menu.addAction(tr("The project as .zip…"), self.export_zip)
+        return menu
 
     def export_zip(self):
         if not self.workspace:
@@ -1321,6 +1350,14 @@ class MainWindow(QMainWindow):
         super().closeEvent(ev)
 
 
+def _is_our_start(path: str) -> bool:
+    """macOS takes what the program was started with for documents, even the script that Python runs. Qt drops what it
+    knows to be an argument, but it was not told of that one."""
+    started = getattr(sys, "orig_argv", [])[1:]
+    given = sys.argv[1:]
+    return any(a not in given and os.path.isabs(a) and os.path.realpath(a) == os.path.realpath(path) for a in started)
+
+
 class Application(QApplication):
     """macOS doesn't start a program with the file to open, but tells the one that runs."""
 
@@ -1330,6 +1367,8 @@ class Application(QApplication):
 
     def event(self, ev) -> bool:
         if ev.type() == QEvent.FileOpen and ev.file():
+            if _is_our_start(ev.file()):
+                return True
             if self._waiting is None:
                 self._open(ev.file())
             else:

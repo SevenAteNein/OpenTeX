@@ -348,6 +348,7 @@ class PdfView(QWidget):
         self.pinch = Pinch(self.scroll)
         self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.zoom * by, at))
         self.pinch.ended.connect(self._sharpen)
+        self.pinch.tapped.connect(self.unzoom_at)
         self.scroll.verticalScrollBar().valueChanged.connect(self._update_info)
         self.scroll.verticalScrollBar().valueChanged.connect(lambda _v: (self._ahead.start(), self.scrolled.emit()))
 
@@ -415,7 +416,7 @@ class PdfView(QWidget):
         self._unsettle()
         for i in range(renderer.page_count):
             pg = _Page(self, i)
-            pg.double_clicked.connect(self.inverse_search)
+            pg.double_clicked.connect(self._double_clicked)
             pg.setFixedSize(pg.sizeHint())
             self.vbox.addWidget(pg, 0, Qt.AlignHCenter)
             self.pages.append(pg)
@@ -498,9 +499,26 @@ class PdfView(QWidget):
     def fit_to_width(self) -> None:
         if not self.renderer:
             return
+        self.set_zoom(self._fit(), keep_fit=True)
+
+    def _fit(self) -> float:
         w = max(self.renderer.page_size(i)[0] for i in range(self.renderer.page_count))
-        avail = self.scroll.viewport().width() - 24 - self.scroll.verticalScrollBar().sizeHint().width()
-        self.set_zoom(avail / (w * self.base_scale), keep_fit=True)
+        avail = self.scroll.width() - 24 - self.scroll.verticalScrollBar().sizeHint().width()
+        return max(0.2, min(6.0, avail / (w * self.base_scale)))
+
+    def unzoom_at(self, at: QPointF) -> None:
+        """As wide as the window again, with what is at this place still in sight."""
+        if self.pages:
+            self.zoom_at(self._fit(), at)
+            self.fit_width = True
+
+    def _double_clicked(self, page: int, x: float, y: float) -> None:
+        """Back to the width of the window if it was zoomed, else to the source of what was clicked."""
+        if self.fit_width or abs(self.zoom / self._fit() - 1) < 0.01:
+            self.inverse_search.emit(page, x, y)
+            return
+        pg, scale = self.pages[page - 1], self.zoom * self.base_scale
+        self.unzoom_at(QPointF(pg.mapTo(self.scroll.viewport(), QPoint(round(x * scale), round(y * scale)))))
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)

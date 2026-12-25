@@ -7,7 +7,7 @@ opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex update                     install the newest version
 opentex relaunch                   save, close and start OpenTeX again, after asking
-opentex export [PATH] -o OUT.zip   export a project's sources
+opentex export [PATH] -o OUT.zip   export a project's sources, or its document: .pdf .svg .epub .odt .docx .pptx
 opentex doctor                     show the TeX tools OpenTeX can use
 opentex install-tex                set up TinyTeX, for those without a TeX
 opentex install-desktop-entry      add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)
@@ -103,6 +103,19 @@ def cmd_export(a) -> int:
     from opentex.core.zipio import export_zip
 
     p = Project(a.path)
+    if a.output and not a.output.lower().endswith(".zip"):
+        from opentex.core.exports import export
+        from opentex.core.translate import TranslateError
+
+        try:
+            made = export(p, a.output)
+        except TranslateError as e:
+            print(e, file=sys.stderr)
+            return 1
+        print(made.path)
+        if made.lost:
+            print("left out: " + ", ".join(made.lost), file=sys.stderr)
+        return 0
     out = export_zip(p, a.output or f"{p.name}.zip", include_pdf=a.pdf)
     print(out)
     return 0
@@ -267,7 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("zip")
     p.add_argument("-n", "--name")
     p.add_argument("-d", "--dir")
-    p = sub.add_parser("export", help="export a project as .zip")
+    p = sub.add_parser("export", help="export a project as .zip, or its document as .pdf, .svg, .epub, .odt, .docx or .pptx")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("-o", "--output")
     p.add_argument("--pdf", action="store_true", help="include the compiled PDF")

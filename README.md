@@ -93,7 +93,7 @@ in addition are fetched by themselves. If you have TeX Live, MacTeX, MiKTeX or
 [Tectonic](https://tectonic-typesetting.github.io/) already, OpenTeX uses that. (On NixOS and FreeBSD, where TinyTeX does
 not run, the commands below bring a TeX Live.)
 
-Optional, for [other formats](#other-formats): [Typst](https://typst.app/open-source), [Pandoc](https://pandoc.org/) and
+Optional, for [other formats](#other-formats) and [exporting](#exporting): [Typst](https://typst.app/open-source), [Pandoc](https://pandoc.org/) and
 [GNU TeXmacs](https://www.texmacs.org/). The Nix package has all three.
 
 ### Nix
@@ -263,7 +263,7 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 |---|---|
 | Compile / stop | <kbd>Ctrl+Enter</kbd> |
 | Save (compiles, too, if that goes by itself) | <kbd>Ctrl+S</kbd> |
-| Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click |
+| Cursor → PDF | <kbd>Ctrl+Alt+J</kbd> · PDF → source: double-click (a zoomed PDF goes back to its width first) |
 | Link PDF and source scrolling (on / off) | <kbd>Ctrl+Alt+L</kbd> |
 | Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
 | Bold · italic · comment | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+/</kbd> |
@@ -299,6 +299,18 @@ pages, tables and macros. Comments, linked scrolling and writing together need a
 there. SyncTeX is for TeX documents only.
 
 <p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
+
+### Exporting
+
+The button beside the project options exports the document; so do *File → Export as* and
+`opentex export path/to/project -o thesis.docx`.
+
+| Format | Made from | What to expect |
+|---|---|---|
+| PDF, SVG | the compiled pages | exactly what you see; SVG makes one picture per page, in a folder if there are several |
+| EPUB, ODT, DOCX, PPTX | the sources, by [Pandoc](https://pandoc.org/) | text, headings, tables, formulas, pictures and citations, but not the look. TikZ drawings and some own macros get lost |
+
+OpenTeX says how many formulas, drawings and pictures did not come along. Read the result through before you send it to somebody.
 
 ### Permissions and scripts
 

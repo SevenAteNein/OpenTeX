@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.5
+
+- Export: a button beside the project options, *File → Export as*, and `opentex export -o thesis.docx`. The document as PDF or
+  as SVG pictures of its pages, and with Pandoc as EPUB, ODT, DOCX or PPTX. These four keep text, headings, tables, formulas,
+  pictures and citations, but not the look; what did not come along is named. In PPTX, every beamer frame is a slide.
+- A double click on a zoomed PDF, or a double tap with two fingers on a Mac's trackpad, fits it to the window's width again.
+  If it isn't zoomed, a double click leads to the source as before.
+- *Import .zip…* is as wide as *Open Folder…* and *New Project*. *Fit width* no longer depends on the scroll bar being there.
+- On macOS, OpenTeX no longer tries to open its own start script (*Cannot open … .opentex-wrapped*).
+- On tablets:
+  - Pinch the PDF to zoom it, and tap it twice to go back. A shadow at the edges shows that there is more beyond them.
+  - The four buttons of the main page are equally wide, and the choice of TeX engine shows its name in portrait, too.
+
 ## 0.10.4
 
 - Pinch on a touchpad to zoom: the PDF, the source, and TeXmacs documents. In the PDF and in TeXmacs documents, the place

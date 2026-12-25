@@ -302,10 +302,45 @@ def test_fonts_of_the_interface(window):
         w.reapply_theme()
 
 
-def test_two_buttons_of_the_main_page_are_equally_wide(window):
+def test_buttons_of_the_main_page_are_equally_wide(window):
     d = window[0].dashboard
-    for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_open, "One that is longer than either of them")):
+    three = (d.b_zip, d.b_open, d.b_new)
+    for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_zip, "One that is longer than either of them")):
         b.setText(words)
-        d.b_open.updateGeometry(), d.b_new.updateGeometry()
-        d.layout().activate()
-        assert d.b_open.sizeHint().width() == d.b_new.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)
+        assert len({x.sizeHint().width() for x in three}) == 1 and b.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)
+
+
+def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from opentex.core.exports import FORMATS, Exported
+    from opentex.core.translate import TranslateError
+    from opentex.gui import exporting
+
+    w = window[0]
+    acts = w.toolbar.actions()
+    at = acts.index(w.a_share)
+    assert acts[at - 1] is w.a_options and acts[at + 1] is w.tb_sep and w.a_share.isEnabled()
+    assert len([a for a in w.export_menu.actions() if not a.isSeparator()]) == len(FORMATS) + 1
+    said = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: said.append(a[2]))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: said.append(a[2]))
+    w.exporter.ask("svg")
+    assert "no PDF yet" in said.pop()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "out"), ""))
+    asked = []
+
+    def export(project, dest, fmt):
+        asked.append((dest.name, fmt))
+        if len(asked) > 1:
+            raise TranslateError("no such luck")
+        return Exported(dest, ["1 drawing"])
+
+    monkeypatch.setattr(exporting, "export", export)
+    for _ in range(2):
+        w.exporter.ask("docx")
+        for _ in range(100):
+            QTest.qWait(10)
+            if not w.exporter.busy:
+                break
+    assert asked == [("out.docx", "docx")] * 2 and len(said) == 1 and "no such luck" in said[0]

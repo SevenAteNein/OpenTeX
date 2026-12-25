@@ -12,6 +12,7 @@ NOTCH = 120  # what a mouse wheel reports for one
 
 class Pinch(QObject):
     zoomed = Signal(float, QPointF)  # by how much since the last time, and where: in the area's viewport
+    tapped = Signal(QPointF)  # twice, with two fingers
     ended = Signal()  # the fingers rest, or are gone
 
     def __init__(self, area):
@@ -22,12 +23,15 @@ class Pinch(QObject):
         self._rest = QTimer(self, singleShot=True, interval=180, timeout=self._end)
         self.view.installEventFilter(self)
 
-    def _by(self, factor: float, ev) -> None:
+    def _spot(self, ev) -> QPointF:
+        # What lies in the area gets the event first, so its own position can be another widget's.
         spot = ev.globalPosition() if hasattr(ev, "globalPosition") else QPointF(ev.globalPos())
+        return QPointF(self.view.mapFromGlobal(spot.toPoint()))
+
+    def _by(self, factor: float, ev) -> None:
         self.active = True
         self._rest.start()
-        # What lies in the area gets the event first, so its own position can be another widget's.
-        self.zoomed.emit(max(0.5, min(2.0, factor)), QPointF(self.view.mapFromGlobal(spot.toPoint())))
+        self.zoomed.emit(max(0.5, min(2.0, factor)), self._spot(ev))
 
     def _end(self) -> None:
         self._rest.stop()
@@ -39,6 +43,10 @@ class Pinch(QObject):
         if ev.type() == QEvent.NativeGesture:
             if ev.gestureType() == Qt.ZoomNativeGesture:
                 self._by(1 + ev.value(), ev)
+                ev.accept()
+                return True
+            if ev.gestureType() == Qt.SmartZoomNativeGesture:
+                self.tapped.emit(self._spot(ev))
                 ev.accept()
                 return True
             if ev.gestureType() == Qt.EndNativeGesture:

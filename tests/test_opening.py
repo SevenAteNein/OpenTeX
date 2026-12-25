@@ -128,3 +128,16 @@ def test_macos_says_which_file(tmp_path):
     assert opened == ["/a/paper.tex"]
     Application.event(fake, ev)
     assert opened == ["/a/paper.tex"] * 2
+
+
+def test_what_the_program_was_started_with_is_no_document(monkeypatch):
+    """macOS passes on the script that Python runs, as if somebody had opened it."""
+    pytest.importorskip("PySide6")
+    import sys
+
+    from opentex.gui.app import _is_our_start
+
+    monkeypatch.setattr(sys, "orig_argv", ["python3", "/nix/store/x/bin/.opentex-wrapped", "/a/paper.tex"], raising=False)
+    monkeypatch.setattr(sys, "argv", ["opentex", "/a/paper.tex"])
+    assert _is_our_start("/nix/store/x/bin/.opentex-wrapped")
+    assert not _is_our_start("/a/paper.tex") and not _is_our_start("/a/other.tex")

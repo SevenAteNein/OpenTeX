@@ -3425,3 +3425,91 @@ msgstr "Bereit zum Kompilieren, sobald du es bist!"
 #: src/opentex/gui/workspace.py
 msgid "issues"
 msgstr "Probleme"
+
+#: src/opentex/core/exports.py
+msgid "There is no PDF yet. Compile the document first."
+msgstr "Es gibt noch kein PDF. Kompiliere das Dokument zuerst."
+
+#: src/opentex/core/exports.py
+#, python-brace-format
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] "{n} Bild"
+msgstr[1] "{n} Bilder"
+
+#: src/opentex/core/exports.py
+msgid "Plain TeX has no headings or lists that could be told apart, so only its pages can be exported."
+msgstr "In Plain TeX sind Überschriften und Listen nicht zu erkennen, daher lassen sich nur die Seiten exportieren."
+
+#: src/opentex/core/exports.py
+#, python-brace-format
+msgid "OpenTeX does not export to {format}."
+msgstr "OpenTeX exportiert nicht nach {format}."
+
+#: src/opentex/gui/app.py
+msgid "Export"
+msgstr "Exportieren"
+
+#: src/opentex/gui/app.py
+msgid "Export: PDF, SVG, EPUB, ODT, DOCX, PPTX or .zip"
+msgstr "Exportieren: PDF, SVG, EPUB, ODT, DOCX, PPTX oder .zip"
+
+#: src/opentex/gui/app.py
+msgid "The project as .zip…"
+msgstr "Das Projekt als .zip…"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Export as {format}…"
+msgstr "Exportieren als {format}…"
+
+#: src/opentex/gui/app.py
+msgid "Export as"
+msgstr "Exportieren als"
+
+#: src/opentex/gui/exporting.py
+msgid "PDF"
+msgstr "PDF"
+
+#: src/opentex/gui/exporting.py
+msgid "SVG pictures of the pages"
+msgstr "SVG-Bilder der Seiten"
+
+#: src/opentex/gui/exporting.py
+msgid "EPUB e-book"
+msgstr "EPUB-E-Book"
+
+#: src/opentex/gui/exporting.py
+msgid "ODT (LibreOffice)"
+msgstr "ODT (LibreOffice)"
+
+#: src/opentex/gui/exporting.py
+msgid "DOCX (Word)"
+msgstr "DOCX (Word)"
+
+#: src/opentex/gui/exporting.py
+msgid "PPTX (PowerPoint)"
+msgstr "PPTX (PowerPoint)"
+
+#: src/opentex/gui/exporting.py
+msgid "Export document"
+msgstr "Dokument exportieren"
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid "Exporting {name}…"
+msgstr "{name} wird exportiert…"
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid ""
+"Could not export {name}:\n"
+"{error}"
+msgstr ""
+"{name} konnte nicht exportiert werden:\n"
+"{error}"
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid "Exported to {dest}, without {lost}: please look through it."
+msgstr "Nach {dest} exportiert, aber ohne {lost}: bitte sieh es durch."

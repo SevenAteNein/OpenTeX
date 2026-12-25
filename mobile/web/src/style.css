@@ -31,8 +31,8 @@ main { position: relative; height: 100%; display: flex; flex-direction: column; 
 main > header, dialog > header { display: flex; align-items: center; gap: 10px; }
 /* --beside and --below: the room of a window's own buttons (Pages.swift) */
 #home > header { padding: calc(30px + var(--below, 0px)) 32px 20px; align-items: flex-end; flex-wrap: wrap; }
-#folder, #new { min-width: 144px; }
-#new { margin-left: auto; } /* where it wraps, it goes below Open Folder */
+.ways { flex: 1 1 300px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } /* what wraps goes to the right */
+.ways button { width: 144px; }
 .logo { width: 170px; height: 50px; margin-bottom: 4px; background: var(--text); -webkit-mask: url(logo.svg) left / contain no-repeat; mask: url(logo.svg) left / contain no-repeat; }
 #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 24px; padding: 12px 32px 32px; overflow: auto; align-content: start; }
@@ -64,27 +64,31 @@ li button { width: 100%; border: 0; background: none; text-align: left; padding:
 li button.on { background: var(--card); }
 li.error button { color: var(--error); }
 li.warning button { color: var(--warning); }
-#source, #pdf { flex: 1 1 0; min-width: 0; overflow: auto; }
+#source, #paper { flex: 1 1 0; min-width: 0; overflow: auto; }
 #source { -webkit-user-select: text; user-select: text; }
-#pdf { scrollbar-gutter: stable; background: color-mix(in srgb, var(--bg), #000 18%); border-left: 1px solid var(--line); padding: 16px; text-align: center; }
+#paper { position: relative; overflow: hidden; border-left: 1px solid var(--line); }
+#paper::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 22px 2px #0007; opacity: 0; transition: opacity 0.2s; } /* there is more beyond the edges */
+#paper.zoomed::after { opacity: 1; }
+#pdf { height: 100%; box-sizing: border-box; overflow: auto; touch-action: pan-x pan-y; scrollbar-gutter: stable; background: color-mix(in srgb, var(--bg), #000 18%); padding: 16px; text-align: center; }
 #pdf canvas { display: block; margin: 0 auto 16px; background: #fff; box-shadow: 0 1px 6px #0006; }
 #pdf > p { margin-top: 40%; }
 #pdf { position: relative; }
 #here { position: absolute; border-radius: 4px; background: color-mix(in srgb, #8b7cf6, transparent 72%); pointer-events: none; transition: top 0.18s, height 0.18s, left 0.18s, width 0.18s; }
-[data-view="source"] #pdf, [data-view="pdf"] #source { display: none; }
+[data-view="source"] #paper, [data-view="pdf"] #source { display: none; }
 @media (orientation: portrait) {
   #panes { flex-wrap: wrap; }
   aside { width: 232px; }
   #panes[data-view="split"] { display: grid; grid-template: 1fr 1fr / auto 1fr; }
   #panes[data-view="split"] aside { grid-row: 1 / 3; }
   #panes[data-view="split"].no-side { grid-template-columns: 1fr; }
-  #panes[data-view="split"] #pdf { border-left: 0; border-top: 1px solid var(--line); }
+  #panes[data-view="split"] #paper { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 720px) { /* a narrow window */
   #title { display: none; }
   aside { width: 216px; }
 }
-@media (max-width: 900px) { #engine { width: 44px; flex: none; } }
+#engine { flex: none; }
+@media (max-width: 680px) { #engine { width: 44px; } } /* only its arrow: half of a small tablet */
 .cm-editor { height: 100%; font-size: var(--size, 15px); background: var(--bg); color: var(--text); }
 .cm-editor.cm-focused { outline: none; }
 .cm-editor .cm-scroller { font-family: ui-monospace, "SF Mono", Menlo, monospace; line-height: 1.55; }

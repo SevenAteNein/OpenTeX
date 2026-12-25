@@ -22,6 +22,7 @@ import { MEANING, NotStarted, REPORT, STEPS } from "./trouble.js";
 import { newer, PAGE, VERSION } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
 import { dial, listen } from "./wire.js";
+import { pinchable } from "./pinch.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
 const $ = (id) => document.getElementById(id);
@@ -170,6 +171,7 @@ async function show(id) {
   count([]);
   people();
   notes();
+  zoom.reset();
   $("pdf").replaceChildren(el("p", { className: "muted", textContent: "Compile to see the PDF." }));
   const main = names.includes(open.meta.main) ? open.meta.main : names.find(P.isText);
   await edit(main);
@@ -386,43 +388,68 @@ async function draw(data) {
   const pane = $("pdf");
   const top = pane.scrollTop;
   const width = Math.max(200, pane.clientWidth - 32);
-  const sharp = Math.min(devicePixelRatio, 2);
   const pages = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
     const v = page.getViewport({ scale: 1 });
     const c = el("canvas");
-    c.style.cssText = `width:${width}px;height:${(width * v.height) / v.width}px`;
     c.points = v.width;
-    pages.push([c, page, width / v.width]);
+    c.shape = v.height / v.width;
+    c.page = page;
+    pages.push(c);
   }
   if (mine !== drawing) return doc.loadingTask.destroy();
-  pane.replaceChildren(...pages.map((p) => p[0]));
+  pane.replaceChildren(...pages);
+  zoom.fit = width;
+  zoom.lay();
   pane.scrollTop = top;
   // Only the pages in sight are drawn: a long thesis would not fit into a tablet's memory.
-  const sight = new IntersectionObserver(
+  sight?.disconnect();
+  sight = new IntersectionObserver(
     (seen) => {
-      for (const s of seen) {
-        const [c, page, scale] = pages[[...pane.children].indexOf(s.target)] ?? [];
-        if (!c) continue;
-        if (!s.isIntersecting) {
-          c.width = c.height = 0;
+      for (const { target: c, isIntersecting } of seen) {
+        c.seen = isIntersecting;
+        if (isIntersecting) paint(c);
+        else {
           c.job?.cancel();
-          c.job = null;
-        } else if (!c.job) {
-          const viewport = page.getViewport({ scale: scale * sharp });
-          c.width = viewport.width;
-          c.height = viewport.height;
-          c.job = page.render({ canvas: c, viewport });
-          c.job.promise.catch(() => {});
+          c.job = c.drawn = null;
+          c.width = c.height = 0;
         }
       }
     },
     { root: pane, rootMargin: "600px" },
   );
-  pages.forEach(([c]) => sight.observe(c));
+  pages.forEach((c) => sight.observe(c));
   follow();
 }
+let sight;
+const MOST = 12e6; // pixels of one page: WebKit draws nothing on a canvas of more than 16 million
+/** Draw a page as sharply as its size asks for. What it shows stays until the new picture is there. */
+async function paint(c) {
+  const wide = c.offsetWidth * Math.min(devicePixelRatio, 2);
+  const scale = Math.min(wide / c.points, Math.sqrt(MOST / c.shape) / c.points);
+  if (!scale || c.drawn === scale) return;
+  c.job?.cancel();
+  c.drawn = scale;
+  const viewport = c.page.getViewport({ scale });
+  const fresh = el("canvas", { width: viewport.width, height: viewport.height });
+  const job = (c.job = c.page.render({ canvas: fresh, viewport }));
+  try {
+    await job.promise;
+    if (c.job !== job) return;
+    c.width = fresh.width;
+    c.height = fresh.height;
+    c.getContext("2d").drawImage(fresh, 0, 0);
+  } catch {
+    // cancelled: it left the window, or has another size by now
+  } finally {
+    fresh.width = fresh.height = 0; // WebKit frees the memory late otherwise
+  }
+}
+const zoom = pinchable($("pdf"), $("paper"), () => {
+  for (const c of $("pdf").querySelectorAll("canvas")) if (c.seen) paint(c);
+  follow();
+});
 let turned;
 addEventListener("resize", () => {
   clearTimeout(turned);

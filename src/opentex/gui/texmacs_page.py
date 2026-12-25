@@ -235,6 +235,7 @@ class Canvas(QAbstractScrollArea):
         self.pinch = Pinch(self)
         self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.scale * by, at))
         self.pinch.ended.connect(lambda: self.set_zoom(self.zoom))
+        self.pinch.tapped.connect(lambda _at: self.set_zoom(0))
         self._rows: list | None = None
         self.version = 1
         self._asked = False

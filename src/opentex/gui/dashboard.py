@@ -106,14 +106,14 @@ class _Grid(QWidget):
 # ───────────────────────────── dashboard ─────────────────────────────
 
 
-class _Twin(QPushButton):
-    """As wide as the wider of the two, whatever the language and the font."""
+class _Equal(QPushButton):
+    """As wide as the widest of its group, whatever the language and the font."""
 
-    twin: QPushButton | None = None
+    group: tuple[QPushButton, ...] = ()
 
     def sizeHint(self) -> QSize:  # noqa: N802
         own = super().sizeHint()
-        return own if self.twin is None else QSize(max(own.width(), QPushButton.sizeHint(self.twin).width()), own.height())
+        return QSize(max([own.width(), *(QPushButton.sizeHint(b).width() for b in self.group)]), own.height())
 
 
 class Dashboard(QWidget):
@@ -137,13 +137,14 @@ class Dashboard(QWidget):
         self.search.setMaximumWidth(240)
         self.search.setMinimumWidth(96)
         self.search.textChanged.connect(self._filter)
-        self.b_zip = QPushButton(tr("Import .zip…"))
+        self.b_zip = _Equal(tr("Import .zip…"))
         self.b_zip.clicked.connect(self.import_zip)
-        self.b_open = _Twin(tr("Open Folder…"))
+        self.b_open = _Equal(tr("Open Folder…"))
         self.b_open.clicked.connect(self.open_folder)
-        self.b_new = _Twin(tr("New Project"))
+        self.b_new = _Equal(tr("New Project"))
         self.b_new.setObjectName("primary")
-        self.b_open.twin, self.b_new.twin = self.b_new, self.b_open
+        for b in (group := (self.b_zip, self.b_open, self.b_new)):
+            b.group = group
         self.b_new.clicked.connect(self.new_project)
 
         head = QHBoxLayout()

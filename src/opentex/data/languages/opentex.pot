@@ -89,6 +89,53 @@ msgstr ""
 msgid "A LaTeX package is missing and could not be fetched. {why}"
 msgstr ""
 
+#: src/opentex/core/exports.py
+msgid "There is no PDF yet. Compile the document first."
+msgstr ""
+
+#: src/opentex/core/exports.py
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{n} formula"
+msgid_plural "{n} formulas"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/exports.py
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "{n} drawing"
+msgid_plural "{n} drawings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/exports.py
+#, python-brace-format
+msgid "{n} picture"
+msgid_plural "{n} pictures"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/exports.py
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "The main document, {main}, does not exist."
+msgstr ""
+
+#: src/opentex/core/exports.py
+msgid "Plain TeX has no headings or lists that could be told apart, so only its pages can be exported."
+msgstr ""
+
+#: src/opentex/core/exports.py
+#, python-brace-format
+msgid "OpenTeX does not export to {format}."
+msgstr ""
+
+#: src/opentex/core/exports.py
+#: src/opentex/core/translate.py
+msgid "The translation came out empty."
+msgstr ""
+
 #: src/opentex/core/notstarted.py
 msgid "It ended at once, before it had read your document."
 msgstr ""
@@ -226,15 +273,6 @@ msgid "{name} does the translation, and it was not found on this computer. It is
 msgstr ""
 
 #: src/opentex/core/translate.py
-msgid "The translation came out empty."
-msgstr ""
-
-#: src/opentex/core/translate.py
-#, python-brace-format
-msgid "The main document, {main}, does not exist."
-msgstr ""
-
-#: src/opentex/core/translate.py
 msgid "The translation took too long and was stopped."
 msgstr ""
 
@@ -242,20 +280,6 @@ msgstr ""
 #, python-brace-format
 msgid "{name} ended with exit code {returncode}."
 msgstr ""
-
-#: src/opentex/core/translate.py
-#, python-brace-format
-msgid "{n} formula"
-msgid_plural "{n} formulas"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/opentex/core/translate.py
-#, python-brace-format
-msgid "{n} drawing"
-msgid_plural "{n} drawings"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/opentex/core/updates.py
 #, python-brace-format
@@ -691,6 +715,10 @@ msgid "Redo (Ctrl+Shift+Z). Hold it down for the history."
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Export"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "AI assistant"
 msgstr ""
 
@@ -709,6 +737,10 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Project options: engine, format, citations, permissions"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Export: PDF, SVG, EPUB, ODT, DOCX, PPTX or .zip"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -733,6 +765,10 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Zip archives (*.zip)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The project as .zip…"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -801,10 +837,20 @@ msgid "Open a file…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#, python-brace-format
+msgid "Export as {format}…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Export as"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Stop"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Source at {size} pt"
 msgstr ""
@@ -833,6 +879,7 @@ msgid "Copy into a New Project"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/exporting.py
 #, python-brace-format
 msgid "Exported to {dest}"
 msgstr ""
@@ -1734,6 +1781,56 @@ msgstr ""
 msgid ""
 "\n"
 "Package: {package}"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "PDF"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "SVG pictures of the pages"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "EPUB e-book"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "ODT (LibreOffice)"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "DOCX (Word)"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "PPTX (PowerPoint)"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "Export document"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid "Exporting {name}…"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid ""
+"Could not export {name}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+#, python-brace-format
+msgid "Exported to {dest}, without {lost}: please look through it."
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+#: src/opentex/gui/workspace.py
+msgid "and"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -3085,10 +3182,6 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Ln {l}, Col {c}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-msgid "and"
 msgstr ""
 
 #: src/opentex/plugins/__init__.py

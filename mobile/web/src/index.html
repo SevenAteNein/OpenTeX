@@ -18,11 +18,12 @@
           <div class="logo" role="img" aria-label="OpenTeX"></div>
           <p class="muted">Simple but powerful typesetting for all.</p>
         </div>
-        <span class="grow"></span>
-        <button id="join">Join…</button>
-        <button id="import">Import .zip…</button>
-        <button id="folder">Open Folder…</button>
-        <button id="new" class="primary">New Project</button>
+        <div class="ways">
+          <button id="join">Join…</button>
+          <button id="import">Import .zip…</button>
+          <button id="folder">Open Folder…</button>
+          <button id="new" class="primary">New Project</button>
+        </div>
       </header>
       <div id="projects" class="cards"></div>
       <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, open a folder of .tex files, import a .zip, or join somebody.</p>
@@ -75,7 +76,7 @@
           <section data-page="notes"><h2>Comments</h2><div id="notes"></div><div id="chat"></div></section>
         </aside>
         <section id="source"></section>
-        <section id="pdf" aria-label="PDF"><p class="muted">Compile to see the PDF.</p></section>
+        <section id="paper" aria-label="PDF"><div id="pdf"><p class="muted">Compile to see the PDF.</p></div></section>
       </div>
       <footer id="bar">
         <span id="status" role="status"></span>

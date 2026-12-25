@@ -1,0 +1,102 @@
+// Two fingers make the pages larger or smaller, and two taps fit them into the window again.
+export const MOST = 5;
+
+/** The pages in `pane`. `frame` gets the class "zoomed", and `settled` is called when the fingers are gone. */
+export function pinchable(pane, frame, settled) {
+  let by = 1; // 1: as wide as the window
+  let resting;
+  const zoom = {
+    fit: 0, // the width of a page that is not zoomed
+    get by() {
+      return by;
+    },
+    lay() {
+      for (const c of pane.querySelectorAll("canvas")) {
+        const wide = zoom.fit * by;
+        c.style.width = `${wide}px`;
+        c.style.height = `${wide * c.shape}px`;
+      }
+      frame.classList.toggle("zoomed", by > 1);
+    },
+    /** `x`, `y`: the place in the pane that stays where it is. */
+    to(next, x, y) {
+      next = Math.min(MOST, Math.max(1, next));
+      if (next < 1.02) next = 1;
+      const pages = [...pane.querySelectorAll("canvas")];
+      if (!pages.length || next === by) return;
+      const down = y + pane.scrollTop;
+      const page = pages.find((c) => c.offsetTop + c.offsetHeight >= down) ?? pages.at(-1);
+      const across = (x + pane.scrollLeft - page.offsetLeft) / page.offsetWidth;
+      const along = (down - page.offsetTop) / page.offsetHeight;
+      by = next;
+      zoom.lay();
+      pane.scrollLeft = page.offsetLeft + across * page.offsetWidth - x;
+      pane.scrollTop = page.offsetTop + along * page.offsetHeight - y;
+      clearTimeout(resting);
+      resting = setTimeout(settled, 160);
+    },
+    reset() {
+      by = 1;
+      frame.classList.remove("zoomed");
+    },
+  };
+
+  const place = (x, y) => {
+    const r = pane.getBoundingClientRect();
+    return [x - r.left, y - r.top];
+  };
+  const between = ([a, b]) => ({ apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+  let start = null; // of a pinch
+  let last = null; // tap
+  let down = null;
+  pane.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const t = between(e.touches);
+      start = { ...t, by };
+      down = last = null;
+    } else down = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp } : null;
+  }, { passive: false });
+  pane.addEventListener("touchmove", (e) => {
+    if (!start || e.touches.length !== 2) return;
+    e.preventDefault();
+    const t = between(e.touches);
+    pane.scrollLeft -= t.x - start.x; // both fingers can move the page, too
+    pane.scrollTop -= t.y - start.y;
+    [start.x, start.y] = [t.x, t.y];
+    zoom.to((start.by * t.apart) / start.apart, ...place(t.x, t.y));
+  }, { passive: false });
+  const ends = (e) => {
+    if (start) {
+      if (e.touches.length < 2) start = null;
+      return;
+    }
+    const t = e.changedTouches[0];
+    const tap = down && e.type === "touchend" && e.timeStamp - down.at < 300 && Math.hypot(t.clientX - down.x, t.clientY - down.y) < 12;
+    down = null;
+    if (!tap) return void (last = null);
+    if (last && e.timeStamp - last.at < 350 && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 40) {
+      e.preventDefault();
+      last = null;
+      zoom.to(1, ...place(t.clientX, t.clientY));
+    } else last = { x: t.clientX, y: t.clientY, at: e.timeStamp };
+  };
+  pane.addEventListener("touchend", ends, { passive: false });
+  pane.addEventListener("touchcancel", ends);
+  pane.addEventListener("dblclick", (e) => zoom.to(1, ...place(e.clientX, e.clientY))); // a mouse or trackpad
+  pane.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return; // what a trackpad's pinch is, in Chrome
+    e.preventDefault();
+    zoom.to(by * Math.exp(-e.deltaY / 100), ...place(e.clientX, e.clientY));
+  }, { passive: false });
+  let from = null;
+  pane.addEventListener("gesturestart", (e) => { // and in WebKit, where fingers on the screen send it as well
+    e.preventDefault();
+    from = start ? null : by;
+  });
+  pane.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    if (from && !start) zoom.to(from * e.scale, ...place(e.clientX, e.clientY));
+  });
+  return zoom;
+}

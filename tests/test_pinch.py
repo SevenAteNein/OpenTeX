@@ -143,3 +143,23 @@ def test_a_texmacs_document_grows_around_the_fingers(window):
     unit = canvas._point(QPointF(spot.x() + 10, spot.y()))[0] - canvas._point(QPointF(spot))[0]
     assert canvas._point(QPointF(spot)) == pytest.approx(before, abs=unit)  # to ten pixels, of ten steps
     canvas.close()
+
+
+def test_a_double_tap_returns_to_the_width_of_the_window(window):
+    pdf = window.workspace.pdf
+    jumps = []
+    pdf.inverse_search.connect(lambda *a: jumps.append(a))
+    fit, spot = pdf.zoom, QPoint(300, 300)
+    for tap in ("click", "fingers"):
+        pdf.set_zoom(fit * 2)
+        QTest.qWait(80)
+        page, at, _ = under(pdf, spot)
+        if tap == "click":
+            QTest.mouseDClick(page, Qt.LeftButton, Qt.NoModifier, at)
+        else:
+            pinch(page, at, 0, Qt.SmartZoomNativeGesture)
+        assert pdf.zoom == pytest.approx(fit) and pdf.fit_width and not jumps
+        QTest.qWait(80)
+    page, at, _ = under(pdf, spot)
+    QTest.mouseDClick(page, Qt.LeftButton, Qt.NoModifier, at)
+    assert len(jumps) == 1  # nothing to undo: to the source, as ever

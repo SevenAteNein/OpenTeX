@@ -70,7 +70,8 @@ def _run(args: list[str], cwd: Path) -> str:
     """Run a program and return what it said."""
     exe = program(args[0])
     if not exe:
-        name, site = {"pandoc": ("Pandoc", "pandoc.org"), "texmacs": ("GNU TeXmacs", "www.texmacs.org")}[args[0]]
+        name, site = {"pandoc": ("Pandoc", "pandoc.org"), "texmacs": ("GNU TeXmacs", "www.texmacs.org"),
+                      "pdftocairo": ("Poppler", "poppler.freedesktop.org")}[args[0]]  # fmt: skip
         raise TranslateError(
             tr("{name} does the translation, and it was not found on this computer. It is free: {site}", name=name, site=site)
         )

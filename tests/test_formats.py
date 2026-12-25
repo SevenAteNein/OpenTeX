@@ -385,7 +385,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     doc.write_text("<TeXmacs|2.1.5>\n\n<style|generic>\n\n<\\body>\n  First words.\n</body>\n", encoding="ascii")
     (root / "notes.tex").write_text("Notes\n", encoding="ascii")
     w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0, auto_compile=False), app)
-    w.resize(1500, 900)
+    w.resize(1600, 900)
     w.show()
     w.open_project(str(root))
     ws, bar = w.workspace, w.tm_bar
@@ -405,7 +405,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
         w.resize(width, 700)
         assert until(lambda: bar.one.isVisible() and bar.menus.isHidden())
         assert w.typeset_btn.isVisible() and left(w.typeset_btn) + w.typeset_btn.width() <= w.width(), w.width()
-    w.resize(1500, 900)
+    w.resize(1600, 900)
     assert until(lambda: bar.menus.isVisible())
 
     # It belongs to the page: another file has no use for it.
