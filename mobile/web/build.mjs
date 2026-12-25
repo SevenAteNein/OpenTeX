@@ -20,6 +20,14 @@ await build({
   legalComments: "linked",
   define: { "globalThis.OPENTEX_VERSION": JSON.stringify(JSON.parse(await readFile(join(here, "package.json"), "utf8")).version) },
 });
+await build({
+  entryPoints: { worker: join(here, "src/typst-worker.js") },
+  outdir: join(dist, "typst"),
+  bundle: true,
+  format: "esm",
+  external: ["./typst.js"], // from programs.mjs
+  target: ["safari17", "chrome111"],
+});
 for (const f of ["index.html", "style.css", "splash.js", "splash.svg", "sheet.png"]) await cp(join(here, "src", f), join(dist, f));
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
@@ -51,6 +59,13 @@ for (const id of index.order) {
   await cp(join(from, id, "preview.png"), join(dist, "templates", id, "preview.png"));
   const { name, description, category, engine, main, tags } = about;
   templates.push({ id, name, description, category, engine, main, tags, files: await all(join(from, id, "files")) });
+}
+const own = join(here, "templates"); // what the desktop app makes with Pandoc
+for (const id of (await readdir(own)).sort()) {
+  await cp(join(own, id), join(dist, "templates", id), { recursive: true });
+  const about = JSON.parse(await readFile(join(own, id, "template.json"), "utf8"));
+  const after = templates.findLastIndex((t) => t.category === about.category);
+  templates.splice(after + 1, 0, { ...about, id, files: await all(join(own, id, "files")) });
 }
 await writeFile(join(dist, "templates/index.json"), JSON.stringify({ categories: index.categories, templates }));
 console.log(`${templates.length} templates; the app is in ${dist}`);

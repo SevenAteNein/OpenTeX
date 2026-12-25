@@ -1,0 +1,9 @@
+{
+  "name": "Blank Typst document",
+  "description": "A minimal document in Typst, a younger and faster language than LaTeX.",
+  "category": "basic",
+  "engine": "pdflatex",
+  "format": "typst",
+  "main": "main.typ",
+  "tags": ["minimal", "typst", "starter"]
+}

@@ -85,11 +85,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         for case let f as URL in fm.enumerator(at: url, includingPropertiesForKeys: Array(keys)) ?? .init() {
             let v = try f.resourceValues(forKeys: keys)
             guard v.isRegularFile == true else { continue }
-            tex = tex || f.pathExtension.lowercased() == "tex"
+            tex = tex || ["tex", "typ"].contains(f.pathExtension.lowercased())
             size += v.fileSize ?? 0
             if size > 500_000_000 { throw Refused("This folder is larger than 500 MB. Choose the folder of a single project.") }
         }
-        guard tex else { throw Refused("There is no .tex file in this folder.") }
+        guard tex else { throw Refused("There is no .tex or .typ file in this folder.") }
         var name = url.lastPathComponent, n = 2
         while fm.fileExists(atPath: folder.appendingPathComponent(name).path) {
             name = "\(url.lastPathComponent) \(n)"

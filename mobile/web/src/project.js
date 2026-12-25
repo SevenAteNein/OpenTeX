@@ -9,6 +9,9 @@ export const isText = (path) => {
   const ext = path.split("/").pop().split(".").pop();
   return TEXT.has(ext) || TEXT.has(ext.toLowerCase());
 };
+/** Whether a document can begin in it */
+export const isMain = (path) => /\.(tex|typ)$/i.test(path);
+export const isTypst = (path) => /\.typ$/i.test(path);
 export const PDF = ".tmp/main.pdf";
 export const SYNCTEX = ".tmp/main.synctex.gz";
 
@@ -27,7 +30,7 @@ export async function projects() {
     p.time = Math.max(p.time, f.time);
     found.set(id, p);
   }
-  return [...found.values()].filter((p) => p.files.has(META) || [...p.files].some((f) => f.endsWith(".tex"))).sort((a, b) => b.time - a.time);
+  return [...found.values()].filter((p) => p.files.has(META) || [...p.files].some(isMain)).sort((a, b) => b.time - a.time);
 }
 
 export const contents = async (id) =>
@@ -51,6 +54,10 @@ export async function about(id, names) {
       [main, engine] = [n, engineOf(text)];
       break;
     }
+    if (!texs.length) {
+      const typs = names.filter(isTypst).sort((a, b) => a.split("/").length - b.split("/").length || (b === "main.typ") - (a === "main.typ") || a.localeCompare(b));
+      if (typs.length) return { name: id, main: typs[0], engine, format: "typst", created: Date.now() / 1000 };
+    }
     return { name: id, main, engine, format: "latex", created: Date.now() / 1000 };
   }
 }
@@ -66,7 +73,7 @@ export async function free(name) {
 export async function fromTemplate(t, name) {
   const id = await free(name);
   for (const f of t.files) await files.write(`${id}/${f}`, new Uint8Array(await (await fetch(`templates/${t.id}/files/${f}`)).arrayBuffer()));
-  await remember(id, { name, main: t.main, engine: t.engine, format: "latex", template: t.id, tags: t.tags?.slice(0, 3) ?? [], created: Date.now() / 1000 });
+  await remember(id, { name, main: t.main, engine: t.engine, format: t.format ?? "latex", template: t.id, tags: t.tags?.slice(0, 3) ?? [], created: Date.now() / 1000 });
   return id;
 }
 
@@ -82,7 +89,7 @@ export function unpack(data) {
 
 export async function fromZip({ name, data }) {
   const entries = unpack(data);
-  if (!entries.some(([p]) => p.endsWith(".tex"))) throw new Error("There is no .tex file in this archive.");
+  if (!entries.some(([p]) => isMain(p))) throw new Error("There is no .tex or .typ file in this archive.");
   const id = await free(name.replace(/\.zip$/i, ""));
   for (const [p, d] of entries) await files.write(`${id}/${p}`, d);
   return id;
@@ -97,13 +104,13 @@ export function engineOf(text) {
   return "pdflatex";
 }
 
-/** A project of its own for a single .tex file that somebody opens with OpenTeX. */
+/** A project of its own for a single .tex or .typ file that somebody opens with OpenTeX. */
 export async function fromTex({ name, data }) {
   const file = tidy(name);
   const title = file.replace(/\.\w+$/, "");
   const id = await free(title);
   await files.write(`${id}/${file}`, data);
-  await remember(id, { name: title, main: file, engine: engineOf(new TextDecoder().decode(data)), format: "latex", created: Date.now() / 1000 });
+  await remember(id, { name: title, main: file, engine: engineOf(new TextDecoder().decode(data)), format: isTypst(file) ? "typst" : "latex", created: Date.now() / 1000 });
   return id;
 }
 

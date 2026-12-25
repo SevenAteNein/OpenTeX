@@ -148,7 +148,7 @@ class Bridge(private val activity: ComponentActivity) {
             }
         }
         look(top, "")
-        check(found.any { it.first.endsWith(".tex", ignoreCase = true) }) { "There is no .tex file in this folder." }
+        check(found.any { it.first.substringAfterLast('.').lowercase() in setOf("tex", "typ") }) { "There is no .tex or .typ file in this folder." }
         val title = name(DocumentsContract.buildDocumentUriUsingTree(tree, top))?.replace('/', '_')?.trim('.', ' ')?.ifEmpty { null } ?: "Project"
         val names = generateSequence(1) { it + 1 }.map { if (it == 1) title else "$title $it" }
         val root = names.map { place(it) }.first { !it.exists() }

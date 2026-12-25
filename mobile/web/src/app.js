@@ -18,7 +18,9 @@ import * as P from "./project.js";
 import { apply, choose as set, settings } from "./settings.js";
 import { find, parse } from "./synctex.js";
 import { compile } from "./tex.js";
-import { MEANING, NotStarted, REPORT, STEPS } from "./trouble.js";
+import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
+import { compile as compileTypst } from "./typst.js";
+import { typst } from "./typst-mode.js";
 import { FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
 import { dial, listen } from "./wire.js";
@@ -57,8 +59,8 @@ function tell(e) {
 }
 function explain(e) {
   $("trouble-title").textContent = e.message;
-  $("trouble-meaning").textContent = MEANING;
-  $("trouble-steps").replaceChildren(...STEPS.map((s) => el("li", { textContent: s })));
+  $("trouble-meaning").textContent = meaning(e.program);
+  $("trouble-steps").replaceChildren(...stepsFor(e.program).map((s) => el("li", { textContent: s })));
   $("trouble-report").textContent = REPORT.replace("https://", "");
   $("trouble-detail").textContent = e.detail;
   $("trouble").showModal();
@@ -204,7 +206,7 @@ function list() {
           await again(open.file === n ? open.meta.main : open.file);
         }, true],
       ];
-      if (n.endsWith(".tex")) options.unshift(["Use as the main file", async () => (await P.remember(open.id, (open.meta = { ...open.meta, main: n })), list())]);
+      if (P.isMain(n)) options.unshift(["Use as the main file", async () => (await P.remember(open.id, (open.meta = { ...open.meta, ...asMain(n) })), list())]);
       held(b, () => choose(options));
       if (n === open.meta.main) b.style.fontWeight = 600;
       return el("li", {}, b);
@@ -220,6 +222,7 @@ async function again(file) {
 const look = HighlightStyle.define([
   { tag: tags.tagName, color: "var(--accent)" },
   { tag: [tags.keyword, tags.atom], color: "var(--ok)" },
+  { tag: tags.heading, fontWeight: "600" },
   { tag: tags.comment, color: "var(--muted)", fontStyle: "italic" },
   { tag: [tags.special(tags.variableName), tags.number, tags.string], color: "var(--warning)" },
   { tag: tags.bracket, color: "var(--muted)" },
@@ -240,7 +243,7 @@ async function edit(name, line) {
       extensions: [
         basicSetup,
         keymap.of([{ key: "Mod-Enter", run: () => (guard(run)(), true) }, indentWithTab]),
-        StreamLanguage.define(stex),
+        StreamLanguage.define(P.isTypst(name ?? "") ? typst : stex),
         syntaxHighlighting(look),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "true" }),
@@ -310,15 +313,15 @@ async function run() {
       sources.push({ path: f, contents });
     }
     const start = performance.now();
-    const { pdf, synctex, log } = await compile(sources, meta.main, engine(), say);
+    const isTypst = P.isTypst(meta.main);
+    const { pdf, synctex, log, found = issues(log) } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(sources, meta.main, engine(), say);
     if (open?.id !== id) return;
-    const found = issues(log);
     const errors = found.filter((i) => i.kind === "error").length;
     count(found);
-    if (!pdf && !errors) found.unshift({ kind: "error", text: "TeX made no PDF.", line: null, near: "" });
+    if (!pdf && !errors) found.unshift({ kind: "error", text: `${isTypst ? "Typst" : "TeX"} made no PDF.`, line: null, near: "" });
     $("issues").replaceChildren(
       ...found.map((i) => {
-        const at = fileOf(i, texts, meta.main);
+        const at = isTypst ? (texts.has(i.file) ? i.file : null) : fileOf(i, texts, meta.main);
         const b = el("button", { textContent: i.text + (at ? ` (${at}, line ${i.line})` : "") });
         if (at) b.onclick = guard(() => edit(at, i.line));
         return el("li", { className: i.kind }, b);
@@ -341,7 +344,7 @@ async function run() {
       throw e;
     }
     console.error(e.message, e.detail);
-    say("TeX failed to launch; the issues tab has more information.", "error");
+    say(`${e.program} failed to launch; the issues tab has more information.`, "error");
     count([{ kind: "error" }]);
     $("issues").replaceChildren(el("li", { className: "error" }, el("button", { textContent: `${e.message} What to do…`, onclick: () => explain(e) })));
     tab("issues", true);
@@ -471,7 +474,7 @@ function more() {
   $("more-items").replaceChildren(
     tile("sync", "Follow cursor", settings.follow ? "On: the PDF shows where you write" : "Show in the PDF where you write", toggleFollow, { className: settings.follow ? "on" : "", ariaPressed: String(settings.follow) }),
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
-    tile("sliders", "Project options", "Name, main file, and TeX engine", options),
+    tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name and main file" : "Name, main file, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
@@ -535,18 +538,20 @@ const change = async (changes) => {
   $("title").textContent = open.meta.name;
   list();
 };
+/** A file as the main one; the format follows it, as in the desktop app. */
+const asMain = (main) => ({ main, format: P.isTypst(main) ? "typst" : P.isTypst(open.meta.main) ? "latex" : (open.meta.format ?? "latex") });
 const ENGINES = { pdflatex: "pdfLaTeX", xelatex: "XeLaTeX", lualatex: "LuaLaTeX" };
 /** The open project's; what a tablet does not have becomes pdfLaTeX. */
 const engine = () => (open.meta.engine in ENGINES ? open.meta.engine : "pdflatex");
 function options() {
   const name = el("input", { value: open.meta.name, autocomplete: "off" });
   name.onchange = guard(async () => (name.value.trim() ? change({ name: name.value.trim() }) : (name.value = open.meta.name)));
-  const mains = open.names.filter((n) => n.endsWith(".tex"));
+  const mains = open.names.filter(P.isMain);
   panel(
     "Project options",
     row("Name", "", name),
-    row("Main file", "Where TeX begins", select(mains.map((n) => [n, n]), open.meta.main, (main) => change({ main }))),
-    row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine }))),
+    row("Main file", "Where the document begins", select(mains.map((n) => [n, n]), open.meta.main, async (main) => (await change(asMain(main)), options()))),
+    ...(P.isTypst(open.meta.main) ? [] : [row("TeX engine", "pdfLaTeX suits most documents. The others can use fonts of any script.", select(Object.entries(ENGINES), engine(), (engine) => change({ engine })))]),
   );
 }
 
@@ -682,7 +687,7 @@ for (const b of $("tabs").children) b.onclick = () => tab(b.dataset.tab);
 const news = (name) => $("tabs").dataset.on !== name && $("tabs").querySelector(`[data-tab="${name}"]`).classList.add("news");
 
 function contentsList() {
-  const items = open?.file ? outline(open.text) : [];
+  const items = open?.file ? outline(open.text, open.file) : [];
   const top = Math.min(...items.map((i) => i.level));
   $("outline").replaceChildren(
     ...items.map((i) => {
@@ -1074,9 +1079,9 @@ $("import").onclick = guard(async () => {
 });
 $("compile").onclick = guard(run);
 $("add").onclick = guard(async () => {
-  let name = (await ask("What should the file be called?", "chapter.tex"))?.split("/").map(P.tidy).join("/");
+  let name = (await ask("What should the file be called?", P.isTypst(open.meta.main) ? "chapter.typ" : "chapter.tex"))?.split("/").map(P.tidy).join("/");
   if (!name) return;
-  if (!/\.\w+$/.test(name)) name += ".tex";
+  if (!/\.\w+$/.test(name)) name += P.isTypst(open.meta.main) ? ".typ" : ".tex";
   if (open.names.includes(name)) throw new Error(`There is a file called ${name} already.`);
   await files.write(`${open.id}/${name}`, "");
   await again(name);

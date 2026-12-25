@@ -41,7 +41,7 @@ function browser({ op, path, to, data }) {
       return new Promise((done, failed) => {
         const f = Object.assign(document.createElement("input"), { type: "file", webkitdirectory: true });
         f.onchange = async () => {
-          if (![...f.files].some((one) => one.name.endsWith(".tex"))) return failed(new Error("There is no .tex file in this folder."));
+          if (![...f.files].some((one) => /\.(tex|typ)$/i.test(one.name))) return failed(new Error("There is no .tex or .typ file in this folder."));
           for (const one of f.files) browser({ op: "write", path: one.webkitRelativePath, data: base64(new Uint8Array(await one.arrayBuffer())) });
           done(f.files[0]?.webkitRelativePath.split("/")[0] ?? null);
         };

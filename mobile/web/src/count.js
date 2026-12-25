@@ -19,10 +19,17 @@ export function words(source) {
     .replace(/[{}[\]&~^_]/g, " ");
   return s.match(/\p{L}[\p{L}\p{N}_'’-]*|\p{N}+(?:[.,]\p{N}+)*/gu)?.length ?? 0;
 }
+/** As the desktop app counts another format than LaTeX: without comments, formulas, and code. */
+export function typstWords(source) {
+  const s = source.replace(/```[^]*?```|`[^`]*`|(?<!:)\/\/.*|\/\*[^]*?\*\/|\$(?:\\.|[^$\\])*\$/g, " ").replace(/^\s*#(?:set|show|let|import|include)\b[^\n{]*/gm, " ");
+  const code = /\{[^{}]*\}|#[A-Za-z_][\w.-]*(?:\((?:[^()]|\([^()]*\))*\)(?:\.\w+)?)*/g; // calls with what is in their brackets, and blocks
+  return s.replace(code, " ").replace(/"(?:\\.|[^"\\\n])*"|<[\w:.-]+>|@[\w:.-]+/g, " ").match(/\p{L}[\p{L}\p{N}_'’-]*|\p{N}+(?:[.,]\p{N}+)*/gu)?.length ?? 0;
+}
 export const lines = (text) => text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0);
 
 /** [lines, words] of a file; a preamble of its own has no words. */
 export function count(rel, text) {
+  if (rel.endsWith(".typ")) return [lines(text), typstWords(text)];
   const preamble = !text.includes("\\begin{document}") && /\\(usepackage|RequirePackage)\b/.test(text);
   return [lines(text), /\.(tex|Rnw|Rtex)$/.test(rel) && !preamble ? words(text) : 0];
 }

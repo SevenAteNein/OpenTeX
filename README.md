@@ -524,14 +524,20 @@ What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS 
 - **The app itself** — the AI assistant, plugins, colour palettes, and an interface in German.
 
 Neither system lets an app start other programs, so what the desktop app runs beside itself has to be built into the tablet apps, as TeX is.
-Everything stays on the tablet: nothing is computed on another machine. The order:
+Everything stays on the tablet. The order:
 
 1. **Typst and Pandoc** inside the app, which bring Typst projects, translations, and most of the exports.
 2. **What needs no other program** — completion, the formula editor, macros, compiling by itself, and going from the PDF to the source.
-3. **R and Python with SymPy** inside the app, for embedded code.
-4. **GNU TeXmacs and SageMath**, once ports of them are ready for daily use. Maple and Mathematica are not open source, so only their makers could bring them.
+3. **R** inside the app, for embedded code; Python with SymPy after it.
+4. **GNU TeXmacs** — one of its developers had an [experimental port](https://lists.gnu.org/archive/html/texmacs-dev/2022-01/msg00008.html) running
+   in a browser in 2022. To do first: ask the TeXmacs developers what became of it, and whether they would like to continue it together.
+   SageMath waits until a port of it is ready for daily use.
 5. **Apple Shortcuts**, as an extra — actions of OpenTeX's own, such as compiling a project or fetching its PDF, for automations that people build
    themselves. Nothing in OpenTeX will depend on them.
+
+**Maple and Mathematica are not available on tablets.** They are not open source, so only their makers could bring them. An idea for co-working
+sessions: if somebody in the session has one of them on a desktop computer, that computer could run the code and send back the results. It would be
+off until its owner allows it for that session, and the owner would see the code before it runs.
 
 ### Next
 

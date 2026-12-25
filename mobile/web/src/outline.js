@@ -19,7 +19,17 @@ function group(text, i) {
   return null;
 }
 
-export function outline(source) {
+function typstOutline(source) {
+  let raw = false;
+  return source.split("\n").flatMap((text, i) => {
+    raw = raw !== (text.split("```").length % 2 === 0);
+    const m = raw ? null : /^\s*(=+)\s+(.+?)(?:\s*<[\w:.-]+>)?\s*$/.exec(text);
+    return m ? [{ level: m[1].length, title: m[2], line: i + 1 }] : [];
+  });
+}
+
+export function outline(source, name = "") {
+  if (name.endsWith(".typ")) return typstOutline(source);
   const text = source.replace(/(^|[^\\])((?:\\\\)*)%.*/gm, (all, a, b) => a + b + " ".repeat(all.length - a.length - b.length));
   const found = [];
   const re = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)|\\begin\{frame\}(?:<[^>]*>)?(?:\[[^\]]*\])?/g;
