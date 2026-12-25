@@ -245,12 +245,15 @@ what fits the way that you installed it, and so does `opentex update` in a termi
 | Prebuilt app | downloads the newest [release](https://github.com/SevenAteNein/OpenTeX/releases), compares its checksum, and takes the old app's place |
 | A clone of this repository, or a distribution's package | says so; `git pull` or the package manager updates it |
 
+A new version is offered only once it has been built and tested on Linux, macOS, Windows, and Nix. Until then, *Settings → General* and
+`opentex update` say that it has not passed yet, and an open OpenTeX looks again every 20 minutes.
+
 After an update in a terminal, OpenTeX asks there whether to restart: it saves your open documents, closes, and the new
 version opens with the same project. `opentex relaunch` asks the same at any time.
 
 *Settings → General* turns the search off, starts one, and has a second choice that is off at first: OpenTeX stays for up
 to five minutes after you close it, without a window, and installs what is new. Looking for updates is one request to
-GitHub that contains nothing about you or your computer except what every request does, its IP address.
+GitHub, and two more if there is a new version. They contain nothing about you or your computer except what every request does, its IP address.
 
 ## How to use
 
@@ -504,10 +507,29 @@ text that people see stands in `tr("…")`. The messages of TeX and the other pr
 
 OpenTeX seeks to do it all! From where things stand now, the developmental road ahead prioritizes adding the following features, though if you have ideas of your own, don't hesitate to develop them and/or make a PR:
 
+### Cross-platform functionality
+
+What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS and Android lack the same things, as they share one app inside:
+
+- **Devices** — iPhones and Android phones: the apps are for tablets only, and in no store yet.
+- **Formats** — Typst, GNU TeXmacs, ConTeXt, and Plain TeX, and translating a project from one format into another. Tablets write LaTeX only.
+- **Exporting** — everything but the PDF and the project as a .zip: Word, PowerPoint, EPUB, OpenDocument, HTML, SVG, the archival formats, and
+  the formulaic translations.
+- **Writing** — completion, the formula editor, the *Macros* menu, macros of your own, and the list of changes behind the undo button.
+- **Compiling** — compiling by itself or live while you type; Tectonic, e-TeX, and Omega; fetching packages that are missing; the choice of a
+  TeX distribution; shell escape and scripts; embedded R, Python, SageMath, Racket, Scribble, Maple, and Wolfram code.
+- **PDF** — linked scrolling, and going from a place in the PDF to its source. (The other way is there: *Follow cursor*.)
+- **Projects** — custom templates, templates from Overleaf's gallery, and most of the journals' templates.
+- **Co-working** — going on in the background, direct connections without a relay, sessions within a local network or Tailscale, and provenance.
+- **The app itself** — the AI assistant, plugins, colour palettes, and an interface in German.
+
+Some of it cannot come in the same way: neither system lets an app start other programs, so Pandoc, TeXmacs, R, or Maple would have to be built
+into the app or run on another computer.
+
 ### Next
 
-- **0.12.0** — linked scrolling between a Typst source and its PDF.
-- **0.13.0** — comments in TeXmacs documents.
+- **0.13.0** — linked scrolling between a Typst source and its PDF.
+- **0.14.0** — comments in TeXmacs documents.
 - **Tablets** — linked scrolling, Typst, and the interface's other languages on iPad and Android, then their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)

@@ -33,7 +33,9 @@ from .web import fetch
 REPOSITORY = "SevenAteNein/OpenTeX"
 FLAKE = f"github:{REPOSITORY}"
 ARCHIVE = f"https://github.com/{REPOSITORY}/archive/main.zip"
-MAIN = f"https://raw.githubusercontent.com/{REPOSITORY}/main/src/opentex/__init__.py"
+VERSION_AT = f"https://raw.githubusercontent.com/{REPOSITORY}/%s/src/opentex/__init__.py"
+MAIN = VERSION_AT % "main"
+TESTS = f"https://api.github.com/repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1"
 RELEASE = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{REPOSITORY}/releases/latest"
 
@@ -92,17 +94,38 @@ def newest(way: Way) -> str | None:
         if way.kind == APP:
             tag = str(_release().get("tag_name", ""))
             return tag.lstrip("v") if number(tag) else None
-        with fetch(MAIN, 10) as r:
-            m = re.search(r'^__version__ = "([\d.]+)"', r.read(1 << 16).decode("utf-8", "replace"), re.M)
+        version = _version_at(MAIN)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
         raise UpdateError(tr("GitHub could not be asked: {error}", error=e)) from e
     except (OSError, ValueError) as e:
         raise UpdateError(tr("GitHub could not be asked: {error}", error=getattr(e, "reason", e))) from e
-    if not m:
+    if not version:
         raise UpdateError(tr("GitHub could not be asked: {error}", error=MAIN))
-    return m[1]
+    return version
+
+
+def _version_at(url: str) -> str:
+    with fetch(url, 10) as r:
+        m = re.search(r'^__version__ = "([\d.]+)"', r.read(1 << 16).decode("utf-8", "replace"), re.M)
+    return m[1] if m else ""
+
+
+def is_tested(way: Way, version: str) -> bool:
+    """Whether OpenTeX was built and tested on every system since it became this version, and all went well.
+
+    Whatever is installed from the repository gets the newest that is there, so an older one that is fine does not
+    count. A release is made of what has passed."""
+    if way.kind == APP:
+        return True
+    try:
+        with fetch(TESTS, 10, "application/vnd.github+json") as r:
+            last = json.loads(r.read(1 << 22))["workflow_runs"][0]
+        # A change of the README alone is not tested, so the last run may be of an earlier commit, but not of an earlier version.
+        return last["conclusion"] == "success" and _version_at(VERSION_AT % last["head_sha"]) == version
+    except (OSError, ValueError, LookupError, TypeError) as e:
+        raise UpdateError(tr("GitHub could not be asked: {error}", error=getattr(e, "reason", e))) from e
 
 
 def _release() -> dict:

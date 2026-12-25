@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- A new version is offered only once it has been built and tested on every system. OpenTeX looks again by itself until then.
+- The roadmap begins with what the desktop app has and the tablet apps do not.
+
 ## 0.12.0
 
 - TikZ drawings come along when a project changes its format. ConTeXt and Plain TeX get the code; Typst and TeXmacs get a

@@ -10,7 +10,7 @@ and co-working, once you share a project or join one.
 
 | It can | It can't yet |
 |---|---|
-| Start projects from the 15 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
+| Start projects from the 17 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
 | Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
 | Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index | Provenance |

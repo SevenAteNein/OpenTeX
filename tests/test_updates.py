@@ -56,6 +56,37 @@ def test_versions(monkeypatch):
         u.newest(u.Way(u.PIPX))
 
 
+def test_only_what_has_passed_is_offered(monkeypatch):
+    run, asked = {"conclusion": "success", "head_sha": "abc"}, []
+
+    def answer(url, *_a):
+        asked.append(url)
+        return io.BytesIO(json.dumps({"workflow_runs": [run]}).encode() if url == u.TESTS else b'__version__ = "9.8.7"\n')
+
+    monkeypatch.setattr(u, "fetch", answer)
+    way = u.Way(u.PIPX)
+    assert u.is_tested(way, "9.8.7") and "/abc/" in asked[-1]
+    assert not u.is_tested(way, "9.9.0")  # so new that its tests are not even listed
+    for conclusion in (None, "failure", "cancelled"):
+        run["conclusion"] = conclusion
+        assert not u.is_tested(way, "9.8.7")
+    asked.clear()
+    assert u.is_tested(u.Way(u.APP), "9.8.7") and not asked  # releases have passed
+    monkeypatch.setattr(u, "fetch", lambda *_a: io.BytesIO(b'{"workflow_runs": []}'))
+    with pytest.raises(u.UpdateError):
+        u.is_tested(way, "9.8.7")
+
+
+def test_the_command_waits_too(monkeypatch, capsys):
+    from opentex.cli import main
+
+    monkeypatch.setattr(u, "find_way", lambda: u.Way(u.PIPX, [["x"]]))
+    monkeypatch.setattr(u, "newest", lambda _way: "99.1.2")
+    monkeypatch.setattr(u, "is_tested", lambda _way, _v: False)
+    monkeypatch.setattr(u, "install", lambda *_a: pytest.fail("installed"))
+    assert main(["update"]) == 0 and "99.1.2 has not passed" in capsys.readouterr().out
+
+
 def test_ways(monkeypatch, tmp_path):
     _origin(monkeypatch, {"url": "file:///x", "dir_info": {"editable": True}})
     assert u.find_way().kind == u.SOURCE

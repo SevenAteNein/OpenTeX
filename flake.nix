@@ -70,6 +70,8 @@
             (pkgs.texliveMedium.withPackages (
               ps: with ps; [
                 csquotes
+                pgfplots
+                tikz-cd
                 enumitem
                 revtex
               ]

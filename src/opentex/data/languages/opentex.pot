@@ -3327,11 +3327,7 @@ msgstr ""
 
 #: src/opentex/gui/updates.py
 #, python-brace-format
-msgid "ver.{version} is available."
-msgstr ""
-
-#: src/opentex/gui/updates.py
-msgid "OpenTeX is up to date!"
+msgid "ver.{version} has not passed its tests yet. It is offered here once it has."
 msgstr ""
 
 #: src/opentex/gui/updates.py
@@ -3346,6 +3342,15 @@ msgstr ""
 #: src/opentex/gui/updates.py
 #, python-brace-format
 msgid "The flake in {folder} does not have OpenTeX among its inputs."
+msgstr ""
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "ver.{version} is available."
+msgstr ""
+
+#: src/opentex/gui/updates.py
+msgid "OpenTeX is up to date!"
 msgstr ""
 
 #: src/opentex/gui/updates.py

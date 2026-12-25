@@ -4126,3 +4126,8 @@ msgstr ""
 "<li>Jeder kompiliert auf dem eigenen Computer: Ein fehlendes Paket oder eine fehlende Schrift fehlt nur dort.</li>\n"
 "<li>Wer mit dir teilt, kann deine IP-Adresse sehen. Relays sehen sie auch, aber nie deinen Text.</li>\n"
 "</ul>\n"
+
+#: src/opentex/gui/updates.py
+#, python-brace-format
+msgid "ver.{version} has not passed its tests yet. It is offered here once it has."
+msgstr "ver.{version} hat die Tests noch nicht bestanden. Sobald das der Fall ist, wird sie hier angeboten."

@@ -155,8 +155,14 @@ def test_offer_of_an_update(window, monkeypatch):
     up, notice = w.updates, w.dashboard.updates
     up._way = u.Way(u.PIPX, [["x"]])
     assert notice.isHidden()
+    passed = []
     monkeypatch.setattr(u, "newest", lambda _way: "99.1.2")
+    monkeypatch.setattr(u, "is_tested", lambda _way, _v: bool(passed))
     monkeypatch.setattr(u, "install", lambda _way, _v, say, _stop: say("Installing") or ["new"])
+    up.check()
+    assert _until(lambda: up.state == "current") and notice.isHidden() and "99.1.2 has not passed" in up.said
+    assert up._again.isActive()  # it looks again by itself
+    passed.append(True)
     up.check()
     assert _until(lambda: up.state == "available") and not notice.isHidden()
     assert notice.title.text() == "A new update is available: ver.99.1.2"
@@ -184,6 +190,7 @@ def test_update_after_closing(window, monkeypatch):
     up._way = u.Way(u.PIPX, [["x"]])
     done = []
     monkeypatch.setattr(u, "newest", lambda _way: "99.1.2")
+    monkeypatch.setattr(u, "is_tested", lambda _way, _v: True)
     monkeypatch.setattr(u, "install", lambda _way, v, _say, _stop: done.append(v) or ["new"])
     monkeypatch.setattr(u, "finish_on_windows", lambda *_a: done.append("windows"))
     assert not up.after_closing() and not done  # not wanted

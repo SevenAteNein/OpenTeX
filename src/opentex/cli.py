@@ -197,6 +197,9 @@ def cmd_update(a) -> int:
         if not version or not u.is_newer(version):
             print(f"{APP_NAME} {__version__} is the newest version.")
             return 0
+        if not u.is_tested(way, version):
+            print(f"{APP_NAME} {version} has not passed its tests yet. This is {__version__}. Try again later.")
+            return 0
         print(f"{APP_NAME} {version} is available. This is {__version__}.")
         if a.check:
             return 0

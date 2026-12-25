@@ -18,6 +18,7 @@ from opentex.core.settings import Settings
 
 IDLE, CHECKING, CURRENT, AVAILABLE, WORKING, READY, FAILED = "idle", "checking", "current", "available", "working", "ready", "failed"
 PATIENCE_S = 300  # how long OpenTeX stays after its window has closed
+AGAIN_MS = 20 * 60 * 1000  # until it looks again whether a new version has passed its tests
 
 
 class Updater(QObject):
@@ -38,6 +39,7 @@ class Updater(QObject):
         self._thread: threading.Thread | None = None
         self._then = lambda _result, _why: None
         self._over = False  # another OpenTeX has taken over
+        self._again = QTimer(self, singleShot=True, timeout=self.check)
         self._said.connect(self._say, Qt.QueuedConnection)
         self._done.connect(lambda result, why: self._then(result, why), Qt.QueuedConnection)
 
@@ -86,12 +88,22 @@ class Updater(QObject):
         if self.busy or self.state == READY:
             return
         self._set(CHECKING, tr("Looking for updates…"))
-        self._start(lambda: u.newest(self.way), self._checked)
 
-    def _checked(self, version: str | None, why: str) -> None:
+        def look() -> tuple[str, bool]:
+            version = u.newest(self.way) or ""
+            newer = u.is_newer(version)
+            return version, newer and u.is_tested(self.way, version)
+
+        self._start(look, self._checked)
+
+    def _checked(self, found: tuple[str, bool] | None, why: str) -> None:
+        version, tested = found or ("", False)
         if why:
             self._set(FAILED, why)
-        elif version and u.is_newer(version):
+        elif u.is_newer(version) and not tested:
+            self._set(CURRENT, tr("ver.{version} has not passed its tests yet. It is offered here once it has.", version=version))
+            self._again.start(AGAIN_MS)
+        elif tested:
             self.version = version
             self._set(AVAILABLE, tr("ver.{version} is available.", version=version))
         else:
