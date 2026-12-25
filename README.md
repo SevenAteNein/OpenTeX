@@ -315,9 +315,17 @@ change the document class, and moves authors and the abstract to where that clas
 | GNU TeXmacs | TeXmacs | where it would lose words, OpenTeX goes by way of Pandoc instead |
 
 Text, headings, lists and how they count, tables, figures, footnotes, formulas and their numbers, references, citations,
-links, code, the title block, and the language come along. The tests pass one document through all 42 ordered pairs of formats, one after
+links, code, the title block with each author's addresses, e-mail, and notes, TikZ drawings, and the language come along. The tests pass one document through all 42 ordered pairs of formats, one after
 the other, and compare it with the original after every step. The design does not come along: colours, fonts, columns, and spacing.
-What else is lost is named when it happens: TikZ drawings, the addresses that some journals' classes take, and commands nobody knows.
+What else is lost is named when it happens, such as commands nobody knows.
+
+**Drawings.** ConTeXt and Plain TeX get the TikZ code itself, with its libraries, colours, and styles. Typst and TeXmacs cannot run it:
+OpenTeX compiles each drawing and puts the picture into the folder `drawings`, with its code beside it (`main-1.pdf`
+and `main-1.tikz`). To change such a drawing, edit the `.tikz` file and compile it with LaTeX. On the way back to TeX the code
+returns to the document. A drawing that ConTeXt or Plain TeX cannot draw, or that is wider than their page, becomes a picture there, too.
+
+**Authors.** Every journal's class has its own commands for names, affiliations, e-mails, ORCID iDs, and footnotes. OpenTeX reads them all into the
+same record and writes them as the other format wants them. What only one journal asks for, such as subject classes, becomes a line of text.
 
 The original is never changed. The translation is a file beside it (`main.typ`, `main.tm`, or `main-from-typst.tex` if
 that name is taken), and becomes the main document. Read it through before you rely on it.
@@ -339,7 +347,7 @@ The button beside the project options exports the document; so do *File → Expo
 | Format | Made from | What to expect |
 |---|---|---|
 | PDF, SVG | the compiled pages | exactly what you see; SVG makes one picture per page, in a folder if there are several |
-| EPUB, ODT, DOCX, PPTX, OpenDocument | the sources, by [Pandoc](https://pandoc.org/) | text, headings, tables, formulas, pictures, and citations, but not the look. TikZ drawings and some own macros get lost. *OpenDocument* is the same as ODT in a single XML file (`.fodt`) |
+| EPUB, ODT, DOCX, PPTX, OpenDocument | the sources, by [Pandoc](https://pandoc.org/) | text, headings, tables, formulas, pictures, TikZ drawings (as pictures), and citations, but not the look. Some own macros get lost, and PPTX shows no pictures within a line of text; every other picture has a slide of its own. *OpenDocument* is the same as ODT in a single XML file (`.fodt`) |
 | HTML (HTML5), XHTML | the sources, by Pandoc | one page with its pictures inside and the formulas as MathML |
 | XML, DocBook, TEI | the sources, by Pandoc | for other programs and archives; XML is JATS, which journals use. Pictures go into a folder beside the file |
 | YAML | the sources, by Pandoc | the title, authors, and abstract, then every heading, paragraph, formula, list, and table in order |

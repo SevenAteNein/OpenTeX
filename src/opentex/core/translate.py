@@ -20,9 +20,9 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 
-from . import readers, rewrite, tree, writers
+from . import authors, drawings, readers, rewrite, tree, writers
 from .compiler import program, tool_env
-from .dialects import fits, with_class
+from .dialects import changed_class, fits, with_class
 from .i18n import ntr, tr
 from .project import CONTEXT_SUFFIXES, LATEX, SOURCE_SUFFIXES, TEX, Project
 
@@ -204,9 +204,16 @@ def _tree(args: list[str], folder: Path, work: Path) -> tuple[dict, str]:
     return json.loads((work / "tree.json").read_text(encoding="utf-8")), said
 
 
-def _read_latex(tex: str, folder: Path, root: Path, work: Path) -> tuple[dict, list[str]]:
+def _read_latex(tex: str, folder: Path, root: Path, work: Path, drawn: drawings.Drawings | None = None) -> tuple[dict, list[str]]:
     whole = tree.whole(tex, folder, root)
-    tex = tree.prepare_latex(whole)
+
+    def take(text: str) -> str:
+        nonlocal whole
+        text = drawn.take(text)
+        whole = text.split("\\begin{document}", 1)[-1]  # any drawing that is still in it is lost
+        return text
+
+    tex = tree.prepare_latex(whole, take if drawn is not None else None)
     (work / "source.tex").write_text(tex, encoding="utf-8", newline="")
     doc, said = _tree(["-f", "latex-auto_identifiers", str(work / "source.tex")], folder, work)
     if not doc["meta"].get("lang") and (m := re.search(r"\\usepackage\s*\[([^\]]*)\]\s*\{babel\}", tex)):
@@ -222,7 +229,7 @@ def _read_latex(tex: str, folder: Path, root: Path, work: Path) -> tuple[dict, l
     return tree.tidy(doc), lost
 
 
-def _read_typst(text: str, folder: Path, work: Path) -> dict:
+def _read_typst(text: str, folder: Path, work: Path, drawn: drawings.Drawings | None = None) -> dict:
     text, about = tree.prepare_typst(text)
 
     def read(part: str) -> dict:
@@ -233,6 +240,8 @@ def _read_typst(text: str, folder: Path, work: Path) -> dict:
             for x in row:
                 if x.get("t") == "Image":  # newer versions of Pandoc look for it beside the copy that they read
                     x["c"][2][0] = re.sub(rf"^(?:{re.escape(str(work))}|{re.escape(work.as_posix())})[\\/]", "", x["c"][2][0])
+                    if drawn is not None:
+                        x["c"][2][0] = drawn.from_picture(x["c"][2][0])
             return row
 
         return {**doc, "blocks": tree.walk(doc["blocks"], here)}
@@ -277,17 +286,20 @@ _OLD_NAMES = re.compile(rf'"(?:\\.|[^"\\])*"|(?<![\w.])({"|".join(map(re.escape,
 _TYPST_FORMULA = re.compile(r"(?P<fence>`{3,}).*?(?P=fence)|`[^`\n]*`|\\.|(?P<formula>\$(?:\\.|[^$\\])*\$)", re.S)
 
 
-def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: Path, apart: bool = False) -> list[str]:
+def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: Path, apart: bool = False, drawn: drawings.Drawings | None = None) -> list[str]:
     """A tree as a document. Returns what could not be said in it."""
     folder = target.parent
+    lost = []
+    if drawn is not None and drawn.codes:
+        doc, lost = _settle(doc, "texmacs" if apart else language, drawn)
     lang = tree.language(doc)
     if language in ("context", "plain"):
         if _uses(doc, {"Cite"}):
             (work / "cited.json").write_text(json.dumps(doc), encoding="utf-8")
             doc, _ = _tree(["-f", "json", "--citeproc", "-M", f"reference-section-title={tree.REFERENCES.get(lang[:2], 'References')}", str(work / "cited.json")], folder, work)
-        text, strange = writers.write(doc, language)
+        text, strange = writers.write(doc, language, drawn)
         target.write_text(text, encoding="utf-8", newline="")
-        return [ntr("{n} character", "{n} characters", len(strange))] if strange else []
+        return lost + ([ntr("{n} character", "{n} characters", len(strange))] if strange else [])
     ready = tree.ready_for(doc, language, engine in ("xelatex", "lualatex"), apart)
     (work / "ready.json").write_text(json.dumps(ready), encoding="utf-8")
     data = files("opentex") / "data"
@@ -306,6 +318,7 @@ def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: 
     said = _run([*args, str(work / "ready.json")], folder)
     text = target.read_text(encoding="utf-8")
     if language == "typst":
+        text = tree.in_the_middle(text)
         # Pandoc escapes file names as if they were prose.
         text = _TYPST_FORMULA.sub(lambda m: re.sub(_OLD_NAMES, lambda n: n[0] if n[0][0] == '"' else _BY_SIGN[n[1]], m[0]) if m["formula"] else m[0], text)
         text = re.sub(r"^#bibliography\(.*\)$", lambda m: m[0].replace("\\", ""), text, flags=re.M)
@@ -314,16 +327,74 @@ def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: 
         text = re.sub(r"^\\bibliography\{[^{}]*\}", lambda m: re.sub(r"\.bib(?=[,}])", "", m[0]), text, flags=re.M)
         if change := with_class(text, fmt if fmt in LATEX else "latex"):
             text = text[: change[0]] + change[2] + text[change[1] :]
+        if fmt in ("amslatex", "revtex"):
+            people, spans, _ = authors.read(text, kind="article")
+            if any(a.detailed for a in people):
+                text = authors.replace(text, spans, authors.commands(people, fmt))
+        text = drawn.into_latex(text) if drawn is not None else text
     target.write_text(text, encoding="utf-8", newline="")
-    return left_out(said, "")
+    return lost + left_out(said, "")
+
+
+def _settle(doc: dict, language: str, drawn: drawings.Drawings) -> tuple[dict, list[str]]:
+    """Make pictures of the drawings that the other format cannot draw itself. Returns what of them is lost."""
+    names: list[str] = []
+
+    def shown(row: list[dict]) -> list[dict]:  # a formula that is nothing but a drawing
+        for i, x in enumerate(row):
+            if x.get("t") == "Math" and (m := re.fullmatch(rf"\s*\\includegraphics\{{({drawings.NAME}\d+)\}}[.,;]?\s*", re.sub(r"\\label\{[^}]*\}", "", x["c"][1]))):
+                row[i] = tree.el("Image", [["", [], []], [], [m[1], ""]])
+        return row
+
+    if language != "tex":
+        doc = {**doc, "blocks": tree.walk(doc["blocks"], shown)}
+
+    def look(row: list[dict]) -> list[dict]:
+        names.extend(x["c"][2][0] for x in row if x.get("t") == "Image" and drawn.number(x["c"][2][0]))
+        return row
+
+    tree.walk(doc["blocks"], look)
+    numbers = sorted({drawn.number(n) for n in names})
+    if not numbers or language == "tex":
+        return doc, []
+    writer = {"context": writers.Context, "plain": writers.Plain}.get(language)
+    live: set[int] = set()
+    if writer:
+        w = writer({"meta": {}, "blocks": []})
+        live = drawn.runs(numbers, language, w.math, w.definitions if language == "plain" else None)
+    made = drawn.pictures([n for n in numbers if n not in live], language)
+
+    def put(row: list[dict]) -> list[dict]:
+        out = []
+        for x in row:
+            if x.get("t") == "Image" and (n := drawn.number(x["c"][2][0])) and n not in live:
+                if not made[n]:
+                    continue
+                attr = [x["c"][0][0], x["c"][0][1], [["width", "100%"]]] if drawn.is_wide(made[n]) else x["c"][0]
+                x = tree.el("Image", [attr, x["c"][1], [made[n], x["c"][2][1]]])
+            out.append(x)
+        return out
+
+    gone = sum(not made[n] for n in made)
+    return {**doc, "blocks": tree.walk(doc["blocks"], put)}, [ntr("{n} drawing", "{n} drawings", gone)] if gone else []
 
 
 def _step(source: Path, target: Path, root: Path, a: str = "", b: str = "", fmt: str = "latex", engine: str = "pdflatex") -> list[str]:
     """Translate one file into another. Returns what did not come along, if that is known."""
     a, b = a or family_of(source.name), b or family_of(target.name)
     if (a, b) == ("tex", "texmacs"):
-        _to_texmacs(source, target)
         text = source.read_text(encoding="utf-8", errors="replace")
+        drawn, gone = drawings.Drawings(target.parent, target.stem), []
+        shown = drawn.take(tree.whole(text, source.parent, root))
+        if drawn.codes:
+            made = drawn.pictures([n for n in range(1, len(drawn.codes) + 1) if f"{{{drawings.NAME}{n}}}" in shown], "texmacs")
+            for n, file in made.items():
+                wide = "[width=\\linewidth]" if file and drawn.is_wide(file) else ""
+                there = f"\\includegraphics{wide}{{{file}}}" if file else ""
+                shown = shown.replace(f"\\includegraphics{{{drawings.NAME}{n}}}", there)
+            missing = sum(not f for f in made.values())
+            gone = [ntr("{n} drawing", "{n} drawings", missing)] if missing else []
+        _to_texmacs(source, target, drawn.unburdened(shown) if drawn.codes else None)
         if not program("pandoc") or not target.is_file():
             return left_out("", tree.whole(text, source.parent, root))
         # TeXmacs knows the classes of journals better than Pandoc does. Of slides, posters, and much that is made by
@@ -331,14 +402,19 @@ def _step(source: Path, target: Path, root: Path, a: str = "", b: str = "", fmt:
         with tempfile.TemporaryDirectory(prefix="opentex-") as d:
             work = Path(d).resolve()
             try:
-                doc, lost = _read_latex(text, source.parent, root, work)
+                doc, lost = _read_latex(text, source.parent, root, work, drawings.Drawings(target.parent, target.stem))
             except TranslateError:
                 return left_out("", tree.whole(text, source.parent, root))
             if _missing(doc, target.read_bytes()) > 0.04:
                 return _through_tree(source, target, root, a, b, fmt, engine, work)
-            return [x for x in lost if not x.startswith("\\")]  # what TeXmacs does not know is shown by its name there
+            return gone + [x for x in lost if not x.startswith("\\")]  # what TeXmacs does not know is shown by its name there
     elif (a, b) == ("texmacs", "tex") and fmt not in ("amslatex", "revtex"):
         _from_texmacs(source, target)
+        if target.is_file():
+            drawn = drawings.Drawings(target.parent, target.stem)
+            text = drawn.take(target.read_text(encoding="utf-8", errors="replace"))
+            if drawn.codes:
+                target.write_text(drawn.into_latex(text), encoding="utf-8", newline="")
     else:
         with tempfile.TemporaryDirectory(prefix="opentex-") as d:
             work = Path(d).resolve()
@@ -363,26 +439,27 @@ def _without_formulas(row: list[dict]) -> list[dict]:
 def _through_tree(source: Path, target: Path, root: Path, a: str, b: str, fmt: str, engine: str, work: Path) -> list[str]:
     lost: list[str] = []
     folder = source.parent
+    drawn = drawings.Drawings(target.parent, target.stem)
     text = _texmacs_as_latex(source) if a == "texmacs" else source.read_text(encoding="utf-8", errors="replace")
     if a == "typst":
-        doc = _read_typst(text, folder, work)
+        doc = _read_typst(text, folder, work, drawn)
     else:
         if a in ("context", "plain"):
-            text, unknown = readers.read(tree.whole(text, folder, root), a)
+            text, unknown = readers.read(drawn.take_other(tree.whole(text, folder, root), a), a)
             lost += tree.named(unknown)
-        doc, missing = _read_latex(text, folder, root, work)
+        doc, missing = _read_latex(text, folder, root, work, drawn)
         lost += missing
     if not doc["blocks"] and not doc["meta"]:
         raise TranslateError(tr("The translation came out empty."))
     if b == "texmacs":
         between = target.with_name(".opentex-translation.tex")  # beside the source, so that pictures are found
         try:
-            lost += _write(doc, between, "tex", "latex", "pdflatex", work, True)
+            lost += _write(doc, between, "tex", "latex", "pdflatex", work, True, drawn)
             _to_texmacs(between, target)
         finally:
             between.unlink(missing_ok=True)
     else:
-        lost += _write(doc, target, b, fmt, engine, work)
+        lost += _write(doc, target, b, fmt, engine, work, drawn=drawn)
     if not target.is_file() or not target.stat().st_size:
         raise TranslateError(tr("The translation came out empty."))
     return lost
@@ -391,12 +468,15 @@ def _through_tree(source: Path, target: Path, root: Path, a: str, b: str, fmt: s
 # ── by TeXmacs itself ──
 
 
-def _to_texmacs(source: Path, target: Path) -> None:
+def _to_texmacs(source: Path, target: Path, tex: str | None = None) -> None:
+    """`tex` is what the source says, if it is not to be read as it is."""
     eased = source.with_name(".opentex-eased.tex")
-    tex = source.read_text(encoding="utf-8", errors="replace")
+    tex = source.read_text(encoding="utf-8", errors="replace") if tex is None else tex
+    if re.match("ams|aom", authors.class_of(tex)) and any(a.detailed for a in authors.read(tex)[0]):
+        tex = changed_class(tex, "latex")  # its own style for AMS-LaTeX prints errors where addresses belong
     try:
         # It knows \cite, but not what natbib and biblatex add to it.
-        ready = re.sub(r"\\(?:paren|auto|text|foot)?cite[pt]?\*?(?=[\[{])", r"\\cite", tex)
+        ready = re.sub(r"\\(?:paren|auto|text|foot)?cite[pt]?\*?(?=[\[{])", r"\\cite", tex if re.match("revtex", authors.class_of(tex)) else rewrite.who(tex))  # it knows how that names authors
         ready = re.sub(r"\\uline(?=\s*\{)", r"\\underline", ready)
         name = rewrite.main_language(_preamble(tex, source.parent))
         ready = tree.outside_code(ready, lambda s: rewrite.for_texmacs(rewrite.quotes(s, name)))

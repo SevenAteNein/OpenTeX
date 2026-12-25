@@ -243,13 +243,15 @@ def named(names) -> list[str]:
     return [", ".join("\\" + n for n in names[:6]) + (", …" if len(names) > 6 else "")] if names else []
 
 
-def prepare_latex(tex: str) -> str:
+def prepare_latex(tex: str, take=None) -> str:
     """Give each numbered formula a label to be known by, refer to each by one label only, and put in Pandoc's words what it
-    would leave out."""
+    would leave out. `take` gets the text to take the drawings out."""
     if re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}", tex):
         tex = rewrite.slides(tex)
     if "{tikzposter}" in tex:
         tex = rewrite.poster(tex)
+    if take:
+        tex = take(tex)
     tex = outside_code(tex, rewrite.small_drawings)
     tex = rewrite.bibliography(rewrite.front(rewrite.boxed_theorems(rewrite.delimiters(tex))))
     if "siunitx" in tex:
@@ -337,7 +339,7 @@ def prepare_typst(text: str) -> tuple[str, dict[str, object]]:
         if got := take('#align(center)[#text(1.5em, weight: "bold")[', at):
             about["title"], at = got
         authors = []
-        while not take("#align(center)[#text(1em)[", at) and not take("#align(center)[*", at) and (got := take("#align(center)[", at)):
+        while not re.match(r"\s*#align\(center\)\[\n", text[at:]) and not take("#align(center)[#text(1em)[", at) and not take("#align(center)[*", at) and (got := take("#align(center)[", at)):
             authors.append(got[0])
             at = got[1]
         if authors:
@@ -446,11 +448,38 @@ def _table_in(blocks: list[dict]) -> dict | None:
     return blocks[0] if len(blocks) == 1 and blocks[0].get("t") == "Table" else None
 
 
+# Pandoc would put these too close to what is around them. They are replaced once it has written the rest.
+MIDDLE, MIDDLE_END = "//opentex-middle", "//opentex-middle-end"
+
+
+def in_the_middle(text: str) -> str:
+    text = re.sub(rf"\n*^{MIDDLE_END}\n*", "\n]\n\n", text, flags=re.M)
+    return re.sub(rf"\n*^{MIDDLE}\n+", "\n\n#align(center)[\n", text, flags=re.M)
+
+
+def _centered(x: dict) -> dict:
+    """What stands in the middle is a Div of the class center, whichever format says so."""
+    if x.get("t") == "Div" and ["align", "center"] in x["c"][0][2]:
+        return el("Div", [[x["c"][0][0], ["center"], []], x["c"][1]])
+    if x.get("t") == "Para" and len(x["c"]) == 1 and x["c"][0].get("t") == "Span" and ["align", "center"] in x["c"][0]["c"][0][2]:
+        inside = x["c"][0]["c"][1]
+        while inside and inside[0].get("t") in ("SoftBreak", "Space"):
+            inside = inside[1:]
+        while inside and inside[-1].get("t") in ("SoftBreak", "Space"):
+            inside = inside[:-1]
+        return el("Div", [["", ["center"], []], [el("Para", inside)]])
+    return x
+
+
 def _blocks(row: list[dict]) -> list[dict]:
     """Captions and labels go to the thing they belong to."""
     out: list[dict] = []
     for x in row:
+        x = _centered(x)
         kind = x.get("t")
+        if kind == "Figure":  # it is in the middle anyway, and Pandoc would take the parts for figures beside each other
+            while any(b.get("t") == "Div" and "center" in b["c"][0][1] for b in x["c"][2]):
+                x["c"][2] = [i for b in x["c"][2] for i in (b["c"][1] if b.get("t") == "Div" and "center" in b["c"][0][1] else [b])]
         if kind == "Figure" and (table := _table_in(x["c"][2])):
             if x["c"][1][1]:
                 table["c"][1] = x["c"][1]
@@ -688,6 +717,10 @@ def ready_for(doc: dict, family: str, unicode: bool = False, apart: bool = False
                 for item in items:
                     out += [raw("typst", "[", True), *item, raw("typst", "],", True)]
                 x = raw("typst", ")", True)
+            elif kind == "Div" and "center" in x["c"][0][1]:
+                begin, end = (MIDDLE, MIDDLE_END) if family == "typst" else ("\\begin{center}", "\\end{center}")
+                out += [raw("typst" if family == "typst" else "latex", begin, True), *x["c"][1]]
+                x = raw("typst" if family == "typst" else "latex", end, True)
             elif kind == "Header" and family == "typst" and "unnumbered" in x["c"][1][1]:
                 x["c"][1][1] = ["unnumbered"]
             out.append(x)
@@ -835,6 +868,11 @@ def clean_texmacs(tex: str) -> str:
                        ("tmtextsc", "\\textsc{%s}"), ("tmtextrm", "\\textrm{%s}"), ("tmtextsf", "\\textsf{%s}"), ("tmstrong", "\\textbf{%s}"),
                        ("tmverbatim", "\\texttt{%s}"), ("quoteenv", "\n\n\\begin{quote}\n%s\n\\end{quote}\n\n")):  # fmt: skip
         tex = _one(tex, name, form)
+    tex = re.sub(r"\s+(?=\\thanks\s*\{)", "", tex)
+    for name, form in (("tmaffiliation", " \\\\ %s"), ("tmmisc", "\\thanks{%s}"), ("tmnote", "\\thanks{%s}"), ("tmemail", " \\\\ \\texttt{%s}"), ("tmhomepage", " \\\\ \\url{%s}")):  # what is said of an author
+        if name in tex:
+            tex = re.sub(rf"\\newcommand\{{\\{name}\}}[^\n]*\n", "", tex)
+            tex = _one(re.sub(rf"\s+(?=\\{name}\s*\{{)", "", tex), name, form)
     tex = re.sub(r"\{\\textbar(?:\{\})?\}|\\textbar(?![A-Za-z])(?:\{\}| )?", "|", tex)
     tex = re.sub(r"\\([\"'`^~=.])(?:\{\\([ij])\}|\\([ij])(?![A-Za-z]))", lambda m: f"\\{m[1]}{{{m[2] or m[3]}}}", tex)  # the dot goes by itself
     tex = re.sub(r"\\catcode`\\([<>|])=\\active\s*\\def\1\{\s*\\fontencoding[^\n]*\n", "", tex)

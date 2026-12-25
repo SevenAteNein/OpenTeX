@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from . import asciimath, readers, rewrite, tree
+from . import asciimath, drawings, readers, rewrite, tree
 from .i18n import ntr, tr
 from .outline_yaml import as_yaml
 from .project import SOURCE_SUFFIXES, Project
@@ -150,6 +150,23 @@ def _ease(tex: str, folders: list[Path], work: Path) -> str:
         return f"\\includegraphics{m[1] or ''}{{{found.as_posix()}}}"
 
     return re.sub(r"\\includegraphics\*?\s*(\[[^\]]*\])?\s*\{([^{}]+)\}", picture, tex)
+
+
+FORMULAS = ("mathml", "asciimath")  # nothing else is in them
+
+
+def _draw(drawn: drawings.Drawings, sources: list[Path]) -> None:
+    """Put pictures into the sources, where drawings were taken out. One that cannot be made is there as it was."""
+    if not drawn.codes:
+        return
+    made = drawn.pictures(list(range(1, len(drawn.codes) + 1)), "latex")
+    for source in sources:
+        text = source.read_text(encoding="utf-8", errors="replace")
+        for n, file in made.items():
+            wide = "[width=\\linewidth]" if file and drawn.is_wide(file) else ""
+            shown = f"\\includegraphics{wide}{{{(drawn.folder / file).as_posix()}}}" if file else drawn.codes[n - 1]
+            text = text.replace(f"\\includegraphics{{{drawings.NAME}{n}}}", shown)
+        source.write_text(text, encoding="utf-8", newline="")
 
 
 def _all_text(main: Path, seen: set[Path] | None = None) -> str:
@@ -297,6 +314,52 @@ def _in_asciimath(doc: dict) -> tuple[str, int]:
     return "".join(f"`{line}`\n" for line, _ in said), sum(bool(unsaid) for _, unsaid in said)
 
 
+def _for_slides(doc: dict) -> int:
+    """A slide of Pandoc's shows a picture only if it is by itself, so each gets one, under the heading it belongs to.
+    Returns how many are left within lines of text, where none is shown."""
+
+    def is_picture(x: dict) -> bool:
+        return x["t"] == "Figure" or x["t"] in ("Para", "Plain") and [i["t"] for i in x["c"]] == ["Image"]
+
+    out: list[dict] = []
+    heading, filled, alone = tree.el("HorizontalRule"), False, False
+    for x in doc["blocks"]:
+        if x["t"] in ("Header", "HorizontalRule"):
+            heading = tree.el("Header", [x["c"][0], ["", *x["c"][1][1:]], x["c"][2]]) if x["t"] == "Header" else x
+            filled = alone = False
+        elif is_picture(x) and filled or alone:
+            out.append(heading)
+            filled, alone = True, is_picture(x)
+        else:
+            filled, alone = True, is_picture(x)
+        out.append(x)
+    doc["blocks"] = out
+    inside = 0
+
+    def look(row: list[dict]) -> list[dict]:
+        nonlocal inside
+        if any(x.get("t") in ("Str", "Math") for x in row):
+            inside += sum(x.get("t") == "Image" for x in row)
+        return row
+
+    tree.walk(out, look)
+    return inside
+
+
+def _convert(reader: list[str], options: list[str], folder: Path, fmt: str) -> tuple[str, list[str]]:
+    """Run Pandoc. Returns what it says, and what it would leave out without a word."""
+    if fmt != "pptx":
+        return _run(["pandoc", *reader, *options], folder), []
+    with tempfile.TemporaryDirectory(prefix="opentex-") as d:
+        between = Path(d) / "slides.json"
+        said = _run(["pandoc", *reader, "-s", "-t", "json", "-o", str(between)], folder)
+        doc = json.loads(between.read_text(encoding="utf-8"))
+        n = _for_slides(doc)
+        between.write_text(json.dumps(doc), encoding="utf-8")
+        said += _run(["pandoc", "-f", "json", *options, str(between)], folder)
+    return said, [ntr("{n} picture", "{n} pictures", n)] if n else []
+
+
 def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
     main = project.root / project.meta.main
     if not main.is_file():
@@ -309,16 +372,19 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
     if fmt in BESIDE:
         options.append(f"--extract-media={made.parent / MEDIA}")
     if family_of(main.name) == "typst":
-        said = _run(["pandoc", "-f", "typst", "--citeproc", *options, f"--resource-path={main.parent}{os.pathsep}{project.root}", str(main)], main.parent)
-        return _what_is_missing(said, "")
-    language, lost = _language(project.meta.main, project), []
+        place = f"--resource-path={main.parent}{os.pathsep}{project.root}"
+        said, lost = _convert(["-f", "typst", "--citeproc", place, str(main)], [*options, place], main.parent, fmt)
+        return [*lost, *_what_is_missing(said, "")]
+    language, lost, slides = _language(project.meta.main, project), [], False
     with tempfile.TemporaryDirectory(prefix="opentex-") as d:
         work = Path(d).resolve()
         copies = work / "sources"
+        drawn = drawings.Drawings(work)
         if language in ("context", "plain"):
             copy = copies / "main.tex"
             copies.mkdir()
-            text, unknown = readers.read(tree.whole(main.read_text(encoding="utf-8", errors="replace"), main.parent, project.root), language)
+            whole = tree.whole(main.read_text(encoding="utf-8", errors="replace"), main.parent, project.root)
+            text, unknown = readers.read(whole if fmt in FORMULAS else drawn.take_other(whole, language), language)
             copy.write_text(text, encoding="utf-8", newline="")
             lost += tree.named(unknown)
             sources = [copy]
@@ -329,31 +395,33 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
             sources = [copy]
         else:
             copy = copies / project.meta.main
-            sources = []
             for rel in project.files():
                 if rel.endswith((*SOURCE_SUFFIXES, ".bib")):
                     (copies / rel).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(project.root / rel, copies / rel)
-                    if not rel.endswith(".bib"):
-                        sources.append(copies / rel)
+            sources = [copy]
+            text = tree.whole(copy.read_text(encoding="utf-8", errors="replace"), copy.parent, copies)
+            slides = bool(re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}", text))
+            copy.write_text(tree.prepare_latex(text, None if fmt in FORMULAS else drawn.take), encoding="utf-8", newline="")
+        _draw(drawn, sources)
         tex = _all_text(copy)
         folders = [main.parent, project.root]
         for named in re.findall(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}", tex):
             folders += [main.parent / p for p in re.findall(r"\{([^{}]*)\}", named)]
-        slides = bool(re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}", tex))
         for source in sources:
             text = source.read_text(encoding="utf-8", errors="replace")
-            text = _ease(rewrite.slides(text) if slides else text, folders, work)
+            text = _ease(text, folders, work)
             source.write_text(text, encoding="utf-8", newline="")
         heading = rewrite.in_language(rewrite.REFERENCES, tex, "References")
-        options += ["-M", f"reference-section-title={heading}"]
+        about = ["-M", f"reference-section-title={heading}"]
         if slides and fmt == "pptx":
             options += ["--slide-level=2"]
         if fmt in ("epub", "html", "xhtml", "docbook", "tei", "xml") and "\\title" not in tex:  # they are listed by it
-            options += ["-M", f"title={project.name}"]
+            about += ["-M", f"title={project.name}"]
         places = os.pathsep.join(str(p) for p in (copy.parent, copies, main.parent, project.root))
-        said = _run(["pandoc", "-f", "latex", "--citeproc", *options, f"--resource-path={places}", copy.name], copy.parent)
-        return [*lost, *_what_is_missing(said, tex)]
+        place = f"--resource-path={places}"
+        said, more = _convert(["-f", "latex", "--citeproc", *about, place, copy.name], [*options, place], copy.parent, fmt)
+        return [*lost, *more, *_what_is_missing(said, tex)]
 
 
 def export(project: Project, dest: str | Path, fmt: str = "") -> Exported:

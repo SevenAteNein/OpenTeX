@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+from . import authors
+
 ARG = r"\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}"  # {…}, with two more levels inside
 OPTION = r"(?:\s*\[[^\]]*\])?"
 
@@ -206,7 +208,10 @@ def _group(tex: str, at: int) -> int:
 
 def poster(tex: str) -> str:
     """tikzposter's \\block{Title}{Words} as a heading and what it is about."""
-    tex = re.sub(r"\\(?:column|subcolumn)\s*\{[^{}]*\}", "", tex)
+    tex = re.sub(r"\\(?:column|subcolumn)\s*\{[^{}]*\}|\\(?:begin|end)\s*\{(?:sub)?columns\}", "", tex)
+    tex = re.sub(r"(?m)^[ \t]*%[^\n]*\n", "", tex)  # a block in a comment is none
+    figure = r"\\begin\{tikzfigure\}\s*(?:\[((?:[^\[\]{}]|\{[^{}]*\})*)\])?(.*?)\\end\{tikzfigure\}"
+    tex = re.sub(figure, lambda m: f"\\begin{{figure}}{m[2]}" + (f"\\caption{{{m[1]}}}" if m[1] else "") + "\\end{figure}", tex, flags=re.S)
     rx = re.compile(r"\\(block|innerblock|note)(?![A-Za-z])\s*(?:\[[^\]]*\]\s*)?(?=\{)")
     while m := rx.search(tex):
         end = _group(tex, m.end())
@@ -278,15 +283,21 @@ def for_texmacs(tex: str) -> str:
     return tex
 
 
+def who(tex: str) -> str:
+    """The authors in LaTeX's plain form, and below the title what else a class has commands for."""
+    tex, about = authors.plain(tex)
+    if about and (m := re.search(r"^[^%\n]*?\\maketitle(?![A-Za-z])", tex, re.M) or re.search(r"^[^%\n]*?\\begin\s*\{document\}", tex, re.M)):
+        tex = tex[: m.end()] + "\n\n" + "\n\n".join(about) + "\n\n" + tex[m.end() :]
+    return tex
+
+
 def front(tex: str) -> str:
     """An abstract and keywords given as commands, or before the document begins."""
     begin = re.search(r"^[^%\n]*?\\begin\s*\{document\}", tex, re.M)
     if not begin:
         return tex
     tex = re.sub(r"\\acks\s*" + ARG, r"\n\n\\textbf{Acknowledgements.} \1\n\n", tex)
-    tex = re.sub(r"\\IEEEauthorblockN\s*" + ARG, r"\1", tex)
-    if "\\author{" not in tex:  # APA
-        tex = re.sub(rf"\\authorsnames{OPTION}\s*{ARG}", lambda m: "\\author{" + re.sub(r"\s*,\s*", r" \\and ", m[1]) + "}", tex)
+    tex = re.sub(r"\\IEEEPARstart\s*" + ARG + r"\s*" + ARG, r"\1\2", who(tex))  # a large first letter
     begin = re.search(r"^[^%\n]*?\\begin\s*\{document\}", tex, re.M)
     word, early = in_language(KEYWORDS, tex, "Keywords"), []
 

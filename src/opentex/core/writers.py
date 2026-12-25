@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from . import drawings
 from . import formula as F
 from .tree import ABSTRACT, _simple, el, kinds, language, reference_of, rows_of, side, signs, words
 
@@ -40,6 +41,25 @@ class Writer:
         self.known = kinds(doc)
         self.lang = language(doc)[:2] or "en"
         self.notes = 0
+
+    drawn = None
+    STARTS = ""
+
+    def drawing(self, name: str) -> str:
+        """The code of a drawing, if this is the name of one."""
+        n = self.drawn.number(name) if self.drawn else 0
+        if not n:
+            return ""
+        self.codes = {**getattr(self, "codes", {}), n: drawings.spoken(self.drawn.codes[n - 1], self.dialect, self.math, "".join(self.drawn.each[n - 1].lines))}
+        return self.codes[n]
+
+    def for_drawings(self) -> str:
+        if not (codes := getattr(self, "codes", {})):
+            return ""
+        need = drawings.Needs()
+        for n in sorted(codes):
+            need.add(self.drawn.each[n - 1])
+        return drawings.head(need, "\n".join(codes.values()), self.dialect) + "\n"
 
     def math(self, tex: str) -> str:
         try:
@@ -78,11 +98,13 @@ class Writer:
     def block(self, x: dict) -> str:
         kind, c = x["t"], x.get("c")
         if kind in ("Para", "Plain"):
-            return self.inlines(c).strip()
+            said = self.inlines(c).strip()
+            return self.STARTS + said if said.startswith("\\starttikz") else said  # a drawing starts no paragraph there
         if kind == "LineBlock":
             return self.br.join(self.inlines(line) for line in c)
         if kind == "Div":
-            return self.blocks(c[1])
+            inside = self.blocks(c[1])
+            return self.CENTER % inside if inside and "center" in c[0][1] else inside
         if kind == "RawBlock":
             return ""
         return getattr(self, "b_" + kind.lower())(c)
@@ -119,6 +141,8 @@ _UNNUMBERED = ("subject", "subsubject", "subsubsubject", "subsubsubsubject", "su
 
 class Context(Writer):
     dialect = "context"
+    STARTS = "\\dontleavehmode\n"
+    CENTER = "\\startalignment[middle]\n%s\n\\stopalignment"
     br = "\\crlf\n"
     SIGNS = {
         "\\": "\\letterbackslash{}", "{": "\\{", "}": "\\}", "%": "\\%", "$": "\\$", "#": "\\#", "&": "\\&", "^": "\\letterhat{}",
@@ -132,6 +156,7 @@ class Context(Writer):
         head = CONTEXT_HEAD.format(lang=self.lang)
         body = self.blocks(self.doc["blocks"])
         front = self.front()
+        head += self.for_drawings()
         for name, meaning in _CONTEXT_LACKS.items():
             if re.search(re.escape(name) + r"(?![A-Za-z])", body):
                 head += f"\\define{name}{{{meaning}}}\n"
@@ -143,7 +168,7 @@ class Context(Writer):
         title, authors, date = _format(self.doc, "title"), _several(self.doc, "author"), _format(self.doc, "date")
         out = ""
         if title or authors or date:
-            lines = [f"  {{\\bfd {self.inlines(title)}}} \\par"] if title else []
+            lines = [f"  {{\\bfd\\setupinterlinespace {self.inlines(title)}\\endgraf}} \\par"] if title else []
             lines += [f"  {self.inlines(a)} \\par" for a in authors]
             lines += [f"  {{\\tfx {self.inlines(date)}}} \\par"] if date else []
             out = "\\startalignment[middle]\n" + "\n".join(lines) + "\n\\stopalignment\n\n\\blank[big]\n\n"
@@ -197,6 +222,8 @@ class Context(Writer):
 
     def i_image(self, c):
         width = _width(c[0]).replace("\\hsize", "\\textwidth")
+        if code := self.drawing(c[2][0]):
+            return code
         return f"\\externalfigure[{c[2][0]}]" + (f"[width={width}]" if width else "")
 
     def i_note(self, c):
@@ -300,11 +327,17 @@ DEFINITIONS: dict[str, tuple[str, str]] = {
         "",
         "\\font\\sectionfont=cmbx12\n\\def\\heading#1#2{\\bigbreak\\noindent{#1#2}\\par\\nobreak\\medskip\\noindent\\ignorespaces}",
     ),
-    "\\title": ("", "\\font\\titlefont=cmbx12 scaled\\magstep2\n\\def\\title#1{\\centerline{\\titlefont#1}\\medskip}"),
-    "\\author": ("", "\\def\\author#1{\\centerline{#1}}"),
+    "\\title": ("", "\\font\\titlefont=cmbx12 scaled\\magstep2\n\\def\\title#1{{\\leftskip=0pt plus1fill \\rightskip=\\leftskip \\parfillskip=0pt \\parindent=0pt "
+        "\\hyphenpenalty=10000 \\baselineskip=18pt \\titlefont#1\\par}\\medskip}"),
+    "\\author": ("", "\\def\\author#1{{\\leftskip=0pt plus1fill \\rightskip=\\leftskip \\parfillskip=0pt \\parindent=0pt #1\\par}\\smallskip}"),
     "\\date": ("", "\\def\\date#1{\\smallskip\\centerline{#1}\\bigskip}"),
     "\\beginabstract": ("", "\\def\\beginabstract#1{\\begingroup\\narrower\\smallskip\\noindent{\\bf#1.} \\ignorespaces}\n\\def\\endabstract{\\par\\endgroup\\bigskip}"),
     "\\beginquote": ("", "\\def\\beginquote{\\par\\begingroup\\narrower\\smallskip\\noindent\\ignorespaces}\n\\def\\endquote{\\par\\endgroup\\smallskip\\noindent\\ignorespaces}"),
+    "\\begincentered": (
+        "",
+        "\\def\\begincentered{\\par\\begingroup\\leftskip=0pt plus1fil \\rightskip=\\leftskip \\parfillskip=0pt \\parindent=0pt \\ignorespaces}\n"
+        "\\def\\endcentered{\\par\\endgroup}",
+    ),
     "\\formulanumber": (
         "\\label",
         "\\newcount\\lastformula\n\\def\\formulanumber#1{\\global\\advance\\lastformula by1 (\\number\\lastformula)"
@@ -353,7 +386,8 @@ DEFINITIONS: dict[str, tuple[str, str]] = {
         "",
         "\\def\\picture#1#2{\\hbox{\\ifx\\XeTeXpicfile\\undefined\\ifx\\pdfximage\\undefined\\ifx\\saveimageresource\\undefined[#2]\\else"
         "\\saveimageresource#1{#2}\\useimageresource\\lastsavedimageresourceindex\\fi\\else\\pdfximage#1{#2}\\pdfrefximage\\pdflastximage\\fi"
-        "\\else\\XeTeXpicfile \"#2\" #1 \\fi}}",
+        "\\else\\xetexpicture#2.pdf\\relax \"#2\" #1 \\fi}}\n"
+        "\\def\\xetexpicture#1.pdf#2\\relax{\\def\\rest{#2}\\ifx\\rest\\empty\\XeTeXpicfile\\else\\XeTeXpdffile\\fi}",
     ),
     "\\Bbb": ("", "\\input amssym"),
     "\\iint": ("", "\\def\\iint{\\int\\mkern-9mu\\int}"),
@@ -372,6 +406,7 @@ DEFINITIONS: dict[str, tuple[str, str]] = {
 
 class Plain(Writer):
     dialect = "plain"
+    CENTER = "\\begincentered\n%s\n\\endcentered"
     br = "\\hfil\\break\n"
     SIGNS = {
         "\\": "$\\backslash$", "{": "$\\{$", "}": "$\\}$", "%": "\\%", "$": "\\$", "#": "\\#", "&": "\\&", "_": "\\_", "~": "\\char126{}", "^": "\\char94{}",
@@ -412,6 +447,11 @@ class Plain(Writer):
 
     def write(self) -> str:
         body = self.front() + self.blocks(self.doc["blocks"])
+        head = "\n".join([f"% language: {self.lang}", BEGIN, *self.definitions(body), END])
+        return f"{head}\n{self.for_drawings()}\n{body}\n\n\\bye\n"
+
+    def definitions(self, body: str) -> list[str]:
+        """The macros that this text uses."""
         used: list[str] = []
 
         def need(name: str) -> None:
@@ -431,8 +471,7 @@ class Plain(Writer):
         order = [n for n in DEFINITIONS if n in used]
         first = [n for n in ("\\sectionnumber", "\\label") if n in order]
         order = [*first, *(n for n in order if n not in first)]
-        head = "\n".join([f"% language: {self.lang}", BEGIN, *(DEFINITIONS[n][1] for n in order), END])
-        return f"{head}\n\n{body}\n\n\\bye\n"
+        return [DEFINITIONS[n][1] for n in order]
 
     def front(self) -> str:
         title, authors, date = _format(self.doc, "title"), _several(self.doc, "author"), _format(self.doc, "date")
@@ -494,6 +533,8 @@ class Plain(Writer):
         return f"\\href{{{url}}}{{{self.inlines(c[1])}}}"
 
     def i_image(self, c):
+        if code := self.drawing(c[2][0]):
+            return code
         width = _width(c[0])
         return f"\\picture{{{'width' + width if width else ''}}}{{{c[2][0]}}}"
 
@@ -587,8 +628,10 @@ def for_plain(tex: str) -> str:
     return tex
 
 
-def write(doc: dict, family: str) -> tuple[str, set[str]]:
-    """The document, and what could not be said in it."""
+def write(doc: dict, family: str, drawn=None) -> tuple[str, set[str]]:
+    """The document, and what could not be said in it. `drawn` are its drawings, if it has any: their code is put where the
+    document has a picture by the name of one."""
     w = {"context": Context, "plain": Plain}[family](doc)
+    w.drawn = drawn
     return w.write(), w.lost
 

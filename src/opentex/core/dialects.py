@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from . import authors
+
 _CLASS = re.compile(r"^(?P<lead>[^%\n]*)\\documentclass\s*(?:\[(?P<options>[^\]]*)\])?\s*\{\s*(?P<name>[\w-]+)\s*\}", re.M)
 _AMS = {"amsart", "amsbook", "amsproc", "aomart"}
 _BOOKS = {"book", "report", "scrbook", "scrreprt", "memoir", "amsbook"}
@@ -89,22 +91,12 @@ def changed_class(text: str, fmt: str) -> str:
     change = with_class(text, fmt)
     if not change:
         return text
+    kind = authors.class_of(text)
     text = text[: change[0]] + change[2] + text[change[1] :]
-    m = re.search(r"^[ \t]*\\author\s*(?=\{)", text, re.M)
-    end = _group_end(text, m.end()) if m else -1
-    if end > 0 and fmt != "latex":  # each by itself
-        names = re.split(r"\s*\\and(?![A-Za-z])\s*", text[m.end() + 1 : end - 1].strip())
-        if len(names) > 1:
-            text = text[: m.start()] + "\n".join(f"\\author{{{n}}}" for n in names) + text[end:]
-    elif end > 0:  # all in one
-        names, last = [text[m.end() + 1 : end - 1]], end
-        while n := re.compile(r"\s*\\author\s*(?=\{)").match(text, last):
-            last = _group_end(text, n.end())
-            if last < 0:
-                break
-            names.append(text[n.end() + 1 : last - 1])
-        if len(names) > 1 and last > 0:
-            text = text[: m.start()] + "\\author{" + " \\and ".join(names) + "}" + text[last:]
+    people, spans, about = authors.read(text, ("subjclass", "dedicatory") if fmt == "amslatex" else (), kind)
+    if people:
+        said = authors.commands(people, fmt) if fmt != "latex" else authors.in_one(people)
+        text = authors.replace(text, spans, said)
     title = re.search(r"^[ \t]*\\maketitle[ \t]*\n", text, re.M)
     abstract = re.search(r"^[ \t]*\\begin\{abstract\}.*?\\end\{abstract\}[ \t]*\n", text, re.M | re.S)
     if title and abstract:
@@ -112,6 +104,8 @@ def changed_class(text: str, fmt: str) -> str:
             text = text[: title.start()] + abstract[0] + title[0] + text[title.end() : abstract.start()] + text[abstract.end() :]
         elif fmt == "latex" and abstract.end() <= title.start():
             text = text[: abstract.start()] + text[abstract.end() : title.end()] + abstract[0] + text[title.end() :]
+    if about and (m := re.search(r"^[ \t]*\\maketitle[ \t]*\n", text, re.M)):
+        text = text[: m.end()] + "\n" + "\n\n".join(about) + "\n\n" + text[m.end() :]
     return _into_document(text) if fmt == "revtex" else text
 
 

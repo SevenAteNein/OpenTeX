@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+
+- TikZ drawings come along when a project changes its format. ConTeXt and Plain TeX get the code; Typst and TeXmacs get a
+  picture, with the code beside it in the folder `drawings`, from where it returns on the way back to TeX.
+- So do the authors' addresses, e-mails, ORCID iDs, and notes, from and to the commands of each journal's class.
+- *Export as…* makes pictures of TikZ drawings, too. Posters, which came out empty, have their text, and slides of PPTX their pictures.
+- Long titles are broken into lines in Plain TeX, and set with enough room between the lines in ConTeXt.
+- A new test passes a document with drawings and authors through all 42 pairs of formats in a row and compares it after every step.
+
 ## 0.11.2
 
 - `opentex-full` lacked TeX packages that 14 of the 33 templates need, among them `cleveref`, `pgfplots`, and `tikzposter`.

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from opentex.core import readers, tree
+from opentex.core import drawings, readers, tree
 from opentex.core import translate as tr
 from opentex.core.compiler import Compiler, which
 from opentex.core.dialects import changed_class, fits
@@ -153,7 +153,7 @@ def _formula(tex: str) -> str:
 def stock(doc: dict) -> dict[str, list]:
     """All that a document says, by kind."""
     out: dict[str, list] = {k: [] for k in ("words", "heads", "emph", "strong", "code", "formulas", "numbered", "references", "links", "notes", "items", "tables",
-                                            "captions", "pictures", "blocks", "marks", "quotes")}  # fmt: skip
+                                            "captions", "pictures", "blocks", "marks", "quotes", "centred")}  # fmt: skip
     known = tree.kinds(doc)
 
     def words(x) -> str:
@@ -174,7 +174,7 @@ def stock(doc: dict) -> dict[str, list]:
         if kind in ("Code", "CodeBlock"):
             return c[1] + (" " if kind == "CodeBlock" else "")
         if kind == "Link" or kind == "Image":
-            return words(c[1])
+            return words(c[1]) if kind == "Link" or words(c[1]) != "image" else ""  # so Pandoc calls one that nothing is said about
         if kind in ("Para", "Plain", "Header"):
             return words(c if kind != "Header" else c[2]) + " "
         return words(c)
@@ -221,6 +221,8 @@ def stock(doc: dict) -> dict[str, list]:
                 out["pictures"].append(c[2][0])
             elif kind == "CodeBlock":
                 out["blocks"].append(c[1].strip("\n"))
+            elif kind == "Div" and "center" in c[0][1]:
+                out["centred"].append(neat(words(c)) or len(c[1]))
             elif kind == "BlockQuote":
                 out["quotes"].append(neat(words(c)))
         return row
@@ -229,24 +231,26 @@ def stock(doc: dict) -> dict[str, list]:
     for name in ("title", "date", "author", "abstract"):
         said = doc["meta"].get(name) or {}
         out[name] = [neat(words(x)) for x in said["c"]] if said.get("t") == "MetaList" else [neat(words(said.get("c")))]
+    out["thanks"] = []
+    tree.walk(doc["meta"], lambda row: (out["thanks"].extend(neat(words(x["c"])) for x in row if x.get("t") == "Note"), row)[1])
     out["words"] = neat(words(doc["blocks"])).split(" ")
     for name in ("formulas", "numbered", "marks"):  # a formula on a line of its own may stand within the paragraph or after it
         out[name].sort()
     return out
 
 
-def read(folder: Path, main: str, fmt: str, work: Path) -> dict:
-    """The document's tree, by the way that a translation takes."""
+def read(folder: Path, main: str, fmt: str, work: Path, drawn: drawings.Drawings | None = None) -> dict:
+    """The document's tree, by the way that a translation takes. Its drawings go into `drawn`."""
     source = folder / main
     language = "plain" if fmt == "plain" else tr.FAMILY[fmt]
     work.mkdir(exist_ok=True)
     text = tr._texmacs_as_latex(source) if language == "texmacs" else source.read_text(encoding="utf-8")
     if language == "typst":
-        return tr._read_typst(text, folder, work)
+        return tr._read_typst(text, folder, work, drawn)
     if language in ("plain", "context"):
-        text, unknown = readers.read(text, language)
+        text, unknown = readers.read(drawn.take_other(text, language) if drawn else text, language)
         assert not unknown, unknown
-    return tr._read_latex(text, folder, folder, work)[0]
+    return tr._read_latex(text, folder, folder, work, drawn)[0]
 
 
 def pass_on(folder: Path, main: str, old: str, new: str, to: Path) -> str:
@@ -256,6 +260,8 @@ def pass_on(folder: Path, main: str, old: str, new: str, to: Path) -> str:
     shutil.copyfile(folder / main, to / name)
     for beside in (*folder.glob("*.png"), *folder.glob("*.bib")):
         shutil.copyfile(beside, to / beside.name)
+    if (folder / drawings.FOLDER).is_dir():
+        shutil.copytree(folder / drawings.FOLDER, to / drawings.FOLDER)
     p = Project(to)
     p.meta.main, p.meta.format = name, old
     if not tr.needs_translation(p, new):
@@ -398,7 +404,7 @@ def test_through_every_pair_of_formats(tmp_path, monkeypatch):
     # What is compared must be there to begin with, or losing it would go unseen.
     assert [r[1:] for r in first["references"]] == [("eq:gauss", "formula"), ("sec:first", "head"), ("tab:small", "table"), ("fig:pic", "figure")]
     assert len(first["formulas"]) >= 10 and "Straße," in first["words"] and first["author"] == ["Ada Lovelace", "Émile Größe"]
-    assert all(first[k] for k in first), [k for k in first if not first[k]]
+    assert all(first[k] for k in first if k not in ("thanks", "centred")), [k for k in first if not first[k]]
     path, main, stages = every_pair(names), "main.tex", []
     for i, (old, new) in enumerate(zip(path, path[1:]), 1):  # noqa: B905
         to = tmp_path / f"{i}-{new}"
@@ -417,3 +423,88 @@ def test_through_every_pair_of_formats(tmp_path, monkeypatch):
                 assert "??" not in said and "[?" not in said, folder.name
                 assert not re.search("textasciitilde|textless|textgreater|textbar", said), folder.name  # TeXmacs prints what it does not know
     assert set(LATEX) <= set(names)
+
+
+DRAWN = r"""\documentclass[11pt]{article}
+\usepackage{amsmath,tikz,pgfplots,tikz-cd}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\pgfplotsset{compat=1.17}
+\definecolor{accent}{HTML}{0F766E}
+\colorlet{soft}{accent!20}
+\tikzset{box/.style={draw=accent, fill=soft, rounded corners, font=\small\bfseries}}
+\newcommand{\dotmark}{\tikz[baseline=-0.5ex]\fill[orange] (0,0) circle (0.5ex);}
+\newcommand{\lab}[1]{\textit{#1}}
+\usepackage{hyperref}
+\title{Drawn}
+\author{Ada Example\thanks{Supported by nobody.} \\ Department of Physics, Example University, Lisbon \\ \href{mailto:ada_x@example.edu}{\texttt{ada\_x@example.edu}}
+  \and Ben Sample \\ Sample College, Oslo}
+\date{May 2027}
+\begin{document}
+\maketitle
+Words before the mark \dotmark{} and after it.
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    % a comment
+    \node[box] (a) {A \& $\frac{x_1}{2}$};
+    \node[box, right=of a, align=center] (b) {\lab{two}\\ lines};
+    \begin{scope}[shift={(0,-1.2)}] \foreach \i in {1,...,4} \fill[accent!50!black] (\i,0) circle (2pt); \end{scope}
+    \draw[-{Stealth[length=2mm]}] (a) -- (b); \fill[red] ($(a)!0.5!(b)$) circle (1pt);
+  \end{tikzpicture}
+  \caption{Boxes}\label{fig:boxes}
+\end{figure}
+See Figure~\ref{fig:boxes}.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[xlabel={$x$}, ylabel={Share (\%)}, width=7cm, height=5cm, legend pos=north west]
+  \addplot[accent, mark=*] coordinates {(0,1) (1,3) (2,2)}; \addlegendentry{One}
+  \addplot[blue, domain=0:2] {x^2};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d] & B \arrow[d, "g"] \\ C \arrow[r] & D \end{tikzcd} \]
+
+The last words.
+\end{document}
+"""
+
+
+def drawn_stock(folder: Path, main: str, fmt: str, work: Path) -> dict:
+    drawn = drawings.Drawings(folder)
+    out = stock(read(folder, main, fmt, work, drawn))
+    # Plain TeX writes a fraction in its own way, and spaces and braces around a formula say nothing.
+    out["drawings"] = [re.sub(r"\s+", "", c) for c in drawn.codes]
+    out["libraries"], out["styles"] = sorted(drawn.needs.libraries), sorted(re.sub(r"\s+", "", x) for x in drawn.needs.lines if "tikzset" in x or "lab" in x)
+    out["colours"] = {c: drawings._hex(drawings._rgb(c, drawn.needs.colors)) for c in drawn.needs.colors}
+    return out
+
+
+@pandoc
+@pytest.mark.skipif(not HAS["pdflatex"], reason="LaTeX is not installed")
+def test_drawings_and_authors_through_every_pair(tmp_path, monkeypatch):
+    names = [f for f in FORMATS if f != "texmacs" or HAS["texmacs"]]
+    monkeypatch.setenv("TEXMACS_HOME_PATH", str(tmp_path / "texmacs-home"))
+    (tmp_path / "texmacs-home").mkdir()
+    folder = tmp_path / "0-latex"
+    folder.mkdir()
+    (folder / "main.tex").write_text(DRAWN, encoding="utf-8")
+    first = drawn_stock(folder, "main.tex", "latex", tmp_path / "work")
+    assert len(first["drawings"]) == 4 and first["colours"] == {"accent": "0F766E", "soft": "CFE4E2"} and len(first["styles"]) == 2
+    assert first["author"] == ["Ada Example· Department of Physics, Example University, Lisbon ada_x@example.edu", "Ben Sample Sample College, Oslo"]
+    assert first["thanks"] == ["Supported by nobody."]
+    path, main, stages = every_pair(names), "main.tex", []
+    for i, (old, new) in enumerate(zip(path, path[1:]), 1):  # noqa: B905
+        to = tmp_path / f"{i}-{new}"
+        main = pass_on(folder, main, old, new, to)
+        folder = to
+        stages.append((new, folder))
+        now = drawn_stock(folder, main, new, tmp_path / "work")
+        assert now == first, (f"step {i}, {old} to {new}", differences(first, now))
+    ready = [folder for fmt, folder in stages if _can_compile(fmt)]
+    with ThreadPoolExecutor(4) as pool:
+        for folder, said in zip(ready, pool.map(compiled_words, ready)):  # noqa: B905
+            for word in ("Lisbon", "Oslo", "example.edu", "Share", "One", "two", "last") if said else ():  # words in the drawings, too
+                assert word.casefold() in said.casefold(), (folder.name, word)

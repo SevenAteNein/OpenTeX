@@ -1,6 +1,7 @@
 """The document in other formats."""
 
 import re
+import subprocess
 import zipfile
 
 import pytest
@@ -12,6 +13,11 @@ from opentex.core.exports import export
 from opentex.core.project import create_project
 from opentex.core.rewrite import slides
 from opentex.core.translate import TranslateError
+
+
+def _can_draw():
+    return bool(which("pdflatex") and which("kpsewhich")) and subprocess.run([which("kpsewhich"), "tikz.sty"], stdout=subprocess.DEVNULL).returncode == 0
+
 
 needs_pandoc = pytest.mark.skipif(not which("pandoc"), reason="needs Pandoc")
 
@@ -76,7 +82,7 @@ def test_an_article(tmp_path, fmt):
     before = {f: (p.root / f).read_bytes() for f in p.files()}
     (tmp_path / f"a.{fmt}").write_text("old", encoding="utf-8")
     made = export(p, tmp_path / f"a.{fmt}")
-    assert zipfile.is_zipfile(made.path) and made.lost == ["1 drawing"]  # TikZ, and every formula came along
+    assert zipfile.is_zipfile(made.path) and made.lost == ([] if _can_draw() else ["1 drawing"])  # every formula came along
     with zipfile.ZipFile(made.path) as z:
         text = " ".join(z.read(n).decode("utf-8", "replace") for n in z.namelist() if n.endswith(("xml", "xhtml")))
     assert "Barab" in text and "References" in text and "tipping" in text
@@ -200,3 +206,42 @@ def test_no_formulas(tmp_path):
     if which("pandoc"):
         with pytest.raises(TranslateError, match="no formulas"):
             export(p, tmp_path / "a.mml")
+
+
+@needs_pandoc
+def test_a_poster_is_not_empty(tmp_path):
+    made = export(create_project(tmp_path, "Demo", "poster"), tmp_path / "a.docx")
+    with zipfile.ZipFile(made.path) as z:
+        text, pictures = z.read("word/document.xml").decode(), [n for n in z.namelist() if n.startswith("word/media/")]
+    assert "Motivation" in text and "lamp posts" in text and "boxes placed inside" not in text
+    assert (len(pictures), made.lost) == ((2, []) if _can_draw() else (0, ["2 drawings"]))
+
+
+@needs_pandoc
+def test_a_drawing_that_does_not_compile_is_named(tmp_path):
+    p = create_project(tmp_path, "Demo", "blank")
+    tex = r"\documentclass{article}\usepackage{tikz}\begin{document}Hi \begin{tikzpicture}\nonsense\end{tikzpicture} there\end{document}"
+    (p.root / p.meta.main).write_text(tex, encoding="utf-8")
+    assert export(p, tmp_path / "a.docx").lost == ["1 drawing"]
+
+
+def test_a_picture_has_a_slide_to_itself():
+    image = {"t": "Image", "c": [["", [], []], [], ["a.png", ""]]}
+    figure = {"t": "Figure", "c": [["", [], []], [None, []], [{"t": "Plain", "c": [image]}]]}
+    words, head = {"t": "Para", "c": [{"t": "Str", "c": "Words"}]}, {"t": "Header", "c": [1, ["a", [], []], [{"t": "Str", "c": "A"}]]}
+    doc = {"blocks": [head, figure, head, words, figure, words, {"t": "Para", "c": [{"t": "Str", "c": "See"}, image]}]}
+    assert exports._for_slides(doc) == 1  # the one within a line
+    assert [x["t"] for x in doc["blocks"]] == ["Header", "Figure", "Header", "Para", "Header", "Figure", "Header", "Para", "Para"]
+    assert [x["c"][1][0] for x in doc["blocks"] if x["t"] == "Header"] == ["a", "a", "", ""]  # an anchor is there once
+
+
+@needs_pandoc
+def test_pictures_beside_words_are_on_slides(tmp_path):
+    pytest.importorskip("pymupdf") if not which("pdftocairo") else None
+    p = create_project(tmp_path, "Demo", "blank")
+    (p.root / "plot.pdf").write_bytes(_minimal_pdf())
+    tex = r"\documentclass{article}\usepackage{graphicx}\begin{document}\section{One} Words.\begin{figure}\includegraphics{plot.pdf}\caption{It}\end{figure} More.\end{document}"
+    (p.root / p.meta.main).write_text(tex, encoding="utf-8")
+    made = export(p, tmp_path / "a.pptx")
+    with zipfile.ZipFile(made.path) as z:
+        assert any(n.startswith("ppt/media/") for n in z.namelist()) and not made.lost

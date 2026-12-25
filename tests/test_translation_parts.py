@@ -180,7 +180,7 @@ def test_named():
 @pandoc
 def test_nothing_goes_without_a_word(tmp_path):
     doc, lost = translate._read_latex(MIXED, tmp_path, tmp_path, tmp_path)
-    assert lost == ["\\affiliation, \\unheard"]
+    assert lost == ["\\unheard"]  # but \affiliation came along
     said = tree.plain_text(doc["blocks"])
     assert [x for x in ("a€b", "x–y", "box", "beside", "|7", "\\dag", "2\\,\\mathrm{kg}", "both") if x not in said] == []
     assert "1-2" not in said and "lr" not in said

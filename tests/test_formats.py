@@ -4,6 +4,7 @@ import os
 import time
 
 import pytest
+from test_exports import _can_draw
 
 from opentex.core import translate as tr
 from opentex.core.compiler import compile_project, which
@@ -101,7 +102,7 @@ def test_typst(tmp_path):
     p = create_project(tmp_path, "P", "article")
     out = _switch(p, "typst")
     text = (p.root / out.main).read_text(encoding="utf-8")
-    assert out.lost == ["1 drawing"] and "begin{align}" not in text and "@" in text and "#ref(<sec:model>" in text
+    assert out.lost == ([] if _can_draw() else ["1 drawing"]) and "begin{align}" not in text and "@" in text and "#ref(<sec:model>" in text
     assert "= Introduction" in text and '#bibliography(("references.bib", ))' in text
     res = compile_project(p)
     assert res.ok and res.pdf.stat().st_size > 5000, res.output

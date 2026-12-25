@@ -393,7 +393,9 @@ class Context(Reader):
             at, titled = end, True
         block = re.compile(r"(?:\s|%[^\n]*\n)*\\startalignment\s*\[(?:middle|center)\](.*?)\\stopalignment", re.S).match(text, at)
         if block and (titled or re.match(r"\s*\{\s*\\(?:bf|tf)[a-d]", block[1])):
-            lines = [x.strip() for x in re.split(r"\\(?:par|crlf|blank(?:\[[^\]]*\])?|smallskip|medskip|bigskip)(?![A-Za-z])|\n[ \t]*\n", block[1])]
+            # Each author has a paragraph, whose lines say more of them.
+            crlf = "" if re.search(r"\\par(?![A-Za-z])|\n[ \t]*\n", block[1].strip()) else "crlf|"
+            lines = [x.strip() for x in re.split(rf"\\(?:par|{crlf}blank(?:\[[^\]]*\])?|smallskip|medskip|bigskip)(?![A-Za-z])|\n[ \t]*\n", block[1])]
             lines = [x for x in lines if x.strip("{} \n")]
             if not titled and lines:
                 self.front["title"] = self.bare(lines.pop(0))
@@ -410,7 +412,7 @@ class Context(Reader):
 
     def bare(self, text: str) -> str:
         """Without the size and the weight that a title or a name is set in."""
-        text = re.sub(r"^\{\s*\\(?:bf|tf|rm|ss)(?:[a-d]|x{1,2})?(?:\\setupinterlinespace)?(?![A-Za-z])\s*(.*)\}$", r"\1", text.strip(), flags=re.S)
+        text = re.sub(r"^\{\s*\\(?:bf|tf|rm|ss)(?:[a-d]|x{1,2})?(?:\\setupinterlinespace)?(?![A-Za-z])\s*(.*?)\s*(?:\\endgraf\s*)?\}$", r"\1", text.strip(), flags=re.S)
         return self.sub(text).strip()
 
     def command(self, name: str) -> str:
@@ -457,9 +459,12 @@ class Context(Reader):
             return ""
         if name.startswith("start"):
             kind = name[5:]
-            while self.given() is not None:
-                pass
+            said = ""
+            while (given := self.given()) is not None:
+                said += given
             inside = self.up_to("stop" + kind, "start" + kind)
+            if kind == "alignment" and re.search(r"middle|center", said):
+                return f"\n\n\\begin{{center}}\n{self.sub(inside)}\n\\end{{center}}\n\n"
             if kind in ("alignment", "narrower", "linecorrection", "standardmakeup", "columns", "mixedcolumns", "framedtext", "color", "style", "tightblock"):
                 return f"\n\n{self.sub(inside)}\n\n"
             if kind in ("luacode", "MPcode", "MPpage", "useMPgraphic", "uniqueMPgraphic", "reusableMPgraphic", "setups", "mode", "notmode", "hiding", "buffer", "tikzpicture"):
@@ -1111,6 +1116,9 @@ class Plain(Reader):
 
     def c_term(self):
         return f"\x029{self.sub(self.group())}\x03"
+
+    def c_begincentered(self):
+        return f"\n\n\\begin{{center}}\n{self.paragraphs(self.sub(self.up_to('endcentered', 'begincentered'))).strip()}\n\\end{{center}}\n\n"
 
     def c_beginquote(self):
         return f"\n\n\\begin{{quote}}\n{self.paragraphs(self.sub(self.up_to('endquote', 'beginquote'))).strip()}\n\\end{{quote}}\n\n"
