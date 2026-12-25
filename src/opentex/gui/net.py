@@ -142,7 +142,7 @@ class IrohWire(QObject):
             self._writing.add_done_callback(_busy.discard)
 
     def route(self) -> str:
-        """How the bytes travel right now: "direct", "relayed" or "" if unknown."""
+        """How the bytes travel right now: "direct", "relayed", or "" if unknown."""
         for p in self.conn.paths():
             if p.is_selected:
                 return "relayed" if p.is_relay else "direct"

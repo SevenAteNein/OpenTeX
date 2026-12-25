@@ -1,7 +1,7 @@
 {
   "id": "book",
   "name": "Book",
-  "description": "A trade-paperback book with front matter, parts and chapters, elegant chapter headings and back matter.",
+  "description": "A trade-paperback book with front matter, parts and chapters, elegant chapter headings, and back matter.",
   "category": "book",
   "engine": "pdflatex",
   "main": "main.tex",

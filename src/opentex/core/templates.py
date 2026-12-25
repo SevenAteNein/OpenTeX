@@ -139,7 +139,7 @@ def unregister_template(template_id: str) -> None:
 
 
 class TemplateError(Exception):
-    """`what` says what is wrong: "empty", "large" or "no-document"."""
+    """`what` says what is wrong: "empty", "large", or "no-document"."""
 
     def __init__(self, what: str):
         super().__init__(what)

@@ -1,7 +1,7 @@
 """Operational transformation of plain text, for editing one document together.
 
 An operation is a list of steps over the whole text: ``n > 0`` keeps n characters,
-``n < 0`` deletes n characters and a string inserts it. Positions count Unicode
+``n < 0`` deletes n characters, and a string inserts it. Positions count Unicode
 code points. `transform` lets two operations made on the same text be applied in
 either order with the same result.
 """

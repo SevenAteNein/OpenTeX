@@ -22,7 +22,7 @@ PER_LINE = 12  # a long line of source can fill half a page: that many places in
 
 
 def _rising(ys: list[tuple[int, float]]) -> list[int]:
-    """The longest part that goes down the pages. Page heads, footnotes and floats are not where the text is."""
+    """The longest part that goes down the pages. Page heads, footnotes, and floats are not where the text is."""
     tails: list[tuple[int, float]] = []
     at: list[int] = []
     before = [-1] * len(ys)

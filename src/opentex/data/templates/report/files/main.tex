@@ -2,13 +2,13 @@
 %  OpenTeX -- Technical report
 % ---------------------------------------------------------------------
 %  The report class with a title page, table of contents, chapters,
-%  custom headings (titlesec), running headers (fancyhdr) and a natbib
+%  custom headings (titlesec), running headers (fancyhdr), and a natbib
 %  bibliography processed by BibTeX (references.bib, style plainnat).
 %  Cite with \citet{key} (textual) or \citep{key} (parenthetical).
 %  Engine: pdfLaTeX + BibTeX.
 % =====================================================================
 \documentclass[11pt,a4paper]{report}
-\input{formatting}  % packages, layout and macros: formatting.tex
+\input{formatting}  % packages, layout, and macros: formatting.tex
 
 \begin{document}
 
@@ -22,7 +22,7 @@
   {\sffamily\Huge\bfseries Reducing the Energy Footprint\\[0.3em]
     of the Campus Data Centre\par}
   \vspace{1.2em}
-  {\Large Findings, options and recommendations\par}
+  {\Large Findings, options, and recommendations\par}
   \vfill
   {\large Jordan Lee \quad\textbullet\quad Priya Natarajan \quad\textbullet\quad Samuel Okafor\par}
   \vspace{0.6em}
@@ -39,7 +39,7 @@
 The campus data centre consumed 3.2\,GWh of electricity last year, the
 equivalent of roughly 900 households. Only 58\,\% of that energy reached the
 servers; the rest was spent on cooling and power conversion. This report
-reviews the current installation, compares it with industry practice and
+reviews the current installation, compares it with industry practice, and
 evaluates three upgrade options. We recommend starting with server
 consolidation, which pays for itself in about sixteen months, followed by
 hot-aisle containment.
@@ -144,7 +144,7 @@ cooling energy.
 
 \begin{table}[htbp]
   \centering
-  \caption{Estimated cost, savings and simple payback of each option.}
+  \caption{Estimated cost, savings, and simple payback of each option.}
   \label{tab:options}
   \begin{tabular}{@{}lrrr@{}}
     \toprule

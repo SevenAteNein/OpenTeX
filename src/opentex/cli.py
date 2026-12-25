@@ -1,12 +1,12 @@
 """Command line: `opentex` opens the app; subcommands work without a GUI.
 
-opentex [PATH]                     open the app (optionally a project, .tex or .zip)
+opentex [PATH]                     open the app (optionally a project, .tex, or .zip)
 opentex new NAME [-t TEMPLATE]     create a project from a template
 opentex templates                  list templates
 opentex compile [PATH]             compile a project and print the problems
 opentex import FILE.zip            import an archive as a new project
 opentex update                     install the newest version
-opentex relaunch                   save, close and start OpenTeX again, after asking
+opentex relaunch                   save, close, and start OpenTeX again, after asking
 opentex export [PATH] -o OUT.zip   export a project's sources (or OUT.tar, .tar.gz,
                                    .tar.bz2, .tar.xz), or its document: .pdf .svg .epub .odt .docx .pptx
                                    .html .xhtml .xml .yaml .mml .asciimath .fodt .dbk .tei
@@ -283,7 +283,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("zip")
     p.add_argument("-n", "--name")
     p.add_argument("-d", "--dir")
-    p = sub.add_parser("export", help="export a project as .zip, .tar, .tar.gz, .tar.bz2 or .tar.xz, or its document: .pdf, .svg, .docx, .html, .xml, … (see --format)")
+    p = sub.add_parser("export", help="export a project as .zip, .tar, .tar.gz, .tar.bz2, or .tar.xz, or its document: .pdf, .svg, .docx, .html, .xml, … (see --format)")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("-o", "--output")
     p.add_argument("-f", "--format", choices=FORMATS, help="if the name's ending does not tell, as with .xml")
@@ -291,7 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", help="check the TeX installation")
     p = sub.add_parser("update", help="install the newest version of OpenTeX")
     p.add_argument("--check", action="store_true", help="only say whether there is one")
-    sub.add_parser("relaunch", help="save what is open, close OpenTeX and start it again, after asking")
+    sub.add_parser("relaunch", help="save what is open, close OpenTeX, and start it again, after asking")
     sub.add_parser("install-tex", help="set up TinyTeX, a small TeX Live, in your own folders")
     sub.add_parser("install-desktop-entry", help="add OpenTeX to the app menu and docks (Linux, BSD) or to Applications (macOS)")
     return ap

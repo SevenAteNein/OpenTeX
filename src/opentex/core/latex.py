@@ -1,4 +1,4 @@
-"""LaTeX source analysis for the outline, completion, AI context, word count and linter.
+"""LaTeX source analysis for the outline, completion, AI context, word count, and linter.
 
 The source is first *masked*: comments and the bodies of verbatim-like
 constructs are replaced by spaces, keeping every offset and newline, so the

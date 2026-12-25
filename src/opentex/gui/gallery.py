@@ -70,7 +70,7 @@ def why_not(e: Exception) -> str:
             "The folder is too large for a template: more than {files} files or {size} MB.", files=tpl.MOST_FILES, size=tpl.MOST_BYTES >> 20
         )
     if what in ("empty", "no-document"):
-        return tr("There is no document in this folder: no .tex, .typ or .tm file to begin with.")
+        return tr("There is no document in this folder: no .tex, .typ, or .tm file to begin with.")
     return str(e)
 
 

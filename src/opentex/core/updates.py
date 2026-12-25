@@ -220,7 +220,7 @@ def _quoted(path: str) -> str:
 
 
 def flake_script(way: Way, folder: Path) -> str:
-    """The commands, for any shell: sh, bash, zsh, fish and Nushell read these the same way."""
+    """The commands, for any shell: sh, bash, zsh, fish, and Nushell read these the same way."""
     nix = "nix --extra-experimental-features 'nix-command flakes'"
     owned = "" if os.access(folder / "flake.lock", os.W_OK) else "sudo "
     rebuild = {

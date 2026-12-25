@@ -1,7 +1,7 @@
 {
   "id": "article",
   "name": "Article",
-  "description": "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references and a biblatex bibliography.",
+  "description": "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references, and a biblatex bibliography.",
   "category": "academic",
   "engine": "pdflatex",
   "main": "main.tex",

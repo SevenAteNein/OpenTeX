@@ -1,7 +1,7 @@
 {
   "id": "beamer",
   "name": "Presentation",
-  "description": "A clean 16:9 Beamer deck with a progress bar, section slides, blocks, columns, TikZ diagrams and overlays.",
+  "description": "A clean 16:9 Beamer deck with a progress bar, section slides, blocks, columns, TikZ diagrams, and overlays.",
   "category": "presentation",
   "engine": "pdflatex",
   "main": "main.tex",

@@ -10,7 +10,7 @@ three places:
 
 ``activate`` receives a :class:`PluginAPI` and registers contributions:
 commands (palette + optional shortcut), dock panels, status-bar items,
-templates and event handlers. Plugins run with the app's permissions, so only
+templates, and event handlers. Plugins run with the app's permissions, so only
 install plugins you trust.
 """
 

@@ -1,4 +1,4 @@
-"""Theme: a palette turned into interface colours, a Qt palette and a stylesheet.
+"""Theme: a palette turned into interface colours, a Qt palette, and a stylesheet.
 
 The look follows macOS / SwiftUI conventions: a tinted sidebar, a flat
 unified toolbar, hairline separators, generous rounding, and one accent
@@ -167,12 +167,12 @@ def colors_for(dark: bool, accent: str | None = None) -> Colors:
     return colors_from_roles(roles, dark, "OpenTeX")
 
 
-# The interface has three voices: the system's own font, a display face for titles, menus and the status totals, and
+# The interface has three voices: the system's own font, a display face for titles, menus, and the status totals, and
 # a monospaced one for code. The last two are used if installed (OpenTeX ships neither); otherwise the system's
 # fonts stand in. The settings name four, as the titles can have another face than the menus.
 DISPLAY_FONTS = ("ABC Arizona Flare",)
 MONO_FONTS = ("Monocraft Nerd Font", "Monocraft")
-STRIP = 47  # height of the strips above the sidebar, the editor and the PDF
+STRIP = 47  # height of the strips above the sidebar, the editor, and the PDF
 _chosen = {"title": "", "ui": "", "second": "", "mono": ""}
 _system: list[str] = []  # the family the application began with
 

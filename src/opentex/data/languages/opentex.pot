@@ -53,7 +53,7 @@ msgid "Compile cancelled."
 msgstr ""
 
 #: src/opentex/core/compiler.py
-msgid "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), or install TeX Live, MacTeX, MiKTeX or Tectonic."
+msgid "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), or install TeX Live, MacTeX, MiKTeX, or Tectonic."
 msgstr ""
 
 #: src/opentex/core/compiler.py
@@ -897,7 +897,7 @@ msgid "Project options: engine, format, citations, permissions"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "Export: PDF, SVG, DOCX, HTML, XML and more, or an archive"
+msgid "Export: PDF, SVG, DOCX, HTML, XML, and more, or an archive"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1769,7 +1769,7 @@ msgid "Backend"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Shell escape, embedded code and scripts are permitted in the popover under the sliders button."
+msgid "Shell escape, embedded code, and scripts are permitted in the popover under the sliders button."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1778,7 +1778,7 @@ msgid "Version {version}"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."
+msgid "A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -2037,6 +2037,14 @@ msgid "ARCHIVAL FORMATS"
 msgstr ""
 
 #: src/opentex/gui/exporting.py
+msgid "FORMULAIC TRANSLATIONS"
+msgstr ""
+
+#: src/opentex/gui/exporting.py
+msgid "These will only produce exports of formulæ without any plain-text, given the constraints of each respective format."
+msgstr ""
+
+#: src/opentex/gui/exporting.py
 #, python-brace-format
 msgid "Exporting {name}…"
 msgstr ""
@@ -2208,7 +2216,7 @@ msgid "Remove column"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "This is not complete yet: a brace, a bracket or an argument is missing."
+msgid "This is not complete yet: a brace, a bracket, or an argument is missing."
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -2227,7 +2235,7 @@ msgid "The folder is too large for a template: more than {files} files or {size}
 msgstr ""
 
 #: src/opentex/gui/gallery.py
-msgid "There is no document in this folder: no .tex, .typ or .tm file to begin with."
+msgid "There is no document in this folder: no .tex, .typ, or .tm file to begin with."
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -2380,7 +2388,7 @@ msgid ""
 "for mathematics, and its line breaking is hard to beat.</p>\n"
 "<p>LaTeX is a large set of commands on top of TeX, started by Leslie Lamport in the 1980s. You say what something <i>is</i>\n"
 "(<tt>\\section{…}</tt>, <tt>\\begin{theorem}</tt>, <tt>\\cite{…}</tt>), and the document class decides how it looks. Numbering,\n"
-"references, the table of contents and the bibliography are kept up to date for you. Thousands of packages add the rest.</p>\n"
+"references, the table of contents, and the bibliography are kept up to date for you. Thousands of packages add the rest.</p>\n"
 "<h3>In OpenTeX</h3>\n"
 "<p>The popover under the sliders button offers <b>LaTeX</b> and <b>Plain TeX</b>, which is TeX with only Knuth's own small set\n"
 "of commands. <b>TeX distribution</b> picks the program that does the work:</p>\n"
@@ -2414,7 +2422,7 @@ msgid ""
 "<tt>\\alpha</tt> and Return give α, Tab goes through the variants of what is before the caret. The menus above the page are TeXmacs' own.</p>\n"
 "<ul>\n"
 "<li>A few dialogs, such as the one for fonts, exist only as windows of TeXmacs. For those, open the file in TeXmacs itself. When you save there, the page here follows.</li>\n"
-"<li>Comments, linked scrolling and the outline need a text source. While co-working, a <tt>.tm</tt> document cannot be\n"
+"<li>Comments, linked scrolling, and the outline need a text source. While co-working, a <tt>.tm</tt> document cannot be\n"
 "written together: the others keep the copy they got when they joined.</li>\n"
 "</ul>\n"
 "<p>{texmacs}</p>\n"
@@ -2437,7 +2445,7 @@ msgid ""
 "<p>It is not TeX: LaTeX packages do not work in it, and many journals only accept LaTeX.</p>\n"
 "<h3>In OpenTeX</h3>\n"
 "<p>Choose <b>Typst</b> as the document format in the popover under the sliders button. If <a href=\"https://pandoc.org/\">Pandoc</a> is installed,\n"
-"your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas and\n"
+"your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas, and\n"
 "citations usually survive; drawings (TikZ) and your own macros often do not. Typst downloads the packages a document\n"
 "imports from <tt>@preview</tt> when it needs them. Linked scrolling does not work with Typst yet.</p>\n"
 "<p>{typst}</p>\n"
@@ -2450,7 +2458,7 @@ msgid ""
 "<p><b>On this computer:</b> {iroh}</p>\n"
 "<h3>Computers that cannot share “anywhere”</h3>\n"
 "<p>That option uses <a href=\"https://www.iroh.computer/\">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,\n"
-"<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over\n"
+"<b>Windows on ARM</b>, and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over\n"
 "Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be\n"
 "opened on such a computer.</p>\n"
 "<h3>“The host cannot be reached”</h3>\n"
@@ -2458,7 +2466,7 @@ msgid ""
 "<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
 "<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>\n"
 "<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
-"<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
+"<li>Some company, school, and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
 "</ul>\n"
 "<h3>“No relay answered”</h3>\n"
 "<p>The host needs the internet to get an address. If you entered a relay of your own under Settings → Co-working, check it, or\n"
@@ -2614,7 +2622,7 @@ msgid "Select an entry to see what it changed."
 msgstr ""
 
 #: src/opentex/gui/history.py
-msgid "Nothing yet. From now on, this lists who wrote, added, renamed or deleted what in this project."
+msgid "Nothing yet. From now on, this lists who wrote, added, renamed, or deleted what in this project."
 msgstr ""
 
 #: src/opentex/gui/history.py
@@ -3157,7 +3165,7 @@ msgid "Formula within the text ($)"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
-msgid "Update references, contents and bibliography"
+msgid "Update references, contents, and bibliography"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
@@ -3751,7 +3759,7 @@ msgid "Article"
 msgstr ""
 
 #: src/opentex/data/templates/article/template.json
-msgid "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references and a biblatex bibliography."
+msgid "A complete article with an abstract, equations, a TikZ figure, a booktabs table, cross-references, and a biblatex bibliography."
 msgstr ""
 
 #: src/opentex/data/templates/articulo-es/template.json
@@ -3767,7 +3775,7 @@ msgid "Presentation"
 msgstr ""
 
 #: src/opentex/data/templates/beamer/template.json
-msgid "A clean 16:9 Beamer deck with a progress bar, section slides, blocks, columns, TikZ diagrams and overlays."
+msgid "A clean 16:9 Beamer deck with a progress bar, section slides, blocks, columns, TikZ diagrams, and overlays."
 msgstr ""
 
 #: src/opentex/data/templates/blank/template.json
@@ -3779,7 +3787,7 @@ msgid "A minimal article to start from scratch."
 msgstr ""
 
 #: src/opentex/data/templates/book/template.json
-msgid "A trade-paperback book with front matter, parts and chapters, elegant chapter headings and back matter."
+msgid "A trade-paperback book with front matter, parts and chapters, elegant chapter headings, and back matter."
 msgstr ""
 
 #: src/opentex/data/templates/context-article/template.json
@@ -3787,7 +3795,7 @@ msgid "ConTeXt article"
 msgstr ""
 
 #: src/opentex/data/templates/context-article/template.json
-msgid "An article in ConTeXt, with a formula, a table and references to them."
+msgid "An article in ConTeXt, with a formula, a table, and references to them."
 msgstr ""
 
 #: src/opentex/data/templates/cover-letter/template.json
@@ -3803,7 +3811,7 @@ msgid "Modern CV"
 msgstr ""
 
 #: src/opentex/data/templates/cv/template.json
-msgid "A one-page CV with a clean header, TikZ-drawn contact icons, timeline entries and skill ratings."
+msgid "A one-page CV with a clean header, TikZ-drawn contact icons, timeline entries, and skill ratings."
 msgstr ""
 
 #: src/opentex/data/templates/cv-xelatex/template.json
@@ -3819,7 +3827,7 @@ msgid "Homework"
 msgstr ""
 
 #: src/opentex/data/templates/homework/template.json
-msgid "A problem set with numbered problems, worked solutions, aligned equations and a code listing."
+msgid "A problem set with numbered problems, worked solutions, aligned equations, and a code listing."
 msgstr ""
 
 #: src/opentex/data/templates/ieee/template.json
@@ -3827,7 +3835,7 @@ msgid "IEEE conference paper"
 msgstr ""
 
 #: src/opentex/data/templates/ieee/template.json
-msgid "A two-column paper using the official IEEEtran class with a pgfplots chart, a table and an IEEE-style BibTeX bibliography."
+msgid "A two-column paper using the official IEEEtran class with a pgfplots chart, a table, and an IEEE-style BibTeX bibliography."
 msgstr ""
 
 #: src/opentex/data/templates/journal-aas/template.json
@@ -3835,7 +3843,7 @@ msgid "AAS journals"
 msgstr ""
 
 #: src/opentex/data/templates/journal-aas/template.json
-msgid "An article for The Astrophysical Journal, The Astronomical Journal and the other journals of the American Astronomical Society."
+msgid "An article for The Astrophysical Journal, The Astronomical Journal, and the other journals of the American Astronomical Society."
 msgstr ""
 
 #: src/opentex/data/templates/journal-acm/template.json
@@ -3971,7 +3979,7 @@ msgid "Lab report"
 msgstr ""
 
 #: src/opentex/data/templates/lab-report/template.json
-msgid "A laboratory report with siunitx units, a decimal-aligned data table, a pgfplots graph with error bars and an uncertainty analysis."
+msgid "A laboratory report with siunitx units, a decimal-aligned data table, a pgfplots graph with error bars, and an uncertainty analysis."
 msgstr ""
 
 #: src/opentex/data/templates/math-notes/template.json
@@ -3979,7 +3987,7 @@ msgid "Math lecture notes"
 msgstr ""
 
 #: src/opentex/data/templates/math-notes/template.json
-msgid "Lecture notes with colour-coded tcolorbox definitions, theorems and examples, proofs and a TikZ illustration."
+msgid "Lecture notes with colour-coded tcolorbox definitions, theorems, and examples, and with proofs and a TikZ illustration."
 msgstr ""
 
 #: src/opentex/data/templates/poster/template.json
@@ -3987,7 +3995,7 @@ msgid "Academic poster"
 msgstr ""
 
 #: src/opentex/data/templates/poster/template.json
-msgid "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram and a pgfplots chart."
+msgid "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram, and a pgfplots chart."
 msgstr ""
 
 #: src/opentex/data/templates/report/template.json
@@ -3995,7 +4003,7 @@ msgid "Technical report"
 msgstr ""
 
 #: src/opentex/data/templates/report/template.json
-msgid "A report with a title page, chapters, styled headings, running headers and a natbib bibliography processed by BibTeX."
+msgid "A report with a title page, chapters, styled headings, running headers, and a natbib bibliography processed by BibTeX."
 msgstr ""
 
 #: src/opentex/data/templates/thesis/template.json
@@ -4003,5 +4011,5 @@ msgid "Thesis"
 msgstr ""
 
 #: src/opentex/data/templates/thesis/template.json
-msgid "A multi-file thesis with front matter, one file per chapter, an appendix and a BibTeX bibliography."
+msgid "A multi-file thesis with front matter, one file per chapter, an appendix, and a BibTeX bibliography."
 msgstr ""

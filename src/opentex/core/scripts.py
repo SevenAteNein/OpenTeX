@@ -1,4 +1,4 @@
-"""The user's own bash scripts, run around a compile on Linux, BSD and macOS.
+"""The user's own bash scripts, run around a compile on Linux, BSD, and macOS.
 
 They live in one folder per user (``scripts`` in the config directory), never in
 a project, so opening somebody's project cannot bring a script along:
@@ -7,7 +7,7 @@ a project, so opening somebody's project cannot bring a script along:
 * ``post-*.sh``  run after it.
 
 They start in the project folder with ``OPENTEX_PROJECT``, ``OPENTEX_MAIN``,
-``OPENTEX_BUILD`` and ``OPENTEX_PDF`` set; ``post-*`` scripts also get
+``OPENTEX_BUILD``, and ``OPENTEX_PDF`` set; ``post-*`` scripts also get
 ``OPENTEX_OK`` (1 or 0).
 """
 

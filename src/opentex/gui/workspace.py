@@ -861,7 +861,7 @@ class Workspace(QWidget):
     # ───────────────────────────── analysis ─────────────────────────────
 
     def rebuild_index(self):
-        """Labels, citation keys and files for completion (whole project)."""
+        """Labels, citation keys, and files for completion (whole project)."""
         labels, keys, cmds, envs = [], [], [], []
         files = self.project.files()
         for rel in files:

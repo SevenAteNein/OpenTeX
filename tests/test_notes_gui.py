@@ -64,7 +64,7 @@ def test_comment_follows_the_text(win, monkeypatch):
     ws.track_comments()
     assert span() == "beta" and ed._marks[c.id][0].position() < ed._marks[c.id][1].position()
 
-    # Closed, changed by another program and opened again.
+    # Closed, changed by another program, and opened again.
     ws.save_all()
     ws.open_file("other.tex")
     ws.close_tab(ws.tabs.indexOf(ed))

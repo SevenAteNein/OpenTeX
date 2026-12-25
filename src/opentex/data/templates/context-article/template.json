@@ -1,7 +1,7 @@
 {
   "id": "context-article",
   "name": "ConTeXt article",
-  "description": "An article in ConTeXt, with a formula, a table and references to them.",
+  "description": "An article in ConTeXt, with a formula, a table, and references to them.",
   "category": "basic",
   "engine": "pdflatex",
   "format": "context",

@@ -1,6 +1,6 @@
 """One form for documents on their way from one format to another.
 
-Pandoc reads a document into a tree. What it makes of labels, references, captions and numbered formulas depends on the
+Pandoc reads a document into a tree. What it makes of labels, references, captions, and numbered formulas depends on the
 format and on Pandoc's version, and some of it gets lost when the tree is written. `prepare_*` puts a source into words that
 Pandoc understands, `tidy` brings its tree into the form below, and `ready_for` says the same in the words of the target.
 
@@ -96,7 +96,7 @@ _CODE = re.compile(
 _NUMBERED = re.compile(r"\\begin\{(equation|align|gather|multline|eqnarray|flalign|alignat)\}(.*?)\\end\{\1\}", re.S)
 
 
-# Where text is not text: code, comments and formulas.
+# Where text is not text: code, comments, and formulas.
 _NO_TEXT = re.compile(
     _CODE.pattern.replace("\\2", "(?P=bar)").replace("([^A-Za-z\\s*])", "(?P<bar>[^A-Za-z\\s*])")
     + r"|\\\\|\\\[.*?\\\]|\\\(.*?\\\)|\\[^A-Za-z]|\$\$.*?\$\$|\$(?:\\.|[^$\\])*\$"
@@ -314,7 +314,7 @@ def _bracketed(text: str, at: int) -> int:
 
 
 def prepare_typst(text: str) -> tuple[str, dict[str, object]]:
-    """The text, and what its head says: title, authors, date, abstract and language, each in Typst."""
+    """The text, and what its head says: title, authors, date, abstract, and language, each in Typst."""
     about: dict[str, object] = {}
     if m := re.search(r'^#set text\([^)\n]*lang: *"(\w+)"', text, re.M):
         about["lang"] = m[1]
@@ -488,7 +488,7 @@ def _blocks(row: list[dict]) -> list[dict]:
 
 
 def kinds(doc: dict) -> dict[str, str]:
-    """What each label belongs to: head, formula, table or figure."""
+    """What each label belongs to: head, formula, table, or figure."""
     found: dict[str, str] = {}
 
     def look(row: list[dict]) -> list[dict]:

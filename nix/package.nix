@@ -30,7 +30,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.11.0";
+  version = "0.11.1";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -151,7 +151,7 @@ python3Packages.buildPythonApplication {
   ++ lib.optionals (!withPyMuPDF) [ "PySide6.QtPdf" ];
 
   meta = {
-    description = "Local-first LaTeX studio for Linux, macOS and Windows";
+    description = "Local-first LaTeX studio for Linux, macOS, and Windows";
     homepage = "https://github.com/SevenAteNein/OpenTeX";
     license = lib.licenses.agpl3Plus;
     mainProgram = "opentex";

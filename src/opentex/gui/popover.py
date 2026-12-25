@@ -1,4 +1,4 @@
-"""The project popover under the sliders button: engine, format, citations and permissions."""
+"""The project popover under the sliders button: engine, format, citations, and permissions."""
 
 from __future__ import annotations
 

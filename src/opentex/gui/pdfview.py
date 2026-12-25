@@ -1,4 +1,4 @@
-"""PDF viewer: continuous pages, zoom, SyncTeX highlights and double-click inverse search.
+"""PDF viewer: continuous pages, zoom, SyncTeX highlights, and double-click inverse search.
 
 Pages are rendered lazily by PyMuPDF (preferred) or Qt's QtPdf (fallback when
 PyMuPDF is missing). The document is loaded from memory, so the compiler can

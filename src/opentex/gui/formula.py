@@ -1337,7 +1337,7 @@ class FormulaEditor(QDialog):
         """What is to be said about the TeX."""
         self.b_ok.setEnabled(whole and bool(self.tex.toPlainText().strip()))
         if not whole:
-            self.note.setText(tr("This is not complete yet: a brace, a bracket or an argument is missing."))
+            self.note.setText(tr("This is not complete yet: a brace, a bracket, or an argument is missing."))
             return
         need = F.packages(self.canvas.root) if self.dialect == "latex" else []
         self.note.setText(tr("Needs in the preamble: {packages}", packages=", ".join(need)) if need else "")

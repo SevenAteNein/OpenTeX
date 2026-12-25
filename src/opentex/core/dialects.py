@@ -85,7 +85,7 @@ def class_change(text: str, fmt: str) -> tuple[int, int, str] | None:
 
 
 def changed_class(text: str, fmt: str) -> str:
-    """The document with a class of that format, the authors and the abstract where that class wants them."""
+    """The document with a class of that format, the authors, and the abstract where that class wants them."""
     change = with_class(text, fmt)
     if not change:
         return text

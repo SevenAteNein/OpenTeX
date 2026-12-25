@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # iroh as WebAssembly, into mobile/web/net. Needs Rust with the target wasm32-unknown-unknown, wasm-bindgen-cli of the
-# version in Cargo.toml, clang and llvm-ar (Apple's know no WebAssembly: set CC_ and AR_wasm32_unknown_unknown there).
+# version in Cargo.toml, clang, and llvm-ar (Apple's know no WebAssembly: set CC_ and AR_wasm32_unknown_unknown there).
 set -euo pipefail
 cd "$(dirname "$0")"
 target=${CARGO_TARGET_DIR:-target}

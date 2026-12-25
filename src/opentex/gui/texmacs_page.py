@@ -2,7 +2,7 @@
 
 The real TeXmacs runs without a window of its own. A small Scheme script
 (data/texmacs-bridge.scm) connects it to this process over the loopback
-interface: keys, clicks and menu choices go there; the caret, the menus and the
+interface: keys, clicks, and menu choices go there; the caret, the menus, and the
 typeset pages come back. TeXmacs itself is not modified.
 """
 
@@ -214,7 +214,7 @@ class Engine(QObject):
 
 
 class Canvas(QAbstractScrollArea):
-    """The pages, the caret and the selection; keys and clicks go to TeXmacs."""
+    """The pages, the caret, and the selection; keys and clicks go to TeXmacs."""
 
     typed = Signal()  # something that may have changed the document
     zoomed = Signal()
@@ -585,7 +585,7 @@ class TexmacsPage(QWidget):
         self.stamp: tuple = ()  # the file, as this page last read or wrote it
         self.modified = False
         self._edits = 0  # TeXmacs does not say reliably whether there is something to save
-        self.font = ("", "", "")  # family, style and size at the caret
+        self.font = ("", "", "")  # family, style, and size at the caret
         self.setObjectName("page")
         self.setAttribute(Qt.WA_StyledBackground, True)
         lay = QVBoxLayout(self)

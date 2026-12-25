@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What the pages may ask of the tablet (mobile/web/src/host.js): files in this app's folder, the file picker and the share sheet. */
+/** What the pages may ask of the tablet (mobile/web/src/host.js): files in this app's folder, the file picker, and the share sheet. */
 class Bridge(private val activity: ComponentActivity) {
     var view: WebView? = null
     private val folder = File(activity.filesDir, "projects").apply { mkdirs() }.canonicalFile

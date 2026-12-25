@@ -51,8 +51,8 @@ from .collab import Guest, Host, shareable
 from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
 from .editor import CodeEditor
+from .exporting import FORMULAS, PACKED, Exporter, ExportPopover
 from .exporting import NAMES as EXPORTS
-from .exporting import PACKED, Exporter, ExportPopover
 from .formula import FormulaEditor
 from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
@@ -442,7 +442,7 @@ class MainWindow(QMainWindow):
         self.a_follow.setToolTip(tr("Show the cursor's position in the PDF as it moves (Ctrl+Alt+K)"))
         self.a_history.setToolTip(tr("Version history and provenance"))
         self.a_options.setToolTip(tr("Project options: engine, format, citations, permissions"))
-        self.a_share.setToolTip(tr("Export: PDF, SVG, DOCX, HTML, XML and more, or an archive"))
+        self.a_share.setToolTip(tr("Export: PDF, SVG, DOCX, HTML, XML, and more, or an archive"))
         self.a_palette.setToolTip(tr("Command palette (Ctrl+Shift+P)"))
         self.a_settings_side.setToolTip(tr("Settings"))
         self.apply_icons()
@@ -1007,11 +1007,11 @@ class MainWindow(QMainWindow):
 
     def _exports_menu(self, menu: QMenu) -> QMenu:
         """The formats without “Export as”, which the button and the menu's title say already."""
-        for fmt, name in EXPORTS.items():
-            menu.addAction(tr(name) + "…", lambda fmt=fmt: self.exporter.ask(fmt))
-        menu.addSeparator()
-        for kind, name in PACKED.items():
-            menu.addAction(name + "…", lambda kind=kind: self.exporter.ask(kind))
+        documents = {fmt: tr(name) for fmt, name in EXPORTS.items() if fmt not in FORMULAS}
+        for group in (documents, PACKED, {fmt: tr(EXPORTS[fmt]) for fmt in FORMULAS}):
+            menu.addSeparator()  # one at the very top is not shown
+            for fmt, name in group.items():
+                menu.addAction(name + "…", lambda fmt=fmt: self.exporter.ask(fmt))
         return menu
 
     def toggle_compile(self):

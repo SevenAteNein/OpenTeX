@@ -1,6 +1,6 @@
-"""LaTeX catalog for completion, hover help and the symbol palette.
+"""LaTeX catalog for completion, hover help, and the symbol palette.
 
-`data/latex_data.json` holds commands, environments, packages and math symbol
+`data/latex_data.json` holds commands, environments, packages, and math symbol
 groups (taken from TexIt's `latex-data.ts`). Snippets use `${1:placeholder}`
 markers; `expand_snippet` turns them into plain text plus the cursor offset.
 """

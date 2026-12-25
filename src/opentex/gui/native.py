@@ -125,7 +125,7 @@ def place_buttons(window, height: int) -> None:
 
 
 def hide_bar(window) -> None:
-    """macOS: a window without its title and its three buttons, which still has round corners, a shadow and edges to
+    """macOS: a window without its title and its three buttons, which still has round corners, a shadow, and edges to
     pull at. For every change of its size or state, as with `place_buttons`."""
     if not _native():
         return
@@ -181,7 +181,7 @@ def drop_apples_feedback(title: str) -> None:
 def only_buttons(window) -> None:
     """Windows: Qt would write the title and the icon over our row, and a QWidget always asks for them. So
     this is for the window itself, once it is there. Windows keeps thinking it has a caption, which it wants
-    for snapping, for its animations and to leave the taskbar free."""
+    for snapping, for its animations, and to leave the taskbar free."""
     handle = window.windowHandle()
     if QGuiApplication.platformName() != WINDOWS or handle is None:
         return

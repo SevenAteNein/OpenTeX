@@ -10,7 +10,7 @@ host then listens on one address of the user's choosing only. Either way a guest
 needs the invitation's code: both sides prove that they know it (HMAC over fresh
 nonces) and it never crosses the network.
 
-Nothing a peer sends can name a file outside the project, a hidden file or a
+Nothing a peer sends can name a file outside the project, a hidden file, or a
 latexmkrc (which latexmk would run); see `shareable`.
 """
 
@@ -376,7 +376,7 @@ class Session(QObject):
         raise NotImplementedError
 
     def route(self, peer_id: int) -> str:
-        """How this machine reaches that peer: "direct", "relayed" or ""."""
+        """How this machine reaches that peer: "direct", "relayed", or ""."""
         return ""
 
     def _hear(self, peer: Peer | None, text: str) -> None:

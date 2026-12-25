@@ -82,7 +82,7 @@ def _reply(d) -> Reply:
 
 
 def comment_from(d) -> Comment:
-    """A comment from JSON of any origin; ValueError, KeyError or TypeError if it is not one."""
+    """A comment from JSON of any origin; ValueError, KeyError, or TypeError if it is not one."""
     start, end = d["start"], d["end"]
     if type(start) is not int or type(end) is not int or not 0 <= start <= end < 2**31:
         raise ValueError("not a passage")

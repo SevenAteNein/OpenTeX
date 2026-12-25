@@ -1,7 +1,7 @@
 {
   "id": "journal-aas",
   "name": "AAS journals",
-  "description": "An article for The Astrophysical Journal, The Astronomical Journal and the other journals of the American Astronomical Society.",
+  "description": "An article for The Astrophysical Journal, The Astronomical Journal, and the other journals of the American Astronomical Society.",
   "category": "journal",
   "engine": "pdflatex",
   "main": "main.tex",

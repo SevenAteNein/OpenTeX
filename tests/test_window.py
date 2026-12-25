@@ -1,4 +1,4 @@
-"""The window's own pieces: its language, tooltips, the popover's boxes and the size of the source."""
+"""The window's own pieces: its language, tooltips, the popover's boxes, and the size of the source."""
 
 import json
 import os
@@ -342,19 +342,24 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
     assert len([a for a in w.export_menu.actions() if not a.isSeparator()]) == len(FORMATS) + len(ARCHIVES)
     wanted = []
     monkeypatch.setattr(w.exporter, "ask", wanted.append)
-    for column, row in (("list", 1), ("packed", 2)):
+    for column, row in (("list", 1), ("packed", 2), ("formulas", 1)):
         w.a_share.trigger()
         pop = next(p for p in w.findChildren(exporting.ExportPopover) if p.isVisible())
-        assert pop.title.text() == "Export as…" and pop.list.count() == len(FORMATS) and pop.packed.count() == len(ARCHIVES)
+        assert pop.title.text() == "Export as…" and pop.list.count() + pop.formulas.count() == len(FORMATS) and pop.packed.count() == len(ARCHIVES)
         assert pop.list.item(1).text() == "SVG (images)" and pop.packed.x() > pop.list.x() and pop.packed.y() == pop.list.y()
         QTest.keyClick(pop.list, Qt.Key_Right)
         assert (pop.list.currentRow(), pop.packed.currentRow()) == (-1, 0)
+        QTest.keyClick(pop.packed, Qt.Key_Right)
+        QTest.keyClick(pop.formulas, Qt.Key_Right)  # there is nothing further right
+        assert [x.currentRow() for x in (pop.list, pop.packed, pop.formulas)] == [-1, -1, 0] and pop.formulas.x() > pop.packed.x()
+        assert pop.note.y() > pop.formulas.y() and "formulæ" in pop.note.text()
+        QTest.keyClick(pop.formulas, Qt.Key_Left)
         QTest.keyClick(pop.packed, Qt.Key_Left)
         assert (pop.list.currentRow(), pop.packed.currentRow()) == (0, -1)
         at = getattr(pop, column)
         QTest.mouseClick(at.viewport(), Qt.LeftButton, pos=at.visualItemRect(at.item(row)).center())
         assert not pop.isVisible()
-    assert wanted == [FORMATS[1], "tar.gz"]
+    assert wanted == [FORMATS[1], "tar.gz", "asciimath"]
     monkeypatch.undo()
     said = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a: said.append(a[2]))

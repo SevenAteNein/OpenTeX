@@ -15,16 +15,16 @@ The following parts of OpenTeX are derived from TexIt:
 | `mask_latex` and `parse_magic_comments` in `src/opentex/core/latex.py` | `packages/core/src/latex.ts` |
 
 Everything else (the Qt desktop app, project model, compiler backends,
-history, plugin system, AI client, CLI and Nix packaging) was written for
+history, plugin system, AI client, CLI, and Nix packaging) was written for
 OpenTeX. TexIt's name and branding were replaced throughout.
 
 Design: OpenTeX's 0.2 interface takes its layout ideas (unified toolbar, sidebar tabs, layout switch, typeset bar)
-from Texifier, a commercial macOS app. No Texifier code, artwork or icons are used; OpenTeX's icons are its own.
+from Texifier, a commercial macOS app. No Texifier code, artwork, or icons are used; OpenTeX's icons are its own.
 
 Colours: the community palettes come from github.com/noctalia-dev/community-palettes, which carries no licence, so
 they are not part of OpenTeX: the app downloads them from that repository only when the user asks.
 
-Typst (Apache-2.0), Pandoc (GPL-2.0-or-later) and GNU TeXmacs (GPL-3.0-or-later) are separate programs that OpenTeX starts
+Typst (Apache-2.0), Pandoc (GPL-2.0-or-later), and GNU TeXmacs (GPL-3.0-or-later) are separate programs that OpenTeX starts
 if they are installed. `src/opentex/data/texmacs-bridge.scm` was written for OpenTeX and is loaded by TeXmacs.
 
 TinyTeX (github.com/rstudio/tinytex-releases) is a small TeX Live put together by Yihui Xie. The prebuilt apps carry it,
@@ -36,7 +36,7 @@ database, whose catalogue is written by many volunteers; `scripts/build_packages
 
 The app for tablets (`mobile/`) carries TeX Live 2026 compiled to WebAssembly by TeXlyre
 (github.com/TeXlyre/texlyre-busytex, AGPL-3.0-or-later), of which each part keeps its own licence, a few packages from TeX
-Live itself, CodeMirror (MIT), PDF.js (Apache-2.0), fflate (MIT), noble-hashes (MIT)
+Live itself, CodeMirror (MIT), PDF.js (Apache-2.0), fflate (MIT), noble-hashes (MIT),
 and iroh (Apache-2.0 or MIT). None of them are in this repository: they are fetched
 when it is built.
 

@@ -1,4 +1,4 @@
-"""OpenTeX's folder for the projects folder, in Finder, Explorer and the file managers of Linux.
+"""OpenTeX's folder for the projects folder, in Finder, Explorer, and the file managers of Linux.
 
 Only for the folder that OpenTeX made itself, only if it has no icon of its own, and only once: who takes it away again
 has taken it away."""
@@ -92,7 +92,7 @@ def _linux(folder: Path) -> None:
     note = folder / ".directory"  # Dolphin
     if not note.exists():
         note.write_text(f"[Desktop Entry]\nIcon={path}\n", encoding="utf-8")
-    if gio := shutil.which("gio"):  # Nautilus, Nemo and Caja
+    if gio := shutil.which("gio"):  # Nautilus, Nemo, and Caja
         key = "metadata::custom-icon"
         known = subprocess.run([gio, "info", "-a", key, str(folder)], capture_output=True, text=True, timeout=5).stdout
         if key not in known:

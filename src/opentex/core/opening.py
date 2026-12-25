@@ -15,7 +15,7 @@ def home_of(file: Path) -> Path | None:
 
 
 def is_crowded(folder: Path, common: list[Path]) -> bool:
-    """Downloads, the desktop and the like (`common`), or a folder around them: not a project as a whole."""
+    """Downloads, the desktop, and the like (`common`), or a folder around them: not a project as a whole."""
     folder = folder.resolve()
     return any(folder == c or folder in c.parents for c in (c.resolve() for c in common))
 

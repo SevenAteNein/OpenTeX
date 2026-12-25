@@ -12,9 +12,9 @@ e-TeX and Omega (as Aleph) write DVI, which dvipdfmx turns into the PDF.
 
 Output goes to ``<project>/.tmp`` so the source folder stays clean, or beside the
 sources when the project turns that off. Documents in plain TeX always run the
-engine directly. ConTeXt, Typst and TeXmacs documents go to their own programs.
+engine directly. ConTeXt, Typst, and TeXmacs documents go to their own programs.
 
-Shell escape, embedded code and the user's scripts need a permission that is stored in
+Shell escape, embedded code, and the user's scripts need a permission that is stored in
 the user's settings for that folder, never in the project.
 """
 
@@ -383,7 +383,7 @@ class Compiler:
                 self._source = str(dest)
         self._knit_dir = out
 
-    # ── Racket, Scribble, Maple, Wolfram, Python and SageMath ──
+    # ── Racket, Scribble, Maple, Wolfram, Python, and SageMath ──
 
     def _embed(self) -> None:
         """Run the code that core/embedded.py knows, and put copies with its results into <build>/knit."""
@@ -932,7 +932,7 @@ class Compiler:
         if backend is None:
             msg = tr(
                 "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), "
-                "or install TeX Live, MacTeX, MiKTeX or Tectonic."
+                "or install TeX Live, MacTeX, MiKTeX, or Tectonic."
             )
             return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", msg, code="no-tex")])
         build = self._prepare_build_dir()

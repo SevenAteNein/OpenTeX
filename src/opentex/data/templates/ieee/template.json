@@ -1,7 +1,7 @@
 {
   "id": "ieee",
   "name": "IEEE conference paper",
-  "description": "A two-column paper using the official IEEEtran class with a pgfplots chart, a table and an IEEE-style BibTeX bibliography.",
+  "description": "A two-column paper using the official IEEEtran class with a pgfplots chart, a table, and an IEEE-style BibTeX bibliography.",
   "category": "academic",
   "engine": "pdflatex",
   "main": "main.tex",

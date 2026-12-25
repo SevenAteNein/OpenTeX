@@ -40,6 +40,7 @@ NAMES = {
 assert tuple(NAMES) == FORMATS
 PACKED = {"zip": "ZIP", "tar": "TAR", "tar.gz": "TAR.GZ (gzip)", "tar.bz2": "TAR.BZ2 (bzip2)", "tar.xz": "TAR.XZ (xz)"}  # the project itself
 assert tuple(PACKED) == tuple(ARCHIVES)
+FORMULAS = ("mathml", "asciimath")  # those of FORMATS that leave out everything but formulas
 
 
 class _Column(PointedList):
@@ -47,7 +48,7 @@ class _Column(PointedList):
 
     def __init__(self, entries: dict[str, str], name: str, colours: Colors):
         super().__init__()
-        self.beside: _Column | None = None
+        self.columns: list[_Column] = [self]  # from left to right
         self.setAccessibleName(name)
         self.setStyleSheet(
             "QListWidget { background: transparent; border: none; outline: none; font-size: 12px; }"
@@ -63,15 +64,18 @@ class _Column(PointedList):
         self.currentRowChanged.connect(self._lit)
 
     def _lit(self, row: int) -> None:
-        if row >= 0 and self.beside:
-            self.beside.clearSelection()
-            self.beside.setCurrentRow(-1)
+        if row >= 0:
+            for other in self.columns:
+                if other is not self:
+                    other.clearSelection()
+                    other.setCurrentRow(-1)
             self.setFocus()
 
     def keyPressEvent(self, ev):  # noqa: N802
-        if ev.key() in (Qt.Key_Left, Qt.Key_Right) and self.beside:
-            if (self.beside.x() > self.x()) == (ev.key() == Qt.Key_Right):
-                self.beside.setCurrentRow(min(max(self.currentRow(), 0), self.beside.count() - 1))
+        if ev.key() in (Qt.Key_Left, Qt.Key_Right):
+            to = self.columns.index(self) + (1 if ev.key() == Qt.Key_Right else -1)
+            if 0 <= to < len(self.columns):
+                self.columns[to].setCurrentRow(min(max(self.currentRow(), 0), self.columns[to].count() - 1))
         else:
             super().keyPressEvent(ev)
 
@@ -87,9 +91,13 @@ class ExportPopover(Popover):
         self.title = QLabel(tr("Export as") + "…")
         self.title.setStyleSheet(f"color: {c.text}; font-family: '{display_family()}'; font-size: 14px;")
         self.title.setAlignment(Qt.AlignCenter)
-        self.list = _Column({k: tr(n) for k, n in NAMES.items()}, tr("DOCUMENTATION"), c)
+        self.list = _Column({k: tr(n) for k, n in NAMES.items() if k not in FORMULAS}, tr("DOCUMENTATION"), c)
         self.packed = _Column(PACKED, tr("ARCHIVAL FORMATS"), c)
-        self.list.beside, self.packed.beside = self.packed, self.list
+        self.formulas = _Column({k: tr(NAMES[k]) for k in FORMULAS}, tr("FORMULAIC TRANSLATIONS"), c)
+        self.note = QLabel(tr("These will only produce exports of formulæ without any plain-text, given the constraints of each respective format."))
+        self.note.setWordWrap(True)
+        self.note.setStyleSheet(f"color: {c.muted}; font-size: 10px; padding: 4px 12px 0 12px;")
+        in_order = [self.list, self.packed, self.formulas]
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, self.ARROW + 14, 12, 12)
         lay.setSpacing(10)
@@ -97,13 +105,17 @@ class ExportPopover(Popover):
         lay.addWidget(FadeLine(c.muted))
         columns = QHBoxLayout()
         columns.setSpacing(8)
-        for each in (self.list, self.packed):
+        for each in in_order:
+            each.columns = in_order
             head = QLabel(each.accessibleName())
             head.setStyleSheet(f"color: {c.muted}; font-size: 10px; font-weight: 600; letter-spacing: 1px; padding-left: 12px;")
             col = QVBoxLayout()
             col.setSpacing(4)
             col.addWidget(head)
             col.addWidget(each)
+            if each is self.formulas:
+                self.note.setFixedWidth(max(each.width(), head.sizeHint().width()))
+                col.addWidget(self.note)
             col.addStretch(1)
             columns.addLayout(col)
             each.activated.connect(self._choose)

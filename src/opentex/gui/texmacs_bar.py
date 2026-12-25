@@ -1,4 +1,4 @@
-"""TeXmacs' buttons, fonts and menus, in the toolbar of OpenTeX's window."""
+"""TeXmacs' buttons, fonts, and menus, in the toolbar of OpenTeX's window."""
 
 from __future__ import annotations
 
@@ -199,7 +199,7 @@ class TexmacsBar(QWidget):
             ("•", tr("List"), ("list", "itemize"), ""),
             ("1.", tr("Numbered list"), ("list", "enumerate"), ""),
             ("∑", tr("Formula within the text ($)"), ("key", "$"), ""),
-            ("↻", tr("Update references, contents and bibliography"), ("update",), ""),
+            ("↻", tr("Update references, contents, and bibliography"), ("update",), ""),
         ):
             b = self._button(self.quick, text, tip)
             b.setStyleSheet(style)

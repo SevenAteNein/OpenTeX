@@ -1,4 +1,4 @@
-"""Moving a document between LaTeX, Plain TeX, ConTeXt, Typst and GNU TeXmacs.
+"""Moving a document between LaTeX, Plain TeX, ConTeXt, Typst, and GNU TeXmacs.
 
 TeXmacs itself translates between LaTeX and TeXmacs. All else goes through
 Pandoc's tree of the document (tree.py), which Pandoc reads from LaTeX and
@@ -50,7 +50,7 @@ class Outcome:
 
 
 def family_of(rel: str) -> str:
-    """tex, context, typst or texmacs, by the file's name."""
+    """tex, context, typst, or texmacs, by the file's name."""
     return next((f for f, suffixes in SUFFIXES.items() if rel.endswith(suffixes)), "tex")
 
 
@@ -170,7 +170,7 @@ def is_latex(text: str) -> bool:
 
 
 def _language(rel: str, project: Project) -> str:
-    """tex, plain, context, typst or texmacs: what the document is written in, whatever the project calls it."""
+    """tex, plain, context, typst, or texmacs: what the document is written in, whatever the project calls it."""
     family = family_of(rel)
     if family != "tex" or project.meta.format != "plain":
         return family
@@ -326,7 +326,7 @@ def _step(source: Path, target: Path, root: Path, a: str = "", b: str = "", fmt:
         text = source.read_text(encoding="utf-8", errors="replace")
         if not program("pandoc") or not target.is_file():
             return left_out("", tree.whole(text, source.parent, root))
-        # TeXmacs knows the classes of journals better than Pandoc does. Of slides, posters and much that is made by
+        # TeXmacs knows the classes of journals better than Pandoc does. Of slides, posters, and much that is made by
         # hand it keeps little, though, and does not say so: compare the words.
         with tempfile.TemporaryDirectory(prefix="opentex-") as d:
             work = Path(d).resolve()

@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// What the pages may ask of the iPad (mobile/web/src/host.js): files in this app's folder, which the Files app
-/// shows, too, the file picker and the share sheet.
+/// shows, too, the file picker, and the share sheet.
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {
     weak var view: UIView?
     private let folder = URL.documentsDirectory.resolvingSymlinksInPath()

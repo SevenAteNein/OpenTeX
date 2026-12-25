@@ -42,7 +42,7 @@ def inline(parts: list) -> str:
 
 
 def _text(parts: list) -> str:
-    """Blocks as one text: in cells, notes and captions."""
+    """Blocks as one text: in cells, notes, and captions."""
     return "\n".join(t for t in (_words(b) for b in parts) if t)
 
 

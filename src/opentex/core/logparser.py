@@ -1,9 +1,9 @@
 """TeX log parser: turns a .log (and .blg / Biber output) into diagnostics.
 
-Errors, warnings and bad boxes get a file and line by tracking the "(./file.tex"
-open/close stack. Handles pdfTeX, XeTeX, LuaTeX and Tectonic logs (79-column
+Errors, warnings, and bad boxes get a file and line by tracking the "(./file.tex"
+open/close stack. Handles pdfTeX, XeTeX, LuaTeX, and Tectonic logs (79-column
 wrapped lines, `-file-line-error` style, nonstop-mode help text), LaTeX,
-package and class warnings with `(pkg)` continuation lines, missing files and
+package, and class warnings with `(pkg)` continuation lines, missing files and
 packages, runaway arguments, fatal errors, BibTeX and Biber messages.
 
 Ported from TexIt's `packages/core/src/logparser.ts`.

@@ -1,4 +1,4 @@
-r"""Racket, Scribble, Maple and Wolfram code inside a LaTeX document.
+r"""Racket, Scribble, Maple, and Wolfram code inside a LaTeX document.
 
     \begin{racketcode} … \end{racketcode}    runs; what it prints becomes part of the document
     \racket{(expt 2 10)}                     the value
@@ -37,7 +37,7 @@ RX_WHERE = re.compile(r"\.rkt:(\d+):\d*:?\s*(.*)")
 
 @dataclass
 class Piece:
-    kind: str  # racketcode, racket, scribble, maplecode, maple, wolframcode or wolfram
+    kind: str  # racketcode, racket, scribble, maplecode, maple, wolframcode, or wolfram
     code: str
     file: str
     line: int

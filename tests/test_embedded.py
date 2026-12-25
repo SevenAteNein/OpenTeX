@@ -1,4 +1,4 @@
-"""Racket, Scribble, Maple and Python inside LaTeX."""
+"""Racket, Scribble, Maple, and Python inside LaTeX."""
 
 import os
 import subprocess
@@ -125,7 +125,7 @@ def _sympy() -> bool:
     return bool(python) and subprocess.run([python, "-c", "import sympy, pygments"], capture_output=True).returncode == 0
 
 
-@pytest.mark.skipif(not (which("pythontex") and which("pdflatex") and _sympy()), reason="needs PythonTeX, SymPy and Pygments")
+@pytest.mark.skipif(not (which("pythontex") and which("pdflatex") and _sympy()), reason="needs PythonTeX, SymPy, and Pygments")
 def test_sympy(tmp_path):
     main = r"""\documentclass{article}
 \usepackage{pythontex}

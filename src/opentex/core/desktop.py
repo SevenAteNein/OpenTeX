@@ -1,4 +1,4 @@
-"""The desktop launcher (Linux and BSD): name, icon and command for menus and docks.
+"""The desktop launcher (Linux and BSD): name, icon, and command for menus and docks.
 
 Wayland docks match a window to its launcher through the window's app ID,
 which OpenTeX sets to ``opentex`` (``QGuiApplication.setDesktopFileName``).

@@ -1,8 +1,8 @@
-"""The document in another shape: SVG pictures of its pages, or a file for a word processor, slides, an e-reader, the web
+"""The document in another shape: SVG pictures of its pages, or a file for a word processor, slides, an e-reader, the web,
 or for other programs.
 
 The pages come from the compiled PDF. Everything else is made by Pandoc from the sources: it keeps text, headings,
-tables, formulas, pictures and citations, but not the look. The project itself is never changed: Pandoc reads copies,
+tables, formulas, pictures, and citations, but not the look. The project itself is never changed: Pandoc reads copies,
 in which what it does not know is written in a way that it does."""
 
 from __future__ import annotations

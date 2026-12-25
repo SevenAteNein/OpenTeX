@@ -22,7 +22,7 @@ _PLACE = re.compile(r"/(?:latex/(?:templates|examples)|articles|gallery/[\w-]+)/
 
 
 class OverleafError(Exception):
-    """`what`: "link", "gone", "empty" or "offline"."""
+    """`what`: "link", "gone", "empty", or "offline"."""
 
     def __init__(self, what: str, detail: str = ""):
         super().__init__(detail or what)

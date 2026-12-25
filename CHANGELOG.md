@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.11.1
+
+- *Export as…* has a third column, *Formulaic translations*, for MathML and ASCIIMath, with a note that they hold formulas only.
+- Oxford commas in all lists, in English and in German.
+
 ## 0.11.0
 
-- Three more formats: ConTeXt, AMS-LaTeX and REVTeX. *New Project* has an article in ConTeXt.
+- Three more formats: ConTeXt, AMS-LaTeX, and REVTeX. *New Project* has an article in ConTeXt.
 - Every format can be translated into every other, Plain TeX and ConTeXt included, and much more comes along than before:
   labels, references and numbered formulas, how lists count, quantities, theorems, captions, authors, abstracts, the language,
   citations with their pages, and files that the document reads. What does not is named instead of only counted.
@@ -11,10 +16,10 @@
 - Two more distributions: e-TeX, and Omega in its present form, Aleph, for documents in Plain TeX.
 - *Export as…* has HTML, XHTML, XML (JATS), YAML, MathML, OpenDocument in a single file, DocBook, TEI, and ASCIIMath of
   the formulas. ConTeXt and Plain TeX documents can be exported, too.
-- *Export as…* has two columns: the document's formats, and archives of the project, now also TAR, TAR.GZ, TAR.BZ2 and TAR.XZ.
+- *Export as…* has two columns: the document's formats, and archives of the project, now also TAR, TAR.GZ, TAR.BZ2, and TAR.XZ.
 - Embedded Python with SymPy, SageMath, Scribble and Racket, Maple, and Wolfram Mathematica run if you permit them in the project options.
 - The Σ button beside redo opens a formula editor in the manner of MathType: build a formula and see its TeX, or the reverse.
-- A *Macros* menu with bold, italic (both were in *Edit*), underline and strikethrough, and with macros of your own.
+- A *Macros* menu with bold, italic (both were in *Edit*), underline, and strikethrough, and with macros of your own.
 - `opentex export` takes a `--format`.
 - Tablets have *About OpenTeX* under the nine dots.
 - The roadmap names what 22 other editors and MathType have for TeX and Typst that OpenTeX lacks.
@@ -22,13 +27,13 @@
 ## 0.10.13
 
 - *New Project* has *Journal-specified templates*, indented under *Academic*: IEEE, Nature, Elsevier, ACM, APS, AIP, ACS, AAS,
-  MNRAS, Oxford University Press, ASME, AMS, Annals of Mathematics, JMLR, Quantum, Springer's Lecture Notes and APA.
+  MNRAS, Oxford University Press, ASME, AMS, Annals of Mathematics, JMLR, Quantum, Springer's Lecture Notes, and APA.
   They use the classes that TeX Live has of these journals and publishers. Nobody can put other templates into this category.
   Tablets have those for IEEE and AMS, whose classes their TeX carries.
 
 ## 0.10.12
 
-- In *Files*, small capsules say what a file is to the document: *ROOT*, *OUTPUT*, *FORMAT*, *BIB'GRAPHY* and *PKG. SOURCE*
+- In *Files*, small capsules say what a file is to the document: *ROOT*, *OUTPUT*, *FORMAT*, *BIB'GRAPHY*, and *PKG. SOURCE*
   (a package or class of the project's own). The compiled PDF is listed even where it is kept in the `.tmp` folder.
 - The export button opens a popover like the others, *Export as…*.
 - Every sidebar has its name in the middle at its top.
@@ -70,8 +75,8 @@
 ## 0.10.5
 
 - Export: a button beside the project options, *File → Export as*, and `opentex export -o thesis.docx`. The document as PDF or
-  as SVG pictures of its pages, and with Pandoc as EPUB, ODT, DOCX or PPTX. These four keep text, headings, tables, formulas,
-  pictures and citations, but not the look; what did not come along is named. In PPTX, every beamer frame is a slide.
+  as SVG pictures of its pages, and with Pandoc as EPUB, ODT, DOCX, or PPTX. These four keep text, headings, tables, formulas,
+  pictures, and citations, but not the look; what did not come along is named. In PPTX, every beamer frame is a slide.
 - A double click on a zoomed PDF, or a double tap with two fingers on a Mac's trackpad, fits it to the window's width again.
   If it isn't zoomed, a double click leads to the source as before.
 - *Import .zip…* is as wide as *Open Folder…* and *New Project*. *Fit width* no longer depends on the scroll bar being there.
@@ -89,17 +94,17 @@
 
 ## 0.10.3
 
-- The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer and the file managers of Linux. A folder
+- The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer, and the file managers of Linux. A folder
   that you chose yourself, or one that has an icon already, stays as it is, and OpenTeX sets it only once.
 - In the project options, the information icons are to the right of the boxes.
 - *Automatic compilation is active* is underlined when you point at it, and no longer stays highlighted after a click.
 - On tablets:
   - The sidebar has the desktop app's five tabs: files, outline, issues, co-working, and comments and chat.
   - Co-working, with the desktop app and between tablets. Share a project from the co-working tab, or join somebody there or
-    from *Join…* on the main page. Everybody sees the others' carets, comments and messages. Keep the app in front while
+    from *Join…* on the main page. Everybody sees the others' carets, comments, and messages. Keep the app in front while
     you do: a tablet pauses what is in the background.
   - Comments on passages, in the same files as the desktop app's.
-  - Messages about compiling and the rest are at the bottom of the page, with the project's lines, words and size and the
+  - Messages about compiling and the rest are at the bottom of the page, with the project's lines, words, and size and the
     numbers of errors and warnings. The buttons at the top left are closer together, and *Settings* is spaced evenly.
   - A folder that is opened finds its main document by itself. The app's own folder is refused, since it holds all projects.
   - Where *New Project* does not fit beside the other buttons, it goes below *Open Folder…*, on the right.
@@ -107,13 +112,13 @@
 ## 0.10.2
 
 - *Open with* OpenTeX: a .tex file opens in its project, or its folder becomes one. A file that lies loose in Downloads,
-  Documents, the home folder or on the desktop can be copied into a new project instead. The Windows app now appears in
+  Documents, the home folder, or on the desktop can be copied into a new project instead. The Windows app now appears in
   Explorer's *Open with*, and on macOS a file reaches OpenTeX when it is running already, too.
 - *TeX failed to launch…* is easier to read, with commands in the source font, and the status bar leads to it.
 - The status bar says *Ready to compile when you are!*
 - On tablets:
   - Nine dots beside *Compile* open what the desktop app has in its toolbar: follow the cursor in the PDF, versions,
-    project options, commands and settings. The AI assistant is only in the desktop app so far.
+    project options, commands, and settings. The AI assistant is only in the desktop app so far.
   - Undo and redo are in the toolbar, and *Share* is to the right of *Compile*.
   - The main page opens folders, says where the projects are, and tells when there is a new version. For this it asks
     GitHub when it starts; *Settings* can turn that off.
@@ -134,10 +139,10 @@
   OpenTeX, so nothing is looked up online. A right click opens the package's page.
 - *Settings → Appearance* has fonts for the titles, the interface, its secondary texts, and source text.
 - The engine chosen for a template of your own is explained beside it, with a link. In the project popover, a small “i”
-  does the same for the document format, the TeX distribution and the citation engine. The popover has one column.
+  does the same for the document format, the TeX distribution, and the citation engine. The popover has one column.
 - *Books & Theses* are now *Theses* and *Books*. Templates of your own that were in it are in *Books*.
 - The provenance information is a box with rounded corners, evenly spaced, and a line marks where it scrolls.
-- The cogs have six, five and four spokes, and gray and white have changed places. The issues tab has the sidebar's colour.
+- The cogs have six, five, and four spokes, and gray and white have changed places. The issues tab has the sidebar's colour.
   *No projects yet* is in the middle of its page. The About window thanks TexIt last.
 - Builds for Windows 7 and 8 (`packaging/legacy`), not yet tried on a real Windows 7.
 - Previews for iPad and Android tablets (`mobile`), with TeX Live inside.
@@ -145,7 +150,7 @@
 ## 0.9.0
 
 - Live compilation, if you choose it: while you type, a single run of TeX (or Typst) shows the result, and a whole compile
-  follows when references, the contents or the bibliography need one. It is for documents that take 1.5 seconds or less;
+  follows when references, the contents, or the bibliography need one. It is for documents that take 1.5 seconds or less;
   others compile at a pause.
 - Where compiling goes by itself, a status with a coloured dot takes the place of the *Compile!* button. A click compiles,
   stops, or shows the problems. The choice is now in the popover under the sliders button, too.
@@ -158,12 +163,12 @@
 ## 0.8.0
 
 - Templates of your own: import a folder in the *New Project* window, or save the open project as one from the *File*
-  menu, with a name, a preferred engine, a description and categories. They are kept in `templates/custom` beside the
+  menu, with a name, a preferred engine, a description, and categories. They are kept in `templates/custom` beside the
   settings. A right click chooses the categories of any template, and removes one of yours.
 - The *New Project* window has *Built-in templates* and *Custom templates* below *All templates*, and within a category
   it can show only the one or the other. It has no title bar on macOS, and says what the box for the name is for.
 - Autosaves: copies of the open project's sources, every 15 minutes, in a folder of their own; three are kept. The folder,
-  the interval and the number are in *Settings → General*, which now has the sections *Functionality*, *File storage*
+  the interval, and the number are in *Settings → General*, which now has the sections *Functionality*, *File storage*
   and *Updates*.
 - After an update in a terminal, OpenTeX offers to restart. It saves all open documents before it closes, and the new
   version opens the same project. `opentex relaunch` does the same.
@@ -196,7 +201,7 @@
 
 ## 0.7.10
 
-- *Version history and provenance* is a popover. Its second page lists who wrote, added, renamed or deleted what, and
+- *Version history and provenance* is a popover. Its second page lists who wrote, added, renamed, or deleted what, and
   shows each entry's changes in the source or, side by side, as compiled. It begins with this version, and stays on
   your computer.
 - The PDF can show where the cursor is all the time (<kbd>Ctrl+Alt+K</kbd>, or the button in the toolbar). While you
@@ -206,7 +211,7 @@
   opens a window.
 - Three cogs turn, with an estimate of how far it is, while a project without a PDF compiles for the first time.
 - Going back to the projects and hiding the sidebar slide. *Settings → General → Minimize animations* turns movement off.
-- The Help menu leads to feedback, the GitHub repository and Weblate, and *About OpenTeX* says how to contribute. On
+- The Help menu leads to feedback, the GitHub repository, and Weblate, and *About OpenTeX* says how to contribute. On
   macOS, the entry that sent feedback on OpenTeX to Apple is gone.
 - Fixed: the list of projects was not refreshed when you went back to it with the button.
 
@@ -243,7 +248,7 @@
   their first start; everywhere else it is one click, or `opentex install-tex`. It needs no administrator. A TeX that is
   installed already comes first.
 - With TinyTeX, packages and fonts that a document needs are fetched from CTAN by themselves (*Settings → Compiler*).
-- The README has the commands to install OpenTeX on each system, tried on fresh Linux, FreeBSD and Windows machines.
+- The README has the commands to install OpenTeX on each system, tried on fresh Linux, FreeBSD, and Windows machines.
 - Fixed: `opentex doctor` stopped with an error in some Windows consoles.
 - Fixed: on a Mac, the app from `nix run` stayed in *Applications* beside the one from nix-darwin, at its old version.
 
@@ -270,9 +275,9 @@
 
 ## 0.7.2
 
-- Changing tabs, views and layouts is animated, briefly: the highlight slides, and pages lead over into each other.
+- Changing tabs, views, and layouts is animated, briefly: the highlight slides, and pages lead over into each other.
   *Settings → Appearance → Motion* turns it off, and so does *Reduce motion* on macOS.
-- On macOS, the window's close, minimise and zoom buttons are part of OpenTeX's title row (with Qt 6.9 or newer), and
+- On macOS, the window's close, minimise, and zoom buttons are part of OpenTeX's title row (with Qt 6.9 or newer), and
   the Dock shows OpenTeX's name instead of Python's.
 - *Compile!* is narrower, without its icon, and in the middle of its row.
 - The file tree no longer tints the branch beside the chosen file.
@@ -285,14 +290,14 @@
 
 - TeXmacs' buttons and menus moved from a bar of their own into the toolbar, in the middle of the space left of
   *Compile!*. In a narrow window its menus become one, and the buttons make way.
-- **Fonts**: the toolbar shows the font, style and size at the caret. A click opens a chooser with all the fonts TeXmacs
+- **Fonts**: the toolbar shows the font, style, and size at the caret. A click opens a chooser with all the fonts TeXmacs
   knows, for the selection, for what is typed next, or for the whole document. *Format → Font* and *Document → Font*
   open it, too.
 - Fixed: **undo** in TeXmacs documents took back everything since the document was opened, at once. It now goes one step
   at a time, and redo likewise.
 - Fixed: until a TeXmacs document was saved for the first time, the caret and clicks could be off from the page shown.
 - Fixed: keys pressed right after one another could act on a selection that was already gone.
-- Search, replace and spell checking in TeXmacs' menus did nothing without a word. They now say that they need TeXmacs
+- Search, replace, and spell checking in TeXmacs' menus did nothing without a word. They now say that they need TeXmacs
   itself.
 
 ## 0.6.0 — Typst and GNU TeXmacs
@@ -300,7 +305,7 @@
 - **Typst** as a document format: highlighting, outline, errors with file and line. The popover's TeX distribution folds
   away for it. Pandoc translates between LaTeX and Typst.
 - **GNU TeXmacs** as a document format, written on the page itself: the layout switch and the PDF pane make way for
-  TeXmacs' own page, with its keys, formulas and menus. OpenTeX runs the TeXmacs on your computer without a window.
+  TeXmacs' own page, with its keys, formulas, and menus. OpenTeX runs the TeXmacs on your computer without a window.
 - Changing the format never overwrites a document. The translation is a new file; going back to an original whose
   translation was not edited needs no translation.
 - **Help** has pages on TeX and LaTeX, GNU TeXmacs, Typst, and troubleshooting co-working.
@@ -308,7 +313,7 @@
 - Fixed: closing a project right after typing could crash OpenTeX.
 - The Nix package brings Typst and Pandoc (`withTypst = false` leaves them out). TeXmacs is not included.
 
-## 0.5.0 — co-working from anywhere, comments and chat
+## 0.5.0 — co-working from anywhere, comments, and chat
 
 - **Co-working with anyone, anywhere**: *Start co-working* gives an invitation that works across the internet, without
   opening a port. It uses iroh: encrypted from end to end, directly between the machines where possible, else through a
@@ -323,13 +328,13 @@
 - **Interface** redrawn after a mockup: a title row with the project's folder and who is in the session; a toolbar with
   *Compile!*; the layout switch on the divider (source, both, both scrolling together, PDF); files as a drawn tree with
   the open file lit and generated files below a wave; line numbers that fade away from the caret; the project's lines,
-  words and size in the bottom bar. ABC Arizona Flare and Monocraft are used if they are installed (OpenTeX ships
+  words, and size in the bottom bar. ABC Arizona Flare and Monocraft are used if they are installed (OpenTeX ships
   neither); Settings has both fonts.
 - **Co-working**: share a project from the Co-working column and edit it together, live, with everybody's caret shown.
   Machines connect directly, preferably over Tailscale. See the README for what is and is not protected.
 - **Project popover** under the sliders button: engine (pdfTeX, XeTeX, LuaTeX, Tectonic), LaTeX or plain TeX, citation
   engine, and four switches: hide build files in `.tmp`, shell escape, R code (knitr), and your own bash scripts.
-- Shell escape, R code and scripts are now permitted per folder in *your* settings. A project file can no longer switch
+- Shell escape, R code, and scripts are now permitted per folder in *your* settings. A project file can no longer switch
   shell escape on; projects that used it need the permission again.
 - Build files moved from `.opentex/build` to `.tmp` (existing ones move along), or beside the sources if you prefer.
 - Fixed: saving replaced no-break spaces with ordinary ones.
@@ -337,7 +342,7 @@
 
 ## 0.3.1
 
-- After a compile without errors, warnings or bad boxes, the Issues column says so in its middle.
+- After a compile without errors, warnings, or bad boxes, the Issues column says so in its middle.
 - `scripts/interface_svg.py` draws the workspace as an editable, layered SVG mockup.
 
 ## 0.3.0
@@ -359,24 +364,24 @@
 ## 0.2.0 — a Mac-like redesign
 
 - New interface in the spirit of macOS / SwiftUI and Texifier: unified toolbar with a Typeset button (engine menu on
-  its arrow) and an editor / both / PDF layout switch; a sidebar with Files, Outline and Issues; a typeset bar with the
-  compile status, error and warning counts and the log; a PDF toolbar; OpenTeX's own monochrome icon set; the OpenTeX
+  its arrow) and an editor / both / PDF layout switch; a sidebar with Files, Outline, and Issues; a typeset bar with the
+  compile status, error and warning counts, and the log; a PDF toolbar; OpenTeX's own monochrome icon set; the OpenTeX
   text logo on the start screen and in the template gallery. Dark by default.
 - Colours: Desktop (Noctalia's live palette through a template OpenTeX ships, otherwise the system's mode and accent),
-  two built-in palettes, and Noctalia's 125 community palettes, downloaded on request. Light, dark or follow the system.
+  two built-in palettes, and Noctalia's 125 community palettes, downloaded on request. Light, dark, or follow the system.
 - Template gallery and project grid show page previews with rounded corners that tilt towards the pointer.
 - Every template comes with a preview of its compiled first page (`scripts/build_previews.py` makes them).
-- Templates keep their preamble in `formatting.tex`; `main.tex` keeps `\documentclass`, the document's details and
+- Templates keep their preamble in `formatting.tex`; `main.tex` keeps `\documentclass`, the document's details, and
   the document. All 15 still compile to the same text.
 - Fixed: the Settings dialog could not be closed from code (a checkbox hid its `close` method).
 
 ## 0.1.0 — first preview
 
-- Desktop app (PySide6) for Linux, macOS and Windows: project dashboard, template gallery, LaTeX editor,
+- Desktop app (PySide6) for Linux, macOS, and Windows: project dashboard, template gallery, LaTeX editor,
   PDF viewer with two-way SyncTeX, problems panel with errors linked to the source.
 - Compiles with the TeX already installed: latexmk, Tectonic, or pdfLaTeX / XeLaTeX / LuaLaTeX with BibTeX or Biber.
 - 15 templates, Overleaf-compatible `.zip` import and export, saved versions with diffs and restore.
-- Completion for 900 commands, 100 environments, 190 packages, labels, citations and files; snippets; symbol palette.
+- Completion for 900 commands, 100 environments, 190 packages, labels, citations, and files; snippets; symbol palette.
 - Optional AI assistant (local models through Ollama, any OpenAI-compatible endpoint, or Anthropic).
 - Plugins (built-in: word count, symbol palette), command palette, light and dark themes.
 - `opentex` command line: `new`, `templates`, `compile`, `import`, `export`, `doctor`.

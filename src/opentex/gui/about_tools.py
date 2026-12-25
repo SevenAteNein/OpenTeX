@@ -1,4 +1,4 @@
-"""What the formats, engines and citation tools are, in a few words, and where there is more."""
+"""What the formats, engines, and citation tools are, in a few words, and where there is more."""
 
 from __future__ import annotations
 

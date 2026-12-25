@@ -471,10 +471,10 @@ function more() {
   $("more-items").replaceChildren(
     tile("sync", "Follow cursor", settings.follow ? "On: the PDF shows where you write" : "Show in the PDF where you write", toggleFollow, { className: settings.follow ? "on" : "", ariaPressed: String(settings.follow) }),
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
-    tile("sliders", "Project options", "Name, main file and TeX engine", options),
+    tile("sliders", "Project options", "Name, main file, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
     tile("command", "Commands", "Find anything the app can do", commands),
-    tile("tools", "Settings", "Text size, appearance and updates", preferences),
+    tile("tools", "Settings", "Text size, appearance, and updates", preferences),
     tile("info", "About OpenTeX", `Version ${VERSION}`, about, { className: "wide" }),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
@@ -599,7 +599,7 @@ function about() {
     el("div", { className: "about" },
       el("div", { className: "logo", role: "img", ariaLabel: "OpenTeX" }),
       el("small", { textContent: `Version ${VERSION}` }),
-      p("A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."),
+      p("A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."),
       p("Licensed under the GNU Affero General Public License v3.0", el("br"), "by Anton-August Macklin"),
       el("hr"),
       p("Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations ", link("here", FEEDBACK), "!"),

@@ -24,7 +24,7 @@ Donald Knuth began it in 1977 because he was unhappy with how his books looked i
 for mathematics, and its line breaking is hard to beat.</p>
 <p>LaTeX is a large set of commands on top of TeX, started by Leslie Lamport in the 1980s. You say what something <i>is</i>
 (<tt>\\section{…}</tt>, <tt>\\begin{theorem}</tt>, <tt>\\cite{…}</tt>), and the document class decides how it looks. Numbering,
-references, the table of contents and the bibliography are kept up to date for you. Thousands of packages add the rest.</p>
+references, the table of contents, and the bibliography are kept up to date for you. Thousands of packages add the rest.</p>
 <h3>In OpenTeX</h3>
 <p>The popover under the sliders button offers <b>LaTeX</b> and <b>Plain TeX</b>, which is TeX with only Knuth's own small set
 of commands. <b>TeX distribution</b> picks the program that does the work:</p>
@@ -56,7 +56,7 @@ TeXmacs on your computer without a window of its own and shows you its page, so 
 <tt>\\alpha</tt> and Return give α, Tab goes through the variants of what is before the caret. The menus above the page are TeXmacs' own.</p>
 <ul>
 <li>A few dialogs, such as the one for fonts, exist only as windows of TeXmacs. For those, open the file in TeXmacs itself. When you save there, the page here follows.</li>
-<li>Comments, linked scrolling and the outline need a text source. While co-working, a <tt>.tm</tt> document cannot be
+<li>Comments, linked scrolling, and the outline need a text source. While co-working, a <tt>.tm</tt> document cannot be
 written together: the others keep the copy they got when they joined.</li>
 </ul>
 <p>{texmacs}</p>
@@ -77,7 +77,7 @@ compiler is open source.</p>
 <p>It is not TeX: LaTeX packages do not work in it, and many journals only accept LaTeX.</p>
 <h3>In OpenTeX</h3>
 <p>Choose <b>Typst</b> as the document format in the popover under the sliders button. If <a href="https://pandoc.org/">Pandoc</a> is installed,
-your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas and
+your document is translated into a new <tt>.typ</tt> file, and the original stays as it is. Text, sections, formulas, and
 citations usually survive; drawings (TikZ) and your own macros often do not. Typst downloads the packages a document
 imports from <tt>@preview</tt> when it needs them. Linked scrolling does not work with Typst yet.</p>
 <p>{typst}</p>
@@ -88,7 +88,7 @@ _COWORKING = N("""
 <p><b>On this computer:</b> {iroh}</p>
 <h3>Computers that cannot share “anywhere”</h3>
 <p>That option uses <a href="https://www.iroh.computer/">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,
-<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over
+<b>Windows on ARM</b>, and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over
 Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be
 opened on such a computer.</p>
 <h3>“The host cannot be reached”</h3>
@@ -96,7 +96,7 @@ opened on such a computer.</p>
 <li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>
 <li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>
 <li>Do both sides have OpenTeX 0.5.0 or newer?</li>
-<li>Some company, school and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>
+<li>Some company, school, and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>
 </ul>
 <h3>“No relay answered”</h3>
 <p>The host needs the internet to get an address. If you entered a relay of your own under Settings → Co-working, check it, or

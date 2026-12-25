@@ -1,4 +1,4 @@
-// The one bridge to the device: files in the app's own folder, its file picker and its share sheet.
+// The one bridge to the device: files in the app's own folder, its file picker, and its share sheet.
 // iPadOS answers through a message handler, Android through a Java object. A plain browser gets files that
 // last until the page is closed, enough to work on the app.
 const ios = globalThis.webkit?.messageHandlers?.opentex;

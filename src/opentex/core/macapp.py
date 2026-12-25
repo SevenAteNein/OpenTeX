@@ -1,6 +1,6 @@
 """OpenTeX in macOS' Applications folder, when it was not installed as an app.
 
-`nix run`, pip and pipx leave only a command. On its first start OpenTeX then puts a small OpenTeX.app into
+`nix run`, pip, and pipx leave only a command. On its first start OpenTeX then puts a small OpenTeX.app into
 Applications that starts it, as it does with a launcher on Linux. Later starts keep it at the version that
 ran last. With nix-darwin or home-manager the Nix package's own OpenTeX.app is linked instead."""
 
@@ -89,7 +89,7 @@ def _is_ours(app: Path) -> bool:
 
 
 def existing_app() -> Path | None:
-    """An OpenTeX.app that somebody else has put there: a download, nix-darwin or home-manager."""
+    """An OpenTeX.app that somebody else has put there: a download, nix-darwin, or home-manager."""
     for folder in _folders():
         for place in (folder, folder / "Nix Apps", folder / "Home Manager Apps"):
             app = place / NAME

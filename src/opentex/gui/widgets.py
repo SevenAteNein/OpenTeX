@@ -1,4 +1,4 @@
-"""Shared widgets: themed icons, the text logo, a segmented control, a flow layout
+"""Shared widgets: themed icons, the text logo, a segmented control, a flow layout,
 and the tilting preview card."""
 
 from __future__ import annotations

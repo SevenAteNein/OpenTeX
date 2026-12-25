@@ -1,4 +1,4 @@
-"""About, the settings and the project settings."""
+"""About, the settings, and the project settings."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class AboutDialog(QDialog):
         lay.addWidget(LogoLabel(colours.logo, 52), 0, Qt.AlignHCenter)
         texts = (
             (tr("Version {version}", version=__version__), "muted"),
-            (tr("A local-first, free and open-source LaTeX studio for Linux, macOS and Windows."), ""),
+            (tr("A local-first, free and open-source LaTeX studio for Linux, macOS, and Windows."), ""),
             (tr("Licensed under the GNU Affero General Public License v3.0<br>by Anton-August Macklin"), ""),
             (
                 tr(
@@ -718,7 +718,7 @@ class ProjectSettingsDialog(QDialog):
         f.addRow(tr("Bibliography"), self.bib)
         self.backend = _combo(BACKENDS, project.meta.backend)
         f.addRow(tr("Backend"), self.backend)
-        n = QLabel(tr("Shell escape, embedded code and scripts are permitted in the popover under the sliders button."))
+        n = QLabel(tr("Shell escape, embedded code, and scripts are permitted in the popover under the sliders button."))
         n.setObjectName("muted")
         n.setWordWrap(True)
         f.addRow(n)

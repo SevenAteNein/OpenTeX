@@ -13,10 +13,10 @@ and co-working, once you share a project or join one.
 | Start projects from the 15 templates, import a .zip (from Overleaf, too), or copy a folder in | Typst, TeXmacs, custom templates |
 | Open a .tex file from another app with *Open with* | The AI assistant |
 | Edit with syntax colours, undo and redo, saving as you type | Linked scrolling, completion, spell checking of its own |
-| Compile with pdfLaTeX, XeLaTeX and LuaLaTeX, with BibTeX, Biber and an index | Provenance |
+| Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, and follow the cursor | Languages other than English in its interface |
 | Keep versions, which the desktop app shows, too | Compile while you type |
-| Co-work with the desktop app and other tablets, comment and chat | Co-work in the background |
+| Co-work with the desktop app and other tablets, comment, and chat | Co-work in the background |
 | Share the PDF, or the project as a .zip that the desktop app opens as it is | Fetch packages it lacks |
 
 It has the packages of TeX Live's *latexextra* and *fontsrecommended* collections, IEEEtran, and Babel for 14 more

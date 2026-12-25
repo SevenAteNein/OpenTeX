@@ -587,7 +587,7 @@ class ProvenancePage(QWidget):
             "",
             tr("Select an entry to see what it changed.")
             if self.entries
-            else tr("Nothing yet. From now on, this lists who wrote, added, renamed or deleted what in this project."),
+            else tr("Nothing yet. From now on, this lists who wrote, added, renamed, or deleted what in this project."),
         )
 
     def _bracket(self) -> None:

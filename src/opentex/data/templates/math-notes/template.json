@@ -1,7 +1,7 @@
 {
   "id": "math-notes",
   "name": "Math lecture notes",
-  "description": "Lecture notes with colour-coded tcolorbox definitions, theorems and examples, proofs and a TikZ illustration.",
+  "description": "Lecture notes with colour-coded tcolorbox definitions, theorems, and examples, and with proofs and a TikZ illustration.",
   "category": "academic",
   "engine": "pdflatex",
   "main": "main.tex",

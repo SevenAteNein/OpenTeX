@@ -1,4 +1,4 @@
-"""Path helpers shared by the log parser, SyncTeX and the project model.
+"""Path helpers shared by the log parser, SyncTeX, and the project model.
 
 Project paths are always POSIX-style and relative to the project root
 ("chapters/intro.tex"), whatever the host OS.

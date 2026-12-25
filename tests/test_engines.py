@@ -1,4 +1,4 @@
-"""AMS-LaTeX, REVTeX and ConTeXt; e-TeX and Omega."""
+"""AMS-LaTeX, REVTeX, and ConTeXt; e-TeX and Omega."""
 
 import pytest
 

@@ -1,7 +1,7 @@
 {
   "id": "homework",
   "name": "Homework",
-  "description": "A problem set with numbered problems, worked solutions, aligned equations and a code listing.",
+  "description": "A problem set with numbered problems, worked solutions, aligned equations, and a code listing.",
   "category": "academic",
   "engine": "pdflatex",
   "main": "main.tex",

@@ -1,7 +1,7 @@
 {
   "id": "poster",
   "name": "Academic poster",
-  "description": "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram and a pgfplots chart.",
+  "description": "An A0 conference poster built with tikzposter, featuring coloured blocks, a pipeline diagram, and a pgfplots chart.",
   "category": "poster",
   "engine": "pdflatex",
   "main": "main.tex",

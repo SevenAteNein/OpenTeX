@@ -50,7 +50,7 @@ jobs:
       - run: python3 packaging/make_tinytex.py
       - run: nix build .#opentex -L
       - run: ./result/bin/opentex doctor | grep "✓ texmacs"
-      # Typst, Pandoc and GNU TeXmacs for real, on a virtual screen.
+      # Typst, Pandoc, and GNU TeXmacs for real, on a virtual screen.
       - name: Other document formats
         if: runner.os == 'Linux'
         run: >

@@ -4,7 +4,7 @@
     python scripts/messages.py fr Français    begin another language
     python scripts/messages.py --check    only say whether opentex.pot is out of date, and how far the languages are
 
-Texts are what stands in tr("…"), ntr("…", "…", n) and N("…"), and what the templates say about themselves."""
+Texts are what stands in tr("…"), ntr("…", "…", n), and N("…"), and what the templates say about themselves."""
 
 from __future__ import annotations
 
@@ -93,14 +93,14 @@ def header(code: str, name: str) -> str:
 
 
 def msgid(block: str) -> str | None:
-    """What a block of a .po file is about; None for its header, comments and retired texts."""
+    """What a block of a .po file is about; None for its header, comments, and retired texts."""
     m = re.search(r'^msgid ((?:"[^\n]*"\s*)+)', block, re.M)
     return "".join(ast.literal_eval(part) for part in re.findall(r'^(?:msgid )?(".*")\s*$', m[0], re.M)) or None if m else None
 
 
 def merged(old: str, found: dict) -> str:
     """The file with new texts added and gone ones taken out. All else stays as it is: translators and Weblate
-    have a layout, comments and unfinished translations of their own in it."""
+    have a layout, comments, and unfinished translations of their own in it."""
     blocks = re.split(r"\n\s*\n", old.strip("\n"))
     head = "".join(f"{k}: {v}\n" for k, v in parse(old)[1].items())
     kept, have = [], set()

@@ -98,7 +98,7 @@ jobs:
       - run: nix flake check --no-build
       - run: nix build .#opentex -L
       - run: ./result/bin/opentex templates
-      # Typst, Pandoc and GNU TeXmacs for real, on a virtual screen.
+      # Typst, Pandoc, and GNU TeXmacs for real, on a virtual screen.
       - name: Other document formats
         run: >
           nix shell --inputs-from . nixpkgs#typst nixpkgs#pandoc nixpkgs#texmacs nixpkgs#xvfb-run -c
