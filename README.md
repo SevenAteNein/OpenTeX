@@ -523,14 +523,21 @@ What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS 
 - **Co-working** — going on in the background, direct connections without a relay, sessions within a local network or Tailscale, and provenance.
 - **The app itself** — the AI assistant, plugins, colour palettes, and an interface in German.
 
-Some of it cannot come in the same way: neither system lets an app start other programs, so Pandoc, TeXmacs, R, or Maple would have to be built
-into the app or run on another computer.
+Neither system lets an app start other programs, so what the desktop app runs beside itself has to be built into the tablet apps, as TeX is.
+Everything stays on the tablet: nothing is computed on another machine. The order:
+
+1. **Typst and Pandoc** inside the app, which bring Typst projects, translations, and most of the exports.
+2. **What needs no other program** — completion, the formula editor, macros, compiling by itself, and going from the PDF to the source.
+3. **R and Python with SymPy** inside the app, for embedded code.
+4. **GNU TeXmacs and SageMath**, once ports of them are ready for daily use. Maple and Mathematica are not open source, so only their makers could bring them.
+5. **Apple Shortcuts**, as an extra — actions of OpenTeX's own, such as compiling a project or fetching its PDF, for automations that people build
+   themselves. Nothing in OpenTeX will depend on them.
 
 ### Next
 
 - **0.13.0** — linked scrolling between a Typst source and its PDF.
 - **0.14.0** — comments in TeXmacs documents.
-- **Tablets** — linked scrolling, Typst, and the interface's other languages on iPad and Android, then their stores.
+- **Tablets** — Typst and Pandoc inside the apps, then the rest of the [list above](#cross-platform-functionality), and their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,
