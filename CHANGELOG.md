@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.13
+
+- *New Project* has *Journal-specified templates*, indented under *Academic*: IEEE, Nature, Elsevier, ACM, APS, AIP, ACS, AAS,
+  MNRAS, Oxford University Press, ASME, AMS, Annals of Mathematics, JMLR, Quantum, Springer's Lecture Notes and APA.
+  They use the classes that TeX Live has of these journals and publishers. Nobody can put other templates into this category.
+  Tablets have those for IEEE and AMS, whose classes their TeX carries.
+
 ## 0.10.12
 
 - In *Files*, small capsules say what a file is to the document: *ROOT*, *OUTPUT*, *FORMAT*, *BIB'GRAPHY* and *PKG. SOURCE*

@@ -1,0 +1,24 @@
+{
+  "id": "journal-nature",
+  "name": "Nature",
+  "description": "A manuscript for Nature in the order the journal asks for: summary paragraph, text, methods, references, legends.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "nature",
+    "springer nature",
+    "manuscript"
+  ],
+  "colors": [
+    "#c8102e",
+    "#222222"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

@@ -1,0 +1,110 @@
+% =====================================================================
+%  OpenTeX -- AMS journals
+% ---------------------------------------------------------------------
+%  The class amsart. The society's journals have variants of their own,
+%  such as tran-l for the Transactions and proc-l for the Proceedings,
+%  which the AMS offers for download.
+%  Engine: pdfLaTeX + BibTeX.
+% =====================================================================
+\documentclass{amsart}
+\input{formatting}  % packages, layout and macros: formatting.tex
+
+\begin{document}
+
+\title[Averaging repeated readings]{Averaging Repeated Readings: How Far Noise Lets Us See}
+\author{Ada Example}
+\address{Department of Mathematics, Example University, Lisbon, Portugal}
+\email{ada@example.edu}
+\author{Ben Sample}
+\address{Institute of Measurement, Sample College, Oslo, Norway}
+\email{ben@example.edu}
+\subjclass[2020]{Primary 62F10; Secondary 65C05}
+\keywords{Averaging, drift, Monte Carlo methods}
+
+\begin{abstract}
+Repeating a measurement and averaging the readings is the simplest way to
+reduce noise, but the gain is limited. We describe a model with independent
+noise and a slow drift, derive the number of readings beyond which more of
+them no longer help, and compare it with a simulation. Averaging pays off
+until the drift is as large as the remaining noise; past that point, the
+error grows again. The numbers in this sample paper are made up: replace
+them, and this text, with your own.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+Every instrument adds noise to what it measures. Averaging $N$ independent
+readings reduces the standard error in proportion to $1/\sqrt{N}$, a result
+as old as the theory of errors and closely related to the limits of
+communication over a noisy channel~\cite{shannon1948}. In practice, instruments also
+drift, and the promised precision is never reached~\cite{allan1966}. This paper
+asks how many readings are worth taking.
+
+\section{Model}
+Let the reading $x_i$, taken at time $t_i = i\tau$, be the sum of the true value
+$\mu$, a drift with rate $\delta$, and independent noise $\varepsilon_i$ with
+standard deviation $\sigma$. For the mean of $N$ readings, the expected squared
+error is
+\begin{equation}
+  E(N) = \frac{\sigma^2}{N} + \frac{(\delta\tau N)^2}{4} .
+  \label{eq:error}
+\end{equation}
+Setting the derivative of Eq.~\eqref{eq:error} to zero gives the best number
+of readings, $N^{\star} = \bigl(2\sigma^2/(\delta\tau)^2\bigr)^{1/3}$.
+
+\begin{theorem}
+  For $\sigma, \delta, \tau > 0$, the function $E$ of Eq.~\eqref{eq:error} has exactly one
+  minimum on $(0, \infty)$.
+\end{theorem}
+\begin{proof}
+  Both terms of $E$ are strictly convex on $(0, \infty)$, and $E$ grows without bound at both ends.
+\end{proof}
+
+\section{Results}
+We drew the noise with a Monte Carlo method~\cite{metropolis1949} and repeated every
+experiment 10\,000 times. Figure~\ref{fig:error} shows the error against the
+number of readings, and Table~\ref{tab:error} lists the same values. The
+simulation follows Eq.~\eqref{eq:error} closely.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[x=0.62cm, y=2.3cm]
+    \draw[->] (0,0) -- (8.3,0) node[right] {$\log_2 N$};
+    \draw[->] (0,0) -- (0,1.25) node[right] {error};
+    \foreach \x in {2,4,6,8} \draw (\x,0) -- (\x,-0.04) node[below] {\footnotesize$\x$};
+    \draw[thick, blue!60!black, domain=0:8, samples=60]
+      plot (\x, {sqrt(1/2^\x + (0.0025*2^\x)^2)});
+    \foreach \x/\y in {0/1.01, 1/0.70, 2/0.51, 3/0.35, 4/0.25, 5/0.20, 6/0.20, 7/0.33, 8/0.64}
+      \fill[orange!85!black] (\x,\y) circle (1.6pt);
+  \end{tikzpicture}
+  \caption{Error of the mean of $N$ readings, in units of $\sigma$: model (line) and simulation (dots).}
+  \label{fig:error}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Error of the mean in units of $\sigma$.}
+  \label{tab:error}
+  \begin{tabular}{rcc}
+    \hline
+    $N$ & Model & Simulation \\
+    \hline
+      1 & 1.00 & 1.01 \\
+      8 & 0.35 & 0.35 \\
+     64 & 0.20 & 0.20 \\
+    256 & 0.64 & 0.64 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Conclusions}
+Up to $N^{\star}$, each further reading helps; beyond it, recalibrating the
+instrument is the better use of time. The model assumes a drift with a
+constant rate. For one that wanders, the same argument holds with another
+exponent.
+
+\bibliographystyle{amsplain}
+\bibliography{references}
+
+\end{document}

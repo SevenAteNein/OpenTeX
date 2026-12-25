@@ -40,6 +40,23 @@ def test_import_use_and_sort(tmp_path):
     assert tpl._moved() == {}
 
 
+def test_nobody_adds_to_the_journals(tmp_path):
+    fixed = next(c for c in tpl.categories() if c.get("fixed"))
+    assert fixed == {"id": "journal", "label": "Journal-specified templates", "parent": "academic", "fixed": True}
+    assert fixed not in tpl.open_categories() and tpl.within("academic") == {"academic", "journal"}
+    t = tpl.add_custom(_folder(tmp_path), "Mine", "pdflatex", into=["journal", "basic"])
+    assert t.categories == ["basic"]
+    tpl.set_categories(t, ["journal"])
+    assert tpl.get_template(t.id).categories == []
+    tpl.set_categories(tpl.get_template("article"), ["academic", "journal"])
+    assert tpl.get_template("article").categories == ["academic"]
+    ours = tpl.get_template("journal-ieee")
+    tpl.set_categories(ours, ["basic"])
+    assert tpl.get_template(ours.id).categories == ["journal", "basic"]
+    tpl.set_categories(ours, [])
+    assert tpl.get_template(ours.id).categories == ["journal"] and tpl._moved() == {}
+
+
 def test_what_is_not_a_template(tmp_path, monkeypatch):
     (tmp_path / "empty").mkdir()
     (tmp_path / "text").mkdir()
@@ -138,6 +155,28 @@ def test_window(gallery, tmp_path, monkeypatch):
     d._remove(card)
     assert gone and d.category() == g.ALL and not d.cats.item(_row(d, g.CUSTOM)).flags() & Qt.ItemIsEnabled
     assert d.selected.id == "article"
+
+
+def test_journals_in_the_window(gallery):
+    from opentex.gui import gallery as g
+
+    d = gallery
+    at = _row(d, "journal")
+    assert at == _row(d, "academic") + 1 and d.cats.item(at).data(g.INDENT) and not d.cats.item(at - 1).data(g.INDENT)
+    needed = d.cats.fontMetrics().horizontalAdvance(d.cats.item(at).text()) + d.cats.item(at).data(g.INDENT)
+    assert d.cats.viewport().width() >= needed
+    d.cats.setCurrentRow(at)
+    journals = _seen(d)
+    assert len(journals) == 17 and all(i.startswith("journal-") for i in journals)
+    assert d.tab_row.isHidden() and d._into() == []  # there is nothing of the user's own in here
+    d.cats.setCurrentRow(at - 1)
+    assert journals < _seen(d) and "article" in _seen(d) and d._into() == ["academic"]
+    menu = d.menu(d.card("article"))
+    first = menu.actions()[0]
+    sub = first.menu()
+    names = [a.text() for a in sub.actions()]
+    assert "Academic" in names and "Journal-specified templates" not in names
+    assert "journal" not in g.TemplateForm("x", "x", "pdflatex").boxes
 
 
 def test_overleaf_field(tmp_path, monkeypatch):

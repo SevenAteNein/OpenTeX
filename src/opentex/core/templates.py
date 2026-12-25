@@ -50,7 +50,10 @@ class Template:
     def categories(self) -> list[str]:
         if self.custom:
             return self.more
-        return _moved().get(self.id, [self.category])
+        now = _moved().get(self.id, [self.category])
+        if self.category in _fixed():
+            return [self.category, *(c for c in now if c not in _fixed())]
+        return [c for c in now if c not in _fixed()]
 
     def preview_bytes(self) -> bytes | None:
         """PNG of the compiled first page (scripts/build_previews.py makes them)."""
@@ -101,8 +104,22 @@ def list_templates() -> list[Template]:
 
 
 def categories() -> list[dict]:
-    """[{id, label}, …] in display order."""
+    """[{id, label}, …] in display order. One with a `parent` is part of that; into a `fixed` one, nobody can put anything."""
     return _load_builtin()[1]
+
+
+def open_categories() -> list[dict]:
+    """Those that the user can put templates into."""
+    return [c for c in categories() if not c.get("fixed")]
+
+
+def _fixed() -> set[str]:
+    return {c["id"] for c in categories() if c.get("fixed")}
+
+
+def within(category: str) -> set[str]:
+    """A category and those indented under it."""
+    return {category} | {c["id"] for c in categories() if c.get("parent") == category}
 
 
 def get_template(template_id: str) -> Template | None:
@@ -148,7 +165,7 @@ def custom_templates() -> list[Template]:
             m = json.loads(f.read_text(encoding="utf-8"))
             if d.name.startswith(".") or not (d / "files" / m["main"]).is_file():
                 continue
-            known = {c["id"] for c in categories()}
+            known = {c["id"] for c in open_categories()}
             t = Template(
                 id=f"custom:{d.name}",
                 name=str(m["name"]),
@@ -204,6 +221,7 @@ def add_custom(folder: Path, name: str, engine: str, description: str = "", into
     from .project import slugify, unique_dir
 
     project, names = survey(Path(folder).resolve())
+    into = [c for c in into or [] if c not in _fixed()]
     root, meta = custom_dir(), project.meta
     root.mkdir(parents=True, exist_ok=True)
     fresh = Path(tempfile.mkdtemp(prefix=".new-", dir=root))
@@ -218,7 +236,7 @@ def add_custom(folder: Path, name: str, engine: str, description: str = "", into
             new = _engine_in(old.decode("utf-8", "surrogateescape"), engine).encode("utf-8", "surrogateescape")
             if new != old:
                 main.write_bytes(new)
-        about = {"name": name, "description": description, "categories": into or [], "engine": engine, "main": meta.main,
+        about = {"name": name, "description": description, "categories": into, "engine": engine, "main": meta.main,
                  "format": meta.format, "bib_tool": meta.bib_tool}  # fmt: skip
         (fresh / "template.json").write_text(json.dumps(about, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         fresh.chmod(0o755)
@@ -241,6 +259,7 @@ def _moved() -> dict[str, list[str]]:
 
 
 def set_categories(t: Template, into: list[str]) -> None:
+    into = [c for c in into if c not in _fixed()]
     if t.custom:
         f = t.folder / "template.json"
         about = {**json.loads(f.read_text(encoding="utf-8")), "categories": into}
@@ -248,7 +267,7 @@ def set_categories(t: Template, into: list[str]) -> None:
     else:
         f, about = _own() / "categories.json", _moved()
         about[t.id] = into
-        if into == [t.category]:
+        if into == [t.category] or (not into and t.category in _fixed()):
             del about[t.id]
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(about, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

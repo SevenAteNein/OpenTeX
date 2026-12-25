@@ -1,0 +1,96 @@
+% =====================================================================
+%  OpenTeX -- Nature
+% ---------------------------------------------------------------------
+%  A manuscript for Nature with the class of that name, which Peter
+%  Czoschke wrote without a connection to the journal. Nature does not
+%  ask for a class; check its guide to authors before you submit.
+%  Engine: pdfLaTeX + BibTeX.
+% =====================================================================
+\documentclass{nature}
+\input{formatting}  % packages, layout and macros: formatting.tex
+
+\begin{document}
+
+\title{Averaging Repeated Readings: How Far Noise Lets Us See}
+\author{Ada Example$^{1}$ \& Ben Sample$^{2}$}
+\maketitle
+
+\begin{affiliations}
+  \item Department of Physics, Example University, Lisbon, Portugal
+  \item Institute of Measurement, Sample College, Oslo, Norway
+\end{affiliations}
+
+\begin{abstract}
+Repeating a measurement and averaging the readings is the simplest way to
+reduce noise, but the gain is limited. We describe a model with independent
+noise and a slow drift, derive the number of readings beyond which more of
+them no longer help, and compare it with a simulation. Averaging pays off
+until the drift is as large as the remaining noise; past that point, the
+error grows again. The numbers in this sample paper are made up: replace
+them, and this text, with your own.
+\end{abstract}
+
+Every instrument adds noise to what it measures. Averaging $N$ independent
+readings reduces the standard error in proportion to $1/\sqrt{N}$, a result
+as old as the theory of errors and closely related to the limits of
+communication over a noisy channel\cite{shannon1948}. In practice, instruments also
+drift, and the promised precision is never reached\cite{allan1966}. This paper
+asks how many readings are worth taking.
+
+We drew the noise with a Monte Carlo method\cite{metropolis1949} and repeated every
+experiment 10\,000 times. Figure~\ref{fig:error} shows the error against the
+number of readings, and Table~\ref{tab:error} lists the same values. The
+simulation follows the model (Methods) closely.
+
+\begin{figure}
+\caption{\label{fig:error}\textbf{Error of the mean of repeated readings.} Error against the
+number of readings, in units of the noise of a single one: model (line) and
+simulation (dots).}
+\end{figure}
+
+Up to $N^{\star}$, each further reading helps; beyond it, recalibrating the
+instrument is the better use of time. The model assumes a drift with a
+constant rate. For one that wanders, the same argument holds with another
+exponent.
+
+\begin{methods}
+\subsection{Model.}
+Let the reading $x_i$, taken at time $t_i = i\tau$, be the sum of the true value
+$\mu$, a drift with rate $\delta$, and independent noise $\varepsilon_i$ with
+standard deviation $\sigma$. For the mean of $N$ readings, the expected squared
+error is
+\begin{equation}
+  E(N) = \frac{\sigma^2}{N} + \frac{(\delta\tau N)^2}{4} .
+  \label{eq:error}
+\end{equation}
+Setting the derivative of Eq.~\eqref{eq:error} to zero gives the best number
+of readings, $N^{\star} = \bigl(2\sigma^2/(\delta\tau)^2\bigr)^{1/3}$.
+\end{methods}
+
+\bibliography{references}
+
+\begin{addendum}
+  \item We thank our colleagues for their comments on an earlier version.
+  \item[Competing interests] The authors declare no competing interests.
+  \item[Correspondence] Correspondence and requests for materials should be
+    addressed to A.E.~(email: ada@example.edu).
+\end{addendum}
+
+% Tables go to the very end.
+\begin{table}
+  \centering
+  \caption{Error of the mean in units of $\sigma$.}
+  \label{tab:error}
+  \begin{tabular}{rcc}
+    \hline
+    $N$ & Model & Simulation \\
+    \hline
+      1 & 1.00 & 1.01 \\
+      8 & 0.35 & 0.35 \\
+     64 & 0.20 & 0.20 \\
+    256 & 0.64 & 0.64 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\end{document}

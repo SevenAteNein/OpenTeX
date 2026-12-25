@@ -1,0 +1,26 @@
+{
+  "id": "journal-mnras",
+  "name": "MNRAS",
+  "description": "An article for the Monthly Notices of the Royal Astronomical Society, with the journal's own class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "mnras",
+    "ras",
+    "astronomy",
+    "oxford",
+    "two-column"
+  ],
+  "colors": [
+    "#002147",
+    "#a6192e"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

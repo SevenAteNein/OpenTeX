@@ -1,0 +1,24 @@
+{
+  "id": "journal-ieee",
+  "name": "IEEE Transactions",
+  "description": "A two-column article for the journals and transactions of the IEEE, with the official IEEEtran class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "ieee",
+    "engineering",
+    "two-column"
+  ],
+  "colors": [
+    "#00629b",
+    "#002855"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

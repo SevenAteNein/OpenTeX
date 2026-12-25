@@ -1,0 +1,24 @@
+{
+  "id": "journal-annals",
+  "name": "Annals of Mathematics",
+  "description": "An article with a theorem for the Annals of Mathematics, with the journal's own class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "annals",
+    "princeton",
+    "mathematics"
+  ],
+  "colors": [
+    "#5b1f1f",
+    "#c2a878"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

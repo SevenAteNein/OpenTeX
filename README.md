@@ -37,6 +37,9 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
 - **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
   pointer. Each template keeps its packages, layout and macros in `formatting.tex`, so `main.tex` holds the document.
+- **Templates for journals.** Under *Academic*, 17 more follow what journals and publishers ask for, from IEEE, Nature and
+  Elsevier to Physical Review and the Annals of Mathematics, with the classes that TeX Live has of them. TinyTeX fetches
+  what it lacks the first time you use one. Check the journal's own guide before you submit.
 - **Templates of your own.** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
   project. Right-click a template to choose its categories, or to remove one of yours. The chevron beside the import
   button takes the address of an [Overleaf template](https://www.overleaf.com/latex/templates) instead.
@@ -64,7 +67,7 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
 - **Problems you can click.** The TeX log is parsed into errors, warnings and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
-  projects from **15 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
+  projects from **32 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
   report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
 - **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources and restore them.
 - **Autosaves.** While a project is open, a copy of its sources goes into the *autosaves* folder every 15 minutes, if
@@ -403,7 +406,7 @@ The API (`opentex.plugins.PluginAPI`) offers `add_command`, `add_panel`, `add_st
 nix develop                      # or: python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
                                  # (in fish: . .venv/bin/activate.fish)
 pytest                           # core, CLI and a headless GUI test; TeX tests are skipped without TeX
-OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile all 15 templates
+OPENTEX_TEST_ALL_TEMPLATES=1 pytest -k every   # compile every template
 python packaging/make_tinytex.py                # TinyTeX with the templates' packages, for the prebuilt apps
 python scripts/build_previews.py                # re-render the template previews after changing a template
 python scripts/build_packages.py                # what CTAN says about each package, for the tooltips

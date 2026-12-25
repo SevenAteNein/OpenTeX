@@ -1,0 +1,23 @@
+{
+  "id": "journal-elsevier",
+  "name": "Elsevier journals",
+  "description": "A manuscript for most of Elsevier's journals, with the publisher's elsarticle class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "elsevier",
+    "manuscript"
+  ],
+  "colors": [
+    "#ff6c00",
+    "#53565a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "journal-aip",
+  "name": "AIP journals",
+  "description": "An article for The Journal of Chemical Physics and the other journals of AIP Publishing, with REVTeX.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "aip",
+    "physics",
+    "chemistry",
+    "revtex",
+    "two-column"
+  ],
+  "colors": [
+    "#0a4a8f",
+    "#f5a800"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

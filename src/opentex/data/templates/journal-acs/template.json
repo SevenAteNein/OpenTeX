@@ -1,0 +1,24 @@
+{
+  "id": "journal-acs",
+  "name": "ACS journals",
+  "description": "A manuscript for the Journal of the American Chemical Society and the society's other journals, with achemso.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "acs",
+    "chemistry",
+    "manuscript"
+  ],
+  "colors": [
+    "#0054a6",
+    "#fdb913"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

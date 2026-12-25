@@ -1,0 +1,25 @@
+{
+  "id": "journal-quantum",
+  "name": "Quantum",
+  "description": "A two-column article for the open journal Quantum, with its quantumarticle class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "quantum",
+    "physics",
+    "open access",
+    "two-column"
+  ],
+  "colors": [
+    "#53257f",
+    "#8a63d2"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

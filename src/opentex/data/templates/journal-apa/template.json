@@ -1,0 +1,24 @@
+{
+  "id": "journal-apa",
+  "name": "APA journals",
+  "description": "A manuscript in the style of the American Psychological Association's journals (7th edition), with apa7.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "apa",
+    "psychology",
+    "manuscript"
+  ],
+  "colors": [
+    "#0a4b78",
+    "#6cb33f"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

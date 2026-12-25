@@ -1,0 +1,23 @@
+{
+  "id": "journal-acm",
+  "name": "ACM journals",
+  "description": "An article for the journals and transactions of the ACM, with the official acmart class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "acm",
+    "computer science"
+  ],
+  "colors": [
+    "#0085ca",
+    "#1b3a57"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

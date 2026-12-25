@@ -1,0 +1,23 @@
+{
+  "id": "journal-ams",
+  "name": "AMS journals",
+  "description": "An article with a theorem for the journals of the American Mathematical Society, with amsart.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "ams",
+    "mathematics"
+  ],
+  "colors": [
+    "#1f3a5f",
+    "#b5985a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

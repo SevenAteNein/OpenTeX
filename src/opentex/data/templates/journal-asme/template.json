@@ -1,0 +1,24 @@
+{
+  "id": "journal-asme",
+  "name": "ASME journals",
+  "description": "A two-column article for the journals of the American Society of Mechanical Engineers, with asmejour.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "asme",
+    "engineering",
+    "two-column"
+  ],
+  "colors": [
+    "#0057b8",
+    "#ffc72c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "journal-aps",
+  "name": "Physical Review (APS)",
+  "description": "An article for Physical Review Letters and the other journals of the American Physical Society, with REVTeX.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "aps",
+    "physics",
+    "revtex",
+    "two-column"
+  ],
+  "colors": [
+    "#00468b",
+    "#8c1515"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

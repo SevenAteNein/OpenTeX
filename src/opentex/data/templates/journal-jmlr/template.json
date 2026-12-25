@@ -1,0 +1,24 @@
+{
+  "id": "journal-jmlr",
+  "name": "Journal of Machine Learning Research",
+  "description": "An article for the Journal of Machine Learning Research, with the jmlr class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "jmlr",
+    "machine learning",
+    "computer science"
+  ],
+  "colors": [
+    "#2f6f4f",
+    "#d9a441"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

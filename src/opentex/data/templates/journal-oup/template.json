@@ -1,0 +1,24 @@
+{
+  "id": "journal-oup",
+  "name": "Oxford University Press journals",
+  "description": "An article for many of the journals of Oxford University Press, with the publisher's own class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "oxford",
+    "oup",
+    "two-column"
+  ],
+  "colors": [
+    "#002147",
+    "#5b7f95"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

@@ -156,7 +156,7 @@ class TemplateForm(QDialog):
         boxes.setHorizontalSpacing(22)
         boxes.setVerticalSpacing(7)
         self.boxes: dict[str, QCheckBox] = {}
-        for i, c in enumerate(tpl.categories()):
+        for i, c in enumerate(tpl.open_categories()):
             box = self.boxes[c["id"]] = QCheckBox(tr(c["label"]).replace("&", "&&"), checked=c["id"] in (into or []))
             boxes.addWidget(box, i // 2, i % 2)
         f.addRow(tr("Categories"), boxes)
@@ -274,7 +274,7 @@ class NewProjectDialog(QDialog):
         sl.addSpacing(6)
         sl.addWidget(self.imports)
         sl.addStretch(1)
-        side.setFixedWidth(max(200, self.imports.sizeHint().width() + 28))
+        self.side = side
 
         # within a category: all, built in, the user's own
         self.tabs = SmoothTabBar((2, 4, 2, 4))
@@ -429,10 +429,13 @@ class NewProjectDialog(QDialog):
         self.cats.setItemWidget(line, holder)
         used = {c for t in cards for c in t.categories}
         for c in tpl.categories():
-            if c["id"] in used:
-                add(tr(c["label"]), c["id"])
+            if tpl.within(c["id"]) & used:
+                add(tr(c["label"]), c["id"], 14 if c.get("parent") else 0)
         found = [i for i in range(self.cats.count()) if self.cats.item(i).data(Qt.UserRole) == chosen and self.cats.item(i).flags()]
         self.cats.setCurrentRow(found[0] if found else 0)
+        # Wide enough for the longest name, with the room that the list's own edges take
+        wide = max(self.cats.fontMetrics().horizontalAdvance(i.text()) + (i.data(INDENT) or 0) for i in map(self.cats.item, range(self.cats.count())))
+        self.side.setFixedWidth(max(200, self.imports.sizeHint().width() + 28, wide + 48))
         high = sum(self.cats.sizeHintForRow(i) for i in range(self.cats.count()))
         self.cats.setMaximumHeight(high + 6)
         self.cats.blockSignals(False)
@@ -444,7 +447,8 @@ class NewProjectDialog(QDialog):
         return it.data(Qt.UserRole) if it else ALL
 
     def _name_tabs(self) -> None:
-        inside = self.category() not in (ALL, BUILTIN, CUSTOM)
+        cat = self.category()
+        inside = cat not in (ALL, BUILTIN, CUSTOM) and any(c["id"] == cat for c in tpl.open_categories())  # else, all are of one kind
         self.tab_row.setVisible(inside)
         if inside:
             name = self.cats.currentItem().text()
@@ -478,11 +482,12 @@ class NewProjectDialog(QDialog):
 
     def _filter(self, *_):
         cat, q, some = self.category(), self.search.text().lower().strip(), False
+        here = tpl.within(cat)
         for c in self.grid.cards:
             t = c.template
             fits = {ALL: True, BUILTIN: not t.custom, CUSTOM: t.custom}.get(cat)
             if fits is None:
-                fits = cat in t.categories and (self._tab == 0 or t.custom == (self._tab == 2))
+                fits = not here.isdisjoint(t.categories) and (self._tab == 0 or t.custom == (self._tab == 2))
             hay = f"{t.name} {name_of(t)} {t.description} {about(t)} {' '.join(t.tags)}".lower()
             on = fits and (not q or q in hay)
             some |= on
@@ -504,7 +509,7 @@ class NewProjectDialog(QDialog):
         m = QMenu(self)
         m.setAttribute(Qt.WA_DeleteOnClose)
         sub = m.addMenu(tr("Categories"))
-        for c in tpl.categories():
+        for c in tpl.open_categories():
             a = sub.addAction(tr(c["label"]).replace("&", "&&"))
             a.setCheckable(True)
             a.setChecked(c["id"] in t.categories)
@@ -517,14 +522,14 @@ class NewProjectDialog(QDialog):
     def _put(self, t: tpl.Template, category: str, on: bool) -> None:
         now = set(t.categories) | {category} if on else set(t.categories) - {category}
         try:
-            tpl.set_categories(t, [c["id"] for c in tpl.categories() if c["id"] in now])
+            tpl.set_categories(t, [c["id"] for c in tpl.open_categories() if c["id"] in now])
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, tr("Categories"), str(e))
         self._fill_categories(self.category())
 
     def _into(self) -> list[str]:
         cat = self.category()
-        return [cat] if cat not in (ALL, BUILTIN, CUSTOM) else []
+        return [cat] if any(c["id"] == cat for c in tpl.open_categories()) else []
 
     def _from_overleaf(self, found: Found) -> None:
         title = tr("Import an Overleaf template")

@@ -14,7 +14,24 @@
     "lab-report",
     "ieee",
     "math-notes",
-    "articulo-es"
+    "articulo-es",
+    "journal-ieee",
+    "journal-nature",
+    "journal-elsevier",
+    "journal-acm",
+    "journal-aps",
+    "journal-aip",
+    "journal-acs",
+    "journal-aas",
+    "journal-mnras",
+    "journal-oup",
+    "journal-asme",
+    "journal-ams",
+    "journal-annals",
+    "journal-jmlr",
+    "journal-quantum",
+    "journal-lncs",
+    "journal-apa"
   ],
   "categories": [
     {
@@ -24,6 +41,12 @@
     {
       "id": "academic",
       "label": "Academic"
+    },
+    {
+      "id": "journal",
+      "label": "Journal-specified templates",
+      "parent": "academic",
+      "fixed": true
     },
     {
       "id": "presentation",

@@ -1,0 +1,25 @@
+{
+  "id": "journal-lncs",
+  "name": "Springer Lecture Notes in Computer Science",
+  "description": "A paper for the proceedings in Springer's Lecture Notes in Computer Science, with the llncs class.",
+  "category": "journal",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "journal",
+    "paper",
+    "springer",
+    "lncs",
+    "proceedings",
+    "computer science"
+  ],
+  "colors": [
+    "#0070a8",
+    "#f9b000"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

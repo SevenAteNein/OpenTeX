@@ -3573,3 +3573,143 @@ msgstr "PAKETQUELLE"
 #: src/opentex/gui/filetree.py
 msgid "A package or class of the project's own"
 msgstr "Ein eigenes Paket oder eine eigene Klasse des Projekts"
+
+#: src/opentex/data/templates/index.json
+msgid "Journal-specified templates"
+msgstr "Vorlagen für Zeitschriften"
+
+#: src/opentex/data/templates/journal-aas/template.json
+msgid "AAS journals"
+msgstr "AAS-Zeitschriften"
+
+#: src/opentex/data/templates/journal-aas/template.json
+msgid "An article for The Astrophysical Journal, The Astronomical Journal and the other journals of the American Astronomical Society."
+msgstr "Ein Artikel für The Astrophysical Journal, The Astronomical Journal und die anderen Zeitschriften der American Astronomical Society."
+
+#: src/opentex/data/templates/journal-acm/template.json
+msgid "ACM journals"
+msgstr "ACM-Zeitschriften"
+
+#: src/opentex/data/templates/journal-acm/template.json
+msgid "An article for the journals and transactions of the ACM, with the official acmart class."
+msgstr "Ein Artikel für die Journals und Transactions der ACM, mit der offiziellen Klasse acmart."
+
+#: src/opentex/data/templates/journal-acs/template.json
+msgid "ACS journals"
+msgstr "ACS-Zeitschriften"
+
+#: src/opentex/data/templates/journal-acs/template.json
+msgid "A manuscript for the Journal of the American Chemical Society and the society's other journals, with achemso."
+msgstr "Ein Manuskript für das Journal of the American Chemical Society und die anderen Zeitschriften der Gesellschaft, mit achemso."
+
+#: src/opentex/data/templates/journal-aip/template.json
+msgid "AIP journals"
+msgstr "AIP-Zeitschriften"
+
+#: src/opentex/data/templates/journal-aip/template.json
+msgid "An article for The Journal of Chemical Physics and the other journals of AIP Publishing, with REVTeX."
+msgstr "Ein Artikel für The Journal of Chemical Physics und die anderen Zeitschriften von AIP Publishing, mit REVTeX."
+
+#: src/opentex/data/templates/journal-ams/template.json
+msgid "AMS journals"
+msgstr "AMS-Zeitschriften"
+
+#: src/opentex/data/templates/journal-ams/template.json
+msgid "An article with a theorem for the journals of the American Mathematical Society, with amsart."
+msgstr "Ein Artikel mit einem Satz für die Zeitschriften der American Mathematical Society, mit amsart."
+
+#: src/opentex/data/templates/journal-annals/template.json
+msgid "Annals of Mathematics"
+msgstr "Annals of Mathematics"
+
+#: src/opentex/data/templates/journal-annals/template.json
+msgid "An article with a theorem for the Annals of Mathematics, with the journal's own class."
+msgstr "Ein Artikel mit einem Satz für die Annals of Mathematics, mit der Klasse der Zeitschrift."
+
+#: src/opentex/data/templates/journal-apa/template.json
+msgid "APA journals"
+msgstr "APA-Zeitschriften"
+
+#: src/opentex/data/templates/journal-apa/template.json
+msgid "A manuscript in the style of the American Psychological Association's journals (7th edition), with apa7."
+msgstr "Ein Manuskript im Stil der Zeitschriften der American Psychological Association (7. Auflage), mit apa7."
+
+#: src/opentex/data/templates/journal-aps/template.json
+msgid "Physical Review (APS)"
+msgstr "Physical Review (APS)"
+
+#: src/opentex/data/templates/journal-aps/template.json
+msgid "An article for Physical Review Letters and the other journals of the American Physical Society, with REVTeX."
+msgstr "Ein Artikel für Physical Review Letters und die anderen Zeitschriften der American Physical Society, mit REVTeX."
+
+#: src/opentex/data/templates/journal-asme/template.json
+msgid "ASME journals"
+msgstr "ASME-Zeitschriften"
+
+#: src/opentex/data/templates/journal-asme/template.json
+msgid "A two-column article for the journals of the American Society of Mechanical Engineers, with asmejour."
+msgstr "Ein zweispaltiger Artikel für die Zeitschriften der American Society of Mechanical Engineers, mit asmejour."
+
+#: src/opentex/data/templates/journal-elsevier/template.json
+msgid "Elsevier journals"
+msgstr "Elsevier-Zeitschriften"
+
+#: src/opentex/data/templates/journal-elsevier/template.json
+msgid "A manuscript for most of Elsevier's journals, with the publisher's elsarticle class."
+msgstr "Ein Manuskript für die meisten Zeitschriften von Elsevier, mit der Klasse elsarticle des Verlags."
+
+#: src/opentex/data/templates/journal-ieee/template.json
+msgid "IEEE Transactions"
+msgstr "IEEE Transactions"
+
+#: src/opentex/data/templates/journal-ieee/template.json
+msgid "A two-column article for the journals and transactions of the IEEE, with the official IEEEtran class."
+msgstr "Ein zweispaltiger Artikel für die Journals und Transactions des IEEE, mit der offiziellen Klasse IEEEtran."
+
+#: src/opentex/data/templates/journal-jmlr/template.json
+msgid "Journal of Machine Learning Research"
+msgstr "Journal of Machine Learning Research"
+
+#: src/opentex/data/templates/journal-jmlr/template.json
+msgid "An article for the Journal of Machine Learning Research, with the jmlr class."
+msgstr "Ein Artikel für das Journal of Machine Learning Research, mit der Klasse jmlr."
+
+#: src/opentex/data/templates/journal-lncs/template.json
+msgid "Springer Lecture Notes in Computer Science"
+msgstr "Springer Lecture Notes in Computer Science"
+
+#: src/opentex/data/templates/journal-lncs/template.json
+msgid "A paper for the proceedings in Springer's Lecture Notes in Computer Science, with the llncs class."
+msgstr "Ein Beitrag für die Tagungsbände in Springers Lecture Notes in Computer Science, mit der Klasse llncs."
+
+#: src/opentex/data/templates/journal-mnras/template.json
+msgid "MNRAS"
+msgstr "MNRAS"
+
+#: src/opentex/data/templates/journal-mnras/template.json
+msgid "An article for the Monthly Notices of the Royal Astronomical Society, with the journal's own class."
+msgstr "Ein Artikel für die Monthly Notices of the Royal Astronomical Society, mit der Klasse der Zeitschrift."
+
+#: src/opentex/data/templates/journal-nature/template.json
+msgid "Nature"
+msgstr "Nature"
+
+#: src/opentex/data/templates/journal-nature/template.json
+msgid "A manuscript for Nature in the order the journal asks for: summary paragraph, text, methods, references, legends."
+msgstr "Ein Manuskript für Nature in der verlangten Reihenfolge: Zusammenfassung, Text, Methoden, Literatur, Legenden."
+
+#: src/opentex/data/templates/journal-oup/template.json
+msgid "Oxford University Press journals"
+msgstr "Oxford University Press"
+
+#: src/opentex/data/templates/journal-oup/template.json
+msgid "An article for many of the journals of Oxford University Press, with the publisher's own class."
+msgstr "Ein Artikel für viele Zeitschriften der Oxford University Press, mit der Klasse des Verlags."
+
+#: src/opentex/data/templates/journal-quantum/template.json
+msgid "Quantum"
+msgstr "Quantum"
+
+#: src/opentex/data/templates/journal-quantum/template.json
+msgid "A two-column article for the open journal Quantum, with its quantumarticle class."
+msgstr "Ein zweispaltiger Artikel für die offene Zeitschrift Quantum, mit deren Klasse quantumarticle."

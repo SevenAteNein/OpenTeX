@@ -17,9 +17,21 @@
       packages = forAll (pkgs: rec {
         # Uses the TeX installation already on your PATH.
         opentex = pkgs.callPackage ./nix/package.nix { };
-        # Ships with TeX Live (medium scheme: latexmk, biber, xetex, luatex, common packages).
+        # Ships with TeX Live (medium scheme: latexmk, biber, xetex, luatex, common packages, the journals' classes).
         opentex-full = pkgs.callPackage ./nix/package.nix {
-          tex = pkgs.texliveMedium.withPackages (ps: with ps; [ latexmk biber biblatex ]);
+          tex = pkgs.texliveMedium.withPackages (
+            ps: with ps; [
+              latexmk
+              biber
+              biblatex
+              # for the templates of the journals
+              collection-publishers
+              biblatex-apa
+              inconsolata
+              libertine
+              newtx
+            ]
+          );
         };
         default = opentex;
       });
