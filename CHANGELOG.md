@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2
+
+- `opentex-full` lacked TeX packages that 14 of the 33 templates need, among them `cleveref`, `pgfplots`, and `tikzposter`.
+  All templates compile with it now.
+- *Export as…* has the same margin on the right as on the left.
+
 ## 0.11.1
 
 - *Export as…* has a third column, *Formulaic translations*, for MathML and ASCIIMath, with a note that they hold formulas only.

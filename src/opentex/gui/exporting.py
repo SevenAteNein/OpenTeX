@@ -108,7 +108,7 @@ class ExportPopover(Popover):
         for each in in_order:
             each.columns = in_order
             head = QLabel(each.accessibleName())
-            head.setStyleSheet(f"color: {c.muted}; font-size: 10px; font-weight: 600; letter-spacing: 1px; padding-left: 12px;")
+            head.setStyleSheet(f"color: {c.muted}; font-size: 10px; font-weight: 600; letter-spacing: 1px; padding: 0 11px 0 12px;")
             col = QVBoxLayout()
             col.setSpacing(4)
             col.addWidget(head)

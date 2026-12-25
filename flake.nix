@@ -24,8 +24,13 @@
               latexmk
               biber
               biblatex
-              # for the templates of the journals
+              # for the templates, those of the journals among them
+              collection-latexextra
+              collection-mathscience
+              collection-pictures
               collection-publishers
+              collection-bibtexextra
+              tagpdf
               biblatex-apa
               inconsolata
               libertine
@@ -61,7 +66,14 @@
               ]
             ))
             pkgs.ruff
-            pkgs.texliveMedium
+            # What translated documents load.
+            (pkgs.texliveMedium.withPackages (
+              ps: with ps; [
+                csquotes
+                enumitem
+                revtex
+              ]
+            ))
           ];
           shellHook = ''
             export PYTHONPATH="$PWD/src''${PYTHONPATH:+:$PYTHONPATH}"
