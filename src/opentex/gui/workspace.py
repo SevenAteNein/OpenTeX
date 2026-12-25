@@ -350,6 +350,7 @@ class Workspace(QWidget):
         cl.addWidget(self.findbar)
 
         # ── right: PDF ──
+        self._pinch_size = 0.0  # of the source's letters, while two fingers are at it
         self.pdf = PdfView(colors=colors)
         self.pdf.inverse_search.connect(self.inverse_search)
         self.pdf.scrolled.connect(lambda: self.linked.pdf_scrolled())
@@ -500,6 +501,8 @@ class Workspace(QWidget):
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
+            ed.pinch.zoomed.connect(lambda by, _at: self._pinched(by))
+            ed.pinch.ended.connect(self._pinch_ended)
             ed.document().undoAvailable.connect(lambda _on: self.undo_changed.emit())
             ed.document().redoAvailable.connect(lambda _on: self.undo_changed.emit())
             ed.cursor_line_changed.connect(
@@ -1693,6 +1696,19 @@ class Workspace(QWidget):
                 settings.editor_font, settings.editor_font_size, settings.word_wrap, settings.tab_width, settings.auto_close_brackets
             )
             ed.set_colors(colors)
+
+    def _pinched(self, by: float) -> None:
+        """Letters have whole sizes: what the fingers did adds up until the next one."""
+        self._pinch_size = max(8.0, min(32.0, (self._pinch_size or self.settings.editor_font_size) * by))
+        size = round(self._pinch_size)
+        if size != self.settings.editor_font_size:
+            self.settings.editor_font_size = size
+            self.set_font_size(size)
+            self.flash(tr("Source at {size} pt", size=size), 2000)
+
+    def _pinch_ended(self) -> None:
+        self._pinch_size = 0.0
+        self.settings.save()
 
     def set_font_size(self, points: int) -> None:
         for ed in self.editors.values():

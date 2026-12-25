@@ -36,6 +36,7 @@ from opentex.core.compiler import program, tool_env
 from opentex.core.i18n import tr
 
 from .pdfview import _Renderer
+from .pinch import Pinch
 
 UNIT = 600 * 256 / 72  # TeXmacs' lengths per PDF point
 GAP = 14
@@ -231,6 +232,9 @@ class Canvas(QAbstractScrollArea):
         self.size_pt = (595.27, 841.89)
         self.pages: dict[int, tuple[int, _Renderer]] = {}  # number → (version, PDF)
         self._images: dict[tuple, object] = {}
+        self.pinch = Pinch(self)
+        self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.scale * by, at))
+        self.pinch.ended.connect(lambda: self.set_zoom(self.zoom))
         self._rows: list | None = None
         self.version = 1
         self._asked = False
@@ -293,6 +297,20 @@ class Canvas(QAbstractScrollArea):
         self._images.clear()
         self.fit()
         self._request()
+        self.zoomed.emit()
+
+    def zoom_at(self, z: float, at: QPointF) -> None:
+        """Zoom around a place in the viewport: what is there stays there."""
+        step = self.size_pt[1] * self.scale + GAP
+        i = min(self.count - 1, max(0, int((at.y() + self.verticalScrollBar().value() - GAP) // step)))
+        x, y = (at.x() - self._left()) / self.scale, (at.y() - self._top(i)) / self.scale
+        self.zoom = max(0.3, min(5.0, z))
+        self.fit()
+        for bar, off in (
+            (self.horizontalScrollBar(), self._left() + x * self.scale - at.x()),
+            (self.verticalScrollBar(), self._top(i) + y * self.scale - at.y()),
+        ):
+            bar.setValue(round(bar.value() + off))
         self.zoomed.emit()
 
     def scrollContentsBy(self, dx, dy):  # noqa: N802
@@ -431,6 +449,9 @@ class Canvas(QAbstractScrollArea):
             p.fillRect(place, Qt.white)
             if i in self.pages:
                 key = (i, round(self.scale * dpr, 4))
+                if self.pinch.active:  # stretched until the fingers rest
+                    key = next((k for k in self._images if k[0] == i), key)
+                    p.setRenderHint(QPainter.SmoothPixmapTransform)
                 if key not in self._images:
                     self._images[key] = self.pages[i][1].render(0, self.scale * dpr)
                 img = self._images[key]
@@ -541,12 +562,6 @@ class Canvas(QAbstractScrollArea):
     def mouseDoubleClickEvent(self, ev):  # noqa: N802
         self._pressed = False
         self._mouse("double-left", ev, 0)
-
-    def wheelEvent(self, ev):  # noqa: N802
-        if ev.modifiers() & Qt.ControlModifier:
-            self.set_zoom(self.scale * (1.1 if ev.angleDelta().y() > 0 else 1 / 1.1))
-        else:
-            super().wheelEvent(ev)
 
 
 class TexmacsPage(QWidget):

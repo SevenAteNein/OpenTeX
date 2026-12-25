@@ -40,6 +40,7 @@ from opentex.core import latex_data, packages
 from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
+from .pinch import Pinch
 from .theme import Colors, mono_family
 from .undo import Steps
 
@@ -256,6 +257,7 @@ class CodeEditor(QPlainTextEdit):
         self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
         self._entered = ""
         self.gutter = _Gutter(self)
+        self.pinch = Pinch(self)
         self.blockCountChanged.connect(self._update_gutter_width)
         self.updateRequest.connect(self._update_gutter)
         self.cursorPositionChanged.connect(self._on_cursor)

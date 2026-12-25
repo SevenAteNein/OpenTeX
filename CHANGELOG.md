@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.4
+
+- Pinch on a touchpad to zoom: the PDF, the source, and TeXmacs documents. In the PDF and in TeXmacs documents, the place
+  under the pointer stays where it is. Ctrl and the mouse wheel now zoom the source, too (⌘ on a Mac).
+
 ## 0.10.3
 
 - The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer and the file managers of Linux. A folder

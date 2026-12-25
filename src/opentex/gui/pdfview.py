@@ -13,9 +13,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QScrollArea,
     QSizePolicy,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
 from opentex.core.i18n import tr
 
 from .cogs import Cogs
+from .pinch import Pinch
 from .theme import STRIP
 from .widgets import ShortLabel, icon
 
@@ -216,7 +218,8 @@ class _Page(QWidget):
         return QSize(int(w * s), int(h * s))
 
     def invalidate(self) -> None:
-        self._img = None
+        if not self.view.pinch.active:
+            self._img = None
         self.setFixedSize(self.sizeHint())
         self.update()
 
@@ -225,6 +228,8 @@ class _Page(QWidget):
         scale = self.view.zoom * self.view.base_scale * self.devicePixelRatioF()
         if self._img is not None and abs(self._img_scale - scale) <= 1e-6:
             return False
+        if self._img is not None and self.view.pinch.active:
+            return False  # it is stretched until the fingers rest: rendering would not keep up with them
         self._img = self.view.renderer.render(self.index, scale)
         self._img.setDevicePixelRatio(self.devicePixelRatioF())
         self._img_scale = scale
@@ -235,7 +240,11 @@ class _Page(QWidget):
         p.fillRect(self.rect(), QColor("white"))
         scale = self.view.zoom * self.view.base_scale
         self.prepare()
-        p.drawImage(0, 0, self._img)
+        if self.view.pinch.active:
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.drawImage(QRectF(self.rect()), self._img, QRectF(self._img.rect()))
+        else:
+            p.drawImage(0, 0, self._img)
         if self.highlights:
             col = QColor(self.view.accent)
             col.setAlpha(70)
@@ -336,6 +345,9 @@ class PdfView(QWidget):
         self.scroll.setWidget(self.container)
         self.scroll.setWidgetResizable(True)
         self.scroll.setAlignment(Qt.AlignHCenter)
+        self.pinch = Pinch(self.scroll)
+        self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.zoom * by, at))
+        self.pinch.ended.connect(self._sharpen)
         self.scroll.verticalScrollBar().valueChanged.connect(self._update_info)
         self.scroll.verticalScrollBar().valueChanged.connect(lambda _v: (self._ahead.start(), self.scrolled.emit()))
 
@@ -425,7 +437,7 @@ class PdfView(QWidget):
         self.resettled.emit()
 
     def _render_ahead(self) -> None:
-        if not self.pages or not self.isVisible():
+        if not self.pages or not self.isVisible() or self.pinch.active:
             return
         now = self.current_page() - 1
         for i in (now, now + 1, now - 1, now + 2):
@@ -456,6 +468,33 @@ class PdfView(QWidget):
         QTimer.singleShot(0, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
 
+    def zoom_at(self, z: float, at: QPointF) -> None:
+        """Zoom around a place in the viewport: what is there stays there."""
+        if not self.pages:
+            return
+        self.fit_width = False
+        self._unsettle()
+        bars = self.scroll.horizontalScrollBar(), self.scroll.verticalScrollBar()
+        x, y = at.x() + bars[0].value(), at.y() + bars[1].value()
+        page = min(self.pages, key=lambda p: max(p.y() - y, y - p.y() - p.height(), 0))
+        before = self.zoom
+        self.zoom = max(0.2, min(6.0, z))
+        by = self.zoom / before
+        dx, dy = (x - page.x()) * by, (y - page.y()) * by
+        for p in self.pages:
+            p.invalidate()
+        self.vbox.activate()
+        for w in (self.container, self.scroll):  # the pages take their new places now, and not in a moment
+            QApplication.sendEvent(w, QEvent(QEvent.LayoutRequest))
+        bars[0].setValue(round(page.x() + dx - at.x()))
+        bars[1].setValue(round(page.y() + dy - at.y()))
+        self._update_info()
+
+    def _sharpen(self) -> None:
+        for p in self.pages:
+            p.invalidate()
+        self._ahead.start()
+
     def fit_to_width(self) -> None:
         if not self.renderer:
             return
@@ -468,13 +507,6 @@ class PdfView(QWidget):
         self._show_cogs()
         if self.fit_width and self.renderer:
             QTimer.singleShot(0, self.fit_to_width)
-
-    def wheelEvent(self, ev):  # noqa: N802
-        if ev.modifiers() & Qt.ControlModifier:
-            self.set_zoom(self.zoom * (1.1 if ev.angleDelta().y() > 0 else 1 / 1.1))
-            ev.accept()
-            return
-        super().wheelEvent(ev)
 
     # ── SyncTeX ──
 
