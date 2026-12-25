@@ -27,7 +27,7 @@ licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its proge
 
 ## Features
 
-- **A calm, Mac-like interface.** A layout switch on the divider (source, both, both scrolling together, PDF), a
+- **A calm, SwiftUI-style (MacOS-like) UI language.** A layout switch on the divider (source, both, both scrolling together, PDF), a
   sidebar for files, outline, issues, co-working and comments, a bottom bar with the compile status and the project's size, and
   its own icon set. Dark by default.
 - **Co-working.** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
