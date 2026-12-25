@@ -108,13 +108,15 @@ class _Grid(QWidget):
 
 
 class _Equal(QPushButton):
-    """As wide as the widest of its group, whatever the language and the font."""
+    """As wide and as high as the largest of its group, whatever the language and the font."""
 
     group: tuple[QPushButton, ...] = ()
 
     def sizeHint(self) -> QSize:  # noqa: N802
-        own = super().sizeHint()
-        return QSize(max([own.width(), *(QPushButton.sizeHint(b).width() for b in self.group)]), own.height())
+        size = super().sizeHint()
+        for b in self.group:
+            size = size.expandedTo(QPushButton.sizeHint(b))
+        return size
 
 
 class Dashboard(QWidget):

@@ -313,12 +313,15 @@ def test_buttons_of_the_main_page_are_equally_wide(window, monkeypatch):
     d.b_join.click()
     assert asked == ["Join a live co-working session"]
     w.close_project()
-    for width, rows in ((1440, 1), (300, 2), (1440, 1)):  # narrow: as narrow as it gets, which fits half a laptop's screen
+    one = d.minimumSizeHint().width() + d._spared()  # for one row
+    for width, rows in ((one + 40, 1), (100, 2), (one - 40, 2), (one + 40, 1)):
         w.resize(width, 700)
         QApplication.processEvents()
-        assert len({b.y() for b in four}) == rows and len({b.width() for b in four}) == 1
-        assert d.b_new.x() == max(b.x() for b in four) and d.b_new.y() == max(b.y() for b in four)
-        assert rows == 1 or w.width() < 800
+        places = [(b.x(), b.y(), b.width(), b.height()) for b in four]
+        told = f"{rows} rows for {width}, one needs {one}, window {w.width()}, page {d.width()}: {places}"
+        assert len({p[0] for p in places}) == 4 // rows and len({p[1] for p in places}) == rows, told
+        assert len({p[2:] for p in places}) == 1 and places[-1][:2] == max(p[:2] for p in places), told
+        assert width != 100 or w.width() < one - 200, told  # it can be made that narrow
     for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_zip, "One that is longer than either of them")):
         b.setText(words)
         assert len({x.sizeHint().width() for x in four}) == 1 and b.sizeHint().width() >= b.fontMetrics().horizontalAdvance(words)
