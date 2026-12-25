@@ -28,6 +28,8 @@ struct Pages: UIViewRepresentable {
             view.isInspectable = true
         #endif
         context.coordinator.bridge.view = view
+        view.cover()
+        context.coordinator.bridge.shown = { [weak view] in view?.uncover() }
         view.load(URLRequest(url: URL(string: "\(Self.scheme)://app/index.html")!))
         return view
     }
@@ -47,16 +49,35 @@ struct Pages: UIViewRepresentable {
             action.request.url?.scheme == Pages.scheme ? .allow : .cancel
         }
 
-        func webView(_ webView: WKWebView, didFinish _: WKNavigation!) { (webView as? Page)?.tellCorner(again: true) }
+        func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
+            (webView as? Page)?.tellCorner(again: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { (webView as? Page)?.uncover() } // whatever the pages say
+        }
 
         /// iPadOS ends the pages when memory is short. The files are saved; start over.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
     }
 }
 
-/// Tells the pages how much room the buttons of a window take in its corner: CSS only knows the edges.
+/// Shows the launch screen until the pages show the same, and tells them how much room the buttons of a window take in
+/// its corner: CSS only knows the edges.
 final class Page: WKWebView {
     private var told = ""
+    private var launch: UIViewController?
+
+    func cover() {
+        guard let same = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController(), let picture = same.view else { return }
+        launch = same
+        picture.frame = bounds
+        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(picture)
+    }
+
+    func uncover() {
+        guard let picture = launch?.view else { return }
+        launch = nil
+        UIView.animate(withDuration: 0.25) { picture.alpha = 0 } completion: { _ in picture.removeFromSuperview() }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

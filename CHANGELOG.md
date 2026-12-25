@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.10
+
+- Tablets start with the sheet and the logo at once, without a white page before them; it only sweeps out.
+
 ## 0.10.9
 
 - The sheet at the start on tablets sweeps in and out along a straight diagonal with a sharp edge.

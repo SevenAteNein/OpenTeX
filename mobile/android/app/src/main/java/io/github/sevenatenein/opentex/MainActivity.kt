@@ -4,14 +4,19 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
@@ -82,8 +87,31 @@ class MainActivity : ComponentActivity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
-        setContentView(view)
+        val cover = cover()
+        setContentView(FrameLayout(this).apply {
+            addView(view)
+            addView(cover)
+        })
+        bridge.shown = { cover.animate().alpha(0f).setDuration(250).withEndAction { cover.visibility = View.GONE } }
+        cover.postDelayed({ bridge.shown?.invoke() }, 15_000) // whatever the pages say
         view.loadUrl(Uri.Builder().scheme("https").authority(HOST).path("index.html").toString())
+    }
+
+    /** The first moment of the pages' own start (splash.js), until they show it: a sheet, and the logo in the corner of a page of 768 by 1056. */
+    private fun cover(): View = FrameLayout(this).apply {
+        setBackgroundResource(R.drawable.sheet)
+        val logo = ImageView(context).apply { setImageResource(R.drawable.logo) }
+        addView(logo, FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM or Gravity.RIGHT))
+        fun fit(bars: Insets) {
+            val scale = minOf((width - bars.left - bars.right) / 768f, (height - bars.top - bars.bottom) / 1056f)
+            logo.layoutParams = FrameLayout.LayoutParams((540 * scale).toInt(), (384 * scale).toInt(), Gravity.BOTTOM or Gravity.RIGHT).apply { setMargins(0, 0, bars.right, bars.bottom) }
+        }
+        addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                val bars = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                post { fit(bars ?: Insets.NONE) }
+            }
+        }
     }
 
     override fun onDestroy() {

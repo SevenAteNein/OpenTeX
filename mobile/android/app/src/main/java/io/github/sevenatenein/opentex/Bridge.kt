@@ -35,12 +35,14 @@ class Bridge(private val activity: ComponentActivity) {
         picking = null
         answer(id) { uri?.let(::adopt) }
     }
+    var shown: (() -> Unit)? = null // the pages' own start is on the screen
     @Volatile var incoming: Uri? = null // a file that this app was opened with
 
     @JavascriptInterface
     fun call(id: Int, text: String) {
         val what = JSONObject(text)
         when (what.getString("op")) {
+            "shown" -> activity.runOnUiThread { shown?.invoke() }
             "pick" -> activity.runOnUiThread {
                 picking = id
                 picker.launch(arrayOf("application/zip", "application/x-zip-compressed"))

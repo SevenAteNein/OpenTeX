@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="22505" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="one">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22504"/>
+    </dependencies>
+    <scenes>
+        <!-- The first moment of mobile/web/src/splash.js: its sheet, and the logo as in a corner of a page of 768 by 1056 -->
+        <scene sceneID="scene">
+            <objects>
+                <viewController id="one" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="all">
+                        <rect key="frame" x="0.0" y="0.0" width="834" height="1194"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView contentMode="scaleToFill" image="Sheet" translatesAutoresizingMaskIntoConstraints="NO" id="sheet"/>
+                            <imageView contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="Logo" translatesAutoresizingMaskIntoConstraints="NO" id="logo">
+                                <constraints>
+                                    <constraint firstAttribute="width" secondItem="logo" secondAttribute="height" multiplier="540:384" id="c1"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" red="0.353" green="0.525" blue="0.918" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <constraints>
+                            <constraint firstItem="sheet" firstAttribute="leading" secondItem="all" secondAttribute="leading" id="c2"/>
+                            <constraint firstItem="sheet" firstAttribute="trailing" secondItem="all" secondAttribute="trailing" id="c3"/>
+                            <constraint firstItem="sheet" firstAttribute="top" secondItem="all" secondAttribute="top" id="c4"/>
+                            <constraint firstItem="sheet" firstAttribute="bottom" secondItem="all" secondAttribute="bottom" id="c5"/>
+                            <constraint firstItem="logo" firstAttribute="trailing" secondItem="all" secondAttribute="trailing" id="c6"/>
+                            <constraint firstItem="logo" firstAttribute="bottom" secondItem="all" secondAttribute="bottom" id="c7"/>
+                            <constraint firstItem="logo" firstAttribute="width" secondItem="all" secondAttribute="width" multiplier="540:768" priority="750" id="c8"/>
+                            <constraint firstItem="logo" firstAttribute="width" relation="lessThanOrEqual" secondItem="all" secondAttribute="width" multiplier="540:768" id="c9"/>
+                            <constraint firstItem="logo" firstAttribute="height" relation="lessThanOrEqual" secondItem="all" secondAttribute="height" multiplier="384:1056" id="c10"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="first" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="Logo" width="1620" height="1152"/>
+        <image name="Sheet" width="556" height="796"/>
+    </resources>
+</document>

@@ -1,10 +1,10 @@
-// While the app starts: a sheet in the colours of OpenTeX sweeps in from the lower right corner, uncovers the white logo on
-// the white page, keeps folding like silk, and folds back when app.js says that everything is there. A script of its own, so
-// that it is there before the app is. The sheet moves as the "waterPlane" of ShaderGradient does (github.com/ruucm/shadergradient,
-// MIT): a plane that noise lifts, coloured by where it is and how high.
+// While the app starts: a sheet in the colours of OpenTeX behind the white logo, folding like silk, that sweeps out along a
+// diagonal when app.js says that everything is there. A script of its own, so that it is there before the app is; before
+// it, the tablet's own code shows the same picture (sheet.png is its first moment). The sheet moves as the "waterPlane" of
+// ShaderGradient does (github.com/ruucm/shadergradient, MIT): a plane that noise lifts, coloured by where it is and how high.
 (() => {
   const SWEEP = 0.9; // seconds
-  const LEAST = 1.5; // before it folds back, however fast the app was
+  const LEAST = 1.5; // before it sweeps out, however fast the app was
   const MOST = 15; // if app.js never says anything
   const box = document.getElementById("splash");
   const canvas = box.firstElementChild;
@@ -15,7 +15,17 @@
     sink?.();
   };
 
+  // Once this is on the screen, the tablet's own picture may go.
+  const shown = () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const what = { op: "shown" };
+        globalThis.webkit?.messageHandlers?.opentex?.postMessage(what);
+        globalThis.opentexAndroid?.call(0, JSON.stringify(what));
+      }),
+    );
   const still = () => {
+    shown();
     box.className = "still";
     sink = () => {
       box.classList.add("gone");
@@ -108,7 +118,7 @@ void main() {
 
   let now = 0; // seconds of the animation: it waits when the app keeps the tablet busy, rather than jump
   let before = null;
-  let folding = null; // since when
+  let leaving = null; // since when
   const smooth = (x) => x * x * (3 - 2 * x);
   const end = () => {
     box.remove();
@@ -117,13 +127,14 @@ void main() {
   const frame = (at) => {
     if (!box.isConnected) return;
     now += before === null ? 0 : Math.min((at - before) / 1000, 0.034);
+    if (before === null) shown();
     before = at;
-    if (folding === null && ((ready && now > LEAST) || now > MOST)) {
-      folding = now;
-      box.className = "full gone";
+    if (leaving === null && ((ready && now > LEAST) || now > MOST)) {
+      leaving = now;
+      box.className = "gone";
     }
-    const up = folding === null ? smooth(Math.min(now / SWEEP, 1)) : smooth(1 - (now - folding) / SWEEP);
-    if (folding !== null && now - folding >= SWEEP) return end();
+    if (leaving !== null && now - leaving >= SWEEP) return end();
+    const up = leaving === null ? 1 : smooth(1 - (now - leaving) / SWEEP);
     const sharp = Math.min(devicePixelRatio, 2);
     const [w, h] = [Math.round(box.clientWidth * sharp), Math.round(box.clientHeight * sharp)];
     if (canvas.width !== w || canvas.height !== h) {

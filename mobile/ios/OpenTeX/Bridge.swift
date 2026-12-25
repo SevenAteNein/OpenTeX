@@ -11,6 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
     private var picked: ((Any?, String?) -> Void)?
     private var wantsFolder = false
     var incoming: URL?
+    var shown: (() -> Void)? // the pages' own start is on the screen
 
     private struct Refused: LocalizedError {
         let errorDescription: String?
@@ -23,6 +24,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         else { return reply(nil, "Not understood") }
         let path = body["path"] as? String ?? "", data = body["data"] as? String ?? ""
         switch op {
+        case "shown":
+            shown?()
+            reply(nil, nil)
         case "pick": pick(.zip, reply)
         case "folder": pick(.folder, reply)
         case "visit":
