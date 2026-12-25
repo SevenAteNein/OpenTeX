@@ -29,6 +29,7 @@ from .widgets import FadeLine
 
 ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "tectonic": "Tectonic"}
 FORMAT_NAMES = {"latex": "LaTeX", "plain": "Plain TeX", "typst": "Typst", "texmacs": "GNU TeXmacs"}
+DOT = 22  # an "i" and the space before it
 BIB_NAMES = {"auto": N("automatic"), "biber": "biber", "bibtex": "BibTeX", "none": N("none")}
 
 
@@ -145,12 +146,11 @@ class ProjectPopover(Popover):
             title = QWidget()
             beside = QHBoxLayout(title)
             beside.setContentsMargins(0, 0, 0, 0)
-            beside.setSpacing(6)
             beside.addWidget(lab)
-            beside.addWidget(InfoDot(text.rstrip(":"), c, box.currentData), 0, Qt.AlignVCenter)
-            beside.addStretch(1)
             row.addWidget(title, 1)
-            row.addWidget(box, 1)  # both halves: the boxes begin in the middle
+            row.addWidget(box, 1)  # with the dot, as wide as the title: the boxes begin in the middle
+            row.addSpacing(DOT - 16)
+            row.addWidget(InfoDot(text.rstrip(":"), c, box.currentData), 0, Qt.AlignVCenter)
             self._titles.append((title, box))
             column.addLayout(row)
             box.currentIndexChanged.connect(self._choose_format if box is self.format else self._apply)
@@ -303,7 +303,7 @@ class ProjectPopover(Popover):
             half = max(half, title.layout().sizeHint().width() + 8)
         for title, box in self._titles:
             title.setFixedWidth(half)
-            box.setFixedWidth(half)
+            box.setFixedWidth(half - DOT)
         self.setFixedWidth(2 * half + 40)
         for lab in self._options:  # a wrapped text has its height from its width
             lab.setFixedWidth(2 * half - 26 - 10)

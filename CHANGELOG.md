@@ -4,6 +4,7 @@
 
 - The projects folder, *OpenTeX Projects*, has an icon of its own in Finder, Explorer and the file managers of Linux. A folder
   that you chose yourself, or one that has an icon already, stays as it is, and OpenTeX sets it only once.
+- In the project options, the information icons are to the right of the boxes.
 - On tablets:
   - The sidebar has the desktop app's five tabs: files, outline, issues, co-working, and comments and chat.
   - Co-working, with the desktop app and between tablets. Share a project from the co-working tab, or join somebody there or
@@ -13,6 +14,7 @@
   - Messages about compiling and the rest are at the bottom of the page, with the project's lines, words and size and the
     numbers of errors and warnings. The buttons at the top left are closer together, and *Settings* is spaced evenly.
   - A folder that is opened finds its main document by itself. The app's own folder is refused, since it holds all projects.
+  - Where *New Project* does not fit beside the other buttons, it goes below *Open Folder…*, on the right.
 
 ## 0.10.2
 

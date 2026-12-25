@@ -271,6 +271,11 @@ def test_package_tip_and_dots(window):
     pop = ProjectPopover(w.workspace.project, w.settings, w.colors, False, w)
     dots = pop.findChildren(InfoDot)
     assert len(dots) == 3 and about("pdflatex")[0] in dots[1].tip_at(QPoint(1, 1))[0]
+    pop.show()
+    for dot, box in zip(dots, (pop.format, pop.engine, pop.bib), strict=True):
+        if dot.isVisible():
+            here, there = (x.mapTo(pop, x.rect().center()) for x in (dot, box))
+            assert dot.mapTo(pop, QPoint(0, 0)).x() >= box.mapTo(pop, box.rect().topRight()).x() and abs(here.y() - there.y()) <= 1
     pop.engine.blockSignals(True)
     pop.engine.setCurrentIndex(pop.engine.findData("lualatex"))
     assert about("lualatex")[0] in dots[1].tip_at(QPoint(1, 1))[0]
