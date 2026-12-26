@@ -32,7 +32,7 @@ with the CTAN packages that OpenTeX's templates need added; elsewhere OpenTeX do
 work of many authors, all of it free software: each package keeps its own licence, see `LICENSE.TL` and `LICENSE.CTAN` in it.
 
 Alegreya Sans (github.com/huertatipografica/Alegreya-Sans), copyright 2013 The Alegreya Sans Project Authors, is the font of
-titles and menus where no other is chosen or installed. Its two files in `src/opentex/data/fonts/` are unchanged, and under
+titles and menus where no other is chosen or installed, and always on tablets. Its two files in `src/opentex/data/fonts/` are unchanged, and under
 the SIL Open Font License 1.1, see `OFL.txt` there.
 
 The descriptions of packages in `src/opentex/data/packages.json.gz` come from CTAN (ctan.org) and the TeX Live package

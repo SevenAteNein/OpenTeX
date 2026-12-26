@@ -131,7 +131,9 @@ def test_tooltips_point_at_their_button(window):
 
     w = window[0]
     tips = w.app.findChild(Tips)
-    b = w.toolbar.widgetForAction(w.a_follow)
+    b = w.b_follow
+    assert w.a_follow.icon().actualSize(b.iconSize()) == b.iconSize()
+    assert b.sizeHint().width() >= b.iconSize().width() + 14  # not squeezed: the padding of the others is around it
     w.app.sendEvent(b, QHelpEvent(QEvent.ToolTip, b.rect().center(), b.mapToGlobal(b.rect().center())))
     assert tips.shown and tips.shown.text.text()
     tips.hide()

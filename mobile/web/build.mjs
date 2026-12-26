@@ -8,7 +8,7 @@ import { zipSync } from "fflate";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
 const data = join(here, "../../src/opentex/data");
-const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "sync", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble", "info", "sigma", "trash", "chevron-left", "chevron-right"];
+const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "follow", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble", "info", "sigma", "trash", "chevron-left", "chevron-right"];
 
 await mkdir(dist, { recursive: true });
 await build({
@@ -40,6 +40,7 @@ await build({
 await cp(join(here, "src/inside.py"), join(dist, "python/inside.py"));
 await writeFile(join(dist, "python/opentex.zip"), await desktopCode());
 for (const f of ["index.html", "style.css", "splash.js", "splash.svg", "sheet.png"]) await cp(join(here, "src", f), join(dist, f));
+await cp(join(data, "fonts"), join(dist, "fonts"), { recursive: true });
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
 await cp(join(data, "text_logo.svg"), join(dist, "logo.svg"));

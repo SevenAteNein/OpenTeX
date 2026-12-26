@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QMenu,
@@ -138,6 +139,9 @@ class _Pages(QStackedWidget):
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         page = self.currentWidget()
         return page.minimumSizeHint() if page else super().minimumSizeHint()
+
+
+FOLLOW = QSize(28, 20)  # binoculars and a cursor side by side: wider than the other icons
 
 
 class MainWindow(QMainWindow):
@@ -447,7 +451,15 @@ class MainWindow(QMainWindow):
         self.auto_act.setVisible(False)
         self.a_share = QAction(tr("Export"), self)
         self.a_share.triggered.connect(self._show_exports)
-        for a in (self.a_follow, self.a_history, self.a_options, self.a_share):
+        room = QWidget()  # right in the toolbar, the button would get the size of the other icons
+        lay = QHBoxLayout(room)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.b_follow = QToolButton()
+        self.b_follow.setDefaultAction(self.a_follow)
+        self.b_follow.setIconSize(FOLLOW)
+        lay.addWidget(self.b_follow)
+        tb.addWidget(room)
+        for a in (self.a_history, self.a_options, self.a_share):
             tb.addAction(a)
         self.tb_sep = tb.addSeparator()
         self.a_ai = self.docks_ai_action = QAction(tr("AI assistant"), self)
@@ -495,10 +507,11 @@ class MainWindow(QMainWindow):
 
     def apply_icons(self):
         c = self.colors
-        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_follow, "sync"),
-                        (self.a_history, "clock"), (self.a_options, "sliders"), (self.a_share, "export"), (self.a_ai, "sparkles"),
+        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_history, "clock"),
+                        (self.a_options, "sliders"), (self.a_share, "export"), (self.a_ai, "sparkles"),
                         (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
             a.setIcon(icon(name, c.text))
+        self.a_follow.setIcon(icon("follow", c.text, FOLLOW))
         for a, name in ((self.a_feedback, "feedback"), (self.a_github, "github"), (self.a_weblate, "weblate")):
             logo = icon(name, c.text, 16)
             logo.setIsMask(True)  # macOS draws it in the colour of its menus

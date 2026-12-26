@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.3
+
+- *Follow the cursor in the PDF* has a new icon: binoculars, looking at the cursor.
+- On tablets, titles, menus, and the counts at the bottom are in Alegreya Sans too.
+
 ## 0.18.2
 
 - OpenTeX now brings a font for its titles and menus along: Alegreya Sans, by Juan Pablo del Peral and Huerta Tipográfica. It is used where ABC Arizona Flare is not installed, in place of the system's font. As before, *Settings* → *Appearance* has every other font.

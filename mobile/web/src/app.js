@@ -821,7 +821,7 @@ function more() {
     return b;
   };
   $("more-items").replaceChildren(
-    tile("sync", "Follow cursor", settings.follow ? "On: the PDF shows where you write" : "Show in the PDF where you write", toggleFollow, { className: settings.follow ? "on" : "", ariaPressed: String(settings.follow) }),
+    tile("follow", "Follow cursor", settings.follow ? "On: the PDF shows where you write" : "Show in the PDF where you write", toggleFollow, { className: settings.follow ? "wide on" : "wide", ariaPressed: String(settings.follow) }),
     tile("clock", "Versions", "Save this state, or go back to an earlier one", history),
     tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name, format, and main file" : "Name, format, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),

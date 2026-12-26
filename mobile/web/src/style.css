@@ -2,8 +2,13 @@
   color-scheme: dark light;
   --bg: #1c1c1e; --side: #232326; --card: #2c2c2e; --line: #3a3a3d; --text: #f2f2f4; --muted: #98989f;
   --accent: #8b7cf6; --on-accent: #fff; --error: #ff6961; --warning: #f5b14c; --ok: #5fd08a;
+  --display: "Alegreya Sans", -apple-system, system-ui, Roboto, sans-serif;
   font: 16px/1.4 -apple-system, system-ui, Roboto, sans-serif;
 }
+/* Titles and menus, as in the desktop app. Its letters are smaller than the system's at the same size, and its figures would hang below the line. */
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/AlegreyaSans-Regular.ttf); font-weight: 400; size-adjust: 108%; font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/AlegreyaSans-Bold.ttf); font-weight: 700; size-adjust: 108%; font-display: swap; }
+h1, .primary, #title, #counts, #more, #menu { font-family: var(--display); font-variant-numeric: lining-nums; }
 @media (prefers-color-scheme: light) {
   :root:not([data-look="dark"]) { --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; }
 }
@@ -214,6 +219,7 @@ dialog::backdrop { background: #0008; }
 #more button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 10px; border: 0; background: none; border-radius: 12px; text-align: center; }
 #more button:active, #more .on { background: var(--card); }
 #more button::before { content: ""; width: 24px; height: 24px; margin-bottom: 6px; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+#more .wide::before { width: 33px; }
 #more .on::before { background: var(--accent); }
 #more b { font-size: 14px; }
 #more span { font-size: 12px; line-height: 1.3; color: var(--muted); }
