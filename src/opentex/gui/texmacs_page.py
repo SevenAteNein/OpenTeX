@@ -16,8 +16,8 @@ import time
 from importlib.resources import files
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTemporaryDir, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QKeySequence, QPainter
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTemporaryDir, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QPainter
 from PySide6.QtNetwork import QHostAddress, QTcpServer
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
@@ -35,12 +35,15 @@ from PySide6.QtWidgets import (
 
 from opentex.core.compiler import program, tool_env
 from opentex.core.i18n import tr
+from opentex.core.tree import clean_texmacs
 
 from .pdfview import _Renderer
 from .pinch import Pinch
+from .widgets import Menu
 
 UNIT = 600 * 256 / 72  # TeXmacs' lengths per PDF point
 GAP = 14
+SHIFT = 256  # as TeXmacs counts the keys that are held with a mouse button: from the caret to here
 UP, DOWN = 9.5, 3.5  # the caret above and below the baseline, in points
 KEYS = {
     Qt.Key_Return: "return", Qt.Key_Enter: "return", Qt.Key_Tab: "tab", Qt.Key_Backtab: "S-tab", Qt.Key_Backspace: "backspace",
@@ -234,6 +237,9 @@ class Canvas(QAbstractScrollArea):
         self.setAttribute(Qt.WA_InputMethodEnabled)
         self.viewport().setCursor(Qt.IBeamCursor)
         self.set_colors(colours)
+        self._pose: tuple | None = None  # another scale, left edge, and upper edge than those of now
+        self._bar = None
+        self._drawn_at = 0.0
         self.zoom = 0.0  # 0: as wide as the window allows
         self.count = 1
         self.size_pt = (595.27, 841.89)
@@ -247,10 +253,11 @@ class Canvas(QAbstractScrollArea):
         self.version = 1
         self._asked = False
         self.caret = (0.0, 0.0)
-        self.anchor: tuple[float, float] | None = None
         self.selected = False
-        self._everything = False
-        self._pressed = False
+        self.ends: tuple = ()  # where the selection begins and ends
+        self._pressed: QPointF | None = None  # where the button went down
+        self._dragging = False
+        self._pull = QTimer(self, interval=40, timeout=self._pulled)  # the mouse is beyond the edge: the page moves on
         self.marks: dict[str, tuple] = {}  # comment → (start, end, tool tip), the places in points
         self._entered = ""
         self._lit = True
@@ -260,21 +267,27 @@ class Canvas(QAbstractScrollArea):
 
     def set_colors(self, c) -> None:
         self.accent = QColor(c.accent)
-        self.viewport().setStyleSheet(f"background: {c.panel if hasattr(c, 'panel') else c.hover};")
+        self.ground = QColor(c.panel if hasattr(c, "panel") else c.hover)
+        self.viewport().setStyleSheet(f"background: {self.ground.name()};")
 
     # ── geometry ──
 
     @property
     def scale(self) -> float:
+        if self._pose:
+            return self._pose[0]
         fit = max(0.3, (self.viewport().width() - 2 * GAP) / self.size_pt[0])
         return self.zoom or min(fit, 1.6)
 
     def _left(self) -> float:
+        if self._pose:
+            return self._pose[1]
         w = self.size_pt[0] * self.scale
         return max(GAP, (self.viewport().width() - w) / 2) - self.horizontalScrollBar().value()
 
     def _top(self, i: int) -> float:
-        return GAP + i * (self.size_pt[1] * self.scale + GAP) - self.verticalScrollBar().value()
+        first = self._pose[2] if self._pose else GAP - self.verticalScrollBar().value()
+        return first + i * (self.size_pt[1] * self.scale + GAP)
 
     def _place(self, x: float, y: float) -> QPointF:
         """From TeXmacs' coordinates (points, all pages stacked) to the viewport's."""
@@ -296,11 +309,44 @@ class Canvas(QAbstractScrollArea):
         self.verticalScrollBar().setSingleStep(40)
         self.horizontalScrollBar().setRange(0, max(0, w + 2 * GAP - view.width()))
         self.horizontalScrollBar().setPageStep(view.width())
+        self._drawn_at = self.scale
         self.viewport().update()
 
     def resizeEvent(self, ev):  # noqa: N802
+        """The page is as wide as there is room. What is at the upper edge stays there."""
+        before, value = self._drawn_at, self.verticalScrollBar().value() - GAP
         self.fit()
+        if before and before != self.scale and value > 0:
+            i, inside = divmod(value, self.size_pt[1] * before + GAP)
+            self.verticalScrollBar().setValue(round(GAP + i * (self.size_pt[1] * self.scale + GAP) + inside / before * self.scale))
         self._request()
+
+    # ── while a sidebar comes or goes (motion.drawer) ──
+
+    def pose(self, within: QWidget) -> tuple:
+        """Where it is and how large its pages are."""
+        view, bar = self.viewport(), self.verticalScrollBar()
+        self._bar = bar.grab() if bar.isVisible() else None
+        return QRectF(QRect(view.mapTo(within, QPoint(0, 0)), view.size())), self.scale, self._left(), self._top(0)
+
+    def paint_between(self, p: QPainter, a: tuple, b: tuple, t: float) -> None:
+        """On the way from one pose to another."""
+        (x, y, w, h), *pose = (
+            tuple(u + (v - u) * t for u, v in zip(m.getRect(), n.getRect(), strict=True)) if isinstance(m, QRectF) else m + (n - m) * t for m, n in zip(a, b, strict=True)
+        )
+        x, w = round(x), round(x + w) - round(x)
+        p.save()
+        p.translate(x, y)
+        if self._bar:
+            p.drawPixmap(w, 0, self._bar)
+        p.setClipRect(QRectF(0, 0, w, h), Qt.IntersectClip)
+        p.fillRect(QRectF(0, 0, w, h), self.ground)
+        self._pose = tuple(pose)
+        try:
+            self._paint(p, QSize(w, round(h)))
+        finally:
+            self._pose = None
+        p.restore()
 
     def set_zoom(self, z: float) -> None:
         self.zoom = z and max(0.3, min(5.0, z))
@@ -327,9 +373,9 @@ class Canvas(QAbstractScrollArea):
         self.viewport().update()
         self._request()
 
-    def visible(self) -> list[int]:
-        h = self.size_pt[1] * self.scale
-        return [i for i in range(self.count) if self._top(i) < self.viewport().height() and self._top(i) + h > 0]
+    def visible(self, height: int = 0) -> list[int]:
+        h, height = self.size_pt[1] * self.scale, height or self.viewport().height()
+        return [i for i in range(self.count) if self._top(i) < height and self._top(i) + h > 0]
 
     # ── what TeXmacs says ──
 
@@ -342,9 +388,6 @@ class Canvas(QAbstractScrollArea):
             self._rows = None
             self.fit()
         self.selected = bool(selected)
-        if not selected and not self._pressed:
-            self.anchor = None
-            self._everything = False
         self._lit = True
         self._blink.start()
         if self.caret != before and not self._pressed:
@@ -352,6 +395,10 @@ class Canvas(QAbstractScrollArea):
         self.viewport().update()
         QGuiApplication.inputMethod().update(Qt.ImCursorRectangle)
         self._request()
+
+    def on_selection(self, spots: list) -> None:
+        self.ends = tuple((spots[i] / UNIT, -spots[i + 1] / UNIT) for i in (0, 2)) if spots else ()
+        self.viewport().update()
 
     def on_pages(self, first: int, last: int, file: str, version: int) -> None:
         self._asked = False
@@ -433,10 +480,7 @@ class Canvas(QAbstractScrollArea):
 
     def _selection(self) -> list[QRectF]:
         """The selected part of each line, in points."""
-        rows = self._lines()
-        if self._everything:
-            return [QRectF(a, b, c - a, d - b) for a, b, c, d in rows]
-        return self._between(self.anchor, self.caret) if self.selected and self.anchor else []
+        return self._between(*self.ends) if self.ends else []
 
     def _between(self, a: tuple[float, float], b: tuple[float, float]) -> list[QRectF]:
         """The part of each line from one place of the caret to another."""
@@ -481,24 +525,29 @@ class Canvas(QAbstractScrollArea):
         return super().viewportEvent(ev)
 
     def contextMenuEvent(self, ev):  # noqa: N802
-        menu = QMenu(self)
+        menu = Menu(self)
         menu.addAction(tr("Comment…"), self.comment_wanted.emit)
         menu.exec(ev.globalPos())
         menu.deleteLater()
 
     def paintEvent(self, ev):  # noqa: N802
         p = QPainter(self.viewport())
+        self._paint(p, self.viewport().size())
+        p.end()
+
+    def _paint(self, p: QPainter, size: QSize) -> None:
         dpr = self.devicePixelRatioF()
         w, h = self.size_pt[0] * self.scale, self.size_pt[1] * self.scale
-        for i in self.visible():
+        for i in self.visible(size.height()):
             place = QRectF(self._left(), self._top(i), w, h)
             p.fillRect(place, Qt.white)
             if i in self.pages:
                 key = (i, round(self.scale * dpr, 4))
-                if self.pinch.active:  # stretched until the fingers rest
+                if self.pinch.active or self._pose:  # stretched until the fingers rest, or the sidebar
                     key = next((k for k in self._images if k[0] == i), key)
                     p.setRenderHint(QPainter.SmoothPixmapTransform)
                 if key not in self._images:
+                    self._images = {k: v for k, v in self._images.items() if k[0] != i}  # of another size
                     self._images[key] = self.pages[i][1].render(0, self.scale * dpr)
                 img = self._images[key]
                 p.drawImage(place, img, QRectF(img.rect()))
@@ -514,7 +563,6 @@ class Canvas(QAbstractScrollArea):
             c = self._place(*self.caret)
             top, bottom = self._caret()
             p.fillRect(QRectF(c.x() - 0.75, c.y() + (top - self.caret[1]) * self.scale, 1.8, (bottom - top) * self.scale), self.accent)
-        p.end()
 
     # ── keys and mouse ──
 
@@ -542,8 +590,6 @@ class Canvas(QAbstractScrollArea):
             self.changed()
         else:
             self.engine.send(what)
-            if what == "all":
-                self._everything = self.selected = True
             if what in ("undo", "redo", "cut"):
                 self.changed()
 
@@ -565,11 +611,6 @@ class Canvas(QAbstractScrollArea):
             ev.ignore()
             return
         moves = name.split("-")[-1] in MOVES
-        if moves and "S-" in name:
-            self.anchor = self.anchor or self.caret
-        elif not moves:
-            self.anchor = None
-        self._everything = False
         self.engine.send("key", name)
         if not moves:
             self.changed()
@@ -588,26 +629,45 @@ class Canvas(QAbstractScrollArea):
             return QRectF(c.x(), c.y() - UP * self.scale, 2, (UP + DOWN) * self.scale).toRect()
         return super().inputMethodQuery(q)
 
-    def _mouse(self, kind: str, ev, buttons: int) -> None:
-        self.engine.send("mouse", kind, *self._point(ev.position()), buttons)
+    def _mouse(self, kind: str, at: QPointF, buttons: int) -> None:
+        """TeXmacs' own window tells dragging from moving. The names are those it uses then."""
+        self.engine.send("mouse", kind, *self._point(at), buttons)
 
     def mousePressEvent(self, ev):  # noqa: N802
         if ev.button() == Qt.LeftButton:
-            self.anchor, self._everything, self._pressed = None, False, True
-            x, y = self._point(ev.position())
-            self._start = (x / UNIT, -y / UNIT)
-            self._mouse("press-left", ev, 1)
+            self._pressed, self._dragging = ev.position(), False
+            self._mouse("press-left", ev.position(), 1 + SHIFT * bool(ev.modifiers() & Qt.ShiftModifier))
 
     def mouseMoveEvent(self, ev):  # noqa: N802
-        if self._pressed:
-            self.anchor = self.anchor or self._start
-            self._mouse("move", ev, 1)
+        if self._pressed is None:
+            return
+        if not self._dragging:
+            if (ev.position() - self._pressed).manhattanLength() < QGuiApplication.styleHints().startDragDistance() / 2:
+                return
+            self._dragging = True
+            self._mouse("start-drag-left", self._pressed, 1)
+        self._at = ev.position()
+        self._mouse("dragging-left", self._at, 1)
+        if self.viewport().rect().contains(self._at.toPoint()):
+            self._pull.stop()
+        elif not self._pull.isActive():
+            self._pull.start()
+
+    def _pulled(self) -> None:
+        h, y = self.viewport().height(), self._at.y()
+        by = min(0.0, y) + max(0.0, y - h)
+        bar = self.verticalScrollBar()
+        before = bar.value()
+        bar.setValue(round(before + max(-60.0, min(60.0, by / 2))))
+        if bar.value() != before:
+            self._mouse("dragging-left", QPointF(self._at.x(), max(1.0, min(h - 1.0, y))), 1)
 
     def mouseReleaseEvent(self, ev):  # noqa: N802
         if ev.button() == Qt.LeftButton:
-            self._pressed = False
-            self._mouse("release-left", ev, 0)
-            if not self.anchor:
+            dragged, self._pressed, self._dragging = self._dragging, None, False
+            self._pull.stop()
+            self._mouse("end-drag-left" if dragged else "release-left", ev.position(), 0)
+            if not dragged:
                 self.enter(self._mark_at(ev.position()))
 
     def enter(self, cid: str) -> None:
@@ -617,8 +677,8 @@ class Canvas(QAbstractScrollArea):
             self.comment_entered.emit(cid)
 
     def mouseDoubleClickEvent(self, ev):  # noqa: N802
-        self._pressed = False
-        self._mouse("double-left", ev, 0)
+        self._pressed = None
+        self._mouse("double-left", ev.position(), 0)
 
 
 class TexmacsPage(QWidget):
@@ -635,7 +695,7 @@ class TexmacsPage(QWidget):
     comment_wanted = Signal()
     comment_entered = Signal(str)
 
-    MENUS = ("Insert", "Focus", "Format", "Document", "Edit", "Go", "Tools")  # as TeXmacs calls them
+    MENUS = ("Insert", "Focus", "Format", "Document", "Go", "Tools")  # as TeXmacs calls them; "Edit" is in the window's own
 
     def __init__(self, path: Path, colours, fresh: bool = False, parent=None):
         super().__init__(parent)
@@ -748,12 +808,18 @@ class TexmacsPage(QWidget):
         elif kind == "passage":
             self.text = _joined(m[3])
             self.passage.emit(*sorted(m[1:3]))
-        elif kind == "shown":
-            self.canvas.anchor = (m[1] / UNIT, -m[2] / UNIT)
+        elif kind == "selection":
+            self.canvas.on_selection(m[1])
         elif kind == "choose-font":
             QTimer.singleShot(0, lambda: self.font_wanted.emit(m[1]))
         elif kind == "copied" and m[1]:
             QGuiApplication.clipboard().setText(m[1])
+        elif kind == "copied-as" and m[2]:
+            QGuiApplication.clipboard().setText(clean_texmacs(m[2]).strip("\n") if m[1] == "latex" else m[2])
+        elif kind == "clipboard":  # to be read in the format that was chosen
+            text = QGuiApplication.clipboard().text().replace("\r", "")
+            if text.strip():
+                self.act("pasted", *text.rstrip("\n").split("\n"))
         elif kind == "saved":
             self.modified = not m[2] or m[1] != self._edits
             if not m[2]:
@@ -848,6 +914,29 @@ class TexmacsPage(QWidget):
         if menu.isEmpty():
             menu.addAction(tr("Nothing here now")).setEnabled(False)
 
+    HERE = ("Undo", "Redo", "Copy", "Cut", "Paste", "Search", "Replace", "Spell", "Preferences", "Image")
+
+    def edit_entries(self, parent: QWidget) -> list[QAction]:
+        """What TeXmacs' Edit menu has beyond that of the window, for the place of the caret."""
+        top = next((e for e in self._entries(0) if e[0] == "sub" and e[1] == "Edit"), None) if self.live else None
+        names = {
+            "Redo": tr("Redo another branch"), "Clear": tr("Clear"), "Correct": tr("Correct the formula"),
+            "Copy to": tr("Copy to"), "Cut to": tr("Cut to"), "Paste from": tr("Paste from"),
+        }  # fmt: skip
+        found = []
+        for e in self._entries(top[3]) if top else []:
+            if e[0] == "sub" and e[1] != "Preferences":  # filled now: the system's menu bar would show it empty
+                sub = Menu(names.get(e[1], e[1]).replace("&", "&&"), parent)
+                self._fill(sub, e[3])
+                sub.menuAction().setEnabled(e[2])
+                found.append(sub.menuAction())
+            elif e[0] == "item" and e[1] not in self.HERE:
+                a = QAction(names.get(e[1], e[1]).replace("&", "&&"), parent)
+                a.setEnabled(e[2])
+                a.triggered.connect(lambda _=False, k=e[3]: self.act("run", k))
+                found.append(a)
+        return found
+
     def _fill(self, menu: QMenu, n: int) -> None:
         menu.clear()
         for e in self._entries(n):
@@ -860,7 +949,7 @@ class TexmacsPage(QWidget):
                 sub.setEnabled(e[2])
                 sub.aboutToShow.connect(lambda sub=sub, k=e[3]: self._fill(sub, k) if sub.isEmpty() else None)
                 sub.menuAction().setEnabled(e[2])
-            elif e[0] == "item":
+            elif e[0] == "item" and e[1] != "Image":  # that only goes to TeXmacs' own clipboard
                 a = menu.addAction(e[1].replace("&", "&&"))
                 a.setEnabled(e[2])
                 if e[4]:

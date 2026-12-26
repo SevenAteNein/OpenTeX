@@ -343,7 +343,9 @@ that name is taken), and becomes the main document. Read it through before you r
 
 A TeXmacs document has no source and preview side by side: you write on the page. OpenTeX runs TeXmacs,
 unmodified, in the background and shows its page, caret, and menus; they talk over a local connection that needs a
-secret made for each start. Its buttons, fonts, and menus are in the toolbar. What TeXmacs has only as a window or a
+secret made for each start. Its fonts, buttons, and menus are in the toolbar, with *Citations* for the sources of your
+`.bib` files, and its *Edit* menu is part of the window's own. *Refresh!* updates the references, contents, and
+bibliography, and makes the PDF. What TeXmacs has only as a window or a
 toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
 pages, tables, and macros. [Comments](#comments-and-chat) work on the page itself. Linked scrolling and writing together
 need a text source, so they do not work there. TeX and ConTeXt write down, as SyncTeX, where each line went. For Typst documents, OpenTeX finds it out by itself:

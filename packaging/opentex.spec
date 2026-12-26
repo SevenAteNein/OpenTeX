@@ -49,7 +49,7 @@ if sys.platform == "darwin":
         bundle_identifier="io.github.sevenatenein.OpenTeX",
         icon=icon,
         info_plist={
-            "CFBundleShortVersionString": "0.17.0",
+            "CFBundleShortVersionString": "0.18.0",
             "NSHighResolutionCapable": True,
             **DOCUMENTS,
         },

@@ -11,6 +11,7 @@ from PySide6.QtCore import (
     QSequentialAnimationGroup,
     QSize,
     Qt,
+    QTimer,
     QUrl,
     QVariantAnimation,
     Signal,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -38,7 +40,7 @@ from .about_tools import InfoDot
 from .bubble import ABOVE, BELOW, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
-from .widgets import Dropdown, FadeLine
+from .widgets import Dropdown, FadeLine, Menu
 
 ENGINE_NAMES = {"pdflatex": "pdfTeX", "xelatex": "XeTeX", "lualatex": "LuaTeX", "etex": "e-TeX", "omega": "Omega", "tectonic": "Tectonic"}
 FORMAT_NAMES = {
@@ -77,6 +79,19 @@ class CrossBox(QAbstractButton):
             p.setPen(QPen(QColor(self.c.text), 2, Qt.SolidLine, Qt.RoundCap))
             p.drawLine(QPointF(8, 8), QPointF(18, 18))
             p.drawLine(QPointF(18, 8), QPointF(8, 18))
+
+
+def pass_on(popup: QWidget, at: QPoint, own: QWidget | None) -> None:
+    """A click beside an open popover closes it, and is also one on the button of the toolbar that it met."""
+    popup.setAttribute(Qt.WA_NoMouseReplay)  # some systems would repeat the click by themselves
+    win = own.window() if own else None
+    w = win.childAt(win.mapFromGlobal(at)) if win else None
+    while w and not isinstance(w, QToolButton):
+        w = w.parentWidget()
+    popup.close()
+    if w and w is not own and w.isEnabled():
+        # While its window goes, the app counts as inactive for a moment, and Qt closes what opens then.
+        QTimer.singleShot(40, w.click)
 
 
 class Popover(QWidget):
@@ -138,6 +153,44 @@ class Popover(QWidget):
         p.setBrush(QColor(self.c.toolbar))
         p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.drawPath(outline(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE))
+
+
+class PopMenu(Menu):
+    """A menu in the shape of the popovers: under the middle of its button, and pointing at it."""
+
+    def __init__(self, button: QWidget, colours: Colors):
+        super().__init__(button)
+        self.c, self.button, self._tip = colours, button, 0.0
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setContentsMargins(0, Popover.ARROW, 0, 0)
+        self.setStyleSheet(
+            f"Menu {{ background: {colours.toolbar}; border: 2px solid {colours.faint}; border-radius: 10px; padding: 6px; }}"
+            "PopMenu { background: transparent; border: none; padding: 8px; }"
+        )
+
+    def show_below(self) -> None:
+        b = self.button
+        tip = b.mapToGlobal(QPoint(b.width() // 2, b.height() - 2))
+        area = b.screen().availableGeometry()
+        size = self.sizeHint()
+        fade_in(self)
+        self.popup(QPoint(max(area.left() + 8, min(tip.x() - size.width() // 2, area.right() - 8 - size.width())), tip.y()))
+        self._tip = min(max(tip.x() - self.x(), 24), self.width() - 24)
+        if isinstance(b, QToolButton):
+            b.setDown(True)
+            self.aboutToHide.connect(lambda: b.setDown(False))
+
+    def paintEvent(self, ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(self.c.toolbar))
+        p.setPen(QPen(QColor(self.c.faint), Popover.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(outline(self.size(), BELOW, self._tip, Popover.ARROW, 10, Popover.EDGE))
+        p.end()
+        super().paintEvent(ev)
+
+    def outside(self, at: QPoint) -> None:
+        pass_on(self, at, self.button)
 
 
 class ProjectPopover(Popover):

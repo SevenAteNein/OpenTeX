@@ -6,6 +6,8 @@ from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QFontDatabase, QIntValidator
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -21,9 +23,10 @@ from PySide6.QtWidgets import (
 
 from opentex.core.i18n import tr
 
-from .popover import Popover
+from .popover import PopMenu, Popover, pass_on
 from .texmacs_page import TexmacsPage
 from .theme import Colors, display_family
+from .widgets import Dropdown, Menu, icon
 
 SIZES = "5 6 7 8 9 10 11 12 14 17 20 24 28 34 40 48".split()
 
@@ -84,7 +87,7 @@ class FontPopover(Popover):
         lay.addWidget(self.sample)
         row = QHBoxLayout()
         row.addWidget(QLabel(tr("Size:")))
-        self.size_box = QComboBox()
+        self.size_box = Dropdown()
         self.size_box.setEditable(True)
         self.size_box.setInsertPolicy(QComboBox.NoInsert)
         self.size_box.setValidator(QIntValidator(1, 200, self))
@@ -160,6 +163,16 @@ class FontPopover(Popover):
         else:
             self.sample.setText(tr("No sample: only TeXmacs can show this font."))
 
+    def show_below(self, button: QWidget) -> None:
+        self._button = button
+        super().show_below(button)
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        if self.rect().contains(ev.position().toPoint()):
+            super().mousePressEvent(ev)
+        else:
+            pass_on(self, ev.globalPosition().toPoint(), self._button)
+
     def eventFilter(self, w, ev):  # noqa: N802
         if w is self.search and ev.type() == QEvent.KeyPress and ev.key() in (Qt.Key_Up, Qt.Key_Down):
             self.families.keyPressEvent(ev)
@@ -190,34 +203,72 @@ class TexmacsBar(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(10)
         lay.addStretch(1)
-        self.quick, self.fonts, self.menus, self.one = (self._group(lay) for _ in range(4))
+        self.fonts = self._group(lay)
+        self.quick = QWidget()  # two rows, as high as the toolbar has room for
+        grid = QGridLayout(self.quick)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(4)
+        grid.setVerticalSpacing(1)
+        lay.addWidget(self.quick)
+        self.line = QFrame()
+        self.line.setObjectName("quickLine")
+        self.line.setFixedSize(1, 28)
+        lay.addWidget(self.line)
+        self.menus, self.one = self._group(lay), self._group(lay)
         lay.addStretch(1)
-        for text, tip, command, style in (
-            ("B", tr("Bold"), ("with", "bold"), "font-weight: bold;"),
-            ("I", tr("Italic"), ("with", "italic"), "font-style: italic;"),
-            ("§", tr("Section"), ("section", "section"), ""),
-            ("•", tr("List"), ("list", "itemize"), ""),
-            ("1.", tr("Numbered list"), ("list", "enumerate"), ""),
-            ("∑", tr("Formula within the text ($)"), ("key", "$"), ""),
-            ("↻", tr("Update references, contents, and bibliography"), ("update",), ""),
-        ):
-            b = self._button(self.quick, text, tip)
-            b.setStyleSheet(style)
+        self.sources = lambda: ([], [])  # the project's sources as (key, title), and its .bib files
+        self.icons: list[tuple[QToolButton, str]] = []
+        for i, (name, tip, command) in enumerate((
+            ("bold", tr("Bold"), ("with", "bold")),
+            ("italic", tr("Italic"), ("with", "italic")),
+            ("underline", tr("Underline"), ("with", "underline")),
+            ("strike", tr("Strikethrough"), ("with", "strike")),
+            ("section", tr("Section"), ("section", "section")),
+            ("sigma", tr("Formula within the text ($)"), ("key", "$")),
+            ("list", tr("List"), ("list", "itemize")),
+            ("list-numbered", tr("Numbered list"), ("list", "enumerate")),
+        )):  # fmt: skip
+            b = QToolButton()
+            b.setObjectName("quick")
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.setFixedSize(30, 20)
+            b.setIconSize(QSize(18, 18))
+            grid.addWidget(b, i // 4, i % 4)
+            self.icons.append((b, name))
             b.clicked.connect(lambda _=False, command=command: self.page and self.page.act(*command))
         self.font_button = self._button(self.fonts, tr("Font"), tr("Font"))
-        self.font_button.setFixedWidth(180)
         self.font_button.clicked.connect(lambda: self.choose_font())
         for name in TexmacsPage.MENUS:
             b = self._button(self.menus, name, name)
-            self._drop(b, self._menu(b, name))
+            b.clicked.connect(lambda _=False, b=b, name=name: self._open(b, lambda m: self.page.fill_top(m, name)))
+        b = self._button(self.menus, tr("Citations"), tr("Citations"))
+        b.clicked.connect(lambda _=False, b=b: self._open(b, self._fill_citations))
         b = self._button(self.one, "TeXmacs", tr("TeXmacs’ menus"))
-        together = QMenu(b)
+        b.clicked.connect(lambda _=False, b=b: self._open(b, self._fill_all))
+        self.set_colors(colours)
+        self._fold()
+
+    def _open(self, b: QToolButton, fill) -> None:
+        if self.page:
+            m = PopMenu(b, self.colours)
+            fill(m)
+            m.show_below()
+
+    def _fill_all(self, together: QMenu) -> None:
         for name in TexmacsPage.MENUS:
             sub = self._menu(together, name)
             sub.setTitle(name)
             together.addMenu(sub)
-        self._drop(b, together)
-        self._fold()
+        sub = self._citations(together)
+        sub.setTitle(tr("Citations"))
+        together.addMenu(sub)
+
+    def set_colors(self, colours: Colors) -> None:
+        self.colours = colours
+        for b, name in self.icons:
+            b.setIcon(icon(name, colours.text, 18))
 
     @staticmethod
     def _group(lay: QHBoxLayout) -> QWidget:
@@ -238,16 +289,39 @@ class TexmacsBar(QWidget):
         group.layout().addWidget(b)
         return b
 
-    @staticmethod
-    def _drop(b: QToolButton, menu: QMenu) -> None:
-        b.setPopupMode(QToolButton.InstantPopup)
-        b.setStyleSheet("QToolButton::menu-indicator { image: none; }")
-        b.setMenu(menu)
-
     def _menu(self, parent: QWidget, name: str) -> QMenu:
-        m = QMenu(parent)
+        m = Menu(parent)
         m.aboutToShow.connect(lambda: self.page and self.page.fill_top(m, name))
         return m
+
+    def _citations(self, parent: QWidget) -> QMenu:
+        m = Menu(parent)
+        m.aboutToShow.connect(lambda: self._fill_citations(m))
+        return m
+
+    def _fill_citations(self, m: QMenu) -> None:
+        """The project's own sources first; what else TeXmacs can cite with; and the bibliography."""
+        m.clear()
+        page = self.page
+        if not page:
+            return
+        sources, files = self.sources()
+        for key, title in sources:
+            text = f"{key} — {title}" if title else key
+            text = text if len(text) < 72 else text[:70].rstrip() + "…"
+            m.addAction(text.replace("&", "&&"), lambda key=key: page.act("cite", key))
+        if not sources:
+            m.addAction(tr("No sources in this project’s .bib files yet")).setEnabled(False)
+        m.addSeparator()
+        m.addAction(tr("Cite another key"), lambda: page.act("cite"))
+        m.addAction(tr("Cite with a note, such as a page"), lambda: page.act("cite-more", "cite-detail"))
+        m.addAction(tr("List a source without citing it"), lambda: page.act("cite-more", "nocite"))
+        m.addSeparator()
+        for f in files:
+            text = tr("Insert the bibliography") if len(files) == 1 else tr("Insert the bibliography from {name}", name=f.name)
+            m.addAction(text.replace("&", "&&"), lambda f=f: page.act("bibliography", f.as_posix()))
+        if not files:
+            m.addAction(tr("Insert the bibliography")).setEnabled(False)
 
     # ── the page in front ──
 
@@ -268,9 +342,7 @@ class TexmacsBar(QWidget):
             b = self.font_button
             style = "" if style in ("Regular", "Roman", "Unknown") else f" {style}"
             b.setToolTip(tr("Font: {family}{style}, {size} pt", family=family, style=style, size=size) if family else tr("Font"))
-            tail = f"  {size}"
-            space = b.width() - 18 - b.fontMetrics().horizontalAdvance(tail)
-            b.setText(b.fontMetrics().elidedText(family, Qt.ElideRight, space) + tail if family else tr("Font"))
+            self._fold()
         self.shown.emit(bool(self.page and self.page.live))
 
     def choose_font(self, whole: bool = False) -> None:
@@ -280,21 +352,36 @@ class TexmacsBar(QWidget):
 
     # ── as much as fits ──
 
+    NARROW = 150  # the least for the font's name
+
     def _needed(self, *groups: QWidget) -> int:
-        return sum(g.sizeHint().width() for g in groups) + self.layout().spacing() * (len(groups) + 1)
+        """Beside the font."""
+        return sum(g.sizeHint().width() for g in groups) + self.layout().spacing() * (len(groups) + 2)
 
     def _fold(self) -> None:
         wide = self.width()
-        full = wide >= self._needed(self.quick, self.fonts, self.menus)
+        full = wide >= self._needed(self.quick, self.line, self.menus) + self.NARROW
         self.menus.setVisible(full)
         self.one.setVisible(not full)
-        self.quick.setVisible(full or wide >= self._needed(self.quick, self.fonts, self.one))
+        some = full or wide >= self._needed(self.quick, self.line, self.one) + self.NARROW
+        self.quick.setVisible(some)
+        self.line.setVisible(some)
+        self._name_font(wide - self._needed(*(w for w in (self.quick, self.line, self.menus, self.one) if not w.isHidden())))
+
+    def _name_font(self, room: int) -> None:
+        family, _, size = self.page.font if self.page else ("", "", "")
+        b, m = self.font_button, self.font_button.fontMetrics()
+        tail = "  |  " + tr("{size} pt.", size=size)
+        space = max(self.NARROW, room) - 18 - m.horizontalAdvance(tail)
+        text = m.elidedText(family, Qt.ElideRight, space) + tail if family else tr("Font")
+        b.setText(text)
+        b.setFixedWidth(max(self.NARROW, m.horizontalAdvance(text) + 18))
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         self._fold()
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
-        return QSize(self._needed(self.fonts, self.one), self.font_button.sizeHint().height())
+        return QSize(self._needed(self.one) + self.NARROW, self.font_button.sizeHint().height())
 
     sizeHint = minimumSizeHint  # noqa: N815 — it must never push Compile out of the window

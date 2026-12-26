@@ -48,7 +48,7 @@ from .dashboard import CARD, KINDS, _Grid, _scroll, pdf_thumbnail, template_pixm
 from .importbox import ImportBox
 from .motion import SmoothTabBar
 from .theme import Colors
-from .widgets import Dropdown, FadeLine, LogoLabel, TiltCard, icon
+from .widgets import Dropdown, FadeLine, LogoLabel, Menu, TiltCard, icon
 
 ALL, BUILTIN, CUSTOM = "", "@builtin", "@custom"  # what is not a category
 INDENT = Qt.UserRole + 1
@@ -332,7 +332,7 @@ class NewProjectDialog(QDialog):
         self.b_as.setAccessibleName(tr("Create in another format"))
         self.b_as.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         self.b_as.setPopupMode(QToolButton.InstantPopup)
-        self.formats = QMenu(self.b_as)
+        self.formats = Menu(self.b_as)
         self.b_as.setMenu(self.formats)
         split = QWidget()  # as high as the button beside it
         split.setFixedHeight(self.cancel.sizeHint().height())
@@ -428,11 +428,15 @@ class NewProjectDialog(QDialog):
             ("typst", tr("Create as a Typst project")),
             ("latex", tr("Create as a LaTeX project")),
         ):
-            if possible(t.format, fmt):
+            if FAMILY[fmt] != FAMILY[t.format] and possible(t.format, fmt):  # "Create" is for its own
                 self.formats.addAction(text, lambda fmt=fmt: self._create_as(fmt))
+        some = not self.formats.isEmpty()
+        self.b_as.setVisible(some)
+        self.create.setObjectName("splitMain" if some else "primary")
+        self.create.style().polish(self.create)
 
     def _create_as(self, fmt: str) -> None:
-        self.format = "" if FAMILY[fmt] == FAMILY[self.selected.format] else fmt
+        self.format = fmt
         self.accept()
 
     # ── categories ──
@@ -542,7 +546,7 @@ class NewProjectDialog(QDialog):
 
     def menu(self, card: TiltCard) -> QMenu:
         t = card.template
-        m = QMenu(self)
+        m = Menu(self)
         m.setAttribute(Qt.WA_DeleteOnClose)
         sub = m.addMenu(tr("Categories"))
         for c in tpl.open_categories():

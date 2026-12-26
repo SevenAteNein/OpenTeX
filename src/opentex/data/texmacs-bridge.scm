@@ -19,6 +19,7 @@
            ,@(map (lambda (c)
                     (cond ((char=? c #\") "\\\"")
                           ((char=? c #\\) "\\\\")
+                          ((char=? c #\newline) "\\n")
                           ((< (char->integer c) 32) " ")
                           (else (string c))))
                   (string->list s))
@@ -54,7 +55,30 @@
         (opentex-try "" (lambda () (object->string (cursor-path))))
         opentex-stamp))
 
+(define (opentex-inside path start?) ; "before the document" is no place for the caret, but before its first letter is
+  (if (opentex-try #f (lambda () (tree-atomic? (path->tree (cDr path))))) path
+      (begin (opentex-read-text) (opentex-path (opentex-offset path) start?))))
+
+(define opentex-chosen #f) ; the selection that OpenTeX knows of, and the state of the document then
+
+(define (opentex-tell-selection)
+  ;; Where it begins and ends on the pages. TeXmacs only says that of the caret, so
+  ;; that goes there and back.
+  (let* ((on (opentex-try #f (lambda () (selection-active-any?))))
+         (now (and on (opentex-try #f (lambda () (list (selection-get-start) (selection-get-end) opentex-stamp))))))
+    (if (not (equal? now opentex-chosen))
+        (begin
+          (set! opentex-chosen now)
+          (if now
+              (let* ((here (cursor-path)) (a (car now)) (b (cadr now))
+                     (from (opentex-spot (opentex-inside a #t))) (to (opentex-spot (opentex-inside b #f))))
+                (go-to-path here)
+                (if (not (selection-active-any?)) (selection-set a b))
+                (opentex-send 'selection (append from to)))
+              (opentex-send 'selection '()))))))
+
 (define (opentex-tell-state)
+  (opentex-try #f opentex-tell-selection)
   (catch #t
     (lambda ()
       (let* ((state (opentex-state)) (text (opentex-json state)))
@@ -150,6 +174,29 @@
 (tm-define (interactive-search) (opentex-no-window))
 (tm-define (interactive-replace) (opentex-no-window))
 (tm-define (interactive-spell) (opentex-no-window))
+
+;; TeXmacs opens its console for remarks, such as that it makes the bibliography without BibTeX.
+(use-modules (debug debug-widgets))
+(tm-define (notify-debug-message channel) (noop))
+
+;; TeXmacs has a clipboard of its own here. In another format, too, it is the user's that counts.
+(define opentex-paste-format "verbatim")
+(tm-define (clipboard-copy-export format which)
+  (if (selection-active-any?)
+      (begin
+        (clipboard-copy "primary")
+        (opentex-send 'copied-as format (texmacs->generic (selection-tree) (string-append format "-snippet"))))))
+(tm-define (clipboard-cut-export format which)
+  (if (selection-active-any?)
+      (begin
+        (clipboard-copy-export format which)
+        (clipboard-cut "primary"))))
+(tm-define (clipboard-paste-import format which)
+  (set! opentex-paste-format format)
+  (opentex-send 'clipboard))
+(define (opentex-pasted lines)
+  (insert (generic->texmacs (apply string-append (map (lambda (l) (string-append l "\n")) lines))
+                            (string-append opentex-paste-format "-snippet"))))
 
 ;; ── questions that TeXmacs would ask in a window ──
 
@@ -348,10 +395,9 @@
 (define (opentex-show id)
   (let ((m (assoc id opentex-marks)))
     (if m
-        (let* ((a (position-get (cadr m))) (b (position-get (caddr m))) (from (opentex-spot a)))
+        (let* ((a (position-get (cadr m))) (b (position-get (caddr m))))
           (go-to-path b)
-          (if (not (equal? a b)) (selection-set a b))
-          (apply opentex-send 'shown from)))))
+          (if (not (equal? a b)) (selection-set a b))))))
 
 ;; ── commands ──
 
@@ -383,6 +429,7 @@
     ((cut) (if (selection-active-any?) (begin (opentex-copied) (clipboard-cut "primary"))))
     ((copy) (if (selection-active-any?) (begin (clipboard-copy "primary") (opentex-copied))))
     ((paste) (clipboard-paste "primary"))
+    ((pasted) (opentex-pasted (cdr c)))
     ((insert) (opentex-insert (cadr c)))
     ((all) (select-all))
     ((text) (opentex-tell-text))
@@ -392,6 +439,9 @@
              (opentex-tell-text))
     ((passage) (opentex-passage))
     ((show) (opentex-show (cadr c)))
+    ((cite) (if (pair? (cdr c)) (insert (list 'cite (opentex-cork (cadr c)))) (make 'cite)))
+    ((cite-more) (make (string->symbol (cadr c))))
+    ((bibliography) (make-bib (system->url (cadr c))))
     ((section) (make-section (string->symbol (cadr c))))
     ((list) (make-tmlist (string->symbol (cadr c))))
     ((with) (toggle-bold-italic (cadr c)))
@@ -414,7 +464,7 @@
 (define (toggle-bold-italic what)
   (cond ((string=? what "bold") (toggle-bold))
         ((string=? what "italic") (toggle-italic))
-        ((string=? what "underline") (make 'underline))
+        ((string=? what "underline") (toggle-underlined))
         ((string=? what "strike") (make 'strike-through))))
 
 (define (opentex-insert s)

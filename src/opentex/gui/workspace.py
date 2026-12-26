@@ -39,7 +39,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QScrollArea,
@@ -81,7 +80,7 @@ from .pdfview import PdfView
 from .position import Position
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
-from .widgets import Segmented, icon
+from .widgets import Menu, Segmented, icon
 
 LINK = "<a href='issues'"  # in a status message
 TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|latex|etex|aleph|context|typst|texmacs|TeXmacs"
@@ -758,7 +757,7 @@ class Workspace(QWidget):
         idx = self.tree.indexAt(pos)
         target = self._tree_path(idx) if idx.isValid() else self.project.root
         folder = target if target.is_dir() else target.parent
-        m = QMenu(self)
+        m = Menu(self)
         m.addAction(tr("New file…"), lambda: self.new_file(folder))
         m.addAction(tr("New folder…"), lambda: self.new_folder(folder))
         m.addAction(tr("Add files…"), lambda: self.add_files(folder))
@@ -894,6 +893,10 @@ class Workspace(QWidget):
             "image": [(f, "") for f in files if f.rsplit(".", 1)[-1].lower() in IMAGE_EXT],
             "bibfile": [(f, "") for f in files if f.lower().endswith(".bib")],
         }
+
+    def sources(self) -> tuple[list[tuple[str, str]], list[Path]]:
+        """What the project's documents can cite, and the files that say so."""
+        return self._index["citation"], [self.project.root / f for f, _ in self._index["bibfile"]]
 
     def _complete(self, kind: str) -> list[tuple[str, str]]:
         return self._index.get(kind, [])
@@ -1271,7 +1274,12 @@ class Workspace(QWidget):
             self.left.setVisible(self.left.isHidden())
             self.settle()
 
-        motion.drawer(self.hsplit, self.left, do, left=True)
+        motion.drawer(self.hsplit, self.left, do, left=True, page=self.fitted_page())
+
+    def fitted_page(self):
+        """The page of TeXmacs that is in front, if there is one."""
+        w = self.tabs.currentWidget()
+        return w.canvas if isinstance(w, TexmacsPage) and w.live and w.canvas.isVisible() else None
 
     def settle(self) -> None:
         """Everything in its new place now, for the picture of it."""

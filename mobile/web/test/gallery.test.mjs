@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chosen, engineOf, kinds } from "../src/gallery.js";
+import { chosen, engineOf, kinds, others } from "../src/gallery.js";
 
 const known = {
   categories: [{ id: "basic", label: "Basic" }, { id: "academic", label: "Academic" }, { id: "journal", label: "Journals", parent: "academic" }, { id: "empty", label: "Empty" }],
@@ -21,4 +21,10 @@ test("the kinds of templates, and what is in them", () => {
   assert.deepEqual(ids(null, "Paper math"), ["ams"]);
   assert.deepEqual(ids(all[0], "paper"), []);
   assert.deepEqual(known.templates.map(engineOf), ["pdflatex", "Typst", "pdflatex"]);
+});
+
+test("a template is only offered in the other format", () => {
+  assert.deepEqual(others({ format: "typst" }), [["latex", "LaTeX"]]);
+  assert.deepEqual(others({ format: "latex" }), [["typst", "Typst"]]);
+  assert.deepEqual(others({}), [["typst", "Typst"]]);
 });

@@ -378,10 +378,11 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QToolButton
 
     from opentex.core.settings import Settings
     from opentex.gui.app import MainWindow
+    from opentex.gui.popover import PopMenu
     from opentex.gui.texmacs_bar import FontPopover
 
     app = QApplication.instance() or QApplication([])
@@ -405,7 +406,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
         return x.mapTo(w, QPoint(0, 0)).x()
 
     assert bar.menus.isVisible() and bar.one.isHidden()
-    middle = (left(bar.quick) + left(bar.menus) + bar.menus.width()) / 2
+    middle = (left(bar.fonts) + left(bar.menus) + bar.menus.width()) / 2
     assert abs(middle - (left(bar) + bar.width() / 2)) < 12 and left(bar) + bar.width() <= left(w.typeset_btn)
     for width in (1000, 800, 640):
         w.resize(width, 700)
@@ -419,6 +420,63 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     assert until(lambda: bar.isHidden())
     ws.open_file("main.tm")
     assert until(lambda: bar.isVisible())
+
+    # While a sidebar comes or goes, the page glides to its new size: no jump at the end.
+    from opentex.gui import motion
+
+    def edges():
+        im = w.grab().toImage()
+        light = [x for x in range(im.width()) if im.pixelColor(x, round(300 * im.devicePixelRatio())).lightness() > 240]
+        return light[0], light[-1]
+
+    motion.enabled = True
+    for _ in range(2):
+        before = edges()
+        w.workspace.toggle_sidebar()
+        veil = w.findChildren(motion._Drawer)[-1]
+        veil.run.pause()
+        seen = []
+        for t in (0, 0.25, 0.5, 0.75, 1):
+            veil._step(t)
+            seen.append(edges())
+        veil.close()
+        after = edges()
+        assert before != after
+        for i, at in enumerate(seen):
+            assert all(abs(x - (p + (q - p) * i / 4)) <= 2 for x, p, q in zip(at, before, after, strict=True)), (before, seen, after)
+    motion.enabled = False
+
+    # One click goes from one of its menus to another, or to the fonts, or to any other button.
+    def shown(kind):
+        return next((x for x in app.topLevelWidgets() if isinstance(x, kind) and x.isVisible()), None)
+
+    def press_beside(popup, b):
+        QTest.mouseClick(popup, Qt.LeftButton, pos=popup.mapFromGlobal(b.mapToGlobal(b.rect().center())))
+
+    buttons = {b.text(): b for b in bar.menus.findChildren(QToolButton)}
+    assert list(buttons) == [*page.MENUS, "Citations"]
+    buttons["Insert"].click()
+    m = shown(PopMenu)
+    assert m.button is buttons["Insert"] and m.actions()
+    tip = m.mapToGlobal(QPoint(round(m._tip), 0)).x()
+    assert abs(tip - buttons["Insert"].mapToGlobal(buttons["Insert"].rect().center()).x()) <= 1
+    edge = m.screen().availableGeometry().right() - 8
+    assert abs(m._tip - m.width() / 2) <= 1 or abs(m.geometry().right() - edge) <= 2  # in the middle, if there is room
+    sub = next(a.menu() for a in m.actions() if a.menu() and a.isEnabled())
+    m.setActiveAction(sub.menuAction())
+    assert until(sub.isVisible)
+    press_beside(sub, buttons["Format"])
+    assert until(lambda: shown(PopMenu) and shown(PopMenu).button is buttons["Format"])
+    press_beside(shown(PopMenu), buttons["Format"])  # its own only closes it
+    QTest.qWait(50)
+    assert not shown(PopMenu)
+    buttons["Go"].click()
+    press_beside(shown(PopMenu), bar.font_button)
+    assert until(lambda: shown(FontPopover), 20)
+    press_beside(shown(FontPopover), buttons["Citations"])
+    assert until(lambda: shown(PopMenu) and shown(PopMenu).button is buttons["Citations"]) and not shown(FontPopover)
+    shown(PopMenu).close()
+    assert until(lambda: w.findChild(FontPopover) is None)
 
     def popover():
         assert until(lambda: w.findChild(FontPopover), 20)
@@ -537,7 +595,7 @@ def test_comments_in_a_texmacs_document(tmp_path):
     QTest.keyClicks(canvas, "duction")
     assert until(lambda: two.start == before + 7) and (one.quote, two.quote) == ("Größe with α", "Bold and")
     ws._go_to_comment(two.id)
-    assert until(lambda: canvas.selected and canvas.anchor)
+    assert until(lambda: canvas.selected and canvas.ends)
     QTest.keyClick(canvas, Qt.Key_Backspace)
     assert until(lambda: two.lost) and two.id not in canvas.marks and not one.lost
     canvas.do("undo")
@@ -571,19 +629,17 @@ def test_which_formats_a_new_project_can_have(monkeypatch):
     d = gallery.NewProjectDialog(colors_for(True))
     offered = lambda: [a.text().split()[3] for a in d.formats.actions()]  # noqa: E731
     d._select(d.card("report"))
-    assert offered() == ["TeXmacs", "Typst", "LaTeX"]
-    d.formats.actions()[2].trigger()
-    assert d.format == "" and d.result() == 1  # accepted; it is in LaTeX already
+    assert offered() == ["TeXmacs", "Typst"]  # it is in LaTeX already
     d.formats.actions()[1].trigger()
-    assert d.format == "typst"
+    assert d.format == "typst" and d.result() == 1  # accepted
+    d._select(d.card("context-article"))
+    assert offered() == ["TeXmacs", "Typst", "LaTeX"]
     there.remove("pandoc")
     d._select(d.card("blank"))
-    assert offered() == ["TeXmacs", "LaTeX"]
+    assert offered() == ["TeXmacs"]
     there.clear()
     d._select(d.card("context-article"))
-    assert offered() == []
-    d._select(d.card("article"))
-    assert offered() == ["LaTeX"]
+    assert offered() == [] and d.b_as.isHidden()  # no list without anything in it
     d.close()
 
 
@@ -618,5 +674,134 @@ def test_a_new_project_in_another_format(tmp_path, monkeypatch):
     assert until(lambda: ws.project.meta.format == "typst", 40) and ws.project.meta.main == "main.typ"
     assert until(lambda: ws.last_result, 20) and ws.last_result.ok and ws.last_result.pdf
     assert (tmp_path / "Mine" / "main.tex").is_file()  # the template as it was
+    w.close_project()
+    w.close()
+
+
+@texmacs
+def test_selecting_and_citing_in_a_texmacs_document(tmp_path):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "Tm"
+    root.mkdir()
+    doc = root / "main.tm"
+    doc.write_text("<TeXmacs|2.1.5>\n\n<style|generic>\n\n<\\body>\n  First words of it.\n\n  Second line.\n</body>\n", encoding="ascii")
+    (root / "refs.bib").write_text("@book{knuth, title={The TeXbook}, author={Knuth, D.}, year={1984}}\n", encoding="ascii")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0, auto_compile=True), app)
+    w.resize(1600, 900)
+    w.show()
+    w.open_project(str(root))
+    page = w.workspace.texmacs_pages()[0]
+    said = []
+    page.failed.connect(said.append)
+    canvas, bar = page.canvas, w.tm_bar
+    assert until(lambda: page.live, 60) and until(lambda: 0 in canvas.pages and canvas._lines())
+    assert until(lambda: bar.isVisible() and page.font[0], 20)
+    # It is Refresh, even where the PDF is made by itself.
+    assert w.typeset_btn.isVisible() and w.typeset_btn.text() == "Refresh!" and not w.b_formula.isVisible()
+    first, second = canvas._lines()[:2]
+    view = canvas.viewport()
+
+    def at(line, x):
+        return canvas._place(line[0] + x, line[3] - 3).toPoint()
+
+    def body():
+        page.save(wait=True)
+        return doc.read_text(encoding="latin-1").split("body>")[1]
+
+    def move(at):  # that of QTest is only the pointer's in Qt 5
+        ev = QMouseEvent(QEvent.MouseMove, QPointF(at), QPointF(view.mapToGlobal(at)), Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+        app.sendEvent(view, ev)
+
+    def drag(a, b):
+        QTest.mousePress(view, Qt.LeftButton, pos=a)
+        for k in range(1, 5):
+            move((QPointF(a) + QPointF(b - a) * k / 4).toPoint())
+        QTest.mouseRelease(view, Qt.LeftButton, pos=b)
+
+    # Beyond the line's end, so that it is all of it
+    def whole_line():  # just after its start, TeXmacs may still be too busy for the mouse
+        drag(at(first, 1), at(first, first[2] - first[0] + 8))
+        return until(lambda: canvas._selection() and canvas._selection()[0].width() > (first[2] - first[0]) * 0.9, 3)
+
+    assert until(whole_line)
+    assert len(canvas._selection()) == 1
+    page.act("with", "underline")
+    assert until(lambda: "<underline|First words of it.>" in body())
+    page.act("undo")
+    assert until(lambda: "underline" not in body())
+
+    drag(at(second, 30), at(first, 20))  # upwards
+    assert until(lambda: len(canvas._selection()) == 2)
+    QTest.mouseClick(view, Qt.LeftButton, pos=at(second, 1))
+    assert until(lambda: not canvas.selected and not canvas.ends)
+    QTest.mouseClick(view, Qt.LeftButton, Qt.ShiftModifier, pos=at(second, second[2] - second[0] + 8))
+    assert until(lambda: canvas.selected and canvas.ends)
+    QTest.mouseClick(view, Qt.LeftButton, pos=at(second, 1))
+    assert until(lambda: not canvas.selected)
+    QTest.qWait(QApplication.doubleClickInterval() + 50)
+    QTest.mouseDClick(view, Qt.LeftButton, pos=at(first, 8))
+    assert until(lambda: canvas.selected and canvas.ends)
+    canvas.do("copy")
+    assert until(lambda: app.clipboard().text().strip() == "First")
+    canvas.do("all")
+    assert until(lambda: len(canvas._selection()) == 2)
+
+    QTest.mouseClick(view, Qt.LeftButton, pos=at(second, second[2] - second[0] + 8))
+    assert until(lambda: not canvas.selected)
+    m = bar._citations(bar)
+    bar._fill_citations(m)
+    acts = {a.text(): a for a in m.actions()}
+    acts["knuth — The TeXbook"].trigger()
+    assert until(lambda: "Second line.<cite|knuth>" in body())
+    QTest.keyClick(canvas, Qt.Key_Return)
+    acts["Insert the bibliography"].trigger()
+    assert until(lambda: "bibliography|bib|tm-plain|refs" in body())
+    w.typeset_btn.click()
+    assert until(lambda: "Knuth" in body(), 30)  # the list was made from the file
+    assert not said  # without BibTeX, TeXmacs remarks on it in a window
+
+    # TeXmacs' Edit menu is in that of the window, without what is there already.
+    def edit(*names):
+        w._fill_edit()
+        acts = w.edit_menu.actions()
+        for n in names:
+            a = next(a for a in acts if a.text() == n)
+            acts = a.menu().actions() if a.menu() else []
+        return a
+
+    assert "Edit" not in page.MENUS
+    w._fill_edit()
+    names = [a.text() for a in w.edit_menu.actions() if a.text()]
+    assert names[:6] == ["Undo", "Redo", "Cut", "Copy", "Paste", "Select all"] and len(names) == len(set(names))
+    assert "Copy to" in names and "Paste from" in names and not {"Preferences", "Spell"} & set(names)
+    canvas.setFocus()
+    QTest.mouseClick(view, Qt.LeftButton, pos=at(first, 1))
+    QTest.keyClick(canvas, Qt.Key_End, Qt.ShiftModifier)
+    assert until(lambda: canvas.selected)
+    page.act("with", "bold")
+    assert until(lambda: "bold" in body().split("Second")[0])
+    QTest.keyClick(canvas, Qt.Key_Home)
+    QTest.keyClick(canvas, Qt.Key_End, Qt.ShiftModifier)
+    assert until(lambda: canvas.selected)
+    edit("Copy to", "LaTeX").trigger()
+    assert until(lambda: "\\textbf{First words of it.}" in app.clipboard().text()), app.clipboard().text()
+    QTest.keyClick(canvas, Qt.Key_End)
+    app.clipboard().setText("Größe \\emph{slanted}\n\nand $x^2$ % no\nmore")
+    edit("Paste from", "LaTeX").trigger()
+    assert until(lambda: "<em|slanted>" in body() and "Gr\xf6\xffe" in body() and "<math|x<rsup|2>>" in body() and "% no" not in body()), body()
+    edit("Undo").trigger()
+    assert until(lambda: "slanted" not in body())
+    edit("Select all").trigger()
+    assert until(lambda: canvas.selected)
     w.close_project()
     w.close()

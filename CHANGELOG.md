@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.0
+
+- In TeXmacs documents, text can be selected with the mouse: drag over it, in either direction and over several lines, double-click a word, or click with <kbd>Shift</kbd> held. What TeXmacs has selected is always highlighted, so *Bold*, *Italic*, and the rest show what they are for.
+- A new toolbar for TeXmacs documents: the font's full name and size on the left; bold, italic, underline, strikethrough, section, formula, and both kinds of lists in two rows; then the menus. *Refresh!* takes the place of *Compile!*: it updates the references, contents, and bibliography, and makes the PDF.
+- *Citations*, a new menu there, lists the sources of the project's `.bib` files, and inserts the bibliography.
+- TeXmacs' *Edit* menu has moved into that of the window, which now has *Undo*, *Redo*, *Cut*, *Copy*, *Paste*, and *Select all* for every kind of document. *Copy to* and *Paste from*, for LaTeX, HTML, and other formats, use the system's clipboard.
+- The menus of the TeXmacs toolbar look like the other popovers, and one click goes from one to the next.
+- *Create* no longer lists the format that a template is in already.
+- With a TeXmacs document open, the page glides to its new size as a sidebar comes or goes, and stays at the same place in the text.
+- Fixed: a square outline behind the rounded lists of dropdowns, and square corners behind menus.
+
+On tablets:
+
+- In *New Project*, the chevron beside *Create* points up, and its menu opens right above it.
+- The bar at the bottom takes up less room above the edge of the screen.
+
 ## 0.17.0
 
 - Comments in TeXmacs documents. Select a passage on the page and press <kbd>Ctrl+Alt+M</kbd>, or choose *Comment…* with a right-click; without a selection, the comment is about the paragraph. The passage is highlighted on the page and keeps its comment while you write, also when undo brings it back. As with all other files, nothing of it is written into the document.

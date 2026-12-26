@@ -72,13 +72,22 @@ function explain(e) {
   $("trouble-detail").textContent = e.detail;
   $("trouble").showModal();
 }
-function choose(options) {
+/** A list to choose from; with a button as `from`, right above that one and pointing at it. */
+function choose(options, from) {
   const menu = $("menu");
   // Closed by hand: iPadOS doesn't submit a form of buttons made just now.
   const button = ([text, do_, danger]) =>
     el("button", { type: "button", textContent: text, className: danger ? "danger" : "", onclick: () => (menu.close(), guard(do_)()) });
   $("menu-items").replaceChildren(...options.map(button));
+  menu.classList.toggle("above", !!from);
+  menu.style = "";
   menu.showModal();
+  if (!from) return;
+  const [b, wide] = [from.getBoundingClientRect(), menu.offsetWidth];
+  const middle = b.left + b.width / 2;
+  const edge = from.closest("dialog")?.getBoundingClientRect().right ?? innerWidth;
+  const x = Math.max(12, Math.min(middle - wide / 2, edge - 12 - wide));
+  menu.style = `left: ${x}px; bottom: ${innerHeight - b.top + 12}px; --at: ${middle - x}px`;
 }
 $("menu").onclick = (e) => void (e.target === $("menu") && $("menu").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 const guard = (do_) => async (...a) => {

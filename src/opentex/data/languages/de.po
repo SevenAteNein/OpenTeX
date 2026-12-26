@@ -1816,10 +1816,6 @@ msgid "Formula within the text ($)"
 msgstr "Formel im Text ($)"
 
 #: src/opentex/gui/texmacs_bar.py
-msgid "Update references, contents, and bibliography"
-msgstr "Verweise, Inhalt, und Literatur auffrischen"
-
-#: src/opentex/gui/texmacs_bar.py
 msgid "Selection"
 msgstr "Auswahl"
 
@@ -4918,3 +4914,77 @@ msgstr "Als Typst-Projekt anlegen"
 #: src/opentex/gui/gallery.py
 msgid "Create as a LaTeX project"
 msgstr "Als LaTeX-Projekt anlegen"
+
+#: src/opentex/gui/app.py
+msgid "Refresh!"
+msgstr "Auffrischen!"
+
+#: src/opentex/gui/app.py
+msgid "Cut"
+msgstr "Ausschneiden"
+
+#: src/opentex/gui/app.py
+msgid "Paste"
+msgstr "Einfügen"
+
+#: src/opentex/gui/app.py
+msgid "Select all"
+msgstr "Alles auswählen"
+
+#: src/opentex/gui/app.py
+msgid "Update the references, contents, and bibliography, and make the PDF (Ctrl+Enter)"
+msgstr "Verweise, Inhaltsverzeichnis, und Literaturverzeichnis auffrischen und das PDF erzeugen (Strg+Eingabe)"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Citations"
+msgstr "Zitate"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Cite another key"
+msgstr "Anderen Schlüssel zitieren"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Cite with a note, such as a page"
+msgstr "Mit Anmerkung zitieren, etwa einer Seite"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "List a source without citing it"
+msgstr "Quelle aufführen, ohne sie zu zitieren"
+
+#: src/opentex/gui/texmacs_bar.py
+#, python-brace-format
+msgid "{size} pt."
+msgstr "{size} pt"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Insert the bibliography"
+msgstr "Literaturverzeichnis einfügen"
+
+#: src/opentex/gui/texmacs_bar.py
+#, python-brace-format
+msgid "Insert the bibliography from {name}"
+msgstr "Literaturverzeichnis aus {name} einfügen"
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "No sources in this project’s .bib files yet"
+msgstr "Noch keine Quellen in den .bib-Dateien dieses Projekts"
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Redo another branch"
+msgstr "Anderen Zweig wiederholen"
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Correct the formula"
+msgstr "Formel korrigieren"
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Copy to"
+msgstr "Kopieren als"
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Cut to"
+msgstr "Ausschneiden als"
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Paste from"
+msgstr "Einfügen aus"

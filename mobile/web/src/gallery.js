@@ -21,7 +21,10 @@ export function chosen(templates, kind, words) {
 
 let ready = false;
 let make = null;
-/** `create` gets the template, the name, and the format if that is another one. `choose` offers a list of [text, function]. */
+/** The formats a tablet can translate a template into; its own needs no translation. */
+export const others = (t) => [["typst", "Typst"], ["latex", "LaTeX"]].filter(([format]) => (format === "typst") !== (t.format === "typst"));
+
+/** `create` gets the template, the name, and the format if that is another one. `choose` offers a list of [text, function] above a button. */
 export function openGallery(known, create, choose) {
   const dialog = $("gallery");
   const [search, name, list, grid] = ["gallery-search", "gallery-name", "gallery-kinds", "templates"].map($);
@@ -85,13 +88,13 @@ export function openGallery(known, create, choose) {
     const called = name.value.trim();
     if (!called) return name.focus();
     dialog.close();
-    create(template, called, format === (template.format ?? "latex") ? "" : format);
+    create(template, called, format);
   };
   $("gallery-foot").onsubmit = (e) => {
     e.preventDefault();
     make("");
   };
-  $("gallery-as").onclick = () => choose([["typst", "Typst"], ["latex", "LaTeX"]].map(([format, said]) => [`Create as a ${said} project`, () => make(format)]));
+  $("gallery-as").onclick = () => choose(others(template).map(([format, said]) => [`Create as a ${said} project`, () => make(format)]), $("gallery-as"));
   $("gallery-cancel").onclick = () => dialog.close();
   if (!ready) (barred(grid), ended(list));
   ready = true;

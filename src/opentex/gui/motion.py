@@ -76,9 +76,12 @@ class _Drawer(_Veil):
 
     LONG, CURVE = DRAWER, QEasingCurve.InOutCubic
 
-    def __init__(self, *args, wide: int, left: bool, out: bool):
+    def __init__(self, *args, wide: int, left: bool, out: bool, page=None, poses: tuple = ()):
         self.wide, self.left, self.out = wide, left, out
+        self.page, self.poses = page, poses
         super().__init__(*args)
+        if page:
+            page.destroyed.connect(self.close)
 
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
@@ -94,7 +97,10 @@ class _Drawer(_Veil):
         p.drawPixmap(rest.x(), 0, full, wide if self.left else 0, 0, w - wide, h)
         p.setOpacity(1.0)
         p.setClipRect(QRect(0 if self.left else w - seen, 0, seen, h))
-        p.drawPixmap(seen - wide if self.left else wide - seen, 0, full)
+        p.drawPixmap(seen - wide if self.left else w - seen, 0, full, 0 if self.left else w - wide, 0, wide, h)
+        if self.page:
+            p.setClipRect(rest)
+            self.page.paint_between(p, *self.poses, self.t)
 
 
 def change(
@@ -136,12 +142,14 @@ def leave(w: QWidget, do: Callable[[], None]) -> None:
     change(w, settled, veil=_Leave)
 
 
-def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool) -> None:
-    """`do` shows or hides `column` at one side of `w`."""
+def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool, page=None) -> None:
+    """`do` shows or hides `column` at one side of `w`. A `page` that is fitted to the room glides to its new size."""
     out, wide = not column.isHidden(), column.width()
+    before = page.pose(w) if page else None
 
     def make(*args) -> _Veil:
-        return _Drawer(*args, wide=(wide if out else column.width()) + 1, left=left, out=out)
+        poses = (before, page.pose(w)) if page else ()
+        return _Drawer(*args, wide=(wide if out else column.width()) + 1, left=left, out=out, page=page, poses=poses)
 
     change(w, do, veil=make)
 

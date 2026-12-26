@@ -66,7 +66,7 @@ from .texsetup import TexNotice, has_tex
 from .theme import apply_theme, mono_family, set_fonts
 from .undo import HoldButton, StepsPopover
 from .updates import Updater
-from .widgets import FadeLine, icon
+from .widgets import FadeLine, Menu, icon
 from .workspace import Workspace
 
 
@@ -256,6 +256,15 @@ class MainWindow(QMainWindow):
         self.a_note = A(tr("Comment on selection"), lambda: self.ws and self.ws.begin_comment(), "Ctrl+Alt+M")
         self.a_join = A(tr("Join a live co-working session…"), self.join_dialog)
         self.a_clean = A(tr("Clean build files"), self.clean_build)
+        self.a_edits = []
+        for what, title, keys in (
+            ("undo", tr("Undo"), QKeySequence.Undo), ("redo", tr("Redo"), QKeySequence.Redo), ("cut", tr("Cut"), QKeySequence.Cut),
+            ("copy", tr("Copy"), QKeySequence.Copy), ("paste", tr("Paste"), QKeySequence.Paste),
+            ("selectAll", tr("Select all"), QKeySequence.SelectAll),
+        ):  # fmt: skip
+            a = A(title, lambda _=False, what=what: self.edit(what), keys)
+            a.setShortcutContext(Qt.WindowShortcut)  # a field that takes these keys itself goes first
+            self.a_edits.append(a)
         self.a_find = A(tr("Find"), lambda: self._find(False), QKeySequence.Find)
         self.a_replace = A(tr("Find and replace"), lambda: self._find(True), "Ctrl+H")
         self.a_bold = A(tr("Bold"), lambda: self.style_text("bold"), "Ctrl+B")
@@ -288,7 +297,13 @@ class MainWindow(QMainWindow):
         self.a_zoom_out = A(tr("Zoom PDF out"), lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
 
         mb = self.menus = QMenuBar() if self.joined == native.WINDOWS else self.menuBar()
-        m = mb.addMenu(tr("&File"))
+
+        def top(title: str) -> QMenu:
+            m = Menu(title, mb)
+            mb.addMenu(m)
+            return m
+
+        m = top(tr("&File"))
         for a in (
             self.a_new,
             self.a_open,
@@ -305,10 +320,16 @@ class MainWindow(QMainWindow):
             self.a_quit,
         ):
             m.addSeparator() if a is None else m.addAction(a)
-        self.export_menu = self._exports_menu(QMenu(tr("Export as"), m))
+        self.export_menu = self._exports_menu(Menu(tr("Export as"), m))
         m.insertMenu(self.a_close, self.export_menu)
-        m = mb.addMenu(tr("&Edit"))
+        m = self.edit_menu = top(tr("&Edit"))
+        m.aboutToShow.connect(self._fill_edit)
+        self._from_texmacs: list[QAction] = []
         for a in (
+            *self.a_edits[:2],
+            None,
+            *self.a_edits[2:],
+            None,
             self.a_find,
             self.a_replace,
             self.a_goto,
@@ -320,7 +341,8 @@ class MainWindow(QMainWindow):
             self.a_note,
         ):
             m.addSeparator() if a is None else m.addAction(a)
-        m = mb.addMenu(tr("&Project"))
+        self.a_edits_end = m.actions()[m.actions().index(self.a_edits[-1]) + 1]
+        m = top(tr("&Project"))
         for a in (
             self.a_compile,
             self.a_sync,
@@ -335,7 +357,7 @@ class MainWindow(QMainWindow):
             self.a_proj,
         ):
             m.addSeparator() if a is None else m.addAction(a)
-        self.view_menu = mb.addMenu(tr("&View"))
+        self.view_menu = top(tr("&View"))
         for a in (
             self.a_palette,
             self.a_quick,
@@ -350,13 +372,13 @@ class MainWindow(QMainWindow):
             self.a_zoom_out,
         ):
             self.view_menu.addSeparator() if a is None else self.view_menu.addAction(a)
-        self.plugin_menu = mb.addMenu(tr("&Tools"))
+        self.plugin_menu = top(tr("&Tools"))
         for cmd in self.registry.commands.values():
             a = self._act(cmd.title, cmd.callback, cmd.shortcut)
             self.plugin_menu.addAction(a)
-        self.macro_menu = mb.addMenu(tr("&Macros"))
+        self.macro_menu = top(tr("&Macros"))
         self._fill_macros()
-        self.help_menu = m = mb.addMenu(tr("&Help"))
+        self.help_menu = m = top(tr("&Help"))
         m.aboutToShow.connect(lambda: native.drop_apples_feedback(m.title().replace("&", "")))
         self.a_feedback = self._act(tr("Send {app_name} feedback…", app_name=APP_NAME), lambda: self._visit(FEEDBACK))
         self.a_github = self._act(tr("Visit the GitHub repository"), lambda: self._visit(REPOSITORY))
@@ -401,7 +423,7 @@ class MainWindow(QMainWindow):
         self.b_formula.setFocusPolicy(Qt.NoFocus)
         self.b_formula.setAccessibleName(tr("Formula editor"))
         self.b_formula.clicked.connect(self.formula)
-        tb.addWidget(self.b_formula)
+        self.formula_act = tb.addWidget(self.b_formula)
 
         def spacer() -> QWidget:
             w = QWidget()
@@ -410,6 +432,7 @@ class MainWindow(QMainWindow):
 
         self.space_act = tb.addWidget(spacer())
         self.tm_bar = TexmacsBar(self.colors)
+        self.tm_bar.sources = lambda: self.workspace.sources() if self.workspace else ([], [])
         self.tm_act = tb.addWidget(self.tm_bar)
         self.tm_act.setVisible(False)
         self.tm_bar.shown.connect(self._make_way)
@@ -417,7 +440,6 @@ class MainWindow(QMainWindow):
         self.typeset_btn.setObjectName("typeset")
         self.typeset_btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.typeset_btn.clicked.connect(self.toggle_compile)
-        self.typeset_btn.setToolTip(tr("Compile (Ctrl+Enter)"))
         self.typeset_act = tb.addWidget(self.typeset_btn)
         self.auto_status = AutoStatus(self.colors)
         self.auto_status.clicked.connect(self._auto_clicked)
@@ -485,25 +507,31 @@ class MainWindow(QMainWindow):
         for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma")):
             b.setIcon(icon(name, c.text))
         self.side.set_colors(c)
-        self.tm_bar.colours = c
+        self.tm_bar.set_colors(c)
         self.title_line.colour = c.muted
         self.title_line.update()
         compiling = bool(self.workspace and self.workspace.compiling)
-        self.typeset_btn.setText(tr("Compile!"))
+        page = self.tm_bar.page is not None
+        go = tr("Refresh!") if page else tr("Compile!")
+        self.typeset_btn.setText(go)
         self.typeset_btn.setFixedWidth(self.typeset_btn.sizeHint().width())  # "Stop" must not move what is beside it
-        self.typeset_btn.setText(tr("Stop") if compiling else tr("Compile!"))
+        self.typeset_btn.setText(tr("Stop") if compiling else go)
+        self.typeset_btn.setToolTip(
+            tr("Update the references, contents, and bibliography, and make the PDF (Ctrl+Enter)") if page else tr("Compile (Ctrl+Enter)")
+        )
         self._show_automatic()
 
     def _show_automatic(self) -> None:
         """What compiles by itself needs no button, but says how it goes. Where there is no room, a dot does."""
-        auto = bool(self.workspace and self.workspace.automatic)
+        auto = bool(self.workspace and self.workspace.automatic) and not self.tm_act.isVisible()  # there it updates more than the PDF
         self.typeset_act.setVisible(not auto)
         self.auto_act.setVisible(auto)
-        self.auto_status.refresh(self.colors, self.width() < 860 or self.tm_act.isVisible())
+        self.auto_status.refresh(self.colors, self.width() < 860)
 
     def _make_way(self, texmacs: bool) -> None:
         self.tm_act.setVisible(texmacs)
         self.space_act.setVisible(not texmacs)
+        self.formula_act.setVisible(not texmacs)  # the page has a button of its own for formulas
         self._show_automatic()
 
     def _auto_clicked(self) -> None:
@@ -656,6 +684,28 @@ class MainWindow(QMainWindow):
             return OTHER_FORMATS[suffix]
         return fmt if fmt in ("plain", "context") else "latex"
 
+    def edit(self, what: str) -> None:
+        """Undo, copy, and so on, where the cursor is."""
+        w = QApplication.focusWidget()
+        page = self.ws and self.ws.tabs.currentWidget()
+        if isinstance(page, TexmacsPage) and w in (None, page.canvas, self):
+            page.canvas.do("all" if what == "selectAll" else what)
+        elif what in ("undo", "redo") and w in (None, self.ed, self):
+            self._step(-1 if what == "undo" else 1)
+        else:
+            do = getattr(w if w not in (None, self) else self.ed, what, None)
+            if callable(do):
+                do()
+
+    def _fill_edit(self) -> None:
+        """With a TeXmacs document in front, what only its own Edit menu has is here, too."""
+        for a in self._from_texmacs:
+            self.edit_menu.removeAction(a)
+            (a.menu() or a).deleteLater()
+        page = self.ws and self.ws.tabs.currentWidget()
+        self._from_texmacs = page.edit_entries(self.edit_menu) if isinstance(page, TexmacsPage) else []
+        self.edit_menu.insertActions(self.a_edits_end, self._from_texmacs)
+
     def style_text(self, style: str) -> None:
         page = self.ws and self.ws.tabs.currentWidget()
         if isinstance(page, TexmacsPage):
@@ -784,6 +834,8 @@ class MainWindow(QMainWindow):
         ):
             a.setEnabled(has)
         self.export_menu.setEnabled(has)
+        for a in self.a_edits:
+            a.setEnabled(has)
         page = has and self.workspace.tabs.currentWidget()
         self.tm_bar.set_page(page if isinstance(page, TexmacsPage) else None)
         self.toolbar.setVisible(has)
@@ -1030,6 +1082,9 @@ class MainWindow(QMainWindow):
         if self.workspace.compiling:
             self.workspace.stop_compile()
         else:
+            page = self.tm_bar.page
+            if page:
+                page.act("update")
             self.workspace.compile()
         self._sync_ui()
 
@@ -1357,7 +1412,8 @@ class MainWindow(QMainWindow):
             if self.workspace:
                 self.workspace.settle()
 
-        motion.drawer(self.split, self.side, change, left=False)
+        page = self.workspace.fitted_page() if self.workspace and self.workspace.isVisible() else None
+        motion.drawer(self.split, self.side, change, left=False, page=page)
 
     def can_reopen(self) -> bool:
         """Whether another window can take over now, without cutting anything off."""

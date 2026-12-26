@@ -23,7 +23,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy, QToolButton, QWidget
 
 from .motion import Pill
 
@@ -108,8 +108,63 @@ class LogoLabel(QWidget):
 # ───────────────────────────── segmented control ─────────────────────────────
 
 
+def soft(win: QWidget) -> None:
+    """A window that is only what its style sheet draws: otherwise its square corners show behind the round ones."""
+    win.setWindowFlags(win.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+    win.setAttribute(Qt.WA_TranslucentBackground)
+
+
+class Menu(QMenu):
+    def __init__(self, *args):
+        super().__init__(*args)
+        soft(self)
+
+    def addMenu(self, *args):  # noqa: N802
+        if len(args) == 1 and isinstance(args[0], str):
+            sub = Menu(args[0], self)
+            super().addMenu(sub)
+            return sub
+        return super().addMenu(*args)
+
+    def outside(self, _at: QPoint) -> None:
+        """A click beside the whole menu, and not only beside this part of it."""
+
+    def _beside(self, at: QPoint) -> Menu | None:
+        """The whole menu, if this place is beside all of its open parts."""
+        m = self
+        while not m.rect().contains(m.mapFromGlobal(at)):
+            up = m.parentWidget()
+            if not isinstance(up, Menu):
+                return m
+            m = up
+        return None
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        at = ev.globalPosition().toPoint()
+        whole = self._beside(at)
+        super().mousePressEvent(ev)
+        if whole:
+            whole.outside(at)
+
+    def mouseReleaseEvent(self, ev):  # noqa: N802
+        # The end of the click that opened it, on its button, would close it again.
+        if not self._beside(ev.globalPosition().toPoint()):
+            super().mouseReleaseEvent(ev)
+
+
 class Dropdown(QComboBox):
     """Its list shows every entry at once, as far as the screen has room."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self._list = self.view().window()
+        soft(self._list)
+        self._list.installEventFilter(self)
+
+    def eventFilter(self, w, ev):  # noqa: N802
+        if ev.type() == QEvent.Paint and w is self._list:
+            return True  # Qt would put the square frame of a menu behind the round list
+        return super().eventFilter(w, ev)
 
     def showPopup(self):  # noqa: N802
         self.setMaxVisibleItems(max(1, self.count()))

@@ -253,6 +253,7 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified {{ background: {c.toolbar}; border: none; border-bottom: 1px solid {c.border}; padding: 7px 14px; spacing: 7px; }}
     QToolBar#unified::separator {{ background: {c.faint}; width: 1px; margin: 5px 6px; }}
     QToolBar#unified QToolButton {{ border: none; border-radius: 7px; padding: 5px 7px; color: {c.text}; }}
+    QToolBar#unified QToolButton#quick {{ padding: 0; border-radius: 5px; }}
     QToolBar#unified QToolButton:hover {{ background: {c.hover}; }}
     QToolBar#unified QToolButton:pressed, QToolBar#unified QToolButton:checked {{ background: {c.pressed}; }}
     QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
@@ -371,6 +372,8 @@ def stylesheet(c: Colors) -> str:
     QWidget#pdfBar QLabel {{ font-family: '{display}'; color: {c.muted}; }}
     QWidget#pdfPane {{ background: {P.mix(c.bg, "#000000", 0.18 if c.dark else 0.06)}; }}
 
+    QFrame#quickLine {{ background: {c.faint}; border: none; }}
+    QComboBoxPrivateContainer {{ background: transparent; border: none; }}
     QMenu {{ background: {c.surface2}; color: {c.text}; border: 1px solid {c.border}; border-radius: 9px; padding: 5px; }}
     QMenu::item {{ padding: 5px 22px 5px 12px; border-radius: 6px; }}
     QMenu::item:selected {{ background: {c.accent}; color: {c.on_accent}; }}

@@ -51,7 +51,7 @@ from .net import relay_host
 from .texsetup import has_tex
 from .theme import default_font, mono_family, title_family
 from .updates import Updater
-from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel
+from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, soft
 
 
 def _swatch(pal, dark: bool) -> QIcon:
@@ -306,6 +306,7 @@ class SettingsForm(QWidget):
         f2.addRow(tr("Appearance"), self.appearance)
         self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else the system's"), checked=not settings.display_font)
         self.display = QFontComboBox()
+        soft(self.display.view().window())
         self.display.setCurrentFont(QFont(title_family()))
         self.display.setEnabled(bool(settings.display_font))
         self.auto_display.box.toggled.connect(self.display.setDisabled)
@@ -349,6 +350,7 @@ class SettingsForm(QWidget):
         f = QFormLayout(e)
         self.auto_font = TextCheck(tr("The monospace font of the interface"), checked=not settings.editor_font)
         self.font = QFontComboBox()
+        soft(self.font.view().window())
         self.font.setFontFilters(QFontComboBox.MonospacedFonts)
         self.font.setCurrentFont(QFont(settings.editor_font or mono_family()))
         self.font.setEnabled(bool(settings.editor_font))

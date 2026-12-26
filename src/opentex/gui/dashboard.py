@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QLineEdit,
-    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -32,7 +31,7 @@ from opentex.core.zipio import export_zip
 from . import foldericon
 from .theme import Colors
 from .updates import UpdateNotice
-from .widgets import FlowLayout, LogoLabel, ShortLabel, TiltCard, icon
+from .widgets import FlowLayout, LogoLabel, Menu, ShortLabel, TiltCard, icon
 
 CARD = QSize(176, 228)
 
@@ -281,7 +280,7 @@ class Dashboard(QWidget):
         self.grid.flow.invalidate()
 
     def _menu(self, root: Path, pos):
-        m = QMenu(self)
+        m = Menu(self)
         m.addAction(tr("Open"), lambda: self.open_project.emit(str(root)))
         m.addAction(tr("Rename…"), lambda: self._rename(root))
         m.addAction(tr("Export .zip…"), lambda: self._export(root))

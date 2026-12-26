@@ -538,6 +538,7 @@ msgid "Fix errors"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
+#: src/opentex/gui/texmacs_page.py
 msgid "Clear"
 msgstr ""
 
@@ -700,10 +701,12 @@ msgid "Italic"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/texmacs_bar.py
 msgid "Underline"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/texmacs_bar.py
 msgid "Strikethrough"
 msgstr ""
 
@@ -905,6 +908,10 @@ msgid "Command palette (Ctrl+Shift+P)"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Refresh!"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Compile!"
 msgstr ""
 
@@ -995,12 +1002,41 @@ msgid "Export as {format}…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Undo"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Redo"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Cut"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/updates.py
+msgid "Copy"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Paste"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Select all"
+msgstr ""
+
+#: src/opentex/gui/app.py
 #: src/opentex/gui/exporting.py
 msgid "Export as"
 msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Stop"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Update the references, contents, and bibliography, and make the PDF (Ctrl+Enter)"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1090,14 +1126,6 @@ msgstr ""
 #: src/opentex/gui/app.py
 #, python-brace-format
 msgid "Saved version {version}"
-msgstr ""
-
-#: src/opentex/gui/app.py
-msgid "Undo"
-msgstr ""
-
-#: src/opentex/gui/app.py
-msgid "Redo"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -3911,7 +3939,28 @@ msgid "Book"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
+msgid "Citations"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
 msgid "TeXmacs’ menus"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Cite another key"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Cite with a note, such as a page"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "List a source without citing it"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+#, python-brace-format
+msgid "{size} pt."
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
@@ -3927,23 +3976,12 @@ msgid "No sample: only TeXmacs can show this font."
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
-msgid "Section"
+msgid "Insert the bibliography"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
-msgid "List"
-msgstr ""
-
-#: src/opentex/gui/texmacs_bar.py
-msgid "Numbered list"
-msgstr ""
-
-#: src/opentex/gui/texmacs_bar.py
-msgid "Formula within the text ($)"
-msgstr ""
-
-#: src/opentex/gui/texmacs_bar.py
-msgid "Update references, contents, and bibliography"
+#, python-brace-format
+msgid "Insert the bibliography from {name}"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
@@ -3955,8 +3993,28 @@ msgid "From here on"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
+msgid "Section"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Formula within the text ($)"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "List"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "Numbered list"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
 #, python-brace-format
 msgid "Font: {family}{style}, {size} pt"
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
+msgid "No sources in this project’s .bib files yet"
 msgstr ""
 
 #: src/opentex/gui/texmacs_page.py
@@ -3973,6 +4031,26 @@ msgstr ""
 
 #: src/opentex/gui/texmacs_page.py
 msgid "The first time, this can take a while: it looks at all your fonts."
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Redo another branch"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Correct the formula"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Copy to"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Cut to"
+msgstr ""
+
+#: src/opentex/gui/texmacs_page.py
+msgid "Paste from"
 msgstr ""
 
 #: src/opentex/gui/texmacs_page.py
@@ -4088,10 +4166,6 @@ msgstr ""
 
 #: src/opentex/gui/updates.py
 msgid "Run in a Terminal"
-msgstr ""
-
-#: src/opentex/gui/updates.py
-msgid "Copy"
 msgstr ""
 
 #: src/opentex/gui/updates.py

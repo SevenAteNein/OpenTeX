@@ -6,14 +6,14 @@ import threading
 
 from PySide6.QtCore import QEasingCurve, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from opentex.core import overleaf
 from opentex.core.i18n import tr
 
 from . import motion
 from .theme import Colors
-from .widgets import icon
+from .widgets import Menu, icon
 
 GALLERY = "https://www.overleaf.com/latex/templates"
 
@@ -96,7 +96,7 @@ class ImportBox(QWidget):
         self.b_more.setAccessibleName(tr("Other ways to import"))
         self.b_more.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         self.b_more.setPopupMode(QToolButton.InstantPopup)
-        self.menu = QMenu(self.b_more)
+        self.menu = Menu(self.b_more)
         self.menu.addAction(tr("Import an Overleaf template"), self.ask)
         self.b_more.setMenu(self.menu)
         row = QHBoxLayout()
