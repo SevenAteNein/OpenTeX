@@ -4889,3 +4889,32 @@ msgstr "Noch keine Formeln gesichert."
 #, python-brace-format
 msgid "(ln. {line})"
 msgstr "(Z. {line})"
+
+#: src/opentex/gui/formula.py
+msgid "More to the right"
+msgstr "Weiter nach rechts"
+
+#: src/opentex/gui/formula.py
+msgid "More to the left"
+msgstr "Weiter nach links"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "page {n}"
+msgstr "Seite {n}"
+
+#: src/opentex/gui/gallery.py
+msgid "Create in another format"
+msgstr "In einem anderen Format anlegen"
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a TeXmacs project"
+msgstr "Als TeXmacs-Projekt anlegen"
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a Typst project"
+msgstr "Als Typst-Projekt anlegen"
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a LaTeX project"
+msgstr "Als LaTeX-Projekt anlegen"

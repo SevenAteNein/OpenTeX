@@ -933,7 +933,10 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, APP_NAME, tr("Could not create the project:\n{error}", error=e))
                 return
             self.open_project(str(p.root))
-            QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
+            if dlg.format:  # was chosen knowingly: no question. It compiles afterwards.
+                QTimer.singleShot(300, lambda: self.workspace and self.workspace.change_format(dlg.format))
+            else:
+                QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
 
     def save_as_template(self):
         if not self.workspace:

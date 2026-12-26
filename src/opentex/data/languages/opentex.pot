@@ -1941,6 +1941,7 @@ msgid "From CTAN. Right-click to open its page there."
 msgstr ""
 
 #: src/opentex/gui/editor.py
+#: src/opentex/gui/texmacs_page.py
 msgid "Comment…"
 msgstr ""
 
@@ -2909,6 +2910,14 @@ msgid "Łukasiewicz disjunction"
 msgstr ""
 
 #: src/opentex/gui/formula.py
+msgid "More to the right"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "More to the left"
+msgstr ""
+
+#: src/opentex/gui/formula.py
 msgid "Delete this formula from the archive"
 msgstr ""
 
@@ -3043,6 +3052,10 @@ msgid "Create"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
+msgid "Create in another format"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
 msgid "All templates"
 msgstr ""
 
@@ -3064,6 +3077,18 @@ msgstr ""
 
 #: src/opentex/gui/gallery.py
 msgid "Project name"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a TeXmacs project"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a Typst project"
+msgstr ""
+
+#: src/opentex/gui/gallery.py
+msgid "Create as a LaTeX project"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -3656,10 +3681,6 @@ msgid "Comments stay with the project and never show up in the PDF. Select a pas
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
-msgid "passage deleted"
-msgstr ""
-
-#: src/opentex/gui/notes_panel.py
 msgid "only for me"
 msgstr ""
 
@@ -3673,20 +3694,19 @@ msgid "This passage was deleted."
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
-#, python-brace-format
-msgid "line {line}"
-msgstr ""
-
-#: src/opentex/gui/notes_panel.py
-msgid "whole file"
-msgstr ""
-
-#: src/opentex/gui/notes_panel.py
 msgid "Reopen"
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
 msgid "Resolve"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "passage deleted"
+msgstr ""
+
+#: src/opentex/gui/notes_panel.py
+msgid "whole file"
 msgstr ""
 
 #: src/opentex/gui/outlinetree.py
@@ -4376,6 +4396,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
+msgid "line {line}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
 msgid "Could not save the comments: {error}"
 msgstr ""
 
@@ -4417,6 +4442,11 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Ln {l}, Col {c}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "page {n}"
 msgstr ""
 
 #: src/opentex/plugins/__init__.py

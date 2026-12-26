@@ -6,7 +6,7 @@ import copy
 import re
 import time
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -15,6 +15,7 @@ from PySide6.QtGui import (
     QGuiApplication,
     QIcon,
     QKeySequence,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
@@ -42,6 +43,7 @@ from opentex.core.latex_data import symbol_groups
 from opentex.core.settings import Settings
 from opentex.core.typst_math import to_symbol as typst_symbol
 
+from . import motion
 from .bubble import BELOW, outline
 from .motion import fade_in
 from .popover import Popover
@@ -1276,6 +1278,98 @@ def _fill(row: F.Row) -> None:
             _fill(s) if s else s.put(0, [F.Node("sym", "…")])
 
 
+class _End(QAbstractButton):
+    """A gray chevron over the end of a row that goes on there."""
+
+    WIDE = 40
+
+    def __init__(self, way: int, colours: Colors, parent: QWidget):
+        super().__init__(parent)
+        self.way, self.c = way, colours
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(tr("More to the right") if way > 0 else tr("More to the left"))
+        self.setToolTip(self.accessibleName())
+        self._sign = icon("chevron-right" if way > 0 else "chevron-left", colours.muted, 14)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        # The formula editor is painted like this as a popover; as a window of its own, it is as any other.
+        ground = QColor(self.c.toolbar) if getattr(self.window(), "button", None) else self.window().palette().window().color()
+        clear = QColor(ground)
+        clear.setAlpha(0)
+        fade = QLinearGradient(0, 0, self.width(), 0)
+        fade.setColorAt(0 if self.way > 0 else 1, clear)
+        fade.setColorAt(0.5, ground)
+        fade.setColorAt(1 if self.way > 0 else 0, ground)
+        p.fillRect(self.rect(), fade)
+        x = self.width() - 16 if self.way > 0 else 2
+        self._sign.paint(p, x, (self.height() - 14) // 2, 14, 14)
+        p.end()
+
+
+class TabStrip(QScrollArea):
+    """Tabs in a row that scrolls, with a chevron at each end where there are more."""
+
+    def __init__(self, tabs: QTabBar, colours: Colors, parent=None):
+        super().__init__(parent)
+        self.tabs = tabs
+        self.setFrameShape(QScrollArea.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setObjectName("tabStrip")
+        self.setStyleSheet("QScrollArea#tabStrip, QScrollArea#tabStrip > QWidget { background: transparent; }")
+        self.setWidget(tabs)
+        self.back, self.on = _End(-1, colours, self), _End(1, colours, self)
+        self._glide = QPropertyAnimation(self.horizontalScrollBar(), b"value", self)
+        self._glide.setDuration(220)
+        self._glide.setEasingCurve(QEasingCurve.OutCubic)
+        for b in (self.back, self.on):
+            b.clicked.connect(lambda _=False, b=b: self.go(self.horizontalScrollBar().value() + round(b.way * self.width() * 0.7)))
+        self.horizontalScrollBar().valueChanged.connect(self._look)
+        self.horizontalScrollBar().rangeChanged.connect(self._look)
+        tabs.currentChanged.connect(self.show_tab)
+        self.setFixedHeight(tabs.sizeHint().height())
+
+    def go(self, to: int) -> None:
+        bar = self.horizontalScrollBar()
+        to = max(bar.minimum(), min(bar.maximum(), to))
+        self._glide.stop()
+        if motion.on():
+            self._glide.setStartValue(bar.value())
+            self._glide.setEndValue(to)
+            self._glide.start()
+        else:
+            bar.setValue(to)
+
+    def show_tab(self, index: int) -> None:
+        r, at = self.tabs.tabRect(index), self.horizontalScrollBar().value()
+        if r.left() - _End.WIDE < at:
+            self.go(r.left() - _End.WIDE)
+        elif r.right() + _End.WIDE > at + self.viewport().width():
+            self.go(r.right() + _End.WIDE - self.viewport().width())
+
+    def _look(self, *_) -> None:
+        bar = self.horizontalScrollBar()
+        self.back.setVisible(bar.value() > bar.minimum())
+        self.on.setVisible(bar.value() < bar.maximum())
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self.tabs.resize(self.tabs.sizeHint())
+        self.back.setGeometry(0, 0, _End.WIDE, self.height())
+        self.on.setGeometry(self.width() - _End.WIDE, 0, _End.WIDE, self.height())
+        self._look()
+
+    def wheelEvent(self, ev):  # noqa: N802
+        d = ev.pixelDelta() if not ev.pixelDelta().isNull() else ev.angleDelta() / 2
+        self._glide.stop()
+        bar = self.horizontalScrollBar()
+        bar.setValue(bar.value() - (d.x() or d.y()))
+        ev.accept()
+
+
 class Palette(QWidget):
     chosen = Signal(str)
 
@@ -1293,10 +1387,11 @@ class Palette(QWidget):
         self.tabs = QTabBar()
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
-        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setUsesScrollButtons(False)
         self.tabs.setElideMode(Qt.ElideNone)
         for name, _ in PALETTES:
             self.tabs.addTab(tr(name))
+        self.strip = TabStrip(self.tabs, colours)
         self.area = QScrollArea()
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QScrollArea.NoFrame)
@@ -1307,7 +1402,7 @@ class Palette(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
         lay.addWidget(self.search)
-        lay.addWidget(self.tabs)
+        lay.addWidget(self.strip)
         lay.addWidget(self.area)
         self.tabs.currentChanged.connect(self._to_tab)
         self.tabs.tabBarClicked.connect(self._to_tab)  # also the one that is open already

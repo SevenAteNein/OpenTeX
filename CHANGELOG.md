@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0
+
+- Comments in TeXmacs documents. Select a passage on the page and press <kbd>Ctrl+Alt+M</kbd>, or choose *Comment…* with a right-click; without a selection, the comment is about the paragraph. The passage is highlighted on the page and keeps its comment while you write, also when undo brings it back. As with all other files, nothing of it is written into the document.
+- The chevron beside *Create* in the *New Project* window creates the project in another format, as a TeXmacs, Typst, or LaTeX project. The template is translated right away, and the original stays beside it. TeXmacs and Pandoc have to be there for theirs; tablets have Typst and LaTeX.
+- In the formula editor, a gray chevron shows on which side there are more tabs, and takes you there.
+- The scroll bar of the pieces is a pill in a capsule, in the colours of the buttons beside it.
+
+On tablets:
+
+- *New Project* is like the desktop app's: the categories on the left, a search, the first pages of the templates, and the project's name below. A second tap on a template creates the project.
+- Fixed: with many projects, the rows on the start page could cover each other.
+
 ## 0.16.3
 
 - The outline reads like a table of contents: gray dots lead from each title to its page in the PDF and its line in the source, as in *2 (ln. 97)*. The page is there once the project has been compiled.

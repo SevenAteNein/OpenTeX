@@ -200,11 +200,164 @@
         (if (> opentex-stamp 0) (opentex-send 'window)) ; a menu entry, not the welcome
         (set! opentex-rest 12))))
 
+;; ── the text, and the passages that comments are about ──
+
+;; OpenTeX counts characters in the text one can put the caret into. TeXmacs knows
+;; paths, and has positions that stay with their place while the document changes.
+(define opentex-segments '()) ; (path offset string), in order: every string of the document
+(define opentex-pieces '())   ; the text with what is between the strings; #t: a new line
+(define opentex-size 0)
+(define opentex-marks '())    ; (id position position)
+
+(define opentex-bytes? ; whether a string holds bytes of UTF-8, or characters
+  (> (string-length (opentex-utf8 (string (integer->char 233)))) 1))
+
+(define (opentex-plain? s)
+  (let ((n (string-length s)))
+    (let loop ((i 0))
+      (or (= i n)
+          (let ((c (string-ref s i)))
+            (and (< (char->integer c) 128) (not (char=? c #\<)) (loop (+ i 1))))))))
+
+;; A character of TeXmacs may be a name, such as <alpha>.
+(define (opentex-after s i)
+  (let ((n (string-length s)))
+    (if (char=? (string-ref s i) #\<)
+        (let loop ((j i))
+          (cond ((= j n) (+ i 1))
+                ((char=? (string-ref s j) #\>) (+ j 1))
+                (else (loop (+ j 1)))))
+        (+ i 1))))
+
+(define (opentex-points s) ; how many characters this is for others
+  (let* ((u (opentex-utf8 s)) (n (string-length u)))
+    (if (not opentex-bytes?) n
+        (let loop ((i 0) (k 0))
+          (if (= i n) k
+              (let ((b (char->integer (string-ref u i))))
+                (loop (+ i 1) (if (and (>= b 128) (< b 192)) k (+ k 1)))))))))
+
+(define (opentex-wide s end) ; the same, up to an index of ours
+  (if (opentex-plain? s) (min end (string-length s))
+      (let ((stop (min end (string-length s))))
+        (let loop ((i 0) (k 0))
+          (if (>= i stop) k
+              (let ((j (opentex-after s i)))
+                (loop j (+ k (opentex-points (substring s i j))))))))))
+
+(define (opentex-index s wide) ; the reverse
+  (if (opentex-plain? s) (min wide (string-length s))
+      (let ((n (string-length s)))
+        (let loop ((i 0) (k 0))
+          (if (or (= i n) (>= k wide)) i
+              (let ((j (opentex-after s i)))
+                (loop j (+ k (opentex-points (substring s i j))))))))))
+
+(define (opentex-put s wide)
+  (set! opentex-pieces (cons s opentex-pieces))
+  (set! opentex-size (+ opentex-size wide)))
+
+(define (opentex-walk t back) ; `back`: the path in reverse
+  (if (tree-atomic? t)
+      (let ((s (tree->string t)))
+        (set! opentex-segments (cons (list (reverse back) opentex-size s) opentex-segments))
+        (opentex-put s (opentex-wide s (string-length s))))
+      (let ((between (cond ((eq? (tree-label t) 'document) #t) ((eq? (tree-label t) 'concat) #f) (else " ")))
+            (n (tree-arity t)))
+        (let loop ((i 0) (first #t))
+          (if (< i n)
+              (if (tree-accessible-child? t i)
+                  (begin
+                    (if (and between (not first)) (opentex-put between 1))
+                    (opentex-walk (tree-ref t i) (cons i back))
+                    (loop (+ i 1) #f))
+                  (loop (+ i 1) first)))))))
+
+(define (opentex-read-text)
+  (set! opentex-segments '())
+  (set! opentex-pieces '())
+  (set! opentex-size 0)
+  (opentex-walk (buffer-tree) (reverse (buffer-path)))
+  (set! opentex-segments (reverse opentex-segments))
+  (set! opentex-pieces (reverse opentex-pieces)))
+
+(define (opentex-begins? path with)
+  (or (null? with) (and (pair? path) (= (car path) (car with)) (opentex-begins? (cdr path) (cdr with)))))
+
+(define (opentex-end segment) (+ (cadr segment) (opentex-wide (caddr segment) (string-length (caddr segment)))))
+
+(define (opentex-offset path)
+  (let* ((back (reverse path)) (at (car back)) (node (reverse (cdr back))))
+    (let loop ((l opentex-segments) (before 0) (inside #f))
+      (cond ((null? l) (or inside before))
+            ((equal? (caar l) node) (+ (cadar l) (opentex-wide (caddar l) at)))
+            ((opentex-begins? (caar l) node) ; the place is before or behind something that has strings in it
+             (if (= at 0) (cadar l) (loop (cdr l) before (opentex-end (car l)))))
+            (inside inside)
+            ((path-less? (caar l) node) (loop (cdr l) (opentex-end (car l)) #f))
+            (else before)))))
+
+(define (opentex-path offset start?)
+  (let loop ((l opentex-segments) (last #f))
+    (cond ((null? l) (or last (buffer-path)))
+          ((let ((from (cadar l)) (to (opentex-end (car l))))
+             (if start? (and (<= from offset) (< offset to)) (and (< from offset) (<= offset to))))
+           (append (caar l) (list (opentex-index (caddar l) (- offset (cadar l))))))
+          ((and last (> (cadar l) offset)) last)
+          (else (loop (cdr l) (append (caar l) (list (string-length (caddar l)))))))))
+
+(define (opentex-forget-marks)
+  (for-each (lambda (m) (position-delete (cadr m)) (position-delete (caddr m))) opentex-marks)
+  (set! opentex-marks '()))
+
+(define (opentex-mark l) ; id, start, end, id, …
+  (if (pair? l)
+      (begin
+        (set! opentex-marks
+              (cons (list (car l) (position-new-path (opentex-path (cadr l) (< (cadr l) (caddr l))))
+                          (position-new-path (opentex-path (caddr l) #f)))
+                    opentex-marks))
+        (opentex-mark (cdddr l)))))
+
+(define (opentex-spot path) ; where the caret would be there
+  (go-to-path path)
+  (list (get-cursor-x) (get-cursor-y)))
+
+(define (opentex-tell-text)
+  (opentex-read-text)
+  (let* ((here (cursor-path))
+         (spots (map (lambda (m)
+                       (let ((a (position-get (cadr m))) (b (position-get (caddr m))))
+                         (append (list (car m) (opentex-offset a) (opentex-offset b))
+                                 (opentex-try '(0 0 0 0) (lambda () (append (opentex-spot a) (opentex-spot b)))))))
+                     opentex-marks)))
+    (if (pair? opentex-marks) (go-to-path here))
+    (opentex-send 'text opentex-stamp opentex-pieces spots)))
+
+(define (opentex-passage) ; what a new comment is about: the selection, or the paragraph
+  (opentex-read-text)
+  (if (selection-active-any?)
+      (opentex-send 'passage (opentex-offset (selection-get-start)) (opentex-offset (selection-get-end)) opentex-pieces)
+      (let* ((top (buffer-path)) (here (cursor-path))
+             (node (if (> (length here) (+ (length top) 1)) (list-head here (+ (length top) 1)) top)))
+        (let loop ((l opentex-segments) (from #f) (to 0))
+          (cond ((null? l) (opentex-send 'passage (or from 0) to opentex-pieces))
+                ((opentex-begins? (caar l) node) (loop (cdr l) (or from (cadar l)) (opentex-end (car l))))
+                (else (loop (cdr l) from to)))))))
+
+(define (opentex-show id)
+  (let ((m (assoc id opentex-marks)))
+    (if m
+        (let* ((a (position-get (cadr m))) (b (position-get (caddr m))) (from (opentex-spot a)))
+          (go-to-path b)
+          (if (not (equal? a b)) (selection-set a b))
+          (apply opentex-send 'shown from)))))
+
 ;; ── commands ──
 
 ;; All others are edits, or may be. Each is one step for undo, which TeXmacs only
 ;; knows if it hears where a step begins and ends, as it does with its own menus.
-(define opentex-readers '(pages menu fonts export save copy quit))
+(define opentex-readers '(pages menu fonts export save copy text marks passage quit))
 
 (define (opentex-carefully c)
   (catch #t
@@ -232,6 +385,13 @@
     ((paste) (clipboard-paste "primary"))
     ((insert) (opentex-insert (cadr c)))
     ((all) (select-all))
+    ((text) (opentex-tell-text))
+    ;; Places in a text that has changed since would be wrong. The answer says what it is now.
+    ((marks) (if (= (cadr c) opentex-stamp)
+                 (begin (opentex-forget-marks) (opentex-read-text) (opentex-mark (cddr c))))
+             (opentex-tell-text))
+    ((passage) (opentex-passage))
+    ((show) (opentex-show (cadr c)))
     ((section) (make-section (string->symbol (cadr c))))
     ((list) (make-tmlist (string->symbol (cadr c))))
     ((with) (toggle-bold-italic (cadr c)))

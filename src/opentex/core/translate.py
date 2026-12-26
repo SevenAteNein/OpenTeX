@@ -588,6 +588,14 @@ def translate(project: Project, fmt: str) -> Outcome:
     return Outcome(rel, fmt, True, lost or [])
 
 
+def possible(a: str, b: str) -> bool:
+    """Whether a document in format `a` can be had in format `b` with the programs that are there."""
+    ways = {FAMILY[a], FAMILY[b]}
+    if len(ways) == 1:
+        return True
+    return (program("texmacs") is not None or "texmacs" not in ways) and (program("pandoc") is not None or ways == {"tex", "texmacs"})
+
+
 def start_empty(project: Project, fmt: str = "typst") -> Outcome:
     """A document in Typst or ConTeXt to begin with, where nothing could be translated."""
     rel = _free_name(project, FAMILY[fmt])

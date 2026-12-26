@@ -233,6 +233,34 @@ def test_searching_the_pieces(colours):
     assert p.search.text() == ""
 
 
+def test_chevrons_where_the_tabs_go_on(colours):
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui import motion
+    from opentex.gui.formula import Palette
+
+    p = Palette(colours)
+    p.resize(520, 300)
+    p.show()
+    QApplication.processEvents()
+    strip, bar, before = p.strip, p.strip.horizontalScrollBar(), motion.enabled
+    motion.enabled = False
+    try:
+        assert strip.on.isVisible() and not strip.back.isVisible()
+        strip.on.click()
+        assert bar.value() > 0 and strip.back.isVisible()
+        p.tabs.setCurrentIndex(p.tabs.count() - 1)
+        assert bar.value() == bar.maximum() and strip.back.isVisible() and not strip.on.isVisible()
+        p.tabs.setCurrentIndex(0)
+        assert bar.value() == 0 and strip.on.isVisible() and not strip.back.isVisible()
+        p.resize(2000, 300)
+        QApplication.processEvents()
+        assert not strip.on.isVisible() and not strip.back.isVisible()
+    finally:
+        motion.enabled = before
+        p.close()
+
+
 def test_logic_from_classical_to_fuzzy(colours):
     from PySide6.QtWidgets import QLabel, QToolButton
 

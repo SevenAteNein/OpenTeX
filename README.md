@@ -36,6 +36,7 @@
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
 - **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
   pointer. Each template keeps its packages, layout, and macros in `formatting.tex`, so `main.tex` holds the document.
+  The chevron beside *Create* begins the project in Typst, TeXmacs, or LaTeX, whichever the template is in.
 - **Templates for journals.** Under *Academic*, 17 more follow what journals and publishers ask for, from IEEE, Nature, and
   Elsevier to Physical Review and the Annals of Mathematics, with the classes that TeX Live has of them. TinyTeX fetches
   what it lacks the first time you use one. Check the journal's own guide before you submit.
@@ -344,8 +345,8 @@ A TeXmacs document has no source and preview side by side: you write on the page
 unmodified, in the background and shows its page, caret, and menus; they talk over a local connection that needs a
 secret made for each start. Its buttons, fonts, and menus are in the toolbar. What TeXmacs has only as a window or a
 toolbar of its own needs TeXmacs itself: search and replace, spelling, preferences, and the dialogs for paragraphs,
-pages, tables, and macros. Comments, linked scrolling, and writing together need a text source, so they do not work
-there. TeX and ConTeXt write down, as SyncTeX, where each line went. For Typst documents, OpenTeX finds it out by itself:
+pages, tables, and macros. [Comments](#comments-and-chat) work on the page itself. Linked scrolling and writing together
+need a text source, so they do not work there. TeX and ConTeXt write down, as SyncTeX, where each line went. For Typst documents, OpenTeX finds it out by itself:
 it asks Typst about a marked copy, beside the run that makes the PDF.
 
 <p align="center"><img src="docs/screenshots/texmacs.png" alt="Writing in GNU TeXmacs inside OpenTeX" width="100%"></p>
@@ -421,7 +422,7 @@ within a network or Tailscale.
 ## Comments and chat
 
 The speech bubble in the sidebar holds comments. Select a passage and press <kbd>Ctrl+Alt+M</kbd> (or use the editor's
-context menu); without a selection the comment is about the caret's line, on an empty line about the file. The passage is
+context menu); without a selection the comment is about the caret's line (in a TeXmacs document, its paragraph), on an empty line about the file. The passage is
 highlighted, and the comment stays with it while you edit. Comments can be answered, resolved, and deleted.
 
 They are kept in the project's `.opentex/comments.json`, never in the LaTeX sources or the PDF. The people you co-work
@@ -546,7 +547,7 @@ off until its owner allows it for that session, and the owner would see the code
 
 ### Next
 
-- **0.17.0** — comments in TeXmacs documents.
+- **1.0.0** — the first public release, with a guided tutorial: a first project, step by step, in the app itself.
 - **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)

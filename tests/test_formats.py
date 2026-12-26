@@ -482,3 +482,141 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     assert until(lambda: bar.isHidden())
     w.close_project()
     w.close()
+
+
+@texmacs
+def test_comments_in_a_texmacs_document(tmp_path):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "Tm"
+    root.mkdir()
+    doc = root / "main.tm"
+    body = "<section|Intro>\n\n  First words of Gr\xf6\xffe with <math|\\<alpha\\>+<frac|a|b>> and more.\n\n  <strong|Bold> and plain.\n\n  Third."
+    doc.write_text(f"<TeXmacs|2.1.5>\n\n<style|generic>\n\n<\\body>\n  {body}\n</body>\n", encoding="latin-1")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_save_ms=0), app)
+    w.show()
+    w.open_project(str(root))
+    ws = w.workspace
+    page = ws.texmacs_pages()[0]
+    assert until(lambda: page.live, 60), page.title.text()
+    canvas = page.canvas
+    assert until(lambda: 0 in canvas.pages, 20)
+
+    # Without a selection, a comment is about the paragraph.
+    for y in (300, 90):  # below the last line, and in the first ones
+        QTest.mouseClick(canvas.viewport(), Qt.LeftButton, pos=canvas._place(400, y).toPoint())
+        QTest.qWait(300)
+        ws._about = None
+        w.a_note.trigger()
+        assert until(lambda: ws._about)
+        assert ws._about[3] == {300: "Third.", 90: "Intro"}[y]
+
+    said = page.text
+    assert said == "Intro\nFirst words of Größe with α+a b and more.\nBold and plain.\nThird."
+    for quote in ("Größe with α", "Bold and"):
+        ws._about = ("main.tm", said.index(quote), said.index(quote) + len(quote), quote)
+        ws._add_comment(f"About {quote}", False)
+    one, two = ws.comments.of("main.tm")
+    assert until(lambda: canvas.marks.keys() == {one.id, two.id}) and not page.modified
+    assert "page 1" in [place for _, place in ws._comment_entries()]
+    (x, y), _, tip = canvas.marks[one.id]
+    assert "About Größe" in tip and canvas._mark_at(canvas._place(x + 5, y - 2)) == one.id
+    assert canvas._mark_at(QPointF(2, 2)) == ""
+
+    # They stay with their passage: while something is written before it, and when it is deleted and comes back.
+    before = two.start
+    QTest.mouseClick(canvas.viewport(), Qt.LeftButton, pos=canvas._place(400, 90).toPoint())
+    QTest.keyClicks(canvas, "duction")
+    assert until(lambda: two.start == before + 7) and (one.quote, two.quote) == ("Größe with α", "Bold and")
+    ws._go_to_comment(two.id)
+    assert until(lambda: canvas.selected and canvas.anchor)
+    QTest.keyClick(canvas, Qt.Key_Backspace)
+    assert until(lambda: two.lost) and two.id not in canvas.marks and not one.lost
+    canvas.do("undo")
+    assert until(lambda: not two.lost and two.id in canvas.marks) and two.quote == "Bold and"
+
+    # Nothing of it is in the document. When that is opened again, they are found again.
+    ws.save_all(wait=True)
+    raw = doc.read_bytes()
+    assert b"About" not in raw and b"<section|Intro>duction" in raw and b"<strong|Bold> and plain." in raw
+    doc.write_bytes(raw.replace(b"First words", b"The very first words"))
+    ws.follow_texmacs()
+    assert until(lambda: page.live and page.spots, 60)
+    assert until(lambda: page.canvas.marks.keys() == {one.id, two.id})
+    assert page.text[one.start : one.end] == "Größe with α" and page.text[two.start : two.end] == "Bold and"
+    w.close_project()
+    w.close()
+
+
+def test_which_formats_a_new_project_can_have(monkeypatch):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui import gallery
+    from opentex.gui.theme import colors_for
+
+    _app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(gallery.Previews, "make", lambda *a: None)
+    there = {"texmacs", "pandoc"}
+    monkeypatch.setattr(tr, "program", lambda name: name if name in there else None)
+    d = gallery.NewProjectDialog(colors_for(True))
+    offered = lambda: [a.text().split()[3] for a in d.formats.actions()]  # noqa: E731
+    d._select(d.card("report"))
+    assert offered() == ["TeXmacs", "Typst", "LaTeX"]
+    d.formats.actions()[2].trigger()
+    assert d.format == "" and d.result() == 1  # accepted; it is in LaTeX already
+    d.formats.actions()[1].trigger()
+    assert d.format == "typst"
+    there.remove("pandoc")
+    d._select(d.card("blank"))
+    assert offered() == ["TeXmacs", "LaTeX"]
+    there.clear()
+    d._select(d.card("context-article"))
+    assert offered() == []
+    d._select(d.card("article"))
+    assert offered() == ["LaTeX"]
+    d.close()
+
+
+@pytest.mark.skipif(not (HAS_TYPST and HAS_PANDOC), reason="Typst or Pandoc is not installed")
+def test_a_new_project_in_another_format(tmp_path, monkeypatch):
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.core.settings import Settings
+    from opentex.gui import app as app_module
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+
+    class Dialog:
+        format = "typst"
+
+        def __init__(self, *_):
+            pass
+
+        def exec(self):
+            return True
+
+        def result_value(self):
+            return "Mine", "article"
+
+    monkeypatch.setattr(app_module, "NewProjectDialog", Dialog)
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False), app)
+    w.new_project()
+    ws = w.workspace
+    assert until(lambda: ws.project.meta.format == "typst", 40) and ws.project.meta.main == "main.typ"
+    assert until(lambda: ws.last_result, 20) and ws.last_result.ok and ws.last_result.pdf
+    assert (tmp_path / "Mine" / "main.tex").is_file()  # the template as it was
+    w.close_project()
+    w.close()

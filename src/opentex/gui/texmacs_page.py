@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QStackedLayout,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -76,6 +77,10 @@ def scheme(x) -> str:
     if isinstance(x, str):
         return '"' + x.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", " ") + '"'
     return str(x)
+
+
+def _joined(pieces: list) -> str:
+    return "".join("\n" if p is True else p for p in pieces)
 
 
 class Engine(QObject):
@@ -218,6 +223,8 @@ class Canvas(QAbstractScrollArea):
 
     typed = Signal()  # something that may have changed the document
     zoomed = Signal()
+    comment_wanted = Signal()
+    comment_entered = Signal(str)  # the comment whose passage was clicked, or ""
 
     def __init__(self, engine: Engine, colours, parent=None):
         super().__init__(parent)
@@ -244,6 +251,8 @@ class Canvas(QAbstractScrollArea):
         self.selected = False
         self._everything = False
         self._pressed = False
+        self.marks: dict[str, tuple] = {}  # comment → (start, end, tool tip), the places in points
+        self._entered = ""
         self._lit = True
         self._blink = QTimer(self, interval=530, timeout=self._blinks)
         self._blink.start()
@@ -427,9 +436,12 @@ class Canvas(QAbstractScrollArea):
         rows = self._lines()
         if self._everything:
             return [QRectF(a, b, c - a, d - b) for a, b, c, d in rows]
-        if not (self.selected and self.anchor):
-            return []
-        (x0, y0), (x1, y1) = sorted((self.anchor, self.caret), key=lambda p: (round(p[1]), p[0]))
+        return self._between(self.anchor, self.caret) if self.selected and self.anchor else []
+
+    def _between(self, a: tuple[float, float], b: tuple[float, float]) -> list[QRectF]:
+        """The part of each line from one place of the caret to another."""
+        rows = self._lines()
+        (x0, y0), (x1, y1) = sorted((a, b), key=lambda p: (round(p[1]), p[0]))
         first, last = self._line_at(x0, y0), self._line_at(x1, y1)
         if first is None or last is None or first == last:
             top, bottom = (y0 - UP, y1 + DOWN) if first is None else rows[first][1::2]
@@ -440,6 +452,39 @@ class Canvas(QAbstractScrollArea):
             a, c = x0 if k == first else a, x1 if k == last else c
             parts.append(QRectF(a, b, max(0.0, c - a), d - b))
         return parts
+
+    def set_marks(self, marks: dict[str, tuple]) -> None:
+        self.marks = marks
+        self.viewport().update()
+
+    def _mark_at(self, pos: QPointF) -> str:
+        """The innermost commented passage at a point of the viewport."""
+        found = []
+        for cid, (a, b, _tip) in self.marks.items():
+            rects = self._between(a, b)
+            if any(self._on_screen(r).contains(pos) for r in rects):
+                found.append((sum(r.width() for r in rects), cid))
+        return min(found)[1] if found else ""
+
+    def _on_screen(self, r: QRectF) -> QRectF:
+        a = self._place(r.x(), r.y())
+        return QRectF(a.x(), a.y(), r.width() * self.scale, r.height() * self.scale)
+
+    def viewportEvent(self, ev):  # noqa: N802
+        if ev.type() == QEvent.ToolTip:
+            cid = self._mark_at(QPointF(ev.pos()))
+            if cid:
+                QToolTip.showText(ev.globalPos(), self.marks[cid][2], self)
+            else:
+                QToolTip.hideText()
+            return True
+        return super().viewportEvent(ev)
+
+    def contextMenuEvent(self, ev):  # noqa: N802
+        menu = QMenu(self)
+        menu.addAction(tr("Comment…"), self.comment_wanted.emit)
+        menu.exec(ev.globalPos())
+        menu.deleteLater()
 
     def paintEvent(self, ev):  # noqa: N802
         p = QPainter(self.viewport())
@@ -458,10 +503,13 @@ class Canvas(QAbstractScrollArea):
                 img = self._images[key]
                 p.drawImage(place, img, QRectF(img.rect()))
         shade = QColor(self.accent)
+        for cid, (a, b, _tip) in self.marks.items():
+            shade.setAlpha(90 if cid == self._entered else 45)
+            for r in self._between(a, b):
+                p.fillRect(self._on_screen(r), shade)
         shade.setAlpha(70)
         for r in self._selection():
-            a = self._place(r.x(), r.y())
-            p.fillRect(QRectF(a.x(), a.y(), r.width() * self.scale, r.height() * self.scale), shade)
+            p.fillRect(self._on_screen(r), shade)
         if self._lit and self.hasFocus() and self.engine.ready:
             c = self._place(*self.caret)
             top, bottom = self._caret()
@@ -559,6 +607,14 @@ class Canvas(QAbstractScrollArea):
         if ev.button() == Qt.LeftButton:
             self._pressed = False
             self._mouse("release-left", ev, 0)
+            if not self.anchor:
+                self.enter(self._mark_at(ev.position()))
+
+    def enter(self, cid: str) -> None:
+        if cid != self._entered:
+            self._entered = cid
+            self.viewport().update()
+            self.comment_entered.emit(cid)
 
     def mouseDoubleClickEvent(self, ev):  # noqa: N802
         self._pressed = False
@@ -574,6 +630,10 @@ class TexmacsPage(QWidget):
     stopped = Signal()
     bar_changed = Signal()  # the toolbar has something else to show
     font_wanted = Signal(bool)  # for the whole document?
+    text_read = Signal()  # `text` and `spots` are new
+    passage = Signal(int, int)  # what a new comment is about, in `text`
+    comment_wanted = Signal()
+    comment_entered = Signal(str)
 
     MENUS = ("Insert", "Focus", "Format", "Document", "Edit", "Go", "Tools")  # as TeXmacs calls them
 
@@ -585,6 +645,9 @@ class TexmacsPage(QWidget):
         self.stamp: tuple = ()  # the file, as this page last read or wrote it
         self.modified = False
         self._edits = 0  # TeXmacs does not say reliably whether there is something to save
+        self.text: str | None = None  # what TeXmacs last said the document says, without the markup
+        self.spots: dict[str, list] = {}  # comment → its passage in `text`, and where that begins and ends on the pages
+        self._text_stamp = -1
         self.font = ("", "", "")  # family, style, and size at the caret
         self.setObjectName("page")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -634,10 +697,13 @@ class TexmacsPage(QWidget):
             self.engine.deleteLater()
         self.stamp = self.file_stamp()
         self.modified = False
+        self.spots = {}
         self.engine = Engine(self.path, self)
         self.canvas = Canvas(self.engine, self.colours)
         self.body.addWidget(self.canvas)
         self.canvas.typed.connect(self._typed)
+        self.canvas.comment_wanted.connect(self.comment_wanted)
+        self.canvas.comment_entered.connect(self.comment_entered)
         self.engine.said.connect(self._heard)
         self.engine.ended.connect(self._ended)
         QTimer.singleShot(0, self.engine.start)
@@ -675,6 +741,15 @@ class TexmacsPage(QWidget):
         elif kind == "font":
             self.font = tuple(m[1:4])
             self.bar_changed.emit()
+        elif kind == "text":
+            self._text_stamp, self.text = m[1], _joined(m[2])
+            self.spots = {s[0]: s[1:] for s in m[3]}
+            self.text_read.emit()
+        elif kind == "passage":
+            self.text = _joined(m[3])
+            self.passage.emit(*sorted(m[1:3]))
+        elif kind == "shown":
+            self.canvas.anchor = (m[1] / UNIT, -m[2] / UNIT)
         elif kind == "choose-font":
             QTimer.singleShot(0, lambda: self.font_wanted.emit(m[1]))
         elif kind == "copied" and m[1]:
@@ -704,6 +779,28 @@ class TexmacsPage(QWidget):
             self.engine.send(name, *args)
             self.canvas.changed()
             self.canvas.setFocus()
+
+    # ── comments ──
+
+    def read_text(self) -> None:
+        if self.live:
+            self.engine.send("text")
+
+    def set_spots(self, spots: list[tuple[str, int, int]]) -> None:
+        """Have TeXmacs follow these passages of `text`. If that is an old text by now, it only says the new one."""
+        self.engine.send("marks", self._text_stamp, *(x for s in spots for x in s))
+
+    def begin_comment(self) -> None:
+        if self.live:
+            self.engine.send("passage")
+
+    def go_to_spot(self, cid: str) -> None:
+        self.act("show", cid)
+        self.canvas.enter(cid)
+
+    def page_of(self, cid: str) -> int | None:
+        s = self.spots.get(cid)
+        return int(-s[3] / UNIT // self.canvas.size_pt[1]) + 1 if s else None
 
     # ── questions ──
 

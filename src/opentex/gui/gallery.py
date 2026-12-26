@@ -26,7 +26,9 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QStyledItemDelegate,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +38,7 @@ from opentex.core.compiler import compile_project, resolve_backend
 from opentex.core.i18n import tr
 from opentex.core.overleaf import Found
 from opentex.core.project import TEX, create_project
+from opentex.core.translate import FAMILY, possible
 from opentex.core.zipio import import_zip
 
 from . import motion, native
@@ -318,9 +321,27 @@ class NewProjectDialog(QDialog):
         self.cancel.setAutoDefault(False)
         self.cancel.clicked.connect(self.reject)
         self.create = QPushButton(tr("Create"))
-        self.create.setObjectName("primary")
+        self.create.setObjectName("splitMain")
         self.create.setDefault(True)
         self.create.clicked.connect(self.accept)
+        self.format = ""  # another one than the template's own
+        self.b_as = QToolButton()
+        self.b_as.setObjectName("splitMore")
+        self.b_as.setIcon(icon("chevron-down", colors.on_accent, 13))
+        self.b_as.setToolTip(tr("Create in another format"))
+        self.b_as.setAccessibleName(tr("Create in another format"))
+        self.b_as.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.b_as.setPopupMode(QToolButton.InstantPopup)
+        self.formats = QMenu(self.b_as)
+        self.b_as.setMenu(self.formats)
+        split = QWidget()  # as high as the button beside it
+        split.setFixedHeight(self.cancel.sizeHint().height())
+        self.create.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        creating = QHBoxLayout(split)
+        creating.setContentsMargins(0, 0, 0, 0)
+        creating.setSpacing(0)
+        creating.addWidget(self.create)
+        creating.addWidget(self.b_as)
         naming = QVBoxLayout()
         naming.setSpacing(6)
         naming.addWidget(named, 0, Qt.AlignLeft)
@@ -334,7 +355,7 @@ class NewProjectDialog(QDialog):
         foot.addSpacing(20)
         foot.addWidget(self.cancel, 0, Qt.AlignBottom)
         foot.addSpacing(12)
-        foot.addWidget(self.create, 0, Qt.AlignBottom)
+        foot.addWidget(split, 0, Qt.AlignBottom)
 
         right = QVBoxLayout()
         right.setSpacing(0)
@@ -393,11 +414,26 @@ class NewProjectDialog(QDialog):
             c.set_selected(c is card)
         t = card.template
         self.selected = t
+        self._offer_formats(t)
         name = QLabel(name_of(t)).text()
         self.desc.setTextFormat(Qt.RichText)
         self.desc.setText(f"<b>{_plain(name)}</b> · {_plain(engine_of(t))}<br>{_plain(about(t))}")
         if not self.name.isModified():
             self.name.setText(name if t.id != "blank" else tr("Untitled"))
+
+    def _offer_formats(self, t: tpl.Template) -> None:
+        self.formats.clear()
+        for fmt, text in (
+            ("texmacs", tr("Create as a TeXmacs project")),
+            ("typst", tr("Create as a Typst project")),
+            ("latex", tr("Create as a LaTeX project")),
+        ):
+            if possible(t.format, fmt):
+                self.formats.addAction(text, lambda fmt=fmt: self._create_as(fmt))
+
+    def _create_as(self, fmt: str) -> None:
+        self.format = "" if FAMILY[fmt] == FAMILY[self.selected.format] else fmt
+        self.accept()
 
     # ── categories ──
 

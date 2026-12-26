@@ -209,14 +209,15 @@ class Comments:
 
     def adopt(self, notes: list[dict], text_of) -> None:
         """Take over the comments of a project that is being joined."""
-        texts: dict[str, str] = {}
+        texts: dict[str, str | None] = {}
         for d in notes:
             if self.apply({"do": "add", "c": d}):
                 c = self.all[d["id"]]
                 c.private = False
                 if c.file not in texts:
-                    texts[c.file] = text_of(c.file) or ""
-                self.place(c, texts[c.file])
+                    texts[c.file] = text_of(c.file)
+                if texts[c.file] is not None or not c.file.endswith(".tm"):  # that is placed once TeXmacs has it open
+                    self.place(c, texts[c.file] or "")
 
     def shareable(self, author: str) -> list[dict]:
         """What a co-worker who joins gets to see. `author` signs what was written without a name."""

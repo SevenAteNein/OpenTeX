@@ -79,7 +79,7 @@ from .notes_panel import NotesPanel
 from .outlinetree import Outline
 from .pdfview import PdfView
 from .position import Position
-from .texmacs_page import TexmacsPage
+from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
 
@@ -290,6 +290,7 @@ class Workspace(QWidget):
         self.collab_panel = CollabPanel(settings)
         self.collab_panel.go_to.connect(self._go_to_peer)
         self.comments = Comments(project)
+        self._to_show = ""  # a comment on a document that TeXmacs is still opening
         self.notes_panel = NotesPanel(colors)
         self.notes_panel.entries = self._comment_entries
         self.notes_panel.may_delete = self._may_delete
@@ -572,6 +573,11 @@ class Workspace(QWidget):
         w.exported.connect(self._texmacs_exported)
         w.began.connect(lambda: self._pending_compile and self.compile())
         w.stopped.connect(lambda: self._pending_compile and self.compile())
+        w.began.connect(lambda: self._read_texmacs(w))
+        w.text_read.connect(lambda: self._texmacs_read(w))
+        w.passage.connect(lambda a, b: self._compose_on(self.rel(path), w.text, a, b))
+        w.comment_wanted.connect(self.begin_comment)
+        w.comment_entered.connect(self.notes_panel.activate)
         self._add_tab(w, self.rel(path))
 
     def _texmacs_saved(self, path: Path) -> None:
@@ -587,6 +593,8 @@ class Workspace(QWidget):
     def _texmacs_edited(self) -> None:
         if self.settings.auto_save_ms:
             self._save_timer.start(max(1500, self.settings.auto_save_ms))
+        if self.comments.all:
+            self._comment_timer.start()
 
     def _close_texmacs(self, target: Path) -> list[Path]:
         """Before a file is moved: TeXmacs has to let go of it."""
@@ -1446,21 +1454,35 @@ class Workspace(QWidget):
         return self.session.name if self.session else self.settings.collab_name
 
     def _text_of(self, rel: str) -> str | None:
+        """What comments on a file count their places in; None if that is not known now."""
         ed = self.editors.get(rel)
         if ed:
             return ed.text()
+        if rel.endswith(".tm"):  # its own text, not the markup in the file: only TeXmacs knows
+            page = self._texmacs_page(rel)
+            return page.text if page and page.live else None
         try:
             return normal(self.project.read_text(rel))
         except OSError:
             return None
 
-    def _comment_entries(self) -> list[tuple[Comment, int]]:
-        """The comments with their lines, those on the open file first."""
+    def _place_comment(self, c: Comment) -> None:
+        text = self._text_of(c.file)
+        if text is not None or not c.file.endswith(".tm"):  # else once TeXmacs has it open
+            self.comments.place(c, text or "")
+
+    def _comment_entries(self) -> list[tuple[Comment, str]]:
+        """The comments with where they are, those on the open file first."""
         here, texts, out = self.current_rel(), {}, []
         for c in sorted(self.comments.all.values(), key=lambda c: (c.file != here, c.file, c.start, c.created)):
+            if c.file.endswith(".tm"):
+                page = self._texmacs_page(c.file)
+                n = page.page_of(c.id) if page else None
+                out.append((c, tr("page {n}", n=n) if n else ""))
+                continue
             if c.file not in texts:
                 texts[c.file] = self._text_of(c.file) or ""
-            out.append((c, texts[c.file].count("\n", 0, c.start) + 1))
+            out.append((c, tr("line {line}", line=texts[c.file].count("\n", 0, c.start) + 1)))
         return out
 
     def _place_comments(self, ed: CodeEditor) -> None:
@@ -1476,16 +1498,62 @@ class Workspace(QWidget):
             if c.quote and c.resolved:
                 marks.append((c.id, c.start, c.end, ""))  # followed, not shown
             elif c.quote:
-                said = [(c.author, c.text), *((r.author, r.text) for r in c.replies)]
-                tip = "".join(
-                    f"<p style='margin:0 0 4px 0'><b>{html.escape(who or 'You')}</b><br>{html.escape(t[:600])}</p>" for who, t in said[-6:]
-                )
-                marks.append((c.id, c.start, c.end, f"<qt>{tip}</qt>"))
+                marks.append((c.id, c.start, c.end, self._tip_of(c)))
         ed.set_marks(marks)
+
+    @staticmethod
+    def _tip_of(c: Comment) -> str:
+        said = [(c.author, c.text), *((r.author, r.text) for r in c.replies)]
+        tip = "".join(
+            f"<p style='margin:0 0 4px 0'><b>{html.escape(who or 'You')}</b><br>{html.escape(t[:600])}</p>" for who, t in said[-6:]
+        )
+        return f"<qt>{tip}</qt>"
+
+    def _texmacs_page(self, rel: str) -> TexmacsPage | None:
+        return next((w for w in self.texmacs_pages() if self.rel(w.path) == rel), None)
+
+    def _read_texmacs(self, page: TexmacsPage) -> None:
+        """Ask where the passages are now. The answer goes to `_texmacs_read`."""
+        if page.spots or self.comments.of(self.rel(page.path)):
+            page.read_text()
+
+    def _texmacs_read(self, page: TexmacsPage) -> None:
+        """TeXmacs has said what its document says, and where the passages are that it follows."""
+        ours = {c.id: c for c in self.comments.of(self.rel(page.path)) if c.quote}
+        moved, again = False, page.spots.keys() != ours.keys()
+        for cid, c in ours.items():
+            if cid in page.spots:
+                a, b = page.spots[cid][:2]
+                if self.comments.moved(c, a, b, page.text):
+                    moved = True
+                    again |= a >= b and c.end > c.start  # undo brought the passage back
+            else:
+                self.comments.place(c, page.text)
+                moved = True
+        if moved:
+            self._save_comments()
+        if again:
+            page.set_spots([(c.id, c.start, c.end) for c in ours.values()])
+            return
+        self._show_in_texmacs(page)
+        self.notes_panel.refresh()
+        if self._to_show in page.spots:
+            page.go_to_spot(self._to_show)
+            self._to_show = ""
+
+    def _show_in_texmacs(self, page: TexmacsPage) -> None:
+        marks = {}
+        for cid, (a, b, x0, y0, x1, y1) in page.spots.items():
+            c = self.comments.all.get(cid)
+            if c and not c.resolved and a < b:
+                marks[cid] = ((x0 / UNIT, -y0 / UNIT), (x1 / UNIT, -y1 / UNIT), self._tip_of(c))
+        page.canvas.set_marks(marks)
 
     def track_comments(self) -> None:
         """Take over where the open editors' passages are now."""
         self._comment_timer.stop()
+        for page in self.texmacs_pages():
+            self._read_texmacs(page)
         moved = False
         for ed in self.editors.values():
             marks = ed.marks()
@@ -1513,6 +1581,9 @@ class Workspace(QWidget):
         self._save_comments()
         for ed in self.editors.values():
             self._highlight(ed)
+        for page in self.texmacs_pages():
+            self._show_in_texmacs(page)
+            self._read_texmacs(page)
         self.notes_panel.refresh()
 
     def show_notes(self) -> None:
@@ -1522,6 +1593,10 @@ class Workspace(QWidget):
 
     def begin_comment(self) -> None:
         """Write a comment on the selection, else on the caret's line, else (an empty line) on the file."""
+        page = self.tabs.currentWidget()
+        if isinstance(page, TexmacsPage):
+            page.begin_comment()  # goes on in _compose_on
+            return
         ed = self.current_editor()
         if not ed or not ed.path:
             return
@@ -1531,11 +1606,13 @@ class Workspace(QWidget):
             a = text.rfind("\n", 0, a) + 1
             b = text.find("\n", a)
             b = len(text) if b < 0 else b
+        self._compose_on(self.rel(ed.path), text, a, b)
+
+    def _compose_on(self, rel: str, text: str, a: int, b: int) -> None:
         while a < b and text[a].isspace():
             a += 1
         while a < b and text[b - 1].isspace():
             b -= 1
-        rel = self.rel(ed.path)
         self._about = (rel, a, b, text[a:b])
         self.show_notes()
         self.notes_panel.compose(text[a:b], rel, 0)
@@ -1556,7 +1633,7 @@ class Workspace(QWidget):
         if action["do"] == "add":
             known = self.comments.all[action["c"]["id"]]
             # The text may have changed while the comment was being written.
-            self.comments.place(known, self._text_of(known.file) or "")
+            self._place_comment(known)
             action["c"].update(start=known.start, end=known.end)
         if self.session and not known.private and shareable(known.file):
             self.session.note(action)
@@ -1571,7 +1648,7 @@ class Workspace(QWidget):
         if action["do"] == "add":
             c = self.comments.all[action["c"]["id"]]
             c.private = False
-            self.comments.place(c, self._text_of(c.file) or "")
+            self._place_comment(c)
         self._comments_changed()
         if action["do"] in ("add", "reply") and self.side_stack.currentIndex() != NOTES:
             self.side_tabs.set_news(NOTES, self.colors.accent)
@@ -1604,6 +1681,13 @@ class Workspace(QWidget):
         self.track_comments()
         c = self.comments.all.get(comment_id)
         ed = self.open_file(c.file) if c else None
+        page = self._texmacs_page(c.file) if c and not ed else None
+        if page:
+            self.notes_panel.activate(c.id)
+            if c.id in page.spots:
+                page.go_to_spot(c.id)
+            else:
+                self._to_show = c.id  # once TeXmacs has it open
         if ed:
             ed.select_span(c.start, c.end)
             self.notes_panel.activate(c.id)

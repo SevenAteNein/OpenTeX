@@ -236,20 +236,20 @@ class NotesPanel(QWidget):
             tr("Hide resolved ({done})", done=done) if self.b_resolved.isChecked() else tr("Show resolved ({done})", done=done)
         )
         file = None
-        for c, line in entries:
+        for c, place in entries:
             if c.resolved and not self.b_resolved.isChecked():
                 continue
             if c.file != file:
                 file = c.file
                 self.rows.addWidget(_plain(file, "sectionTitle"))
-            card = self.cards[c.id] = self._card(c, line)
+            card = self.cards[c.id] = self._card(c, place)
             self.rows.addWidget(card)
         if not self.cards:
             note = _plain(tr("Comments stay with the project and never show up in the PDF. Select a passage to begin."), "muted")
             self.rows.addWidget(note)
         self.rows.addStretch(1)
 
-    def _card(self, c: Comment, line: int) -> Card:
+    def _card(self, c: Comment, place: str) -> Card:
         card = Card()
         card.setObjectName("noteCard")
         card.setCursor(Qt.PointingHandCursor)
@@ -268,7 +268,7 @@ class NotesPanel(QWidget):
                 quote.setToolTip(tr("This passage was deleted."))
             lay.addWidget(quote)
         lay.addWidget(_plain(c.text))
-        where = [tr("passage deleted") if c.lost else tr("line {line}", line=line) if c.quote else tr("whole file"), when(c.created)]
+        where = [w for w in (tr("passage deleted") if c.lost else place if c.quote else tr("whole file"), when(c.created)) if w]
         if c.private:
             where.append(tr("only for me"))
         lay.addWidget(_plain(" • ".join([c.author or "You", *where]), "cardSubtitle"))

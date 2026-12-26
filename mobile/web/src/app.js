@@ -16,6 +16,7 @@ import * as C from "./count.js";
 import { convert, EXPORTS } from "./convert.js";
 import { closeEnvironment, completion, index } from "./complete.js";
 import { $, el } from "./dom.js";
+import { openGallery } from "./gallery.js";
 import { roleOf, tree } from "./filelist.js";
 import * as TeXFormulas from "./formula.js";
 import * as TypstFormulas from "./formula-typst.js";
@@ -141,29 +142,10 @@ async function rename(id, meta) {
 
 let known;
 const catalogue = () => (known ??= fetch("templates/index.json").then((r) => r.json()));
-async function gallery() {
-  const { categories, templates } = await catalogue();
-  $("templates").replaceChildren(
-    ...categories.flatMap(({ id, label }) => {
-      const some = templates.filter((t) => t.category === id);
-      if (!some.length) return [];
-      return [
-        el("h2", { textContent: label }),
-        el("div", { className: "cards" }, ...some.map((t) => {
-          const card = el("button", { className: "card", title: t.description }, el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "", loading: "lazy" }), el("b", { textContent: t.name }), el("span", { textContent: t.description }));
-          card.onclick = guard(async () => {
-            const name = await ask("What should the project be called?", t.name, "Create");
-            if (!name) return;
-            $("gallery").close();
-            await show(await P.fromTemplate(t, name));
-          });
-          return card;
-        })),
-      ];
-    }),
-  );
-  $("gallery").showModal();
-}
+const gallery = async () => openGallery(await catalogue(), guard(async (t, name, format) => {
+  await show(await P.fromTemplate(t, name));
+  if (format) await translated(format);
+}), choose);
 
 // ── one project ──
 async function show(id) {
@@ -853,7 +835,6 @@ function panel(title, ...content) {
   if (!$("panel").open) $("panel").showModal();
 }
 barred($("panel-body"));
-barred($("templates"));
 $("panel-close").onclick = () => $("panel").close();
 $("panel").onclick = (e) => void (e.target === $("panel") && $("panel").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 const row = (title, about, control) => el("label", {}, el("span", {}, title, ...(about ? [el("small", { textContent: about })] : [])), control);
@@ -1484,7 +1465,6 @@ $("folder").onclick = guard(async () => {
 $("update").onclick = guard(() => visit(PAGE));
 $("where").textContent = `Projects folder: ${WHERE}`;
 $("new").onclick = guard(gallery);
-$("gallery").querySelector("header button").onclick = () => $("gallery").close();
 $("join").onclick = () => {
   const to = invitationField();
   const go = el("button", { type: "button", className: "primary", textContent: "Join" });
