@@ -1599,7 +1599,7 @@ msgid "Appearance"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "ABC Arizona Flare if it is installed, else the system's"
+msgid "ABC Arizona Flare if it is installed, else Alegreya Sans"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py

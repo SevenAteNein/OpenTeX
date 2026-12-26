@@ -1014,10 +1014,6 @@ msgid "Motion"
 msgstr "Bewegung"
 
 #: src/opentex/gui/dialogs.py
-msgid "ABC Arizona Flare if it is installed, else the system's"
-msgstr "ABC Arizona Flare, falls installiert, sonst die des Systems"
-
-#: src/opentex/gui/dialogs.py
 msgid "Title font"
 msgstr "Schrift der Titel"
 
@@ -4992,3 +4988,7 @@ msgstr "Einfügen aus"
 #: src/opentex/gui/workspace.py
 msgid "Compiling in TeXmacs begins as soon as you type or toggle a manual refresh."
 msgstr "Das Kompilieren in TeXmacs beginnt, sobald du tippst oder von Hand auffrischst."
+
+#: src/opentex/gui/dialogs.py
+msgid "ABC Arizona Flare if it is installed, else Alegreya Sans"
+msgstr "ABC Arizona Flare, falls installiert, sonst Alegreya Sans"

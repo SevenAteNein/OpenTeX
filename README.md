@@ -444,6 +444,9 @@ Settings → Appearance chooses **Dark**, **Light**, or **Follow the system**, a
   [noctalia-dev/community-palettes](https://github.com/noctalia-dev/community-palettes) once and keeps a copy; it is
   not bundled with OpenTeX.
 
+The fonts of the titles, menus, and code are chosen there too. Titles and menus are in ABC Arizona Flare if you have it, else in
+[Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), which comes with OpenTeX.
+
 To let Noctalia drive OpenTeX's colours, add OpenTeX's template to Noctalia's config (`opentex doctor` prints the
 template's path; the Nix package also installs it as `share/opentex/noctalia-template.json`):
 

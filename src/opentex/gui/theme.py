@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
+from importlib import resources
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -168,13 +169,15 @@ def colors_for(dark: bool, accent: str | None = None) -> Colors:
 
 
 # The interface has three voices: the system's own font, a display face for titles, menus, and the status totals, and
-# a monospaced one for code. The last two are used if installed (OpenTeX ships neither); otherwise the system's
-# fonts stand in. The settings name four, as the titles can have another face than the menus.
-DISPLAY_FONTS = ("ABC Arizona Flare",)
+# a monospaced one for code. Of the display faces, OpenTeX brings the last one along; the monospaced ones are used if
+# installed, else the system's. The settings name four, as the titles can have another face than the menus.
+DISPLAY_FONTS = ("ABC Arizona Flare", "Alegreya Sans")
+EMBEDDED = ("AlegreyaSans-Regular.ttf", "AlegreyaSans-Bold.ttf")
 MONO_FONTS = ("Monocraft Nerd Font", "Monocraft")
 STRIP = 47  # height of the strips above the sidebar, the editor, and the PDF
 _chosen = {"title": "", "ui": "", "second": "", "mono": ""}
 _system: list[str] = []  # the family the application began with
+_embedded: list[int] = []  # what Qt calls the fonts that OpenTeX brings along
 
 
 def set_fonts(title: str = "", ui: str = "", second: str = "", mono: str = "") -> None:
@@ -182,8 +185,19 @@ def set_fonts(title: str = "", ui: str = "", second: str = "", mono: str = "") -
     _chosen.update(title=title, ui=ui, second=second, mono=mono)
 
 
+def families() -> list[str]:
+    """Every font there is: the system's, and OpenTeX's own."""
+    if not _embedded:
+        there = DISPLAY_FONTS[-1] in QFontDatabase.families()  # installed: with all its weights
+        for name in () if there else EMBEDDED:
+            data = (resources.files("opentex") / "data" / "fonts" / name).read_bytes()
+            _embedded.append(QFontDatabase.addApplicationFontFromData(QByteArray(data)))
+        _embedded.append(-1)
+    return QFontDatabase.families()
+
+
 def _family(chosen: str, wanted: tuple[str, ...], fallback: str) -> str:
-    have = set(QFontDatabase.families())
+    have = set(families())
     return next((f for f in (chosen, *wanted) if f and f in have), fallback)
 
 
@@ -211,6 +225,8 @@ def ui_font() -> QFont:
     f.setFamily(_family(_chosen["ui"], (), _system[0]))
     if f.pointSizeF() < 12.5 and sys.platform == "darwin":
         f.setPointSizeF(13)
+    if hasattr(QFont, "Tag"):  # not in Qt 5
+        f.setFeature(QFont.Tag("lnum"), 1)  # figures as high as capitals: Alegreya Sans has others by default
     return f
 
 

@@ -49,7 +49,7 @@ from .help import FEEDBACK, REPOSITORY, WEBLATE
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
-from .theme import default_font, mono_family, title_family
+from .theme import default_font, families, mono_family, title_family
 from .updates import Updater
 from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, soft
 
@@ -202,7 +202,7 @@ class FontChoice(QComboBox):
         name = default_font(kind)
         self.addItem(tr("{font} (default)", font=name) if name else tr("The system's (default)"), "")
         self.insertSeparator(1)
-        for family in QFontDatabase.families():
+        for family in families():
             if not family.startswith((".", "@")) and (kind != "mono" or QFontDatabase.isFixedPitch(family)):
                 self.addItem(family, family)
         if chosen and self.findData(chosen) < 0:
@@ -304,7 +304,7 @@ class SettingsForm(QWidget):
             self.appearance.setItemText(i, label)
         self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
         f2.addRow(tr("Appearance"), self.appearance)
-        self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else the system's"), checked=not settings.display_font)
+        self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else Alegreya Sans"), checked=not settings.display_font)
         self.display = QFontComboBox()
         soft(self.display.view().window())
         self.display.setCurrentFont(QFont(title_family()))

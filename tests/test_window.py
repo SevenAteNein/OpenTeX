@@ -309,6 +309,28 @@ def test_fonts_of_the_interface(window):
         w.reapply_theme()
 
 
+def test_the_font_that_opentex_brings_along(window, monkeypatch):
+    from importlib import resources
+
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
+
+    from opentex.gui import theme
+
+    own = theme.DISPLAY_FONTS[-1]
+    folder = resources.files("opentex") / "data" / "fonts"
+    for name in theme.EMBEDDED:
+        i = QFontDatabase.addApplicationFontFromData(QByteArray((folder / name).read_bytes()))
+        assert QFontDatabase.applicationFontFamilies(i) == [own]
+    assert "SIL OPEN FONT LICENSE" in (folder / "OFL.txt").read_text(encoding="utf-8")
+    # Without the first choice, it is the one for titles and menus, and for nothing else.
+    assert own in theme.families()
+    monkeypatch.setattr(theme, "DISPLAY_FONTS", ("No such font", own))
+    assert theme.title_family() == theme.display_family() == theme.default_font("second") == own
+    assert QFontInfo(QFont(theme.display_family())).family() == own
+    assert not theme.default_font("ui") and theme.default_font("mono") != own
+
+
 def test_buttons_of_the_main_page_are_equally_wide(window, monkeypatch):
     from PySide6.QtWidgets import QInputDialog
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2
+
+- OpenTeX now brings a font for its titles and menus along: Alegreya Sans, by Juan Pablo del Peral and Huerta Tipográfica. It is used where ABC Arizona Flare is not installed, in place of the system's font. As before, *Settings* → *Appearance* has every other font.
+
 ## 0.18.1
 
 - With a TeXmacs document open, the bottom bar says when it compiles.
