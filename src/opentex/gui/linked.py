@@ -198,6 +198,11 @@ class Linked(QObject):
             found = self._maps[rel] = scroll_map(self.ws._syncdata, rel, ends)
         return found
 
+    def page_of(self, ed, line: int) -> int | None:
+        """The page of a line of the source, or of what comes next after it."""
+        m = self._map(self.ws.rel(ed.path), ed)
+        return m.places[min(bisect_left(m.lines, line - 1), len(m.places) - 1)][0] if m else None
+
     def _ready(self):
         ed = self.ws.current_editor()
         if not ed or not ed.path or not self.ws._syncdata or not self.ws.pdf.pages or self.ws.pdf.isHidden() or self.ws.center.isHidden():

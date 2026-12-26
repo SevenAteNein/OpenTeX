@@ -1301,6 +1301,7 @@ class Palette(QWidget):
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QScrollArea.NoFrame)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.area.setObjectName("choices")  # its scroll bar stands out
         self.area.setFixedHeight(122)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -1529,6 +1530,7 @@ class Archive(Popover):
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QScrollArea.NoFrame)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.area.setObjectName("choices")  # its scroll bar stands out
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 14, 14, 14)
         lay.setSpacing(8)

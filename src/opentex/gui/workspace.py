@@ -48,7 +48,6 @@ from PySide6.QtWidgets import (
     QTabBar,
     QTextBrowser,
     QToolButton,
-    QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -77,6 +76,7 @@ from .launchreport import launch_report
 from .linked import Linked
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
+from .outlinetree import Outline
 from .pdfview import PdfView
 from .position import Position
 from .texmacs_page import TexmacsPage
@@ -262,9 +262,8 @@ class Workspace(QWidget):
         self.fs.directoryLoaded.connect(lambda _p: self._fit_timer.start())
         self.fs.setReadOnly(False)
 
-        self.outline = QTreeWidget()
-        self.outline.setHeaderHidden(True)
-        self.outline.setObjectName("outline")
+        self.outline = Outline()
+        self.outline.set_colours(colors.text, colors.muted)
         self.outline.itemActivated.connect(self._outline_go)
         self.outline.itemClicked.connect(self._outline_go)
 
@@ -906,19 +905,7 @@ class Workspace(QWidget):
         if not ed or not str(ed.path).endswith(".tex"):
             return
         a = analyze_latex(text)
-        stack: list[tuple[int, QTreeWidgetItem]] = []
-        for o in a.outline:
-            it = QTreeWidgetItem([o.title or f"({o.kind})"])
-            it.setData(0, Qt.UserRole, o.line)
-            it.setToolTip(0, tr("{kind} · line {line}", kind=o.kind, line=o.line))
-            while stack and stack[-1][0] >= o.level:
-                stack.pop()
-            if stack:
-                stack[-1][1].addChild(it)
-            else:
-                self.outline.addTopLevelItem(it)
-            stack.append((o.level, it))
-        self.outline.expandAll()
+        self._heads_outline([(o.level, o.line, o.title or f"({o.kind})", tr("{kind} · line {line}", kind=o.kind, line=o.line)) for o in a.outline])
         # quick lint merged with the last compile's diagnostics
         self._apply_diagnostics(ed, lint=lint_latex(text))
 
@@ -932,21 +919,16 @@ class Workspace(QWidget):
             heads.append((len(m[1]), n, m[2]))
         self._heads_outline(heads)
 
-    def _heads_outline(self, heads: list[tuple[int, int, str]]) -> None:
-        """Of (level, line, title)."""
-        stack: list[tuple[int, QTreeWidgetItem]] = []
-        for level, n, title in heads:
-            it = QTreeWidgetItem([title])
-            it.setData(0, Qt.UserRole, n)
-            it.setToolTip(0, tr("line {n}", n=n))
-            while stack and stack[-1][0] >= level:
-                stack.pop()
-            if stack:
-                stack[-1][1].addChild(it)
-            else:
-                self.outline.addTopLevelItem(it)
-            stack.append((level, it))
-        self.outline.expandAll()
+    def _heads_outline(self, heads: list[tuple]) -> None:
+        """Of (level, line, title), and what else to say about it."""
+        self.outline.fill([(h[0], h[1], h[2], h[3] if len(h) > 3 else tr("line {n}", n=h[1])) for h in heads])
+        self._outline_pages()
+
+    def _outline_pages(self) -> None:
+        """Which pages the headings are on, as far as the last compile tells."""
+        ed = self.current_editor()
+        known = ed and ed.path and self._syncdata and self.pdf.pages
+        self.outline.set_pages((lambda line: self.linked.page_of(ed, line)) if known else (lambda _line: None))
 
     def _outline_go(self, item: QTreeWidgetItem):
         ed = self.current_editor()
@@ -1155,6 +1137,7 @@ class Workspace(QWidget):
                 self._syncdata = synctex.load_synctex(syn)
             except Exception:  # noqa: BLE001
                 self._syncdata = None
+        self._outline_pages()
         self.position.forget()
         self.position.moved(own=False)
 
@@ -1737,6 +1720,7 @@ class Workspace(QWidget):
         for w in (self.tree.viewport(), self.fork, self.made):
             w.update()
         self.b_log.setIcon(icon("log", colors.muted, 16))
+        self.outline.set_colours(colors.text, colors.muted)
         self.notes_panel.set_colors(colors)
         self.pdf.apply_colors(colors)
         self.position.moved(own=False)

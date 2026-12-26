@@ -1,7 +1,7 @@
 import { basicSetup } from "codemirror";
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
-import { Annotation, StateEffect, StateField, Transaction } from "@codemirror/state";
-import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { Annotation, RangeSet, StateEffect, StateField, Transaction } from "@codemirror/state";
+import { Decoration, EditorView, GutterMarker, gutterLineClass, keymap, WidgetType } from "@codemirror/view";
 import { zipSync } from "fflate";
 import { indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
@@ -11,6 +11,7 @@ import { gotoLine, openSearchPanel } from "@codemirror/search";
 import { Guest, Host, normal, parseInvitation } from "./cowork.js";
 import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
+import { barred } from "./bar.js";
 import * as C from "./count.js";
 import { convert, EXPORTS } from "./convert.js";
 import { closeEnvironment, completion, index } from "./complete.js";
@@ -186,6 +187,7 @@ async function show(id) {
   try {
     await draw(await files.read(`${id}/${P.PDF}`));
     open.places = parse(await files.read(`${id}/${P.SYNCTEX}`));
+    placed();
   } catch {
     if (open?.id === id && !open.pdf) touched(); // not compiled yet
   }
@@ -247,6 +249,15 @@ const look = HighlightStyle.define([
   { tag: tags.bracket, color: "var(--muted)" },
   { tag: tags.invalid, color: "var(--error)" },
 ]);
+/** The numbers of the lines around the cursor stand out, whatever the language, as in the desktop app's editor. */
+const NEAR = [0, 1, 2].map((n) => new (class extends GutterMarker {
+  elementClass = `cm-near${n}`;
+})());
+const glow = gutterLineClass.compute(["selection", "doc"], ({ doc, selection }) => {
+  const at = doc.lineAt(selection.main.head).number;
+  const some = [-2, -1, 0, 1, 2].filter((d) => at + d >= 1 && at + d <= doc.lines);
+  return RangeSet.of(some.map((d) => NEAR[Math.abs(d)].range(doc.line(at + d).from)));
+});
 async function edit(name, line) {
   if (name !== open.file || !editor) {
     const text = name ? normal(await files.text(`${open.id}/${name}`)) : "";
@@ -271,6 +282,7 @@ async function edit(name, line) {
         keymap.of([{ key: "Mod-Enter", run: () => (guard(run)(), true) }, indentWithTab]),
         StreamLanguage.define(P.isTypst(name ?? "") ? typst : latex),
         syntaxHighlighting(look),
+        glow,
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "true" }),
         EditorView.editable.of(!!name),
@@ -420,11 +432,11 @@ async function compiled(quiet) {
     mine.places = synctex && !code.knitted.length ? parse(synctex) : null;
     await files.write(`${id}/${P.SYNCTEX}`, mine.places ? synctex : ""); // an older one would point to the wrong places
     await draw(pdf);
-    follow();
+    placed();
     later?.then(async (written) => {
       if (!written || open !== mine || took !== mine.took) return; // there is another PDF by now
       mine.places = parse(new TextEncoder().encode(written));
-      follow();
+      placed();
       await files.write(`${id}/${P.SYNCTEX}`, written);
     }).catch((e) => console.error(e));
   } catch (e) {
@@ -534,6 +546,11 @@ let following;
 function follow() {
   clearTimeout(following);
   following = setTimeout(showPlace, 120, true);
+}
+/** It is known anew where the source is in the PDF. */
+function placed() {
+  follow();
+  if ($("tabs").dataset.on === "outline") contentsList();
 }
 /** `go`: scroll to it, if it is out of sight */
 function showPlace(go) {
@@ -800,6 +817,7 @@ function glide(change) {
 function view(which) {
   zoom.mark();
   $("panes").dataset.view = which;
+  $("view").style.setProperty("--at", ["source", "split", "pdf"].indexOf(which));
   for (const b of $("view").children) b.classList.toggle("on", b.dataset.view === which);
   dispatchEvent(new Event("resize"));
 }
@@ -834,6 +852,8 @@ function panel(title, ...content) {
   $("panel-body").replaceChildren(...content);
   if (!$("panel").open) $("panel").showModal();
 }
+barred($("panel-body"));
+barred($("templates"));
 $("panel-close").onclick = () => $("panel").close();
 $("panel").onclick = (e) => void (e.target === $("panel") && $("panel").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 const row = (title, about, control) => el("label", {}, el("span", {}, title, ...(about ? [el("small", { textContent: about })] : [])), control);
@@ -1041,7 +1061,10 @@ function sums() {
 
 // ── the sidebar's five tabs ──
 function tab(name, showIt) {
+  const pages = [...$("tabs").children].map((b) => b.dataset.tab);
+  const [from, to] = [pages.indexOf($("tabs").dataset.on), pages.indexOf(name)];
   $("tabs").dataset.on = name;
+  $("tabs").style.setProperty("--at", to);
   for (const b of $("tabs").children) {
     b.classList.toggle("on", b.dataset.tab === name);
     b.ariaSelected = String(b.dataset.tab === name);
@@ -1050,16 +1073,43 @@ function tab(name, showIt) {
   for (const s of document.querySelectorAll("aside section")) s.classList.toggle("on", s.dataset.page === name);
   if (showIt && $("panes").classList.contains("no-side")) $("side").click();
   if (name === "outline") contentsList();
+  if (from >= 0 && from !== to) slide(pages[from], name, Math.sign(to - from));
+}
+/** One page of the sidebar leaves to one side, and the other comes from the other side. */
+let sliding = [];
+function slide(from, to, way) {
+  for (const a of sliding) a.finish();
+  const [old, now] = [from, to].map((n) => document.querySelector(`aside section[data-page="${n}"]`));
+  if (!now.offsetWidth || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const top = now.offsetTop;
+  old.classList.add("leaves");
+  old.style.top = `${top}px`;
+  const [long, far] = [220, 40 * way];
+  sliding = [
+    old.animate({ transform: ["none", `translateX(${-far}px)`], opacity: [1, 0, 0] }, { duration: long, easing: "ease-out" }),
+    now.animate({ transform: [`translateX(${far}px)`, "none"], opacity: [0, 1] }, { duration: long, easing: "ease-out" }),
+  ];
+  sliding[0].onfinish = () => old.classList.remove("leaves");
 }
 for (const b of $("tabs").children) b.onclick = () => tab(b.dataset.tab);
 const news = (name) => $("tabs").dataset.on !== name && $("tabs").querySelector(`[data-tab="${name}"]`).classList.add("news");
 
+let paged = { of: null, at: new Map() }; // the pages of headings, for one state of the PDF
+function pageOf(line) {
+  if (!open.places) return 0;
+  if (paged.of !== open.places) paged = { of: open.places, at: new Map() };
+  const key = `${line} ${open.file}`;
+  if (!paged.at.has(key)) paged.at.set(key, find(open.places, asTex(open.file), line)[0]?.page ?? 0);
+  return paged.at.get(key);
+}
 function contentsList() {
   const items = open?.file ? outline(open.text, open.file) : [];
   const top = Math.min(...items.map((i) => i.level));
   $("outline").replaceChildren(
     ...items.map((i) => {
-      const b = el("button", { textContent: i.title, onclick: guard(() => edit(open.file, i.line)) });
+      const page = pageOf(i.line);
+      const b = el("button", { onclick: guard(() => edit(open.file, i.line)) }, el("span", { textContent: i.title }), el("i"), el("small", { textContent: `${page || ""} (ln. ${i.line})`.trim() }));
+      b.ariaLabel = `${i.title}, ${page ? `page ${page}, ` : ""}line ${i.line}`;
       b.style.paddingLeft = `${8 + 14 * (i.level - top)}px`;
       return el("li", {}, b);
     }),

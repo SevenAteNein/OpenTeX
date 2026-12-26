@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.3
+
+- The outline reads like a table of contents: gray dots lead from each title to its page in the PDF and its line in the source, as in *2 (ln. 97)*. The page is there once the project has been compiled.
+- In the formula editor, the scroll bar of the pieces and of the saved formulas is always visible when there is more to see, on tablets too.
+
+On tablets:
+
+- The line numbers around the cursor stand out, in LaTeX and in Typst, as on the desktop.
+- The sidebar's pages slide in from the side, and so does the background of the chosen tab and of the chosen view.
+
 ## 0.16.2
 
 In the formula editor (Σ), on the desktop and on tablets:

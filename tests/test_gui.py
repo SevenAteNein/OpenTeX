@@ -7,10 +7,12 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
+from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from conftest import HAS_TEX  # noqa: E402
+from opentex.core.compiler import which  # noqa: E402
 
 
 def _wait(ms):
@@ -132,6 +134,8 @@ def test_linked_scrolling_follows_both_ways(tmp_path):
     _wait(500)
     assert ws._syncdata is not None and ws.pdf.renderer.page_count >= 2
     ed = ws.current_editor()
+    pages = {it.text(0): it.data(0, Qt.UserRole + 1) for it in ws.outline.entries()}
+    assert pages["Introduction"] == 1 and pages["Conclusion"] == 2
     w.a_link.trigger()  # the toolbar button
     assert ws.scroll_link and s.scroll_link
     frac = ws.LINK_FRACTION
@@ -206,5 +210,51 @@ def test_popover_files_column_and_remote_edits(tmp_path):
     assert ed.text() == "a𝔹\nb\u00a0c\nend" and ed.caret() == 5
     ed.set_carets([(1, "#ff0000", "Ada")])
     assert not ed.grab().toImage().isNull()
+    w.close_project()
+    w.close()
+
+
+@pytest.mark.skipif(not which("typst"), reason="Typst is not installed")
+def test_a_typst_outline_has_pages_and_the_lines_near_the_cursor_stand_out(tmp_path):
+    from opentex.core.project import Project
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "main.typ").write_text("= One\n\nWords.\n#pagebreak()\n\n== Two\n\nMore.\n\n\n\nEnd.\n", encoding="utf-8")
+    p = Project(tmp_path / "p")
+    p.meta.main, p.meta.format = "main.typ", "typst"
+    p.save_meta()
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False), app)
+    w.resize(1300, 800)
+    w.show()
+    w.open_project(str(p.root))
+    ws = w.workspace
+    ws._refresh_analysis()
+    one, two = ws.outline.entries()
+    assert (one.data(0, Qt.UserRole), one.data(0, Qt.UserRole + 1)) == (1, None)  # not compiled yet
+    ws.compile()
+    for _ in range(100):
+        _wait(100)
+        if not ws.compiling:
+            break
+    _wait(100)
+    one, two = ws.outline.entries()
+    assert [it.data(0, Qt.UserRole + 1) for it in (one, two)] == [1, 2] and two.data(0, Qt.AccessibleTextRole) == "Two, 2 (ln. 6)"
+
+    ed = ws.current_editor()
+    ed.go_to_line(6)
+    _wait(50)
+    shot = ed.gutter.grab().toImage()
+    paper, tall, k = QColor(ws.colors.surface), ed.fontMetrics().height(), shot.devicePixelRatio()
+
+    def ink(line: int) -> int:
+        """How far the number stands out from the paper."""
+        top = ed.blockBoundingGeometry(ed.document().findBlockByNumber(line - 1)).translated(ed.contentOffset()).top()
+        rows = range(int(top * k), int((top + tall) * k))
+        return max(abs(shot.pixelColor(x, y).lightness() - paper.lightness()) for y in rows for x in range(int(10 * k), shot.width()))
+
+    assert ink(6) > ink(7) > ink(8) > ink(9) and ink(6) > ink(5) > ink(4) > ink(3) and abs(ink(9) - ink(3)) < 12
     w.close_project()
     w.close()

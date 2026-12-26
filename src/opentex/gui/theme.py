@@ -355,6 +355,9 @@ def stylesheet(c: Colors) -> str:
     QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
     QScrollBar::handle {{ background: {P.mix(c.bg, c.text, 0.25)}; border-radius: 3px; min-height: 28px; min-width: 28px; }}
     QScrollBar::handle:hover {{ background: {P.mix(c.bg, c.text, 0.4)}; }}
+    QScrollArea#choices QScrollBar:vertical {{ background: {P.mix(c.bg, c.text, 0.1)}; width: 8px; margin: 0; border-radius: 4px; }}
+    QScrollArea#choices QScrollBar::handle {{ background: {P.mix(c.bg, c.text, 0.5)}; border-radius: 4px; }}
+    QScrollArea#choices QScrollBar::handle:hover {{ background: {P.mix(c.bg, c.text, 0.7)}; }}
     QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ background: none; border: none; height: 0; width: 0; }}
 
     /* typeset bar */

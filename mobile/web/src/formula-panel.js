@@ -1,5 +1,6 @@
 // The formula editor: build a formula from pieces, and see its TeX, or its Typst, at the same time; or write
 // that, and see the formula. As the desktop app's gui/formula.py.
+import { barred } from "./bar.js";
 import { $, el } from "./dom.js";
 import * as F from "./formula.js";
 import * as T from "./formula-typst.js";
@@ -149,6 +150,7 @@ export const keep = (all, one, time) => [{ ...one, time }, ...all.filter((x) => 
 const KINDS = { inline: "At the cursor's position in-text", display: "On a line of its own", equation: "Numbered" };
 
 let tabs = "Fractions";
+let bars = false;
 
 /** `found`: from formulaAt, or null for a new formula; `text`: what it begins with; `typst`: in which language. → { tex, kind, packages } or null */
 export function openFormula({ found, text, kind, typst }) {
@@ -467,6 +469,8 @@ export function openFormula({ found, text, kind, typst }) {
   tex.value = text;
   const root = L.tryParse(text, lines);
   if (root) f.set(root);
+  if (!bars) for (const box of [$("formula-palette"), $("formula-saved").querySelector("ul")]) barred(box);
+  bars = true;
   dialog.showModal();
   fit();
   palette(tabs);

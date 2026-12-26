@@ -3689,6 +3689,11 @@ msgstr ""
 msgid "Resolve"
 msgstr ""
 
+#: src/opentex/gui/outlinetree.py
+#, python-brace-format
+msgid "(ln. {line})"
+msgstr ""
+
 #: src/opentex/gui/pdfview.py
 msgid "No PDF yet · compile with Ctrl+Enter"
 msgstr ""
@@ -4299,16 +4304,6 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
-msgid "{kind} · line {line}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "line {n}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-#, python-brace-format
 msgid "{old} is unchanged."
 msgstr ""
 
@@ -4367,6 +4362,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
+msgid "{kind} · line {line}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
 msgid "{name} was changed elsewhere, too. What is written here will replace it."
 msgstr ""
 
@@ -4391,6 +4391,11 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "defined in {rel}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "line {n}"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

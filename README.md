@@ -68,6 +68,8 @@
   **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
   source follows the PDF. The PDF can also show where the cursor is, all the time (<kbd>Ctrl+Alt+K</kbd>), and where the
   others are while you co-work, each in their colour.
+- **An outline like a table of contents.** Dots lead from each heading to its page in the PDF and its line in the source,
+  for LaTeX, ConTeXt, and Typst. A click takes you there.
 - **Problems you can click.** The TeX log is parsed into errors, warnings, and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create

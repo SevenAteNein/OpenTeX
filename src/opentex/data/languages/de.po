@@ -4884,3 +4884,8 @@ msgstr "Diese Formel aus dem Archiv löschen"
 #: src/opentex/gui/formula.py
 msgid "No formulas saved yet."
 msgstr "Noch keine Formeln gesichert."
+
+#: src/opentex/gui/outlinetree.py
+#, python-brace-format
+msgid "(ln. {line})"
+msgstr "(Z. {line})"
