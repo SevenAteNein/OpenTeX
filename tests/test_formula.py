@@ -1,6 +1,7 @@
 """The formula editor: TeX in, pieces, TeX out."""
 
 import os
+import time
 
 import pytest
 
@@ -212,7 +213,7 @@ def test_searching_the_pieces(colours):
     from opentex.gui.formula import NAMES, PALETTES, Palette
 
     p = Palette(colours)
-    pieces = [t for _, items in PALETTES if items[0][0] in "\\^_" and items[0][1:] not in F.FUNCTIONS for t in items]
+    pieces = [t for name, items in PALETTES if name != "Logic" and items[0][0] in "\\^_" and items[0][1:] not in F.FUNCTIONS for t in items]
     assert set(pieces) == set(NAMES)
     assert {"\\infty", "\\sum_{}^{\\infty}"} <= {t for t, *_ in p.entries(1)}
     first = {"infinity": "\\infty", "infty": "\\infty", "series": "\\sum_{}^{\\infty}", "square root": "\\sqrt{}", "alpha": "\\alpha", "\\alpha": "\\alpha", "sin": "\\sin"}
@@ -230,3 +231,88 @@ def test_searching_the_pieces(colours):
     assert len(got) == 1
     p.tabs.tabBarClicked.emit(1)
     assert p.search.text() == ""
+
+
+def test_logic_from_classical_to_fuzzy(colours):
+    from PySide6.QtWidgets import QLabel, QToolButton
+
+    from opentex.gui.formula import LOGIC, PALETTES, Palette, _shown
+
+    p = Palette(colours)
+    at = [name for name, _ in PALETTES].index("Logic")
+    p.tabs.setCurrentIndex(at)
+    heads = [w.text() for w in p.area.widget().findChildren(QLabel)]
+    assert heads == [title for title, _ in LOGIC]
+    assert len(p.area.widget().findChildren(QToolButton)) == len(p.entries(at)) == sum(len(some) for _, some in LOGIC)
+    for tex, name, _ in p.entries(at):
+        assert name and _shown(tex, "typst"), tex
+    assert "\\otimes" in {t for t, *_ in p.found("t-norm")} & {t for t, *_ in p.found("tensor")} & {t for t, *_ in p.found("fuzzy")}
+    assert {n for _, n, _ in p.found("modus ponens")} == {"modus ponens, affirming the antecedent", "fuzzy modus ponens, with degrees of truth"}
+    assert dict((t, k) for t, _, k in p.entries(at))["\\nVdash"] == "amssymb"
+
+
+def test_the_cursor_goes_into_an_empty_box_within_a_piece(canvas):
+    canvas.insert_tex("\\left[\\!\\left[\\right]\\!\\right]")
+    canvas.type_text("p")
+    assert F.to_tex(canvas.root).replace(" ", "") == "\\left[\\!\\left[p\\right]\\!\\right]"
+
+
+def test_formulas_are_kept_for_later(colours, tmp_path, monkeypatch):
+    from opentex.core.settings import Settings
+    from opentex.gui.editor import CodeEditor
+    from opentex.gui.formula import Archive, FormulaEditor, archived
+
+    monkeypatch.setattr(Settings, "path", classmethod(lambda cls: tmp_path / "settings.json"))
+    s = Settings()
+    editor = CodeEditor(colours)
+
+    def opened(text: str, dialect: str = "latex"):
+        editor.setPlainText(text)
+        w = FormulaEditor(editor, dialect, colours, None, s)
+        return w, Archive(s, dialect, w._to_keep, colours, w)
+
+    w, a = opened("")
+    assert not a.b_save.isEnabled() and a.entries == []
+    w.tex.setPlainText("\\frac{1}{2")
+    assert w._to_keep() is None  # not complete
+    w.tex.setPlainText("\\frac{1}{2}")
+    a.save()
+    a.save()  # the same one is not kept twice
+    w.tex.setPlainText("\\alpha")
+    a.save()
+    assert [b.code for b, _ in a.entries] == ["\\alpha", "\\frac{1}{2}"]
+    assert [f["code"] for f in Settings.load().formulas] == ["\\alpha", "\\frac{1}{2}"] and time.time() - s.formulas[0]["time"] < 60
+    w.tex.setPlainText("x+")
+    a.chosen.connect(w._take)
+    a.entries[1][0].click()
+    assert w.tex.toPlainText().replace(" ", "") == "x+\\frac{1}{2}"
+    w, a = opened("$ x $", "typst")
+    assert [b.code for b, _ in a.entries] == ["alpha", "1/2"]  # in the file's language
+    assert archived({"code": "1/2", "dialect": "typst"}, "latex") == "\\frac{1}{2}"
+    a.entries[0][1].click()
+    assert [b.code for b, _ in a.entries] == ["1/2"] == [archived(f, "typst") for f in Settings.load().formulas]
+    w, a = opened("\\begin{align}a&=b\\\\c&=d\\end{align}")
+    a.save()
+    assert s.formulas[0]["code"].startswith("\\begin{aligned}")  # whole by itself
+
+
+def test_a_popover_goes_where_there_is_room(colours):
+    from PySide6.QtWidgets import QPushButton, QWidget
+
+    from opentex.core.settings import Settings
+    from opentex.gui.bubble import ABOVE, BELOW
+    from opentex.gui.formula import Archive
+
+    win = QWidget()
+    b = QPushButton("x", win)
+    area = win.screen().availableGeometry()
+    win.resize(200, 40)
+    for y, side in ((area.top() + 10, BELOW), (area.bottom() - 60, ABOVE)):
+        win.move(300, y)
+        win.show()
+        a = Archive(Settings(), "latex", lambda: None, colours, win)
+        a.show_at(b)
+        size = a.size()
+        a.settle()
+        assert a._side == side and a.size() == size and area.contains(a.geometry())
+        a.close()

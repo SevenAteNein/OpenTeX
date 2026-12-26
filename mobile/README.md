@@ -22,7 +22,7 @@ translations are the desktop app's own code, run by [Pyodide](https://pyodide.or
 | Export to Word, PowerPoint, EPUB, HTML, and others, and translate between LaTeX and Typst | Fetch packages it lacks |
 | Run R code in LaTeX documents, by knitr, where you allow it | Run Python and other embedded code |
 | Edit with syntax colours, completion, undo and redo, saving as you type | Linked scrolling, spell checking of its own |
-| Build formulas by hand, in LaTeX and Typst, and use macros, your own as well | Show the list of changes behind *Undo* |
+| Build formulas by hand, in LaTeX and Typst, save them for later, and use macros, your own as well | Show the list of changes behind *Undo* |
 | Compile with pdfLaTeX, XeLaTeX, and LuaLaTeX, with BibTeX, Biber, and an index, by itself when you pause | Provenance |
 | Show the PDF, list errors and warnings, go to their lines, follow the cursor, and go to the source with a double tap | Languages other than English in its interface |
 | Keep versions, which the desktop app shows, too | Co-work in the background |

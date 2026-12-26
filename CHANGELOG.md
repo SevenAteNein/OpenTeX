@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.2
+
+In the formula editor (Σ), on the desktop and on tablets:
+
+- The new *Logic* tab: connectives, quantifiers, proofs, and forms of argument; modal, temporal, epistemic, intuitionistic, linear, and relevance logic; and many-valued and fuzzy logic, with the functions of Łukasiewicz, Gödel, and Goguen. The search knows all of them by name.
+- *Archive* saves a formula for later and lists those you saved, with their code, date, and time. A click puts one into the formula at the cursor, as TeX or Typst, whichever the document needs.
+- A piece whose empty box is further inside takes the cursor there.
+
+On tablets, the formula editor points at its button, and asks at the bottom where the formula is going to go.
+
 ## 0.16.1
 
 On tablets:

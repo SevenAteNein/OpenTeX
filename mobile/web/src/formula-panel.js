@@ -5,8 +5,69 @@ import * as F from "./formula.js";
 import * as T from "./formula-typst.js";
 import { Formula } from "./formula-edit.js";
 import { draw } from "./mathml.js";
+import { choose, settings } from "./settings.js";
 
 const m = (name, lines) => `\\begin{${name}}${lines}\\end{${name}}`;
+export const LOGIC = { // one tab, with a heading for each kind of logic
+  "Classical logic": [
+    ["\\neg", "not, negation"], ["\\land", "and, conjunction"], ["\\lor", "or, disjunction"], ["\\to", "implies: if … then"],
+    ["\\leftrightarrow", "if and only if, biconditional"], ["\\veebar", "exclusive or"], ["\\uparrow", "nand, Sheffer stroke"],
+    ["\\downarrow", "nor, Peirce arrow"], ["\\top", "true, tautology"], ["\\bot", "false, contradiction"], ["\\equiv", "logically equivalent"],
+    ["\\Rightarrow", "follows, implication between statements"], ["\\Leftrightarrow", "equivalence between statements"],
+    ["\\bigwedge_{}^{}", "conjunction of many"], ["\\bigvee_{}^{}", "disjunction of many"],
+  ],
+  "Quantifiers and definitions": [
+    ["\\forall", "for all, universal quantifier"], ["\\exists", "there is, existential quantifier"], ["\\nexists", "there is no"],
+    ["\\exists!", "there is exactly one"], ["=", "equal, identity"], ["\\neq", "not equal"], ["\\in", "element of"],
+    ["\\iota", "the one that, definite description"], ["\\lambda", "lambda, abstraction"], ["\\mapsto", "is mapped to"],
+    ["\\left[\\frac{}{}\\right]", "substitution: this in place of that"], ["\\coloneqq", "is defined as"],
+  ],
+  "Proofs and models": [
+    ["\\vdash", "provable, derivable"], ["\\nvdash", "not provable"], ["\\dashv\\vdash", "derivable from each other"],
+    ["\\vDash", "entails, true in a model"], ["\\nvDash", "does not entail"], ["\\dfrac{}{}", "inference rule, premises above the conclusion"],
+    ["\\therefore", "therefore"], ["\\because", "because"], ["\\left[\\!\\left[\\right]\\!\\right]", "meaning, interpretation, truth value"],
+    ["\\ulcorner{}\\urcorner", "quotation corners, Gödel number"], ["\\blacksquare", "end of a proof, QED"],
+  ],
+  "Forms of argument": [
+    ["\\dfrac{\\varphi\\to\\psi\\quad\\varphi}{\\psi}", "modus ponens, affirming the antecedent"],
+    ["\\dfrac{\\varphi\\to\\psi\\quad\\neg\\psi}{\\neg\\varphi}", "modus tollens, denying the consequent"],
+    ["\\dfrac{\\varphi\\to\\psi\\quad\\psi\\to\\chi}{\\varphi\\to\\chi}", "hypothetical syllogism, chain"],
+    ["\\dfrac{\\varphi\\lor\\psi\\quad\\neg\\varphi}{\\psi}", "disjunctive syllogism"],
+    ["\\dfrac{\\varphi\\quad\\psi}{\\varphi\\land\\psi}", "introducing a conjunction"],
+    ["\\dfrac{\\bot}{\\varphi}", "ex falso: anything follows from a contradiction"], ["\\dfrac{\\neg\\neg\\varphi}{\\varphi}", "double negation"],
+    ["\\dfrac{\\varphi}{\\forall x\\,\\varphi}", "generalization"], ["\\dfrac{\\varphi}{\\square\\varphi}", "necessitation"],
+    ["\\dfrac{\\Gamma\\vdash\\varphi\\quad\\Gamma,\\varphi\\vdash\\psi}{\\Gamma\\vdash\\psi}", "cut, in a context"],
+    ["\\dfrac{\\left(\\varphi,a\\right)\\quad\\left(\\varphi\\to\\psi,b\\right)}{\\left(\\psi,a\\otimes b\\right)}", "fuzzy modus ponens, with degrees of truth"],
+  ],
+  "Modal, temporal, and epistemic logic": [
+    ["\\square", "necessarily, always"], ["\\lozenge", "possibly, eventually"], ["\\square_{}", "necessarily, for an index or agent"],
+    ["\\lozenge_{}", "possibly, for an index or agent"], ["\\bigcirc", "at the next moment"], ["\\;\\mathsf{U}\\;", "until"],
+    ["\\blacksquare", "always in the past"], ["\\blacklozenge", "once in the past"], ["\\left[\\right]", "after every run of a program"],
+    ["\\left\\langle\\right\\rangle", "after some run of a program"], ["\\mathsf{K}_{}", "somebody knows"], ["\\mathsf{B}_{}", "somebody believes"],
+    ["\\mathsf{C}_{}", "common knowledge of a group"], ["\\mathsf{O}", "obligatory"], ["\\mathsf{P}", "permitted"], ["\\mathsf{F}", "forbidden"],
+    ["\\square\\!\\!\\to", "counterfactual: if it were … it would"],
+  ],
+  "Intuitionistic, linear, and relevance logic": [
+    ["\\Vdash", "forces"], ["\\nVdash", "does not force"], ["\\multimap", "linear implication"], ["\\otimes", "multiplicative conjunction, tensor"],
+    ["\\&", "additive conjunction, with"], ["\\oplus", "additive disjunction"], ["!", "of course, as often as needed"], ["?", "why not"],
+    ["^{\\bot}", "linear negation"], ["\\circ", "fusion, or consistency operator"],
+  ],
+  "Many-valued and fuzzy logic": [
+    ["\\otimes", "strong conjunction, t-norm"], ["\\oplus", "strong disjunction, t-conorm"], ["\\odot", "product of truth values"],
+    ["\\ast", "any t-norm"], ["\\wedge", "weak conjunction, minimum"], ["\\vee", "weak disjunction, maximum"],
+    ["\\Rightarrow", "residuum, fuzzy implication"], ["\\to_{}", "implication of a certain logic"], ["\\sim", "involutive negation"],
+    ["\\triangle", "Baaz delta, fully true"], ["\\left[0,1\\right]", "truth values from 0 to 1"], ["\\frac{1}{2}", "half true"],
+    ["\\mu_{}\\left(\\right)", "degree of membership"], ["\\tilde{}", "fuzzy set"], ["\\min\\left(\\right)", "minimum of truth values"],
+    ["\\max\\left(\\right)", "maximum of truth values"], ["\\inf_{}", "value of “for all”, infimum"], ["\\sup_{}", "value of “there is”, supremum"],
+  ],
+  "Truth functions of fuzzy logic": [
+    ["x\\otimes y=\\max\\left(0,x+y-1\\right)", "Łukasiewicz conjunction"],
+    ["x\\Rightarrow y=\\min\\left(1,1-x+y\\right)", "Łukasiewicz implication"], ["x\\otimes y=\\min\\left(x,y\\right)", "Gödel conjunction"],
+    ["x\\Rightarrow y=\\begin{cases}1&x\\leq y\\\\y&x>y\\end{cases}", "Gödel implication"], ["x\\otimes y=x\\cdot y", "product conjunction"],
+    ["x\\Rightarrow y=\\begin{cases}1&x\\leq y\\\\y/x&x>y\\end{cases}", "product implication, Goguen"], ["\\neg x=1-x", "standard negation"],
+    ["x\\oplus y=\\min\\left(1,x+y\\right)", "Łukasiewicz disjunction"],
+  ],
+};
 export const PALETTES = {
   Fractions: ["\\frac{}{}", "\\tfrac{}{}", "\\sqrt{}", "\\sqrt[]{}", "\\binom{}{}", "^{}", "_{}", "_{}^{}", "\\overset{}{}", "\\underset{}{}"],
   Sums: ["\\sum_{}^{}", "\\sum_{}^{\\infty}", "\\sum_{}", "\\infty", "\\prod_{}^{}", "\\bigcup_{}^{}", "\\bigcap_{}^{}", "\\int", "\\int_{}^{}", "\\iint_{}", "\\iiint_{}", "\\oint_{}", "\\lim_{}", "\\max_{}"],
@@ -14,6 +75,7 @@ export const PALETTES = {
   Matrices: [m("matrix", "&\\\\&"), m("pmatrix", "&\\\\&"), m("bmatrix", "&\\\\&"), m("vmatrix", "&\\\\&"), m("pmatrix", "&&\\\\&&\\\\&&"), m("pmatrix", "\\\\{}"), m("cases", "&\\\\&"), m("aligned", "&\\\\&")],
   Accents: ["\\hat{}", "\\bar{}", "\\vec{}", "\\dot{}", "\\ddot{}", "\\tilde{}", "\\overline{}", "\\underline{}", "\\overrightarrow{}", "\\mathbf{A}", "\\mathrm{A}", "\\mathbb{R}", "\\mathcal{A}", "\\mathfrak{A}", "\\text{Aa}", "\\,", "\\quad"],
   Functions: [...F.FUNCTIONS].map((f) => "\\" + f),
+  Logic: [...new Set(Object.values(LOGIC).flatMap((some) => some.map(([tex]) => tex)))],
   Greek: ["Greek (lowercase)", "Greek (variants)", "Greek (uppercase)"],
   Relations: ["Relations", "Negated relations"],
   Operators: ["Binary operators", "Sets & logic", "Dots"],
@@ -39,8 +101,9 @@ export const NAMES = { // for the search and for screen readers
   "\\mathcal{A}": "calligraphic letters", "\\mathfrak{A}": "Fraktur letters", "\\text{Aa}": "text within a formula", "\\,": "thin space", "\\quad": "wide space",
 };
 const HOLLOW = { "\\mathbf{A}": "\\mathbf{}", "\\mathrm{A}": "\\mathrm{}", "\\text{Aa}": "\\text{}" }; // shown with a letter, inserted without
+const logic = (some) => some.map(([tex, name]) => ({ tex, name }));
 export const entries = (items) =>
-  /^[\\^_]/.test(items[0]) ? items.map((tex) => ({ tex, name: NAMES[tex] ?? "" })) : F.GROUPS.filter((g) => items.includes(g.group)).flatMap((g) => g.symbols).filter((s) => /^(?:\\[A-Za-z]+(\{\w\})?|\\.)$/.test(s.cmd)).map((s) => ({ tex: s.cmd, name: s.name ?? "" }));
+  items === PALETTES.Logic ? Object.values(LOGIC).flatMap(logic) : /^[\\^_]/.test(items[0]) ? items.map((tex) => ({ tex, name: NAMES[tex] ?? "" })) : F.GROUPS.filter((g) => items.includes(g.group)).flatMap((g) => g.symbols).filter((s) => /^(?:\\[A-Za-z]+(\{\w\})?|\\.)$/.test(s.cmd)).map((s) => ({ tex: s.cmd, name: s.name ?? "" }));
 /** What a piece is called in Typst, with … for what goes into it */
 export function inTypst(tex) {
   const fill = (r) => (r.forEach((n) => n.slots.forEach((s) => (s.length ? fill(s) : F.put(s, 0, [F.node("sym", "…")])))), r);
@@ -51,11 +114,12 @@ export function search(words, typst = false) {
   const phrase = words.trim().toLowerCase().replace(/^\\/, "");
   const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
   const ranked = new Map();
-  for (const [title, items] of Object.entries(PALETTES))
-    for (const entry of entries(items)) {
+  const { Logic, ...others } = PALETTES;
+  for (const [title, some] of [...Object.entries(others).map(([t, items]) => [t, entries(items)]), ...Object.entries(LOGIC).map(([t, items]) => [t, logic(items)])])
+    for (const entry of some) {
       const { tex, name } = entry;
       const called = typst ? inTypst(tex) : "";
-      const said = `${name} ${tex} ${called} ${name ? "" : title}`.toLowerCase();
+      const said = `${name} ${tex} ${called} ${name && !(title in LOGIC) ? "" : title}`.toLowerCase();
       if (ranked.has(tex) || !wanted.every((w) => said.includes(w))) continue;
       const parts = said.match(/[\p{L}\p{N}_]+/gu) ?? [];
       const exactly = [tex.replace(/^\\/, "").toLowerCase(), name.toLowerCase(), called.toLowerCase()].includes(phrase);
@@ -64,6 +128,24 @@ export function search(words, typst = false) {
     }
   return [...ranked.values()].sort((a, b) => a[0] - b[0]).map(([, e]) => e).slice(0, 120);
 }
+/** A formula for the archive: complete by itself, also if it is the inside of an align */
+export function toKeep(root, code, typst) {
+  const [n] = root;
+  if (typst || root.length !== 1 || n.kind !== "matrix" || n.tex) return { code: code.trim(), dialect: typst ? "typst" : "latex" };
+  n.tex = "aligned";
+  const whole = F.toTex(root);
+  n.tex = "";
+  return { code: whole, dialect: "latex" };
+}
+/** The code of a saved formula, for a file in this language */
+export function archived({ code, dialect }, typst) {
+  if ((dialect === "typst") === typst) return code;
+  const root = (typst ? F : T).tryParse(code);
+  return root ? (typst ? T : F).toTex(root) : code;
+}
+/** With this one first, and only once */
+export const keep = (all, one, time) => [{ ...one, time }, ...all.filter((x) => x.code !== one.code || x.dialect !== one.dialect)];
+
 const KINDS = { inline: "At the cursor's position in-text", display: "On a line of its own", equation: "Numbered" };
 
 let tabs = "Fractions";
@@ -238,24 +320,77 @@ export function openFormula({ found, text, kind, typst }) {
     field.value = "";
     $("formula-tabs").replaceChildren(...Object.keys(PALETTES).map((t) => el("button", { type: "button", role: "tab", textContent: t, className: t === name ? "on" : "", ariaSelected: String(t === name), onpointerdown: (e) => e.preventDefault(), onclick: () => palette(t) })));
     $("formula-tabs").querySelector(".on").scrollIntoView({ block: "nearest", inline: "nearest" });
-    show(entries(PALETTES[name]));
+    if (name !== "Logic") return show(entries(PALETTES[name]));
+    $("formula-palette").dataset.of = "logic";
+    $("formula-palette").replaceChildren(...Object.entries(LOGIC).flatMap(([title, some]) => [el("h2", { textContent: title }), ...logic(some).map(offer)]));
+    $("formula-palette").scrollTop = 0;
+  }
+  function offer({ tex, name }) {
+    const shown = tex === "\\," || tex === "\\quad" ? "\\text{␣}" : /^[\^_]/.test(tex) ? "x" + tex : tex;
+    const called = typst ? inTypst(tex) : tex;
+    const b = el("button", { type: "button", ariaLabel: name || called, title: name ? `${name} · ${called}` : called }, draw(F.parse(shown), true).math);
+    b.onpointerdown = (e) => e.preventDefault();
+    b.onclick = () => take(tex);
+    return b;
   }
   function show(some) {
-    const piece = ({ tex }) => (tex in NAMES && tex !== "\\infty") || F.isFunction(tex);
+    const piece = ({ tex }) => (tex in NAMES && tex !== "\\infty") || F.isFunction(tex) || !/^(?:\\[A-Za-z]+(\{\w\})?|\\.|.)$/.test(tex);
     $("formula-palette").dataset.of = !some.some(piece) ? "symbols" : some.every(({ tex }) => F.isFunction(tex)) ? "words" : "pieces";
     $("formula-palette").replaceChildren(
-      ...some.map(({ tex, name }) => {
-        const shown = tex === "\\," || tex === "\\quad" ? "\\text{␣}" : /^[\^_]/.test(tex) ? "x" + tex : tex;
-        const called = typst ? inTypst(tex) : tex;
-        const b = el("button", { type: "button", ariaLabel: name || called, title: name ? `${name} · ${called}` : called }, draw(F.parse(shown), true).math);
-        b.onpointerdown = (e) => e.preventDefault();
-        b.onclick = () => take(tex);
-        return b;
-      }),
+      ...some.map(offer),
       ...(some.length ? [] : [el("p", { className: "muted", textContent: typst ? "Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them." : "Nothing here has that name. TeX commands can be typed into the formula itself." })]),
     );
     $("formula-palette").scrollTop = 0;
   }
+  // the archive: below its button, for as long as nothing else is touched
+  const saved = $("formula-saved");
+  const opener = $("formula-archive");
+  function shelve(open) {
+    saved.hidden = !open;
+    opener.ariaExpanded = String(open);
+    if (!open) return;
+    f.commit();
+    $("formula-save").disabled = $("formula-ok").disabled;
+    saved.querySelector("ul").replaceChildren(
+      ...settings.formulas.map((one) => {
+        const code = archived(one, typst);
+        const root = L.tryParse(code);
+        const when = new Date(one.time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+        const b = el("button", { type: "button", className: "saved", title: code }, ...(root ? [draw(root, true).math] : []), el("code", { textContent: code.replace(/\s+/g, " ") }), el("small", { textContent: when }));
+        b.onclick = () => (shelve(false), f.commit(), root ? f.insert([...L.tryParse(code)]) : f.type(code), focus());
+        const bin = el("button", { type: "button", className: "icon trash", ariaLabel: `Delete ${code}` });
+        bin.style.setProperty("--i", "url(icons/trash.svg)");
+        bin.onclick = () => (choose({ formulas: settings.formulas.filter((x) => x !== one) }), shelve(true));
+        return el("li", {}, b, bin);
+      }),
+      ...(settings.formulas.length ? [] : [el("li", { className: "muted", textContent: "No formulas saved yet." })]),
+    );
+    const [o, r] = [dialog.getBoundingClientRect(), opener.getBoundingClientRect()];
+    const middle = r.left + r.width / 2 - o.left;
+    const left = Math.max(8, Math.min(o.width - saved.offsetWidth - 8, middle - saved.offsetWidth / 2));
+    saved.style.left = `${left}px`;
+    saved.style.top = `${r.bottom - o.top + 10}px`;
+    saved.style.maxHeight = `${Math.max(160, Math.min(460, (visualViewport?.height ?? innerHeight) - r.bottom - 22))}px`;
+    saved.querySelector(".tip").style.left = `${middle - left}px`;
+  }
+  opener.onclick = () => shelve(saved.hidden);
+  $("formula-save").onclick = () => {
+    if ($("formula-ok").disabled) return;
+    choose({ formulas: keep(settings.formulas, toKeep(f.root, tex.value, typst), Date.now()) });
+    shelve(true);
+    saved.querySelector("ul").scrollTop = 0;
+  };
+  for (const b of [opener, $("formula-save")]) b.onpointerdown = (e) => e.preventDefault(); // the keyboard stays
+  dialog.addEventListener("pointerdown", (e) => saved.hidden || e.target.closest("#formula-saved, #formula-archive") || shelve(false), { signal: signal() });
+  dialog.addEventListener("keydown", (e) => { // Escape closes the archive before the editor
+    if (e.key !== "Escape" || saved.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    shelve(false);
+    focus();
+  }, { signal: signal(), capture: true });
+  shelve(false);
+
   const accept = () => {
     f.commit();
     if (!$("formula-ok").disabled) finish({ tex: tex.value.trim(), kind: kinds.value, packages: L.packages(f.root) });
@@ -277,8 +412,10 @@ export function openFormula({ found, text, kind, typst }) {
     const { left, top } = dialog.getBoundingClientRect();
     moving = true;
     dialog.close();
+    shelve(false);
     dialog.classList.add("free");
     dialog.show();
+    fit();
     move(left + 24, top + 24);
     lay();
     focus();
@@ -301,18 +438,37 @@ export function openFormula({ found, text, kind, typst }) {
   header.onpointermove = (e) => held && move(e.clientX - held[0], e.clientY - held[1]);
   header.onpointerup = header.onpointercancel = () => (held = null);
   kinds.onchange = lay;
-  const fit = () => { // into what a keyboard on the screen leaves
-    dialog.style.setProperty("--tall", `${visualViewport.height}px`);
-    dialog.classList.toggle("low", visualViewport.height < 600);
+  /** Into what a keyboard on the screen leaves: below the sigma and pointing at it, or over the toolbar if there is little room. */
+  const fit = () => {
+    const free = dialog.classList.contains("free");
+    const sigma = $("sigma").getBoundingClientRect(); // of no size where the window is too narrow for it
+    const all = visualViewport?.height ?? innerHeight;
+    const safe = parseFloat(getComputedStyle($("work")).paddingTop) || 0;
+    const points = !free && sigma.width > 0 && all - sigma.bottom >= 415;
+    const top = points ? sigma.bottom + 9 : safe + 10;
+    dialog.style.setProperty("--tall", `${all - top - 12}px`);
+    const low = all - top < 590;
+    dialog.classList.toggle("low", low);
+    if (low) $("formula-grid").before($("formula-detach")); // it has no line of its own then
+    else $("formula-body").prepend($("formula-detach"));
+    $("formula-tip").hidden = !points;
+    if (free) return move(dialog.offsetLeft, dialog.offsetTop);
+    const middle = sigma.left + sigma.width / 2;
+    const wide = dialog.offsetWidth;
+    const left = points ? Math.max(8, Math.min(innerWidth - wide - 8, middle - 56)) : (innerWidth - wide) / 2;
+    dialog.style.left = `${left}px`;
+    dialog.style.top = `${top}px`;
+    $("formula-tip").style.left = `${Math.max(26, Math.min(wide - 26, middle - left))}px`;
   };
-  visualViewport?.addEventListener("resize", () => (fit(), place()), { signal: signal() });
-  fit();
-  addEventListener("resize", () => ((spots = null), place(), dialog.classList.contains("free") && move(dialog.offsetLeft, dialog.offsetTop)), { signal: signal() });
+  const refit = () => ((spots = null), shelve(false), fit(), place());
+  visualViewport?.addEventListener("resize", refit, { signal: signal() });
+  addEventListener("resize", refit, { signal: signal() });
 
   tex.value = text;
   const root = L.tryParse(text, lines);
   if (root) f.set(root);
   dialog.showModal();
+  fit();
   palette(tabs);
   forget();
   lay();

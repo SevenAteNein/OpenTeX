@@ -13,6 +13,14 @@ const nearestStop = (r, stops, x) => {
   return best;
 };
 
+/** The first empty slot, also of what is within a piece */
+function firstEmpty(nodes) {
+  for (const s of nodes.flatMap((n) => n.slots)) {
+    const found = s.length ? firstEmpty(s) : s;
+    if (found) return found;
+  }
+  return null;
+}
 export class Formula {
   constructor(changed = () => {}, moved = () => {}, typst = false) {
     Object.assign(this, { changed, moved, typst, places: () => [], anchor: null, pending: "", prefix: "", past: [], future: [] });
@@ -141,7 +149,7 @@ export class Formula {
     this.remember();
     const taken = this.cutOut();
     const [row, i] = this.at;
-    const hollow = () => nodes.flatMap((n) => n.slots).find((s) => !s.length);
+    const hollow = () => firstEmpty(nodes);
     if (taken.length && hollow()) F.put(hollow(), 0, taken);
     const end = F.put(row, i, nodes);
     this.at = hollow() ? [hollow(), 0] : [row, end];

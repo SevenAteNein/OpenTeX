@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRectF, QSequentialAnimationGroup, Qt, QUrl, QVariantAnimation, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSequentialAnimationGroup,
+    QSize,
+    Qt,
+    QUrl,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -23,7 +35,7 @@ from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY, needs_translation
 
 from .about_tools import InfoDot
-from .bubble import BELOW, outline
+from .bubble import ABOVE, BELOW, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import Dropdown, FadeLine
@@ -80,6 +92,8 @@ class Popover(QWidget):
         self.setObjectName("popover")
         self.c = colours
         self._tip = 0.0
+        self._side = BELOW
+        self._button: QWidget | None = None
 
     def show_below(self, button: QWidget) -> None:
         self.adjustSize()
@@ -93,12 +107,37 @@ class Popover(QWidget):
         fade_in(self)
         self.show()
 
+    def show_at(self, button: QWidget) -> None:
+        """Below the button or above it, wherever there is room."""
+        self._button, self._inner = button, self.layout().contentsMargins()
+        self.settle()
+        fade_in(self)
+        self.show()
+
+    def settle(self) -> None:
+        """Again at its button, after it has grown or shrunk."""
+        a, m = self.ARROW, self._inner
+        button = QRect(self._button.mapToGlobal(QPoint(0, 0)), self._button.size())
+        self.layout().activate()
+        inner = self.layout().totalSizeHint() if self.layout().contentsMargins() == m else self.layout().totalSizeHint() - QSize(0, a)
+        area = self._button.screen().availableGeometry().adjusted(8, 8, -8, -8)
+        below = button.bottom() + inner.height() + a <= area.bottom() or button.top() - area.top() < area.bottom() - button.bottom()
+        self._side = BELOW if below else ABOVE
+        self.layout().setContentsMargins(m.left(), m.top() + a * below, m.right(), m.bottom() + a * (not below))
+        self.layout().activate()
+        self.setFixedSize(inner + QSize(0, a))
+        tip = button.center().x()
+        x = max(area.left(), min(tip - self.width() // 2, area.right() - self.width()))
+        self._tip = min(max(tip - x, 30), self.width() - 30)
+        self.move(x, button.bottom() - 1 if below else button.top() + 1 - self.height())
+        self.update()
+
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setBrush(QColor(self.c.toolbar))
         p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE))
+        p.drawPath(outline(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE))
 
 
 class ProjectPopover(Popover):

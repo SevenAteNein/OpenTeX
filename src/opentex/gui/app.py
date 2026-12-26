@@ -738,7 +738,7 @@ class MainWindow(QMainWindow):
             self.formula_window.raise_()
             self.formula_window.activateWindow()
             return
-        self.formula_window = FormulaEditor(ed, self._dialect(ed), self.colors, self)
+        self.formula_window = FormulaEditor(ed, self._dialect(ed), self.colors, self, self.settings)
         if self.b_formula.isVisible():
             self.formula_window.attach(self.b_formula)
         else:

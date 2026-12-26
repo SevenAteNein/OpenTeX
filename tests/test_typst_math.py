@@ -46,9 +46,9 @@ def test_brackets_that_nothing_closes_take_no_time():
 
 def _pieces() -> tuple[list[str], list[str]]:
     from opentex.core.latex_data import symbol_groups
-    from opentex.gui.formula import PALETTES
+    from opentex.gui.formula import LOGIC, PALETTES
 
-    pieces = [t for _, items in PALETTES for t in items if t[0] in "\\^_"]
+    pieces = [t for name, items in PALETTES if name != "Logic" for t in items if t[0] in "\\^_"] + [t for _, some in LOGIC for t, _ in some]
     pieces += ["\\dfrac{}{}", "\\dbinom{}{}", "\\overset{}{}", "\\underset{}{}", "\\operatorname*{ab}", "\\boldsymbol{}", "\\text{ if }", "\\textbf{x}", "\\left(\\right]", "\\left.\\right)"]
     return pieces, [s["cmd"] for g in symbol_groups() for s in g["symbols"] if re.fullmatch(r"\\[A-Za-z]+(\{\w\})?|\\.", s["cmd"])]
 

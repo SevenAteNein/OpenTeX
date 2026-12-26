@@ -4415,3 +4415,472 @@ msgstr "Typst kopieren"
 #: src/opentex/gui/formula.py
 msgid "Nothing here has that name. Typst’s names can be typed into the formula itself, with a space after them."
 msgstr "Nichts hier heißt so. Namen aus Typst können in die Formel selbst geschrieben werden, mit einem Leerzeichen dahinter."
+
+#: src/opentex/gui/formula.py
+msgid "Classical logic"
+msgstr "Klassische Logik"
+
+#: src/opentex/gui/formula.py
+msgid "Quantifiers and definitions"
+msgstr "Quantoren und Definitionen"
+
+#: src/opentex/gui/formula.py
+msgid "Proofs and models"
+msgstr "Beweise und Modelle"
+
+#: src/opentex/gui/formula.py
+msgid "Forms of argument"
+msgstr "Schlussformen"
+
+#: src/opentex/gui/formula.py
+msgid "Modal, temporal, and epistemic logic"
+msgstr "Modale, temporale, und epistemische Logik"
+
+#: src/opentex/gui/formula.py
+msgid "Intuitionistic, linear, and relevance logic"
+msgstr "Intuitionistische, lineare, und Relevanzlogik"
+
+#: src/opentex/gui/formula.py
+msgid "Many-valued and fuzzy logic"
+msgstr "Mehrwertige und Fuzzylogik"
+
+#: src/opentex/gui/formula.py
+msgid "Truth functions of fuzzy logic"
+msgstr "Wahrheitsfunktionen der Fuzzylogik"
+
+#: src/opentex/gui/formula.py
+msgid "Logic"
+msgstr "Logik"
+
+#: src/opentex/gui/formula.py
+#, python-brace-format
+msgid "Insert {formula}"
+msgstr "{formula} einfügen"
+
+#: src/opentex/gui/formula.py
+msgid "Save formula for later"
+msgstr "Formel für später sichern"
+
+#: src/opentex/gui/formula.py
+msgid "Archive"
+msgstr "Archiv"
+
+#: src/opentex/gui/formula.py
+msgid "Save this formula for later, or take one that was saved"
+msgstr "Diese Formel für später sichern oder eine gesicherte nehmen"
+
+#: src/opentex/gui/formula.py
+msgid "not, negation"
+msgstr "nicht, Negation"
+
+#: src/opentex/gui/formula.py
+msgid "and, conjunction"
+msgstr "und, Konjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "or, disjunction"
+msgstr "oder, Disjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "implies: if … then"
+msgstr "impliziert: wenn … dann"
+
+#: src/opentex/gui/formula.py
+msgid "if and only if, biconditional"
+msgstr "genau dann, wenn, Bikonditional"
+
+#: src/opentex/gui/formula.py
+msgid "exclusive or"
+msgstr "entweder oder, ausschließendes Oder"
+
+#: src/opentex/gui/formula.py
+msgid "nand, Sheffer stroke"
+msgstr "nand, Sheffer-Strich"
+
+#: src/opentex/gui/formula.py
+msgid "nor, Peirce arrow"
+msgstr "nor, Peirce-Pfeil"
+
+#: src/opentex/gui/formula.py
+msgid "true, tautology"
+msgstr "wahr, Tautologie"
+
+#: src/opentex/gui/formula.py
+msgid "false, contradiction"
+msgstr "falsch, Widerspruch"
+
+#: src/opentex/gui/formula.py
+msgid "logically equivalent"
+msgstr "logisch äquivalent"
+
+#: src/opentex/gui/formula.py
+msgid "follows, implication between statements"
+msgstr "folgt, Implikation zwischen Aussagen"
+
+#: src/opentex/gui/formula.py
+msgid "equivalence between statements"
+msgstr "Äquivalenz zwischen Aussagen"
+
+#: src/opentex/gui/formula.py
+msgid "conjunction of many"
+msgstr "Konjunktion von vielen"
+
+#: src/opentex/gui/formula.py
+msgid "disjunction of many"
+msgstr "Disjunktion von vielen"
+
+#: src/opentex/gui/formula.py
+msgid "for all, universal quantifier"
+msgstr "für alle, Allquantor"
+
+#: src/opentex/gui/formula.py
+msgid "there is, existential quantifier"
+msgstr "es gibt, Existenzquantor"
+
+#: src/opentex/gui/formula.py
+msgid "there is no"
+msgstr "es gibt kein"
+
+#: src/opentex/gui/formula.py
+msgid "there is exactly one"
+msgstr "es gibt genau ein"
+
+#: src/opentex/gui/formula.py
+msgid "equal, identity"
+msgstr "gleich, Identität"
+
+#: src/opentex/gui/formula.py
+msgid "not equal"
+msgstr "nicht gleich, ungleich"
+
+#: src/opentex/gui/formula.py
+msgid "element of"
+msgstr "Element von"
+
+#: src/opentex/gui/formula.py
+msgid "the one that, definite description"
+msgstr "dasjenige, das: bestimmte Kennzeichnung"
+
+#: src/opentex/gui/formula.py
+msgid "lambda, abstraction"
+msgstr "Lambda, Abstraktion"
+
+#: src/opentex/gui/formula.py
+msgid "is mapped to"
+msgstr "wird abgebildet auf"
+
+#: src/opentex/gui/formula.py
+msgid "substitution: this in place of that"
+msgstr "Ersetzung: dies anstelle von jenem"
+
+#: src/opentex/gui/formula.py
+msgid "is defined as"
+msgstr "ist definiert als"
+
+#: src/opentex/gui/formula.py
+msgid "provable, derivable"
+msgstr "beweisbar, ableitbar"
+
+#: src/opentex/gui/formula.py
+msgid "not provable"
+msgstr "nicht beweisbar"
+
+#: src/opentex/gui/formula.py
+msgid "derivable from each other"
+msgstr "auseinander ableitbar"
+
+#: src/opentex/gui/formula.py
+msgid "entails, true in a model"
+msgstr "folgt semantisch, wahr in einem Modell"
+
+#: src/opentex/gui/formula.py
+msgid "does not entail"
+msgstr "folgt nicht semantisch"
+
+#: src/opentex/gui/formula.py
+msgid "inference rule, premises above the conclusion"
+msgstr "Schlussregel, Prämissen über der Konklusion"
+
+#: src/opentex/gui/formula.py
+msgid "therefore"
+msgstr "also, folglich"
+
+#: src/opentex/gui/formula.py
+msgid "because"
+msgstr "weil, da"
+
+#: src/opentex/gui/formula.py
+msgid "meaning, interpretation, truth value"
+msgstr "Bedeutung, Interpretation, Wahrheitswert"
+
+#: src/opentex/gui/formula.py
+msgid "quotation corners, Gödel number"
+msgstr "Quine-Ecken, Gödelnummer"
+
+#: src/opentex/gui/formula.py
+msgid "end of a proof, QED"
+msgstr "Ende eines Beweises, q. e. d."
+
+#: src/opentex/gui/formula.py
+msgid "modus ponens, affirming the antecedent"
+msgstr "Modus ponens, Bejahung des Antezedens"
+
+#: src/opentex/gui/formula.py
+msgid "modus tollens, denying the consequent"
+msgstr "Modus tollens, Verneinung des Konsequens"
+
+#: src/opentex/gui/formula.py
+msgid "hypothetical syllogism, chain"
+msgstr "hypothetischer Syllogismus, Kettenschluss"
+
+#: src/opentex/gui/formula.py
+msgid "disjunctive syllogism"
+msgstr "disjunktiver Syllogismus"
+
+#: src/opentex/gui/formula.py
+msgid "introducing a conjunction"
+msgstr "Einführung einer Konjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "ex falso: anything follows from a contradiction"
+msgstr "ex falso: aus einem Widerspruch folgt alles"
+
+#: src/opentex/gui/formula.py
+msgid "double negation"
+msgstr "doppelte Verneinung"
+
+#: src/opentex/gui/formula.py
+msgid "generalization"
+msgstr "Generalisierung"
+
+#: src/opentex/gui/formula.py
+msgid "necessitation"
+msgstr "Nezessitation, Notwendigkeitsregel"
+
+#: src/opentex/gui/formula.py
+msgid "cut, in a context"
+msgstr "Schnitt, in einem Kontext"
+
+#: src/opentex/gui/formula.py
+msgid "fuzzy modus ponens, with degrees of truth"
+msgstr "Fuzzy-Modus-ponens, mit Wahrheitsgraden"
+
+#: src/opentex/gui/formula.py
+msgid "necessarily, always"
+msgstr "notwendig, immer"
+
+#: src/opentex/gui/formula.py
+msgid "possibly, eventually"
+msgstr "möglich, irgendwann"
+
+#: src/opentex/gui/formula.py
+msgid "necessarily, for an index or agent"
+msgstr "notwendig, für einen Index oder Agenten"
+
+#: src/opentex/gui/formula.py
+msgid "possibly, for an index or agent"
+msgstr "möglich, für einen Index oder Agenten"
+
+#: src/opentex/gui/formula.py
+msgid "at the next moment"
+msgstr "im nächsten Augenblick"
+
+#: src/opentex/gui/formula.py
+msgid "until"
+msgstr "bis"
+
+#: src/opentex/gui/formula.py
+msgid "always in the past"
+msgstr "in der Vergangenheit immer"
+
+#: src/opentex/gui/formula.py
+msgid "once in the past"
+msgstr "in der Vergangenheit einmal"
+
+#: src/opentex/gui/formula.py
+msgid "after every run of a program"
+msgstr "nach jedem Lauf eines Programms"
+
+#: src/opentex/gui/formula.py
+msgid "after some run of a program"
+msgstr "nach einem Lauf eines Programms"
+
+#: src/opentex/gui/formula.py
+msgid "somebody knows"
+msgstr "jemand weiß"
+
+#: src/opentex/gui/formula.py
+msgid "somebody believes"
+msgstr "jemand glaubt"
+
+#: src/opentex/gui/formula.py
+msgid "common knowledge of a group"
+msgstr "gemeinsames Wissen einer Gruppe"
+
+#: src/opentex/gui/formula.py
+msgid "obligatory"
+msgstr "geboten"
+
+#: src/opentex/gui/formula.py
+msgid "permitted"
+msgstr "erlaubt"
+
+#: src/opentex/gui/formula.py
+msgid "forbidden"
+msgstr "verboten"
+
+#: src/opentex/gui/formula.py
+msgid "counterfactual: if it were … it would"
+msgstr "kontrafaktisch: wenn es so wäre … würde"
+
+#: src/opentex/gui/formula.py
+msgid "forces"
+msgstr "erzwingt"
+
+#: src/opentex/gui/formula.py
+msgid "does not force"
+msgstr "erzwingt nicht"
+
+#: src/opentex/gui/formula.py
+msgid "linear implication"
+msgstr "lineare Implikation"
+
+#: src/opentex/gui/formula.py
+msgid "multiplicative conjunction, tensor"
+msgstr "multiplikative Konjunktion, Tensor"
+
+#: src/opentex/gui/formula.py
+msgid "additive conjunction, with"
+msgstr "additive Konjunktion, mit"
+
+#: src/opentex/gui/formula.py
+msgid "additive disjunction"
+msgstr "additive Disjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "of course, as often as needed"
+msgstr "natürlich, so oft wie nötig"
+
+#: src/opentex/gui/formula.py
+msgid "why not"
+msgstr "warum nicht"
+
+#: src/opentex/gui/formula.py
+msgid "linear negation"
+msgstr "lineare Negation"
+
+#: src/opentex/gui/formula.py
+msgid "fusion, or consistency operator"
+msgstr "Fusion oder Konsistenzoperator"
+
+#: src/opentex/gui/formula.py
+msgid "strong conjunction, t-norm"
+msgstr "starke Konjunktion, t-Norm"
+
+#: src/opentex/gui/formula.py
+msgid "strong disjunction, t-conorm"
+msgstr "starke Disjunktion, t-Conorm"
+
+#: src/opentex/gui/formula.py
+msgid "product of truth values"
+msgstr "Produkt von Wahrheitswerten"
+
+#: src/opentex/gui/formula.py
+msgid "any t-norm"
+msgstr "irgendeine t-Norm"
+
+#: src/opentex/gui/formula.py
+msgid "weak conjunction, minimum"
+msgstr "schwache Konjunktion, Minimum"
+
+#: src/opentex/gui/formula.py
+msgid "weak disjunction, maximum"
+msgstr "schwache Disjunktion, Maximum"
+
+#: src/opentex/gui/formula.py
+msgid "residuum, fuzzy implication"
+msgstr "Residuum, Fuzzy-Implikation"
+
+#: src/opentex/gui/formula.py
+msgid "implication of a certain logic"
+msgstr "Implikation einer bestimmten Logik"
+
+#: src/opentex/gui/formula.py
+msgid "involutive negation"
+msgstr "involutive Negation"
+
+#: src/opentex/gui/formula.py
+msgid "Baaz delta, fully true"
+msgstr "Baaz-Delta, völlig wahr"
+
+#: src/opentex/gui/formula.py
+msgid "truth values from 0 to 1"
+msgstr "Wahrheitswerte von 0 bis 1"
+
+#: src/opentex/gui/formula.py
+msgid "half true"
+msgstr "halb wahr"
+
+#: src/opentex/gui/formula.py
+msgid "degree of membership"
+msgstr "Zugehörigkeitsgrad"
+
+#: src/opentex/gui/formula.py
+msgid "fuzzy set"
+msgstr "Fuzzymenge, unscharfe Menge"
+
+#: src/opentex/gui/formula.py
+msgid "minimum of truth values"
+msgstr "Minimum von Wahrheitswerten"
+
+#: src/opentex/gui/formula.py
+msgid "maximum of truth values"
+msgstr "Maximum von Wahrheitswerten"
+
+#: src/opentex/gui/formula.py
+msgid "value of “for all”, infimum"
+msgstr "Wert von „für alle“, Infimum"
+
+#: src/opentex/gui/formula.py
+msgid "value of “there is”, supremum"
+msgstr "Wert von „es gibt“, Supremum"
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz conjunction"
+msgstr "Łukasiewicz-Konjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz implication"
+msgstr "Łukasiewicz-Implikation"
+
+#: src/opentex/gui/formula.py
+msgid "Gödel conjunction"
+msgstr "Gödel-Konjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "Gödel implication"
+msgstr "Gödel-Implikation"
+
+#: src/opentex/gui/formula.py
+msgid "product conjunction"
+msgstr "Produkt-Konjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "product implication, Goguen"
+msgstr "Produkt-Implikation, Goguen"
+
+#: src/opentex/gui/formula.py
+msgid "standard negation"
+msgstr "Standardnegation"
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz disjunction"
+msgstr "Łukasiewicz-Disjunktion"
+
+#: src/opentex/gui/formula.py
+msgid "Delete this formula from the archive"
+msgstr "Diese Formel aus dem Archiv löschen"
+
+#: src/opentex/gui/formula.py
+msgid "No formulas saved yet."
+msgstr "Noch keine Formeln gesichert."

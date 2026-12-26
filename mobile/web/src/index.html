@@ -111,14 +111,16 @@
       <div id="panel-body"></div>
     </dialog>
     <dialog id="formula" aria-labelledby="formula-title">
+      <i id="formula-tip" class="tip" hidden></i>
+      <div id="formula-body">
       <button id="formula-detach" type="button">Click here to detach as a floating window</button>
       <header>
-        <h1 id="formula-title">Formula</h1>
-        <label>Where is this formula going to go?<select id="formula-kind"></select></label>
+        <h1 id="formula-title">Formula editor</h1>
         <span class="grow"></span>
         <button id="formula-undo" type="button" class="icon" style="--i: url(icons/undo.svg)" aria-label="Undo"></button>
         <button id="formula-redo" type="button" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
         <button id="formula-close" type="button">Cancel</button>
+        <button id="formula-archive" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="formula-saved">Archive</button>
         <button id="formula-ok" type="button" class="primary">Insert</button>
       </header>
       <input id="formula-search" type="search" placeholder="Search pieces and symbols, such as “infinity”" aria-label="Search pieces and symbols" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" />
@@ -140,7 +142,17 @@
         </div>
       </div>
       <textarea id="formula-tex" rows="2" aria-label="The formula as TeX" placeholder="The same as TeX" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-      <small id="formula-note" role="status"></small>
+      <div id="formula-foot">
+        <label>Where is this formula going to go?<select id="formula-kind"></select></label>
+        <small id="formula-note" role="status"></small>
+      </div>
+      </div>
+      <div id="formula-saved" role="dialog" aria-label="Archive" hidden>
+        <i class="tip"></i>
+        <button id="formula-save" type="button">Save formula for later</button>
+        <hr />
+        <ul></ul>
+      </div>
     </dialog>
     <dialog id="trouble" aria-labelledby="trouble-title">
       <form method="dialog">

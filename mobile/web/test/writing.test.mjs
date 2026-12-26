@@ -9,7 +9,7 @@ import * as F from "../src/formula.js";
 import * as T from "../src/formula-typst.js";
 import { roleOf } from "../src/filelist.js";
 import { Formula } from "../src/formula-edit.js";
-import { inTypst, NAMES, PALETTES, search } from "../src/formula-panel.js";
+import { archived, inTypst, keep, LOGIC, NAMES, PALETTES, search, toKeep } from "../src/formula-panel.js";
 import { AROUND, lacks, load, preambleEnd } from "../src/macros.js";
 import { draw } from "../src/mathml.js";
 import { parse as synctex, source } from "../src/synctex.js";
@@ -156,14 +156,31 @@ test("the pieces on offer are the desktop's, and can be searched", () => {
 import ast
 from opentex.core import formula
 body = ast.parse(open(q + "src/opentex/gui/formula.py", encoding="utf-8").read()).body
-read = lambda name: next(eval(compile(ast.Expression(n.value), "", "eval"), {"N": str, "F": formula}) for n in body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == name)
-answer = [read("PALETTES"), read("NAMES")]`,
+logic = ()
+read = lambda name: next(eval(compile(ast.Expression(n.value), "", "eval"), {"N": str, "F": formula, "LOGIC": logic}) for n in body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == name)
+logic = read("LOGIC")
+answer = [read("PALETTES"), read("NAMES"), logic]`,
     top,
   );
   assert.deepEqual(NAMES, theirs[1]);
+  assert.deepEqual(Object.entries(LOGIC), theirs[2]);
+  assert.equal(search("Łukasiewicz implication")[0].tex, "x\\Rightarrow y=\\min\\left(1,1-x+y\\right)");
+  assert.ok(search("fuzzy").some((e) => e.tex === "\\otimes") && search("t-norm").some((e) => e.tex === "\\otimes") && search("modus ponens").length === 2);
+  for (const some of Object.values(LOGIC)) for (const [tex] of some) assert.ok(!/raw/.test(JSON.stringify(F.parse(tex), (k, v) => (k === "row" || k === "owner" ? undefined : v))), tex);
   assert.deepEqual(Object.entries(PALETTES).map(([name, items]) => [name, [...items].sort()]), theirs[0].map(([name, items]) => [name, [...items].sort()]));
   for (const [words, tex] of Object.entries({ infinity: "\\infty", infty: "\\infty", series: "\\sum_{}^{\\infty}", "square root": "\\sqrt{}", "\\alpha": "\\alpha", sin: "\\sin" })) assert.equal(search(words)[0].tex, tex, words);
   assert.deepEqual(search("zzz"), []);
+});
+test("formulas are kept for later, and come back in the file's language", () => {
+  const [a, b] = [{ code: "\\frac{1}{2}", dialect: "latex" }, { code: "1/2", dialect: "typst" }];
+  assert.deepEqual(keep(keep(keep([], a, 1), b, 2), a, 3), [{ ...a, time: 3 }, { ...b, time: 2 }]);
+  assert.deepEqual([archived(a, false), archived(a, true), archived(b, true), archived(b, false)], ["\\frac{1}{2}", "1/2", "1/2", "\\frac{1}{2}"]);
+  assert.deepEqual(toKeep(F.parse("a&=b\\\\c&=d", true), "", false), { code: "\\begin{aligned} a & =b \\\\ c & =d \\end{aligned}", dialect: "latex" });
+  assert.deepEqual(toKeep(F.parse("x"), " x ", false), { code: "x", dialect: "latex" });
+  const f = new Formula();
+  f.insertTex("\\left[\\!\\left[\\right]\\!\\right]"); // the empty box is within a piece
+  f.type("p");
+  assert.equal(F.toTex(f.root).replaceAll(" ", ""), "\\left[\\!\\left[p\\right]\\!\\right]");
 });
 test("matrices grow and shrink", () => {
   const f = new Formula();

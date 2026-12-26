@@ -303,6 +303,10 @@ Greek one. The source below follows, and can be written in as well. What the edi
 writes LaTeX, Plain TeX, ConTeXt, or Typst, as the document needs, and adds missing packages to a LaTeX preamble. In Typst
 documents, a name such as `alpha` becomes its symbol with the space after it, and TeX that you paste becomes Typst.
 
+Its *Logic* tab goes from classical logic by way of proofs, forms of argument, and modal, linear, and other logics to fuzzy
+logic. *Archive* saves the formula for later, and lists those you saved with their code, date, and time: click one to put it
+in at the cursor, in the document's own language. The archive belongs to you and not to a project, and stays on this device.
+
 **The *Macros* menu** has bold, italic, underline, and strikethrough in the words of each format, and macros of your own: a
 name, what goes before and after the selection, and a shortcut if you like.
 

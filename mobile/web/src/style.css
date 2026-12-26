@@ -33,7 +33,7 @@ input:focus-visible, textarea:focus-visible { outline-offset: -2px; } /* what sc
 p { margin: 0; }
 
 main { position: relative; height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-main > header, dialog > header { display: flex; align-items: center; gap: 10px; }
+main > header, dialog > header, #formula header { display: flex; align-items: center; gap: 10px; }
 /* --beside and --below: the room of a window's own buttons (Pages.swift) */
 #home > header { padding: calc(30px + var(--below, 0px)) 32px 20px; align-items: flex-end; flex-wrap: wrap; }
 .ways { flex: 1 1 300px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } /* what wraps goes to the right */
@@ -249,31 +249,49 @@ aside .primary, aside .wide { width: 100%; margin-top: 8px; }
 /* the formula editor */
 @font-face { font-family: OpenTeXMath; src: url(typst/fonts/NewCMMath-Regular.otf); font-display: swap; }
 math { font-family: OpenTeXMath, "STIX Two Math", "Noto Sans Math", math; }
-#formula { width: min(760px, 96vw); margin-top: calc(env(safe-area-inset-top) + 10px); padding: 14px 16px; max-height: calc(var(--tall, 100vh) - env(safe-area-inset-top) - 20px); }
-#formula[open] { display: flex; flex-direction: column; gap: 8px; }
-#formula > * { flex: none; }
-#formula > #formula-view { flex: 0 1 auto; min-height: 104px; max-height: 320px; }
+#formula { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; width: min(760px, 96vw); max-height: none; overflow: visible; } /* place() and move() say where */
+#formula-body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; max-height: var(--tall, 90vh); overflow: auto; border-radius: inherit; }
+#formula-body > * { flex: none; }
+#formula-body > #formula-view { flex: 0 1 auto; min-height: 104px; max-height: 320px; }
 #formula h1 { font-size: 20px; }
-#formula header { align-items: flex-end; }
-#formula header h1 { align-self: center; }
-#formula label { display: grid; gap: 3px; margin-left: 6px; font-size: 12px; color: var(--muted); }
+#formula header button:not(.icon) { width: 92px; padding: 0; } /* alike */
+#formula-foot { display: flex; align-items: flex-end; gap: 14px; }
+#formula-foot #formula-note { flex: 1; min-width: 0; padding-bottom: 8px; }
+#formula label { display: grid; justify-items: start; gap: 3px; font-size: 12px; color: var(--muted); }
+/* the point of a popover: a square on its corner, of which one half shows */
+.tip { position: absolute; top: -8px; width: 15px; height: 15px; margin-left: -7.5px; border: 1px solid var(--line); border-width: 1px 0 0 1px; border-radius: 3px 0 0; background: var(--side); transform: rotate(45deg); }
+#formula-saved { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: min(380px, 90vw); padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--side); box-shadow: 0 10px 36px #0008; }
+#formula-saved hr { flex: none; width: 100%; height: 1px; margin: 0; border: 0; background: linear-gradient(90deg, transparent, var(--muted), transparent); }
+#formula-saved ul { flex: 0 1 auto; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#formula-saved li { display: flex; align-items: center; gap: 4px; }
+#formula-saved li.muted { justify-content: center; padding: 8px; font-size: 14px; }
+#formula-save { flex: none; align-self: center; min-height: 36px; border: 0; background: none; color: var(--accent); font-weight: 600; }
+.saved { flex: 1; min-width: 0; min-height: 0; display: grid; justify-items: start; gap: 2px; padding: 8px 10px; border: 0; background: none; text-align: left; }
+.saved > * { max-width: 100%; overflow: hidden; }
+.saved math { max-height: 90px; font-size: 19px; }
+.saved code { font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.saved small { font-size: 12px; color: var(--muted); }
+.trash { flex: none; color: var(--error); }
 #formula label select { min-height: 36px; font-size: 15px; }
 #formula-detach { align-self: center; min-height: 24px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; }
-#formula.free { position: fixed; z-index: 5; inset: 0 auto auto 0; margin: 0; box-shadow: 0 12px 48px #0009; }
+#formula.free { z-index: 5; box-shadow: 0 12px 48px #0009; }
 #formula.free header { cursor: move; touch-action: none; }
 #formula.free #formula-detach { display: none; }
-#formula.low { gap: 6px; padding-block: 8px; }
-#formula.low > #formula-tex, #formula.low > #formula-note:empty { display: none; }
-#formula.low > #formula-palette { height: 64px; }
-#formula.low > #formula-view { min-height: 84px; padding-block: 10px; }
+.low #formula-body { gap: 6px; padding-block: 8px; }
+.low #formula-tex, #formula-moves:has(#formula-grid:not([hidden])) #formula-detach { display: none; }
+#formula.low label { display: flex; align-items: center; gap: 8px; }
+.low #formula-palette { height: 64px; }
+.low #formula-body > #formula-view { min-height: 84px; padding-block: 10px; }
 #formula-search { min-height: 38px; background: var(--bg); }
+#formula-palette h2 { width: 100%; min-height: 20px; padding: 0; font-size: 12px; font-weight: 400; color: var(--muted); }
 #formula-palette p { padding: 8px; font-size: 14px; }
 #formula-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 #formula-tabs button { flex: none; min-height: 34px; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 14px; }
 #formula-tabs .on { background: var(--card); color: var(--accent); }
-#formula-palette { display: flex; flex-wrap: wrap; align-content: start; gap: 6px; height: 122px; overflow-y: auto; }
+#formula-palette { display: flex; flex-wrap: wrap; align-content: start; gap: 6px; height: 138px; overflow-y: auto; }
 #formula-palette button { display: grid; place-content: center; min-width: 46px; height: 36px; min-height: 0; padding: 0 6px; font-size: 18px; overflow: hidden; }
 #formula-palette[data-of="pieces"] button { min-width: 66px; height: 58px; font-size: 15px; }
+#formula-palette[data-of="logic"] button { height: 50px; font-size: 16px; }
 #formula-palette .hole, #formula-math .hole { color: var(--muted); }
 #formula-view { position: relative; display: flex; overflow: auto; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); touch-action: none; cursor: text; }
 #formula-view.on { border-color: var(--accent); }

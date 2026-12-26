@@ -60,6 +60,7 @@ class Settings:
     permits: dict[str, list[str]] = field(default_factory=dict)
     # The Macros menu, beyond what it has by itself: name, before, after, shortcut.
     macros: list[dict] = field(default_factory=list)
+    formulas: list[dict] = field(default_factory=list)  # saved for later in the formula editor: code, dialect, time; the last one first
     collab_name: str = ""  # shown to the people you co-work with
     person: str = ""  # a random id by which the others' computers know whose changes are whose
     collab_relay: str = ""  # an iroh relay of one's own; empty = the public ones

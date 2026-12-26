@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
+import time
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -20,6 +21,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QDialog,
     QGridLayout,
     QHBoxLayout,
@@ -37,12 +39,14 @@ from PySide6.QtWidgets import (
 from opentex.core import formula as F
 from opentex.core.i18n import N, tr
 from opentex.core.latex_data import symbol_groups
+from opentex.core.settings import Settings
 from opentex.core.typst_math import to_symbol as typst_symbol
 
 from .bubble import BELOW, outline
 from .motion import fade_in
+from .popover import Popover
 from .theme import Colors, mono_family
-from .widgets import Dropdown
+from .widgets import Dropdown, FadeLine, icon
 
 FONTS = ("STIX Two Text", "STIXGeneral", "Latin Modern Roman", "Cambria", "Times New Roman", "Liberation Serif", "DejaVu Serif")
 SMALLER, LEAST = 0.72, 0.5
@@ -766,17 +770,17 @@ class Canvas(QWidget):
         self._remember()
         taken = self._cut_out()
         row, i = self.at
-        hollow = next((s for n in nodes for s in n.slots if not s), None) if into else None
+        hollow = _hollow(nodes) if into else None
         if taken and hollow is not None:
             hollow.put(0, taken)
-            hollow = next((s for n in nodes for s in n.slots if not s), None)
+            hollow = _hollow(nodes)
         end = row.put(i, nodes)
         self.at = (hollow, 0) if hollow is not None else (row, end)
         self._edited()
 
-    def insert_tex(self, tex: str) -> bool:
+    def insert_tex(self, tex: str, dialect: str = "latex") -> bool:
         try:
-            self.insert(list(F.parse(tex)))
+            self.insert(list(F.parse(tex, dialect=dialect)))
         except (F.FormulaError, RecursionError):
             return False
         return True
@@ -1129,8 +1133,86 @@ def _apart(rect: QRectF, x: float) -> float:
     return max(rect.left() - x, 0.0, x - rect.right())
 
 
+def _hollow(nodes) -> F.Row | None:
+    """The first empty slot, also of what is within a piece."""
+    for n in nodes:
+        for s in n.slots:
+            if not s:
+                return s
+            if (inner := _hollow(s)) is not None:
+                return inner
+    return None
+
+
 # ── the palettes ──
 
+LOGIC = (  # one tab, with a heading for each kind of logic
+    (N("Classical logic"), (
+        ("\\neg", N("not, negation")), ("\\land", N("and, conjunction")), ("\\lor", N("or, disjunction")), ("\\to", N("implies: if … then")),
+        ("\\leftrightarrow", N("if and only if, biconditional")), ("\\veebar", N("exclusive or")), ("\\uparrow", N("nand, Sheffer stroke")),
+        ("\\downarrow", N("nor, Peirce arrow")), ("\\top", N("true, tautology")), ("\\bot", N("false, contradiction")),
+        ("\\equiv", N("logically equivalent")), ("\\Rightarrow", N("follows, implication between statements")),
+        ("\\Leftrightarrow", N("equivalence between statements")), ("\\bigwedge_{}^{}", N("conjunction of many")),
+        ("\\bigvee_{}^{}", N("disjunction of many")),
+    )),
+    (N("Quantifiers and definitions"), (
+        ("\\forall", N("for all, universal quantifier")), ("\\exists", N("there is, existential quantifier")), ("\\nexists", N("there is no")),
+        ("\\exists!", N("there is exactly one")), ("=", N("equal, identity")), ("\\neq", N("not equal")), ("\\in", N("element of")),
+        ("\\iota", N("the one that, definite description")), ("\\lambda", N("lambda, abstraction")), ("\\mapsto", N("is mapped to")),
+        ("\\left[\\frac{}{}\\right]", N("substitution: this in place of that")), ("\\coloneqq", N("is defined as")),
+    )),
+    (N("Proofs and models"), (
+        ("\\vdash", N("provable, derivable")), ("\\nvdash", N("not provable")), ("\\dashv\\vdash", N("derivable from each other")),
+        ("\\vDash", N("entails, true in a model")), ("\\nvDash", N("does not entail")),
+        ("\\dfrac{}{}", N("inference rule, premises above the conclusion")), ("\\therefore", N("therefore")), ("\\because", N("because")),
+        ("\\left[\\!\\left[\\right]\\!\\right]", N("meaning, interpretation, truth value")),
+        ("\\ulcorner{}\\urcorner", N("quotation corners, Gödel number")), ("\\blacksquare", N("end of a proof, QED")),
+    )),
+    (N("Forms of argument"), (
+        ("\\dfrac{\\varphi\\to\\psi\\quad\\varphi}{\\psi}", N("modus ponens, affirming the antecedent")),
+        ("\\dfrac{\\varphi\\to\\psi\\quad\\neg\\psi}{\\neg\\varphi}", N("modus tollens, denying the consequent")),
+        ("\\dfrac{\\varphi\\to\\psi\\quad\\psi\\to\\chi}{\\varphi\\to\\chi}", N("hypothetical syllogism, chain")),
+        ("\\dfrac{\\varphi\\lor\\psi\\quad\\neg\\varphi}{\\psi}", N("disjunctive syllogism")),
+        ("\\dfrac{\\varphi\\quad\\psi}{\\varphi\\land\\psi}", N("introducing a conjunction")),
+        ("\\dfrac{\\bot}{\\varphi}", N("ex falso: anything follows from a contradiction")),
+        ("\\dfrac{\\neg\\neg\\varphi}{\\varphi}", N("double negation")), ("\\dfrac{\\varphi}{\\forall x\\,\\varphi}", N("generalization")),
+        ("\\dfrac{\\varphi}{\\square\\varphi}", N("necessitation")),
+        ("\\dfrac{\\Gamma\\vdash\\varphi\\quad\\Gamma,\\varphi\\vdash\\psi}{\\Gamma\\vdash\\psi}", N("cut, in a context")),
+        ("\\dfrac{\\left(\\varphi,a\\right)\\quad\\left(\\varphi\\to\\psi,b\\right)}{\\left(\\psi,a\\otimes b\\right)}", N("fuzzy modus ponens, with degrees of truth")),
+    )),
+    (N("Modal, temporal, and epistemic logic"), (
+        ("\\square", N("necessarily, always")), ("\\lozenge", N("possibly, eventually")), ("\\square_{}", N("necessarily, for an index or agent")),
+        ("\\lozenge_{}", N("possibly, for an index or agent")), ("\\bigcirc", N("at the next moment")), ("\\;\\mathsf{U}\\;", N("until")),
+        ("\\blacksquare", N("always in the past")), ("\\blacklozenge", N("once in the past")), ("\\left[\\right]", N("after every run of a program")),
+        ("\\left\\langle\\right\\rangle", N("after some run of a program")), ("\\mathsf{K}_{}", N("somebody knows")),
+        ("\\mathsf{B}_{}", N("somebody believes")), ("\\mathsf{C}_{}", N("common knowledge of a group")), ("\\mathsf{O}", N("obligatory")),
+        ("\\mathsf{P}", N("permitted")), ("\\mathsf{F}", N("forbidden")), ("\\square\\!\\!\\to", N("counterfactual: if it were … it would")),
+    )),
+    (N("Intuitionistic, linear, and relevance logic"), (
+        ("\\Vdash", N("forces")), ("\\nVdash", N("does not force")), ("\\multimap", N("linear implication")),
+        ("\\otimes", N("multiplicative conjunction, tensor")), ("\\&", N("additive conjunction, with")), ("\\oplus", N("additive disjunction")),
+        ("!", N("of course, as often as needed")), ("?", N("why not")), ("^{\\bot}", N("linear negation")),
+        ("\\circ", N("fusion, or consistency operator")),
+    )),
+    (N("Many-valued and fuzzy logic"), (
+        ("\\otimes", N("strong conjunction, t-norm")), ("\\oplus", N("strong disjunction, t-conorm")), ("\\odot", N("product of truth values")),
+        ("\\ast", N("any t-norm")), ("\\wedge", N("weak conjunction, minimum")), ("\\vee", N("weak disjunction, maximum")),
+        ("\\Rightarrow", N("residuum, fuzzy implication")), ("\\to_{}", N("implication of a certain logic")), ("\\sim", N("involutive negation")),
+        ("\\triangle", N("Baaz delta, fully true")), ("\\left[0,1\\right]", N("truth values from 0 to 1")), ("\\frac{1}{2}", N("half true")),
+        ("\\mu_{}\\left(\\right)", N("degree of membership")), ("\\tilde{}", N("fuzzy set")), ("\\min\\left(\\right)", N("minimum of truth values")),
+        ("\\max\\left(\\right)", N("maximum of truth values")), ("\\inf_{}", N("value of “for all”, infimum")),
+        ("\\sup_{}", N("value of “there is”, supremum")),
+    )),
+    (N("Truth functions of fuzzy logic"), (
+        ("x\\otimes y=\\max\\left(0,x+y-1\\right)", N("Łukasiewicz conjunction")),
+        ("x\\Rightarrow y=\\min\\left(1,1-x+y\\right)", N("Łukasiewicz implication")),
+        ("x\\otimes y=\\min\\left(x,y\\right)", N("Gödel conjunction")),
+        ("x\\Rightarrow y=\\begin{cases}1&x\\leq y\\\\y&x>y\\end{cases}", N("Gödel implication")),
+        ("x\\otimes y=x\\cdot y", N("product conjunction")),
+        ("x\\Rightarrow y=\\begin{cases}1&x\\leq y\\\\y/x&x>y\\end{cases}", N("product implication, Goguen")),
+        ("\\neg x=1-x", N("standard negation")), ("x\\oplus y=\\min\\left(1,x+y\\right)", N("Łukasiewicz disjunction")),
+    )),
+)  # fmt: skip
 PALETTES = (
     (N("Fractions"), ("\\frac{}{}", "\\tfrac{}{}", "\\sqrt{}", "\\sqrt[]{}", "\\binom{}{}", "^{}", "_{}", "_{}^{}", "\\overset{}{}", "\\underset{}{}")),
     (N("Sums"), ("\\sum_{}^{}", "\\sum_{}^{\\infty}", "\\sum_{}", "\\infty", "\\prod_{}^{}", "\\bigcup_{}^{}", "\\bigcap_{}^{}", "\\int", "\\int_{}^{}", "\\iint_{}", "\\iiint_{}", "\\oint_{}", "\\lim_{}", "\\max_{}")),
@@ -1141,12 +1223,16 @@ PALETTES = (
     (N("Accents"), ("\\hat{}", "\\bar{}", "\\vec{}", "\\dot{}", "\\ddot{}", "\\tilde{}", "\\overline{}", "\\underline{}", "\\overrightarrow{}", "\\mathbf{A}", "\\mathrm{A}",
                                "\\mathbb{R}", "\\mathcal{A}", "\\mathfrak{A}", "\\text{Aa}", "\\,", "\\quad")),
     (N("Functions"), tuple("\\" + f for f in F.FUNCTIONS)),
+    (N("Logic"), tuple(dict.fromkeys(t for _, some in LOGIC for t, _ in some))),
     (N("Greek"), ("Greek (lowercase)", "Greek (variants)", "Greek (uppercase)")),
     (N("Relations"), ("Relations", "Negated relations")),
     (N("Operators"), ("Binary operators", "Sets & logic", "Dots")),
     (N("Arrows"), ("Arrows",)),
     (N("Other"), ("Misc symbols", "Blackboard bold", "Calligraphic", "Fraktur")),
 )  # fmt: skip
+WIDER = {"Forms of argument": 126, "Truth functions of fuzzy logic": 156}  # these pieces are whole formulas
+KINDS_OF_LOGIC = {title for title, _ in LOGIC}
+SYMBOL = re.compile(r"\\[A-Za-z]+(\{\w\})?|\\.|.")
 HOLLOW = {"\\mathbf{A}", "\\mathrm{A}", "\\text{Aa}"}  # shown with a letter, inserted without
 NAMES = {  # of the pieces, for the search and for screen readers
     "\\frac{}{}": N("fraction"), "\\tfrac{}{}": N("small fraction"), "\\sqrt{}": N("square root"), "\\sqrt[]{}": N("nth root"), "\\binom{}{}": N("binomial coefficient"),
@@ -1228,11 +1314,18 @@ class Palette(QWidget):
 
     def entries(self, index: int) -> list[tuple[str, str, str]]:
         """(TeX, name, package) of what a tab offers."""
-        items = PALETTES[index][1]
+        name, items = PALETTES[index]
+        if name == "Logic":
+            return [e for _, some in self.logic() for e in some]
         if items[0][0] in "\\^_":
             return [(t, NAMES.get(t, ""), "") for t in items]
         groups = {g["group"]: g["symbols"] for g in symbol_groups()}
         return [(s["cmd"], s.get("name") or "", s.get("package") or "") for g in items for s in groups[g] if re.fullmatch(r"\\[A-Za-z]+(\{\w\})?|\\.", s["cmd"])]
+
+    @staticmethod
+    def logic() -> list[tuple[str, list[tuple[str, str, str]]]]:
+        """The same for each kind of logic. Some signs mean different things in several of them."""
+        return [(title, [(t, name, ", ".join(F.packages(F.parse(t)))) for t, name in some]) for title, some in LOGIC]
 
     def _to_tab(self, index: int) -> None:
         if index < 0:
@@ -1247,11 +1340,12 @@ class Palette(QWidget):
         """What the words are about, from all tabs: by name in English or the app's language, or by TeX, or Typst. The best first."""
         wanted = words.lower().split()
         ranked: dict[str, tuple[int, tuple[str, str, str]]] = {}
-        for i in range(len(PALETTES)):
-            for entry in self.entries(i):
+        tabs = [(title, self.entries(i)) for i, (title, _) in enumerate(PALETTES) if title != "Logic"]
+        for title, entries in (*tabs, *self.logic()):
+            for entry in entries:
                 tex, name, _ = entry
                 typst = _shown(tex, "typst") if self.dialect == "typst" else ""
-                said = f"{name} {tr(name) if name else ''} {tex} {typst} {tr(PALETTES[i][0]) if not name else ''}".lower()
+                said = f"{name} {tr(name) if name else ''} {tex} {typst} {f'{title} {tr(title)}' if not name or title in KINDS_OF_LOGIC else ''}".lower()
                 if tex in ranked or not all(w in said for w in wanted):
                     continue
                 parts = re.findall(r"\w+", said)
@@ -1273,24 +1367,42 @@ class Palette(QWidget):
             self.chosen.emit(_inserted(found[0][0]))
 
     def show_tab(self, index: int) -> None:
-        self.show_entries(self.entries(index))
+        if PALETTES[index][0] != "Logic":
+            return self.show_entries(self.entries(index))
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(3)
+        for title, entries in self.logic():
+            head = QLabel(tr(title))
+            head.setObjectName("smallNote")
+            lay.addWidget(head)
+            part = QWidget()
+            self._lay_out(part, entries, (WIDER.get(title, 44), 46 if title in WIDER else 38))
+            lay.addWidget(part)
+        self.area.setWidget(page)
 
     def show_entries(self, entries: list[tuple[str, str, str]]) -> None:
         page = QWidget()
+        self._lay_out(page, entries)
+        self.area.setWidget(page)
+
+    def _lay_out(self, page: QWidget, entries: list[tuple[str, str, str]], cell: tuple[int, int] | None = None) -> None:
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(2)
         words = any(e[0][1:] in F.FUNCTIONS for e in entries)
-        symbols = not words and not any(e[0] in NAMES and e[0] != "\\infty" for e in entries)
+        symbols = not words and all((e[0] not in NAMES or e[0] == "\\infty") and SYMBOL.fullmatch(e[0]) for e in entries)
         low = symbols or all(e[0][1:] in F.FUNCTIONS for e in entries)
         wide = 36 if symbols else 62 if words else 50
+        wide, tall = cell or (wide, 34 if low else 46)
         columns = max(1, 646 // (wide + 2))
         for i, (tex, name, package) in enumerate(entries):
             b = QToolButton()
             b.setFocusPolicy(Qt.NoFocus)
             b.setAutoRaise(True)
-            b.setFixedSize(wide, 34 if low else 46)
-            b.setIconSize(QSize(wide - 4, 30 if low else 42))
+            b.setFixedSize(wide, tall)
+            b.setIconSize(QSize(wide - 4, tall - 4))
             b.setIcon(self.picture(tex, b.iconSize()))
             tip = [x for x in (tr(name) if name else "", _shown(tex, self.dialect), TIPS.get(tex, ""), tr("needs {package}", package=package) if package and self.dialect != "typst" else "") if x]
             b.setToolTip(" · ".join(tip))
@@ -1307,29 +1419,182 @@ class Palette(QWidget):
             grid.addWidget(nothing, 0, 0)
         grid.setColumnStretch(columns, 1)
         grid.setRowStretch(len(entries) // columns + 1, 1)
-        self.area.setWidget(page)
 
     def picture(self, tex: str, room: QSize) -> QIcon:
         """The piece itself, with dotted boxes for what goes into it."""
-        size = 18.0
         row = F.parse("\\text{␣}" if tex in ("\\,", "\\quad") else "x" + tex if tex[0] in "^_" else tex)
-        for _ in range(6):
-            setter = Setter(size, self.c)
-            box = setter.row(row, 1.0, True)
-            if box.w <= room.width() - 4 and box.up + box.down <= room.height() - 2:
-                break
-            size *= 0.85
-        pm = QPixmap(room * 2)
-        pm.setDevicePixelRatio(2)
-        pm.fill(Qt.transparent)
-        p = QPainter(pm)
+        return QIcon(drawn(row, room, self.c))
+
+
+def drawn(row: F.Row, room: QSize, colours: Colors, middle: bool = True) -> QPixmap:
+    """A formula in the middle of a picture, or at its left edge, and smaller if there is no room for it."""
+    size = 18.0
+    for _ in range(6 if middle else 12):
+        box = Setter(size, colours).row(row, 1.0, True)
+        if box.w <= room.width() - 4 and box.up + box.down <= room.height() - 2:
+            break
+        size *= 0.85
+    pm = QPixmap(room * 2)
+    pm.setDevicePixelRatio(2)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    draw: list = []
+    box.walk((room.width() - box.w) / 2 if middle else 2, (room.height() + box.up - box.down) / 2, draw, [])
+    for x, y, d in draw:
+        d(p, x, y)
+    p.end()
+    return pm
+
+
+# ── the archive ──
+
+
+def archived(entry: dict, dialect: str) -> str:
+    """The code of a saved formula, for a document in this dialect."""
+    code, saved = str(entry.get("code", "")), entry.get("dialect", "latex")
+    if saved == dialect:
+        return code
+    try:
+        return F.to_tex(F.parse(code, dialect=saved), dialect)
+    except (F.FormulaError, RecursionError):
+        return code
+
+
+class Saved(QAbstractButton):
+    """A saved formula: how it looks, its code, and when it was saved."""
+
+    WIDE, TALL = 300, 46
+
+    def __init__(self, code: str, dialect: str, when: str, colours: Colors):
+        super().__init__()
+        self.c, self.code, self.when = colours, " ".join(code.split()), when
+        try:
+            row = F.parse(code, dialect=dialect)
+        except (F.FormulaError, RecursionError):
+            row = F.Row([F.Node("raw", code)])
+        self.look = drawn(row, QSize(self.WIDE - 16, self.TALL), colours, False)
+        self.setFixedSize(self.WIDE, self.TALL + 46)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName(f"{self.code}, {when}")
+        self.setToolTip(tr("Insert {formula}", formula=self.code if len(self.code) < 200 else self.code[:200] + "…"))
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        draw: list = []
-        box.walk((room.width() - box.w) / 2, (room.height() + box.up - box.down) / 2, draw, [])
-        for x, y, d in draw:
-            d(p, x, y)
-        p.end()
-        return QIcon(pm)
+        if self.underMouse() or self.hasFocus():
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(self.c.pressed if self.isDown() else self.c.hover))
+            p.drawRoundedRect(QRectF(self.rect()), 8, 8)
+        p.drawPixmap(6, 3, self.look)
+        for family, size, colour, y, text in (
+            (mono_family(), 11, self.c.text, self.TALL + 5, self.code),
+            (self.font().family(), 10, self.c.muted, self.TALL + 23, self.when),
+        ):
+            f = QFont(family)
+            f.setPixelSize(size)
+            p.setFont(f)
+            p.setPen(QColor(colour))
+            p.drawText(QRectF(8, y, self.WIDE - 16, 17), Qt.AlignLeft | Qt.AlignVCenter, QFontMetricsF(f).elidedText(text, Qt.ElideRight, self.WIDE - 16))
+
+    def enterEvent(self, ev):  # noqa: N802
+        self.update()
+        super().enterEvent(ev)
+
+    def leaveEvent(self, ev):  # noqa: N802
+        self.update()
+        super().leaveEvent(ev)
+
+
+class Archive(Popover):
+    """Formulas that were saved for later, the last one first. They are kept in the settings, for all projects."""
+
+    chosen = Signal(str)  # TeX or Typst, as the document has it
+    MOST = 300  # pixels that the list takes
+
+    def __init__(self, settings: Settings, dialect: str, now, colours: Colors, parent=None):
+        """`now` gives the code of the formula in the editor and its dialect, or nothing if it cannot be saved."""
+        super().__init__(colours, parent)
+        self.s, self.dialect, self.now = settings, dialect, now
+        self.b_save = QPushButton(tr("Save formula for later"))
+        self.b_save.setObjectName("save")
+        self.b_save.setCursor(Qt.PointingHandCursor)
+        self.b_save.setStyleSheet(
+            f"QPushButton#save {{ border: none; background: transparent; padding: 4px 8px; color: {colours.accent}; font-size: 13px; font-weight: 600; }}"
+            f"QPushButton#save:hover, QPushButton#save:focus {{ text-decoration: underline; }} QPushButton#save:disabled {{ color: {colours.muted}; }}"
+        )
+        self.b_save.setEnabled(now() is not None)
+        self.b_save.clicked.connect(self.save)
+        self.area = QScrollArea()
+        self.area.setWidgetResizable(True)
+        self.area.setFrameShape(QScrollArea.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 14, 14, 14)
+        lay.setSpacing(8)
+        lay.addWidget(self.b_save, 0, Qt.AlignHCenter)
+        lay.addWidget(FadeLine(colours.muted))
+        lay.addWidget(self.area)
+        self.fill()
+
+    def fill(self) -> None:
+        page = QWidget()
+        page.setObjectName("saved")
+        page.setStyleSheet("QWidget#saved { background: transparent; }")
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(4)
+        self.entries: list[tuple[Saved, QToolButton]] = []
+        for entry in self.s.formulas:
+            code = archived(entry, self.dialect)
+            b = Saved(code, self.dialect, time.strftime("%Y-%m-%d %H:%M", time.localtime(entry.get("time", 0))), self.c)
+            b.clicked.connect(lambda _=False, code=code: (self.close(), self.chosen.emit(code)))
+            bin_ = QToolButton()
+            bin_.setAutoRaise(True)
+            bin_.setIcon(icon("trash", self.c.error, 20))
+            bin_.setIconSize(QSize(20, 20))
+            bin_.setFixedSize(34, 34)
+            bin_.setCursor(Qt.PointingHandCursor)
+            bin_.setToolTip(tr("Delete this formula from the archive"))
+            bin_.setAccessibleName(bin_.toolTip())
+            bin_.clicked.connect(lambda _=False, entry=entry: self.remove(entry))
+            line = QHBoxLayout()
+            line.setSpacing(4)
+            line.addWidget(b)
+            line.addWidget(bin_, 0, Qt.AlignVCenter)
+            lay.addLayout(line)
+            self.entries.append((b, bin_))
+        if not self.entries:
+            none = QLabel(tr("No formulas saved yet."))
+            none.setObjectName("smallNote")
+            none.setAlignment(Qt.AlignCenter)
+            lay.addWidget(none)
+        lay.addStretch(1)
+        old = self.area.takeWidget()
+        if old:
+            old.deleteLater()  # later: the trash can that was clicked is within
+        self.area.setWidget(page)
+        self.area.viewport().setAutoFillBackground(False)
+        page.setAutoFillBackground(False)
+        tall = min(self.MOST, len(self.entries) * (Saved.TALL + 50) - 4) if self.entries else 34
+        self.area.setFixedSize(Saved.WIDE + 4 + 34 + 14, tall)
+
+    def _again(self) -> None:
+        self.s.save()
+        self.fill()
+        if self.isVisible():
+            self.settle()
+
+    def save(self) -> None:
+        now = self.now()
+        if now:
+            same = {"code": now[0], "dialect": now[1]}
+            self.s.formulas = [{**same, "time": int(time.time())}, *(f for f in self.s.formulas if {k: f.get(k) for k in same} != same)]
+            self._again()
+
+    def remove(self, entry: dict) -> None:
+        self.s.formulas = [f for f in self.s.formulas if f is not entry]
+        self._again()
 
 
 # ── the window ──
@@ -1344,8 +1609,9 @@ class FormulaEditor(QDialog):
     ARROW = 13
     EDGE = 2.5
 
-    def __init__(self, target, dialect: str, colours: Colors, parent=None):
+    def __init__(self, target, dialect: str, colours: Colors, parent=None, settings: Settings | None = None):
         super().__init__(parent)
+        self.settings = settings or Settings.load()
         self.setWindowTitle(tr("Formula editor"))
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.target, self.dialect, self.c = target, dialect, colours
@@ -1392,6 +1658,8 @@ class FormulaEditor(QDialog):
         self.b_ok = QPushButton(tr("Update") if self.found else tr("Insert"))
         self.b_ok.setDefault(True)
         self.b_close = QPushButton(tr("Close"))
+        self.b_archive = QPushButton(tr("Archive"))
+        self.b_archive.setToolTip(tr("Save this formula for later, or take one that was saved"))
         self.grid_bar = QHBoxLayout()
         self.grid_bar.setSpacing(6)
         for text, what in ((N("Add row"), "+row"), (N("Add column"), "+col"), (N("Remove row"), "-row"), (N("Remove column"), "-col")):
@@ -1416,9 +1684,15 @@ class FormulaEditor(QDialog):
         below = QHBoxLayout()
         below.addLayout(going)
         below.addStretch(1)
-        for b in (self.b_copy, self.b_close, self.b_ok):
+        for b in (self.b_copy, self.b_close, self.b_archive, self.b_ok):
             b.setAutoDefault(False)
             below.addWidget(b, 0, Qt.AlignBottom)
+        alike = (self.b_close, self.b_archive, self.b_ok)
+        for b in alike:
+            b.ensurePolished()
+        wide = max(b.sizeHint().width() for b in alike) + 8  # one of them is bold
+        for b in alike:
+            b.setFixedWidth(wide)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(10)
@@ -1451,6 +1725,7 @@ class FormulaEditor(QDialog):
         self.b_copy.clicked.connect(self._copy)
         self.b_close.clicked.connect(self.close)
         self.b_ok.clicked.connect(self.accept)
+        self.b_archive.clicked.connect(self._archive)
         target.destroyed.connect(self.close)
         self.canvas.setFocus()
 
@@ -1560,6 +1835,32 @@ class FormulaEditor(QDialog):
             return
         need = F.packages(self.canvas.root) if self.dialect == "latex" else []
         self.note.setText(tr("Needs in the preamble: {packages}", packages=", ".join(need)) if need else "")
+
+    def _to_keep(self) -> tuple[str, str] | None:
+        """The formula for the archive: complete by itself, also if it is the inside of an align."""
+        self.canvas.commit()
+        code = self.tex.toPlainText().strip()
+        if not code or not self.b_ok.isEnabled():
+            return None
+        if self.dialect == "typst":
+            return code, "typst"
+        root = copy.deepcopy(self.canvas.root)
+        if len(root) == 1 and root[0].kind == "matrix" and not root[0].tex:
+            root[0].tex = "aligned"
+        elif self.dialect == "latex":
+            return code, "latex"
+        return F.to_tex(root), "latex"
+
+    def _archive(self) -> None:
+        archive = Archive(self.settings, self.dialect, self._to_keep, self.c, self)
+        archive.chosen.connect(self._take)
+        archive.show_at(self.b_archive)
+
+    def _take(self, code: str) -> None:
+        self.canvas.commit()
+        self.canvas.insert_tex(code, self.dialect)
+        self.activateWindow()
+        self.canvas.setFocus()
 
     def _copy(self) -> None:
         self.canvas.commit()

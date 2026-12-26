@@ -2376,6 +2376,38 @@ msgid "Numbered"
 msgstr ""
 
 #: src/opentex/gui/formula.py
+msgid "Classical logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Quantifiers and definitions"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Proofs and models"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Forms of argument"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Modal, temporal, and epistemic logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Intuitionistic, linear, and relevance logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Many-valued and fuzzy logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Truth functions of fuzzy logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
 msgid "Fractions"
 msgstr ""
 
@@ -2397,6 +2429,10 @@ msgstr ""
 
 #: src/opentex/gui/formula.py
 msgid "Functions"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Logic"
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -2433,6 +2469,15 @@ msgid "Search pieces and symbols"
 msgstr ""
 
 #: src/opentex/gui/formula.py
+#, python-brace-format
+msgid "Insert {formula}"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Save formula for later"
+msgstr ""
+
+#: src/opentex/gui/formula.py
 msgid "Click here to detach as a floating window"
 msgstr ""
 
@@ -2444,7 +2489,431 @@ msgid "Close"
 msgstr ""
 
 #: src/opentex/gui/formula.py
+msgid "Archive"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Save this formula for later, or take one that was saved"
+msgstr ""
+
+#: src/opentex/gui/formula.py
 msgid "Where is this formula going to go?"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "not, negation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "and, conjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "or, disjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "implies: if … then"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "if and only if, biconditional"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "exclusive or"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "nand, Sheffer stroke"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "nor, Peirce arrow"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "true, tautology"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "false, contradiction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "logically equivalent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "follows, implication between statements"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "equivalence between statements"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "conjunction of many"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "disjunction of many"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "for all, universal quantifier"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "there is, existential quantifier"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "there is no"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "there is exactly one"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "equal, identity"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "not equal"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "element of"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "the one that, definite description"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "lambda, abstraction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "is mapped to"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "substitution: this in place of that"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "is defined as"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "provable, derivable"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "not provable"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "derivable from each other"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "entails, true in a model"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "does not entail"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "inference rule, premises above the conclusion"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "therefore"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "because"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "meaning, interpretation, truth value"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "quotation corners, Gödel number"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "end of a proof, QED"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "modus ponens, affirming the antecedent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "modus tollens, denying the consequent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "hypothetical syllogism, chain"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "disjunctive syllogism"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "introducing a conjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "ex falso: anything follows from a contradiction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "double negation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "generalization"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "necessitation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "cut, in a context"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "fuzzy modus ponens, with degrees of truth"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "necessarily, always"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "possibly, eventually"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "necessarily, for an index or agent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "possibly, for an index or agent"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "at the next moment"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "until"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "always in the past"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "once in the past"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "after every run of a program"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "after some run of a program"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "somebody knows"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "somebody believes"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "common knowledge of a group"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "obligatory"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "permitted"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "forbidden"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "counterfactual: if it were … it would"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "forces"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "does not force"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "linear implication"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "multiplicative conjunction, tensor"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "additive conjunction, with"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "additive disjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "of course, as often as needed"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "why not"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "linear negation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "fusion, or consistency operator"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "strong conjunction, t-norm"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "strong disjunction, t-conorm"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "product of truth values"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "any t-norm"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "weak conjunction, minimum"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "weak disjunction, maximum"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "residuum, fuzzy implication"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "implication of a certain logic"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "involutive negation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Baaz delta, fully true"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "truth values from 0 to 1"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "half true"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "degree of membership"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "fuzzy set"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "minimum of truth values"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "maximum of truth values"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "value of “for all”, infimum"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "value of “there is”, supremum"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz conjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz implication"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Gödel conjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Gödel implication"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "product conjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "product implication, Goguen"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "standard negation"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Łukasiewicz disjunction"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "Delete this formula from the archive"
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "No formulas saved yet."
 msgstr ""
 
 #: src/opentex/gui/formula.py
