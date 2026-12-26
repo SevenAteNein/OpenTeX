@@ -354,7 +354,7 @@ class FlowLayout(QLayout):
 
 
 class TiltCard(QWidget):
-    """A document preview that tilts towards the cursor (a parallax "facing" effect).
+    """A document preview that turns away from the cursor.
 
     The image is drawn with rounded corners under a perspective transform whose
     rotation follows the pointer, with a soft shadow that moves the other way
@@ -465,9 +465,9 @@ class TiltCard(QWidget):
         t = QTransform()
         t.translate(c.x(), c.y())
         scale = 1.0 + 0.035 * self._hover
-        # Facing the cursor: the side nearest the pointer comes forward.
-        t.rotate(-self._tilt.x() * self.MAX_TILT, Qt.YAxis, 900)
-        t.rotate(self._tilt.y() * self.MAX_TILT, Qt.XAxis, 900)
+        # Its face turns away from the cursor: the side nearest the pointer comes forward.
+        t.rotate(self._tilt.x() * self.MAX_TILT, Qt.YAxis, 900)
+        t.rotate(-self._tilt.y() * self.MAX_TILT, Qt.XAxis, 900)
         t.scale(scale, scale)
         t.translate(-c.x(), -c.y())
         return t

@@ -457,7 +457,7 @@ class Workspace(QWidget):
         self.scroll_link = bool(settings.scroll_link)
         self.position = Position(self)
         self.layout_ctl.set_index(2 if self.scroll_link else 1)
-        self._set_status("idle", tr("Ready to compile when you are!"))
+        self._idle()
         self.apply_colors(colors)
 
         self._save_timer = QTimer(self, singleShot=True, timeout=self._autosave)
@@ -861,6 +861,8 @@ class Workspace(QWidget):
         self.project.save_meta()
         self.refresh_generated()
         self.tree.viewport().update()
+        if self._state == "idle":
+            self._idle()
         self.status.emit(tr("Main document: {rel}", rel=rel))
         self.title_changed.emit()
 
@@ -961,11 +963,18 @@ class Workspace(QWidget):
     def _translated(self, fmt: str, result: Outcome | TranslateError) -> None:
         self.translation.deleteLater()
         self.translation = None
-        self._set_status("idle", tr("Ready to compile when you are!"))
+        self._idle()
         if isinstance(result, TranslateError):
             self.not_translated.emit(fmt, str(result))
             return
         self.take_up(result)
+
+    def _idle(self) -> None:
+        texmacs = self.project.meta.main.endswith(".tm")
+        self._set_status(
+            "idle",
+            tr("Compiling in TeXmacs begins as soon as you type or toggle a manual refresh.") if texmacs else tr("Ready to compile when you are!"),
+        )
 
     def give_class(self, fmt: str) -> None:
         """Give the document a class of that kind of LaTeX: a step that can be undone."""

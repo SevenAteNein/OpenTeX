@@ -190,10 +190,11 @@ class Engine(QObject):
             self._socket.write(("(" + " ".join([name, *map(scheme, args)]) + ")\n").encode())
             self._socket.flush()
 
-    def wait(self, kind: str, ms: int) -> list | None:
-        """Wait for one kind of message, without letting anything else in the window happen."""
+    def wait(self, kind: str, ms: int, about=None) -> list | None:
+        """Wait for one kind of message, without letting anything else in the window happen. What it is `about`
+        tells it from a late answer to an earlier question."""
         got: list = []
-        catch = lambda m: got.append(m) if m and m[0] == kind else None  # noqa: E731
+        catch = lambda m: got.append(m) if m and m[0] == kind and about in (None, *m[1:2]) else None  # noqa: E731
         self.said.connect(catch)
         until = time.monotonic() + ms / 1000
         while not got and not self.over and self._socket and (left := until - time.monotonic()) > 0:
@@ -903,16 +904,26 @@ class TexmacsPage(QWidget):
 
     def _entries(self, n: int) -> list:
         self.engine.send("menu", n)
-        m = self.engine.wait("menu", 1500)
-        return m[2] if m and m[1] == n else []
+        m = self.engine.wait("menu", 4000, n)
+        return m[2] if m else []
 
     def fill_top(self, menu: QMenu, name: str) -> None:
         menu.clear()
         top = next((e for e in self._entries(0) if e[0] == "sub" and e[1] == name), None) if self.live else None
         if top:
             self._fill(menu, top[3])
+        self._never_empty(menu)
+
+    @staticmethod
+    def _never_empty(menu: QMenu) -> None:
+        """Qt would not open an empty one, and it would look broken."""
         if menu.isEmpty():
             menu.addAction(tr("Nothing here now")).setEnabled(False)
+
+    def _open_sub(self, menu: QMenu, n: int) -> None:
+        if not any(a.isEnabled() for a in menu.actions()):  # not yet, or TeXmacs was too busy
+            self._fill(menu, n)
+            self._never_empty(menu)
 
     HERE = ("Undo", "Redo", "Copy", "Cut", "Paste", "Search", "Replace", "Spell", "Preferences", "Image")
 
@@ -947,7 +958,7 @@ class TexmacsPage(QWidget):
             elif e[0] == "sub":
                 sub = menu.addMenu(e[1].replace("&", "&&"))
                 sub.setEnabled(e[2])
-                sub.aboutToShow.connect(lambda sub=sub, k=e[3]: self._fill(sub, k) if sub.isEmpty() else None)
+                sub.aboutToShow.connect(lambda sub=sub, k=e[3]: self._open_sub(sub, k))
                 sub.menuAction().setEnabled(e[2])
             elif e[0] == "item" and e[1] != "Image":  # that only goes to TeXmacs' own clipboard
                 a = menu.addAction(e[1].replace("&", "&&"))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1
+
+- With a TeXmacs document open, the bottom bar says when it compiles.
+- The pages in the template gallery and among the projects turn away from the pointer, no longer towards it.
+- Fixed: a submenu of TeXmacs did not open when TeXmacs was slow to answer.
+
 ## 0.18.0
 
 - In TeXmacs documents, text can be selected with the mouse: drag over it, in either direction and over several lines, double-click a word, or click with <kbd>Shift</kbd> held. What TeXmacs has selected is always highlighted, so *Bold*, *Italic*, and the rest show what they are for.

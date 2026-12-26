@@ -378,7 +378,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication, QToolButton
+    from PySide6.QtWidgets import QApplication, QMenu, QToolButton
 
     from opentex.core.settings import Settings
     from opentex.gui.app import MainWindow
@@ -462,6 +462,21 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     assert abs(tip - buttons["Insert"].mapToGlobal(buttons["Insert"].rect().center()).x()) <= 1
     edge = m.screen().availableGeometry().right() - 8
     assert abs(m._tip - m.width() / 2) <= 1 or abs(m.geometry().right() - edge) <= 2  # in the middle, if there is room
+    sub = next(a.menu() for a in m.actions() if a.menu() and a.isEnabled())
+    m.setActiveAction(sub.menuAction())
+    assert until(sub.isVisible)
+    m.close()
+    # Even if TeXmacs is too busy to say what is in it: then it says so, and asks again the next time.
+    entries, page._entries = page._entries, lambda n: [] if n else entries(0)
+    other = QMenu()
+    page._open_sub(other, 1)
+    assert [a.isEnabled() for a in other.actions()] == [False]
+    page._entries = lambda n: [["item", "There", True, 1, False]]
+    page._open_sub(other, 1)
+    assert [a.text() for a in other.actions()] == ["There"]
+    page._entries = entries
+    buttons["Insert"].click()
+    m = shown(PopMenu)
     sub = next(a.menu() for a in m.actions() if a.menu() and a.isEnabled())
     m.setActiveAction(sub.menuAction())
     assert until(sub.isVisible)
@@ -706,6 +721,8 @@ def test_selecting_and_citing_in_a_texmacs_document(tmp_path):
     canvas, bar = page.canvas, w.tm_bar
     assert until(lambda: page.live, 60) and until(lambda: 0 in canvas.pages and canvas._lines())
     assert until(lambda: bar.isVisible() and page.font[0], 20)
+    said_first = "Compiling in TeXmacs begins as soon as you type or toggle a manual refresh."
+    assert w.workspace.status_text.text() == said_first
     # It is Refresh, even where the PDF is made by itself.
     assert w.typeset_btn.isVisible() and w.typeset_btn.text() == "Refresh!" and not w.b_formula.isVisible()
     first, second = canvas._lines()[:2]

@@ -68,12 +68,15 @@ def test_gallery_previews_and_tilt(tmp_path):
     cards = d.grid.cards
     assert len(cards) >= 15 and all(c.pm is not None for c in cards)
     card = cards[1]
-    # hovering tilts the page towards the pointer, leaving restores it
+    # hovering turns the page away from the pointer, leaving restores it
     card._target = QPointF(1, 0)
     card._hover_target = 1.0
     card._start()
     _wait(400)
     assert card._tilt.x() > 0.9 and card._hover > 0.9
+    r = card.page_rect()
+    height = lambda x: (lambda t: t.map(QPointF(x, r.bottom())).y() - t.map(QPointF(x, r.top())).y())(card._transform(r))  # noqa: E731
+    assert height(r.right()) > height(r.left()) + 2  # the pointer is on the right: that side is nearer
     img = card.grab().toImage()
     assert not img.isNull()
     card.leaveEvent(None)

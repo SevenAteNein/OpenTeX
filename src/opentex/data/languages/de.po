@@ -4988,3 +4988,7 @@ msgstr "Ausschneiden als"
 #: src/opentex/gui/texmacs_page.py
 msgid "Paste from"
 msgstr "Einfügen aus"
+
+#: src/opentex/gui/workspace.py
+msgid "Compiling in TeXmacs begins as soon as you type or toggle a manual refresh."
+msgstr "Das Kompilieren in TeXmacs beginnt, sobald du tippst oder von Hand auffrischst."

@@ -16,7 +16,7 @@
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/templates.png" alt="Template gallery"><p align="center"><sub><b>New project</b> · every template, your own too, with a preview of its first page</sub></p></td>
-    <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Projects"><p align="center"><sub><b>Projects</b> · pages tilt towards the pointer</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Projects"><p align="center"><sub><b>Projects</b> · pages tilt away from the pointer</sub></p></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/community-palette.png" alt="A community palette"><p align="center"><sub><b>Any palette</b> · here Noctalia's community “Everforest”</sub></p></td>
@@ -34,9 +34,9 @@
 - **Your desktop's colours, or any palette.** *Desktop* follows the system's light/dark mode and accent colour, and
   under [Noctalia](https://github.com/noctalia-dev/noctalia) its live palette (see [Colours](#colours)). Two palettes
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
-- **Templates you can see.** The gallery shows each template's compiled first page, and the pages tilt towards the
+- **Templates you can see.** The gallery shows each template's compiled first page, and the pages turn away from the
   pointer. Each template keeps its packages, layout, and macros in `formatting.tex`, so `main.tex` holds the document.
-  The chevron beside *Create* begins the project in Typst, TeXmacs, or LaTeX, whichever the template is in.
+  The chevron beside *Create* begins the project in another format than the template's: LaTeX, Typst, or TeXmacs.
 - **Templates for journals.** Under *Academic*, 17 more follow what journals and publishers ask for, from IEEE, Nature, and
   Elsevier to Physical Review and the Annals of Mathematics, with the classes that TeX Live has of them. TinyTeX fetches
   what it lacks the first time you use one. Check the journal's own guide before you submit.

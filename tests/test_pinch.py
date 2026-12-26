@@ -149,6 +149,7 @@ def test_a_double_tap_returns_to_the_width_of_the_window(window):
     pdf = window.workspace.pdf
     jumps = []
     pdf.inverse_search.connect(lambda *a: jumps.append(a))
+    pdf.fit_to_width()  # the window may have got its last size only now
     fit, spot = pdf.zoom, QPoint(300, 300)
     for tap in ("click", "fingers"):
         pdf.set_zoom(fit * 2)

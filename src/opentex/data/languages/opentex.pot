@@ -4397,6 +4397,10 @@ msgid "The system trash is not available; the file was left in place."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+msgid "Compiling in TeXmacs begins as soon as you type or toggle a manual refresh."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "{old} is unchanged."
 msgstr ""
