@@ -31,6 +31,16 @@ def window(tmp_path):
     w.close()
 
 
+def _alike(a, b) -> bool:
+    """The same picture, but for how Qt rounds what is seen through a shadow."""
+    from PySide6.QtGui import QImage
+
+    if a.size() != b.size():
+        return False
+    a, b = (bytes(x.convertToFormat(QImage.Format_RGB32).constBits()) for x in (a, b))
+    return a == b or all(abs(x - y) <= 2 for x, y in zip(a, b, strict=True) if x != y)
+
+
 def _until(done):
     for _ in range(100):
         if done():
@@ -123,7 +133,7 @@ def test_the_output_slides_in_and_out(window):
         seen = window.grab().toImage()
         veil.close()
         QTest.qWait(30)
-        assert not _veils(window) and window.grab().toImage() == seen  # no jump at the end
+        assert not _veils(window) and _alike(window.grab().toImage(), seen)  # no jump at the end
     from opentex.gui import motion
 
     motion.enabled = False
