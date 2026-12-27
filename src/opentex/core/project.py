@@ -9,12 +9,15 @@ metadata is created on first open.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Iterator
 
+from . import cloud
 from .latex import parse_magic_comments
 from .templates import ENGINES, Template, get_template, write_template
 
@@ -111,6 +114,16 @@ def is_text_file(path: str | Path) -> bool:
     return ext in TEXT_EXTENSIONS or ext.lower() in TEXT_EXTENSIONS
 
 
+def walk(root: Path) -> Iterator[str]:
+    """The files of a project, relative to it. What cannot be listed is left out: an error in one folder is none of the project."""
+    for at, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
+        for name in names:
+            path = os.path.join(at, name)
+            if name not in IGNORED_DIRS and os.path.isfile(path):
+                yield Path(path).relative_to(root).as_posix()
+
+
 def slugify(name: str) -> str:
     s = re.sub(r"[^\w\s.-]", "", name, flags=re.UNICODE).strip()
     return re.sub(r"\s+", " ", s) or "Untitled"
@@ -123,6 +136,7 @@ class Project:
         self.root = Path(root).resolve()
         if not self.root.is_dir():
             raise FileNotFoundError(f"Not a folder: {self.root}")
+        self.undecided = False  # its files are still online: nobody knows which one is the main document
         self.meta = self._load_meta()
         old = self.meta_dir / "build"  # where build files went before 0.4
         if self.meta.hide_temp and old.is_dir() and not self.build_dir.exists():
@@ -147,23 +161,37 @@ class Project:
 
     def _load_meta(self) -> ProjectMeta:
         f = self.meta_dir / META_FILE
+        if cloud.away(f):  # in the list of projects, which does not wait for it; opening one brings it first
+            self.undecided = True
+            return ProjectMeta(name=self.root.name, updated=f.stat().st_mtime)
         if f.is_file():
             try:
                 return ProjectMeta.from_dict(json.loads(f.read_text(encoding="utf-8")))
             except (ValueError, TypeError):
                 pass
         meta = ProjectMeta(name=self.root.name)
+        self.undecided = any(f.endswith(SOURCE_SUFFIXES) and cloud.away(self.root / f) for f in walk(self.root))
+        self._detect(meta)
+        return meta
+
+    def _detect(self, meta: ProjectMeta) -> None:
         main = detect_main_file(self.root)
         if main:
             meta.main = main
             meta.engine = detect_engine(self.root / main) or meta.engine
             meta.format = format_of(self.root / main)
-        return meta
+
+    def decide(self) -> None:
+        """Once its files are here."""
+        self.undecided = False
+        self._detect(self.meta)
+        self.save_meta()
 
     def save_meta(self) -> None:
         self.meta.updated = time.time()
         self.meta_dir.mkdir(exist_ok=True)
-        (self.meta_dir / META_FILE).write_text(json.dumps(asdict(self.meta), indent=2) + "\n", encoding="utf-8")
+        if not self.undecided:  # a guess would count as what somebody has chosen
+            (self.meta_dir / META_FILE).write_text(json.dumps(asdict(self.meta), indent=2) + "\n", encoding="utf-8")
         gi = self.meta_dir / ".gitignore"
         if not gi.exists():
             gi.write_text("build/\nhistory/\n", encoding="utf-8")
@@ -187,12 +215,7 @@ class Project:
 
     def files(self) -> list[str]:
         """All project files as POSIX paths relative to the root, sorted."""
-        out = []
-        for p in self.root.rglob("*"):
-            rel = p.relative_to(self.root)
-            if any(part in IGNORED_DIRS for part in rel.parts) or not p.is_file():
-                continue
-            out.append(rel.as_posix())
+        out = list(walk(self.root))
         if not self.meta.hide_temp:  # build files share the folder: leave them out
             built = self._built(out)
             out = [f for f in out if f not in built]
@@ -212,11 +235,7 @@ class Project:
 
     def generated(self) -> list[str]:
         """Files in the project folder that a compile made (not those hidden in .tmp)."""
-        files = []
-        for p in self.root.rglob("*"):
-            rel = p.relative_to(self.root)
-            if not any(part in IGNORED_DIRS for part in rel.parts) and p.is_file():
-                files.append(rel.as_posix())
+        files = list(walk(self.root))
         extra = set(self._recorded()) & set(files)
         return sorted((self._built(files) if not self.meta.hide_temp else set()) | extra)
 
@@ -239,6 +258,15 @@ class Project:
     def read_text(self, rel: str) -> str:
         return (self.root / rel).read_text(encoding="utf-8", errors="replace")
 
+    def glance(self, rel: str) -> str | None:
+        """The same, but None at once where the file is only online or cannot be read."""
+        if cloud.away(self.root / rel):
+            return None
+        try:
+            return self.read_text(rel)
+        except OSError:
+            return None
+
     def write_text(self, rel: str, content: str) -> None:
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -246,10 +274,7 @@ class Project:
 
     def effective_engine(self) -> str:
         """`% !TEX program = …` in the main file wins over the project setting."""
-        try:
-            magic = parse_magic_comments(self.read_text(self.meta.main)[:4000])
-        except OSError:
-            magic = {}
+        magic = parse_magic_comments((self.glance(self.meta.main) or "")[:4000])
         prog = magic.get("program", "").strip().lower()
         return _program(prog) or self.meta.engine
 
@@ -302,6 +327,8 @@ def detect_main_file(root: Path) -> str | None:
     for p in (q for s in SOURCE_SUFFIXES for q in root.rglob("*" + s)):
         rel = p.relative_to(root)
         if any(part in IGNORED_DIRS for part in rel.parts):
+            continue
+        if cloud.away(p):
             continue
         try:
             head = p.read_text(encoding="utf-8", errors="replace")[:20000]

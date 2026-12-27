@@ -54,7 +54,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import autosave, synctex
+from opentex.core import autosave, cloud, synctex
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
@@ -73,6 +73,7 @@ from . import motion, native
 from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
+from .fetch import Fetcher
 from .filetree import CAPSULE, ROLES, FileTree, Fork, GeneratedFiles, role_of
 from .launchreport import launch_report
 from .linked import Linked
@@ -202,6 +203,11 @@ class Workspace(QWidget):
         self._settle_timer = QTimer(self, singleShot=True, interval=2500, timeout=lambda: self.compile(quiet=True))
         self._progress = Progress()
         self.prov = Provenance(project)
+        self.fetcher = Fetcher(project.root, self)  # of files that are only online
+        self.fetcher.arrived.connect(self._have_arrived)
+        self.fetcher.failed.connect(self._have_not_arrived)
+        self._awaited: dict[str, int | None] = {}  # files to open once they are here, and the line
+        self._compile_then = False
         self._index: dict[str, list] = {}
         self.session: Session | None = None  # co-working
         self.attendance: Attendance | None = None  # what is remembered of when one was there
@@ -489,11 +495,70 @@ class Workspace(QWidget):
         self.rebuild_index()
         self.refresh_generated()
         self.refresh_totals()
-        if project.pdf_path().is_file():
-            self._load_pdf(project.pdf_path(), project.synctex_path())
-            self._reported = earlier_result(project)
-            if self._reported:
-                self._fill_problems(self._reported)
+        self._shown_earlier = False
+        self._show_earlier()
+        if len(self.fetcher):
+            self.flash(tr("Downloading the project’s files from the cloud…"), 600000)
+
+    # ───────────────────────────── files that are only online ─────────────────────────────
+
+    def _glance(self, rel: str) -> str | None:
+        """The text of a file, or None, and then it is brought if it is only online."""
+        text = self.project.glance(rel)
+        if text is None:
+            self.fetcher.want(rel)
+        return text
+
+    def _show_earlier(self) -> None:
+        """The PDF of the last time."""
+        pdf = self.project.pdf_path()
+        if self._shown_earlier or self.last_result or not pdf.is_file():
+            return
+        away = [p for p in (pdf, self.project.synctex_path(), pdf.with_suffix(".log"), pdf.with_suffix(".blg")) if cloud.away(p)]
+        if away:
+            for p in away:
+                self.fetcher.want(p.relative_to(self.project.root).as_posix())
+            return
+        self._shown_earlier = True
+        self._load_pdf(pdf, self.project.synctex_path())
+        self._reported = earlier_result(self.project)
+        if self._reported:
+            self._fill_problems(self._reported)
+
+    def _have_arrived(self, files: list[str]) -> None:
+        if self._over:
+            return
+        if self.project.undecided and not len(self.fetcher):
+            self._decide()
+        for rel in files:
+            if rel in self._awaited:
+                self.open_file(rel, self._awaited.pop(rel))
+        self.rebuild_index()
+        self.refresh_totals()
+        self._show_earlier()
+        if len(self.fetcher):
+            return
+        self._show_status(self._status_msg)
+        if self._compile_then:
+            self.compile()
+
+    def _have_not_arrived(self, files: list[str]) -> None:
+        if self._over:
+            return
+        if self.project.undecided:
+            self._decide()
+        for rel in files:
+            self._awaited.pop(rel, None)
+        self._compile_then = False
+        some = ", ".join(files[:3]) + (" …" if len(files) > 3 else "")
+        self.flash(tr("Could not download from the cloud: {files}. Check the connection, then open the file again.", files=some), 15000)
+
+    def _decide(self) -> None:
+        self.project.decide()
+        self.refresh_generated()
+        self.title_changed.emit()
+        if not self.editors:
+            self.open_file(self.project.meta.main)
 
     # ───────────────────────────── files ─────────────────────────────
 
@@ -518,6 +583,11 @@ class Workspace(QWidget):
             self.tabs.setCurrentWidget(ed)
         else:
             if not path.is_file():
+                return None
+            if cloud.away(path) and (path.suffix == ".tm" or is_text_file(path)) and not (self.session and rel in self.session.texts):
+                self._awaited[rel] = line
+                self.fetcher.want(rel, now=True)
+                self.flash(tr("Downloading {name} from the cloud…", name=path.name), 600000)
                 return None
             if path.suffix == ".tm":
                 self._show_texmacs(path)
@@ -908,14 +978,16 @@ class Workspace(QWidget):
         for rel in files:
             low = rel.lower()
             if low.endswith(".tex"):
-                text = self.editors[rel].text() if rel in self.editors else self.project.read_text(rel)
+                text = self.editors[rel].text() if rel in self.editors else self._glance(rel)
+                if text is None:
+                    continue
                 a = analyze_latex(text)
                 labels += [(n, f"{rel}:{l}") for n, l in a.labels]
                 cmds += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.commands]
                 envs += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.environments]
             elif low.endswith(".bib"):
                 try:
-                    for e in parse_bibtex(self.project.read_text(rel)):
+                    for e in parse_bibtex(self._glance(rel) or ""):
                         keys.append((e.key, (e.fields.get("title", "") or e.type)[:80]))
                 except Exception:  # noqa: BLE001
                     pass
@@ -1051,6 +1123,12 @@ class Workspace(QWidget):
         if self.compiling:
             self._pending_live = live and (self._pending_live or not self._pending_compile)
             self._pending_compile = True
+            return
+        self._compile_then = False
+        if cloud.away(self.project.main_path):
+            self._compile_then = True
+            self.fetcher.want(self.project.meta.main, now=True)
+            self.flash(tr("Downloading {name} from the cloud…", name=self.project.main_path.name), 600000)
             return
         self._settle_timer.stop()
         self._live, self._quiet = live, live or quiet
@@ -1406,7 +1484,9 @@ class Workspace(QWidget):
                 continue  # the same document in another format
             stamp = (st.st_mtime_ns, st.st_size)
             if self._totals.get(rel, (None,))[0] != stamp:
-                text = self.project.read_text(rel)
+                text = self._glance(rel)
+                if text is None:
+                    continue
                 preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
                 n = count_words(text).words if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES)) and not preamble else 0
                 if rel.endswith(".typ"):
@@ -1532,13 +1612,13 @@ class Workspace(QWidget):
         if rel.endswith(".tm"):  # its own text, not the markup in the file: only TeXmacs knows
             page = self._texmacs_page(rel)
             return page.text if page and page.live else None
-        try:
-            return normal(self.project.read_text(rel))
-        except OSError:
-            return None
+        text = self.project.glance(rel)
+        return None if text is None else normal(text)
 
     def _place_comment(self, c: Comment) -> None:
         text = self._text_of(c.file)
+        if text is None and cloud.away(self.project.root / c.file):
+            return  # its places are still those that were written down
         if text is not None or not c.file.endswith(".tm"):  # else once TeXmacs has it open
             self.comments.place(c, text or "")
 
@@ -1919,7 +1999,9 @@ class Workspace(QWidget):
         for rel, ed in self.editors.items():
             p = self.project.root / rel
             if p.is_file() and not ed.document().isModified():
-                text = p.read_text(encoding="utf-8", errors="replace")
+                text = self.project.glance(rel)
+                if text is None:  # taken off this computer again: what is in the editor is the same
+                    continue
                 if text.replace("\r\n", "\n") != ed.text():
                     cur = ed.textCursor().position()
                     ed.setPlainText(text)
@@ -1934,6 +2016,7 @@ class Workspace(QWidget):
             self.set_session(None)
         self.save_all(compile_after=False)
         self._over = True
+        self.fetcher.stop()
         self._pending_compile = False
         for timer in self.findChildren(QTimer):  # an autosave that is still due would compile
             timer.stop()

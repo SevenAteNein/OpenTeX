@@ -30,14 +30,14 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import access, history, opening, relaunch, templates
+from opentex.core import access, cloud, history, opening, relaunch, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
 from opentex.core.i18n import ntr, tr
 from opentex.core.macapp import ensure_app
 from opentex.core.palettes import desktop_palette_path
-from opentex.core.project import BIB_TOOLS, FORMATS, OTHER_FORMATS, Project, create_project, unique_dir
+from opentex.core.project import BIB_TOOLS, FORMATS, META_DIR, OTHER_FORMATS, Project, create_project, unique_dir
 from opentex.core.settings import Settings
 from opentex.core.templates import ENGINES
 from opentex.core.translate import start_empty
@@ -767,7 +767,7 @@ class MainWindow(QMainWindow):
     def need_packages(self, ed: CodeEditor, names: list[str]) -> None:
         """Load packages where this file has the preamble; else say that they are wanted."""
         ws = self.workspace
-        texts = [ws.editors[f].text() if f in ws.editors else ws.project.read_text(f) for f in ws.project.files() if f.endswith((".tex", ".sty", ".cls"))]
+        texts = [ws.editors[f].text() if f in ws.editors else ws.project.glance(f) or "" for f in ws.project.files() if f.endswith((".tex", ".sty", ".cls"))]
         names = [n for n in names if lacks_package(texts, n)]
         if not names:
             return
@@ -938,10 +938,12 @@ class MainWindow(QMainWindow):
         if folder is None:
             return
         try:
+            if (folder / META_DIR).is_dir():  # comments and history: they must not pass for lost because they are only online
+                cloud.bring(p for p in (folder / META_DIR).iterdir() if p.is_file())
             project = Project(folder)
             project.save_meta()
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=e))
+            self._cannot_open(path, e)
             return
         self.close_project(go_home=False)
         QApplication.setOverrideCursor(Qt.WaitCursor)  # a folder on another computer can take its time
@@ -1245,7 +1247,7 @@ class MainWindow(QMainWindow):
         """Another kind of LaTeX is mostly another document class."""
         ws = self.workspace
         main = ws.project.meta.main
-        text = ws.editors[main].text() if main in ws.editors else ws.project.read_text(main)
+        text = ws.editors[main].text() if main in ws.editors else ws.project.glance(main) or ""
         change = with_class(text, fmt)
         if not change:
             return

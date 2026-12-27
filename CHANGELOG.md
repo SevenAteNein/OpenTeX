@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.6
+
+- Folders in OneDrive, iCloud Drive, Dropbox, and the like open at once, even when their files are only online. OpenTeX downloads what it needs in the background, tries again when the drive is slow, and fills in the outline, the counts, and the PDF as the files arrive. Before, one file that did not come in time kept the whole project from opening.
+- A file that could not be downloaded is named, and is never shown as empty. Comments and history that are only online are not taken for lost.
+- Autosaves leave out files that are only online, rather than downloading all of them.
+
 ## 0.20.5
 
 - When a project cannot be opened, OpenTeX always says why. Before, some errors, such as those of a drive on the network, went by without a word, as if nothing had been chosen. Other unexpected errors are named in the status line as well, and written to `errors.log` beside the settings. Nothing is sent anywhere.

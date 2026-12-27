@@ -13,6 +13,7 @@ import time
 import zipfile
 from pathlib import Path
 
+from . import cloud
 from .project import Project
 from .settings import Settings
 
@@ -53,6 +54,8 @@ def make(project: Project, settings: Settings, texts: dict[str, str] | None = No
     whole = hashlib.sha256()
 
     def content(name: str) -> bytes | None:
+        if name not in texts and cloud.away(project.root / name):  # there is a copy elsewhere, and all of them would have to come
+            return None
         try:
             return texts[name].encode("utf-8") if name in texts else (project.root / name).read_bytes()
         except OSError:  # gone meanwhile

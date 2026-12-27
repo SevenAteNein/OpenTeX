@@ -12,6 +12,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from opentex import __version__
+from opentex.core import cloud
 from opentex.core.i18n import tr
 from opentex.core.paths import config_dir
 
@@ -25,6 +26,8 @@ def file() -> Path:
 
 
 def words(e: BaseException) -> str:
+    if isinstance(e, OSError) and e.errno in cloud.SLOW:
+        return tr("The drive did not send a file in time. If the folder is in OneDrive, iCloud Drive, or the like, check the connection, and try again.")
     return str(e).strip() or type(e).__name__
 
 

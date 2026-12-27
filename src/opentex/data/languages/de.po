@@ -5143,3 +5143,21 @@ msgstr "{name} konnte nicht kopiert werden:\n{error}"
 #, python-brace-format
 msgid "Something went wrong: {error}"
 msgstr "Etwas ist schiefgegangen: {error}"
+
+#: src/opentex/gui/trouble.py
+msgid "The drive did not send a file in time. If the folder is in OneDrive, iCloud Drive, or the like, check the connection, and try again."
+msgstr "Das Laufwerk hat eine Datei nicht rechtzeitig geliefert. Falls der Ordner in OneDrive, iCloud Drive, oder Ähnlichem liegt, prüfe die Verbindung und versuche es noch einmal."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not download from the cloud: {files}. Check the connection, then open the file again."
+msgstr "Konnte nicht aus der Cloud geladen werden: {files}. Prüfe die Verbindung und öffne die Datei dann noch einmal."
+
+#: src/opentex/gui/workspace.py
+msgid "Downloading the project’s files from the cloud…"
+msgstr "Die Dateien des Projekts werden aus der Cloud geladen …"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Downloading {name} from the cloud…"
+msgstr "{name} wird aus der Cloud geladen …"

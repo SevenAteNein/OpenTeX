@@ -4183,6 +4183,10 @@ msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetch
 msgstr ""
 
 #: src/opentex/gui/trouble.py
+msgid "The drive did not send a file in time. If the folder is in OneDrive, iCloud Drive, or the like, check the connection, and try again."
+msgstr ""
+
+#: src/opentex/gui/trouble.py
 #, python-brace-format
 msgid "Something went wrong: {error}"
 msgstr ""
@@ -4331,6 +4335,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
+msgid "Could not download from the cloud: {files}. Check the connection, then open the file again."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
 msgid "The autosave could not be made: {error}"
 msgstr ""
 
@@ -4447,6 +4456,10 @@ msgid "Delete this comment? This cannot be undone."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+msgid "Downloading the project’s files from the cloud…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 msgid "Duplicate"
 msgstr ""
 
@@ -4479,6 +4492,11 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "{old} is unchanged."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Downloading {name} from the cloud…"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

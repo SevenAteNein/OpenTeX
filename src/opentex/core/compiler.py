@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import embedded, tinytex
+from . import cloud, embedded, tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
 from .logparser import Diagnostic, parse_latex_log
@@ -254,6 +254,10 @@ class Compiler:
         live: bool = False,
     ):
         self.project = project
+        try:
+            cloud.bring([project.main_path])
+        except OSError:  # TeX says what it cannot read
+            pass
         self.engine = engine or project.effective_engine()
         self.requested = backend or project.meta.backend
         self.on_output = on_output
@@ -353,7 +357,7 @@ class Compiler:
         self._knit_dir = None
         files = []
         for rel in self.project.files():
-            if rel.endswith(SOURCE_SUFFIXES) and (rel.endswith((".Rnw", ".Rtex")) or RX_CHUNK.search(self.project.read_text(rel))):
+            if rel.endswith(SOURCE_SUFFIXES) and (rel.endswith((".Rnw", ".Rtex")) or RX_CHUNK.search(self._read(self.project.root / rel))):
                 files.append(rel)
         if not files:
             return
@@ -393,7 +397,7 @@ class Compiler:
         for rel in self.project.files():
             if rel.endswith(SOURCE_SUFFIXES):
                 knitted = self._knit_dir / Path(rel).with_suffix(".tex") if self._knit_dir else None
-                texts[rel] = self._read(knitted) if knitted and knitted.is_file() else self.project.read_text(rel)
+                texts[rel] = self._read(knitted) if knitted and knitted.is_file() else self._read(self.project.root / rel)
         pieces = embedded.find(texts, self.project.meta.main)
         if not pieces:
             return
@@ -587,7 +591,7 @@ class Compiler:
         return results.is_file() and results.read_bytes() != before
 
     def _that_loads(self, package: re.Pattern) -> str | None:
-        return next((f for f in self.project.files() if f.endswith(SOURCE_SUFFIXES) and package.search(self.project.read_text(f))), None)
+        return next((f for f in self.project.files() if f.endswith(SOURCE_SUFFIXES) and package.search(self._read(self.project.root / f))), None)
 
     def _pythontex_script(self) -> str | None:
         n = len(self._output)
@@ -654,7 +658,7 @@ class Compiler:
         log = self._read(build / f"{Path(self.project.meta.main).stem}.log")
         wanted = tinytex.missing(log + "\n" + "\n".join(self._output[self._last_run :]))
         if wanted and not asked:
-            texts = (self.project.read_text(f) for f in self.project.files() if f.endswith((*SOURCE_SUFFIXES, ".sty", ".cls")))
+            texts = (self._read(self.project.root / f) for f in self.project.files() if f.endswith((*SOURCE_SUFFIXES, ".sty", ".cls")))
             wanted += tinytex.absent("\n".join(texts))
         wanted = [w for w in dict.fromkeys(wanted) if w not in asked]
         if not wanted:

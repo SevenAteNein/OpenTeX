@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import ot
+from . import cloud, ot
 from .project import Project, detect_main_file, is_text_file
 
 KEEP = 400  # entries
@@ -396,7 +396,7 @@ class Provenance:
         path = self.p.root / rel
         try:
             st = path.stat()
-            if st.st_size > LARGEST:
+            if st.st_size > LARGEST or cloud.away(path):
                 return None
             text = normal(path.read_text(encoding="utf-8", errors="replace"))
         except OSError:

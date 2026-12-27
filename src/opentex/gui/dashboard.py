@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )  # fmt: skip
 
+from opentex.core import cloud
 from opentex.core import templates as tpl
 from opentex.core.i18n import ntr, tr
 from opentex.core.project import Project, list_projects
@@ -38,6 +39,8 @@ CARD = QSize(176, 228)
 
 def pdf_thumbnail(pdf: Path, box: QSize = CARD) -> QPixmap | None:
     """First page of a PDF, sized for a card (2x for sharp displays)."""
+    if cloud.away(pdf):
+        return None
     try:
         from .pdfview import _Renderer
 

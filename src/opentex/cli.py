@@ -52,11 +52,14 @@ def cmd_new(a) -> int:
 
 
 def cmd_compile(a) -> int:
+    from opentex.core import cloud
     from opentex.core.compiler import compile_project
-    from opentex.core.project import OTHER_FORMATS, TEX, Project, format_of
+    from opentex.core.project import META_DIR, META_FILE, OTHER_FORMATS, TEX, Project, format_of
 
     target = Path(a.path).resolve()
-    project = Project(target.parent if target.is_file() else target)
+    root = target.parent if target.is_file() else target
+    cloud.bring([root / META_DIR / META_FILE])  # its settings may be only online
+    project = Project(root)
     if target.is_file() and target.suffix in (".tex", *OTHER_FORMATS):
         project.meta.main = target.relative_to(project.root).as_posix()
         project.meta.format = format_of(target, project.meta.format if project.meta.format in TEX else "latex")
