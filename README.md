@@ -94,7 +94,7 @@ On macOS, <kbd>Ctrl</kbd> in the shortcuts above is <kbd>⌘</kbd>.
 
 ## How to install
 
-[Nix](#nix) · [Ubuntu, Debian](#ubuntu-and-debian) · [Fedora, RHEL](#fedora-and-rhel) · [Arch](#arch) ·
+[Nix](#nix) · [Ubuntu/Debian](#ubuntu-and-debian) · [Fedora/RHEL](#fedora-and-rhel) · [Arch](#arch) ·
 [FreeBSD](#freebsd) · [macOS](#macos-without-nix) · [Windows](#windows) · [Prebuilt apps](#prebuilt-apps)
 
 **No TeX yet?** OpenTeX sets one up for you at the first start, or with `opentex install-tex`:
