@@ -42,7 +42,7 @@
 - **Make your own templates!** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
   project. Right-click a template to choose its categories, or to remove one of yours. The chevron beside the import
   button takes the address of an [Overleaf template](https://www.overleaf.com/latex/templates) instead.
-- **Everything compiles on your machine!** Uses the TeX you already have, or sets up a small one and gets the packages your
+- **Everything compiles locally on your machine!** Uses the TeX you already have, or sets up a small one and gets the packages your
   document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. e-TeX and Omega (as Aleph) are there for documents that want them. Build files go to a hidden `.tmp`
