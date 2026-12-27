@@ -9,7 +9,7 @@
 
 **OpenTeX** began long ago as a 1:1(~ish) port of [TeXit](https://github.com/fernandevdaza/texit) from JavaScript to Python — a language I was (and honestly still am) far more comfortable and familiar with using for on-device app design. (see [NOTICE.md](NOTICE.md)) Beyond its now-alien codebase, OpenTex significantly diverges in almost every paradigm imaginable — from scope, appearance, and data structure, to philosophy and target audience. (*One could say: OpenTeX is to MacOS what TeXit is to Unix.*) Nevertheless, OpenTeX enthusiastically remains licensed under the same [GNU AGPL v3.0 (or later)](LICENSE) license as its progenitor.
 
-> See the [roadmap](#roadmap) for what features will be coming to OpenTeX in time, (or that I would like any contributors to help us realize).
+> See the [roadmap](#roadmap) for what features will be coming to OpenTeX in time, (or that I would like any contributors to help us realize). Some of the images below will likely be representative of the apperance of the app during versions that have since become outdated. I'll update them once we hit 1.0.0
 
 <p align="center"><img src="docs/screenshots/workspace.png" alt="Editor, PDF, and outline" width="100%"></p>
 
