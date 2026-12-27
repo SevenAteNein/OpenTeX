@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import history, opening, relaunch, templates
+from opentex.core import access, history, opening, relaunch, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
 from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
@@ -933,13 +933,16 @@ class MainWindow(QMainWindow):
     # ───────────────────────────── projects ─────────────────────────────
 
     def open_project(self, path: str):
+        folder = self._reachable(Path(path))
+        if folder is None:
+            return
         try:
-            project = Project(path)
+            project = Project(folder)
+            project.save_meta()
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=e))
             return
         self.close_project(go_home=False)
-        project.save_meta()
         self.workspace = Workspace(project, self.settings, self.colors)
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
@@ -965,6 +968,45 @@ class MainWindow(QMainWindow):
         self.registry.emit("project-opened", self.workspace)
         if resolve_backend(project.meta.backend, project.effective_engine()) is None:
             self.offer_tex()
+
+    def _reachable(self, folder: Path) -> Path | None:
+        """The folder, if OpenTeX may work in it, or a copy where it may. Says what is in the way."""
+        while folder.is_dir() and (found := access.trouble(folder)):
+            kind, error = found
+            box = QMessageBox(QMessageBox.Warning, APP_NAME, "", parent=self)
+            go = settings = None
+            if kind == "closed":
+                box.setText(tr("OpenTeX may not look into “{name}”.", name=folder.name or str(folder)))
+                words = tr("Your system does not let OpenTeX read this folder.")
+                if sys.platform == "darwin":
+                    words = tr(
+                        "macOS does not let OpenTeX read this folder. Allow it in System Settings, under Privacy & Security → Files & Folders, "
+                        "then try again. macOS remembers it."
+                    )
+                    settings = box.addButton(tr("Open System Settings"), QMessageBox.ActionRole)
+            else:
+                box.setText(tr("OpenTeX cannot save anything in “{name}”.", name=folder.name or str(folder)))
+                words = tr("The folder or its drive is read-only.")
+                if access.size(folder) <= access.LARGEST:
+                    words += " " + tr("OpenTeX can copy the folder to your projects and open the copy. The original stays as it is.")
+                    go = box.addButton(tr("Copy to My Projects"), QMessageBox.AcceptRole)
+            again = box.addButton(tr("Try Again"), QMessageBox.ActionRole)
+            box.addButton(QMessageBox.Cancel)
+            box.setDefaultButton(go or again)
+            box.setInformativeText(f"{words}\n\n{folder}\n{error.strerror or error}")
+            box.exec()
+            pressed = box.clickedButton()
+            if settings and pressed is settings:
+                QDesktopServices.openUrl(QUrl(access.SETTINGS))
+            elif go and pressed is go:
+                try:
+                    return access.copy(folder, Path(self.settings.projects_dir))
+                except OSError as e:  # shutil's own is one, too
+                    QMessageBox.warning(self, APP_NAME, tr("Could not copy {name}:\n{error}", name=folder.name, error=e))
+                    return None
+            elif pressed is not again:
+                return None
+        return folder
 
     def offer_tex(self, asked: bool = False) -> None:
         """To whoever has none. `asked`: they want to compile, or pressed the button."""

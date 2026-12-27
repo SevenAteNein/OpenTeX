@@ -39,6 +39,13 @@ DOCUMENTS = {
     ],
 }
 
+# What macOS says when it asks, once for each kind of place. It remembers the answer.
+REASON = "OpenTeX opens and saves the projects that you keep here."
+USAGE = {
+    f"NS{place}UsageDescription": REASON
+    for place in ("RemovableVolumes", "NetworkVolumes", "DesktopFolder", "DocumentsFolder", "DownloadsFolder", "FileProviderDomain")
+}
+
 
 def write_bundle(app: Path, command: list[str], otherwise: str = "") -> Path:
     """Make `app`, which runs `command`. `otherwise` is shell for when the command is gone."""
@@ -55,6 +62,7 @@ def write_bundle(app: Path, command: list[str], otherwise: str = "") -> Path:
         "LSArchitecturePriority": [os.uname().machine],  # it is a script: no Rosetta for it
         "NSHighResolutionCapable": True,
         **DOCUMENTS,
+        **USAGE,
         MARK: True,
     }
     run = " ".join(shlex.quote(c) for c in command)

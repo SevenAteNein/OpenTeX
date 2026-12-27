@@ -1059,6 +1059,19 @@ msgid " — Edited"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Your system does not let OpenTeX read this folder."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The folder or its drive is read-only."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/texsetup.py
+msgid "Try Again"
+msgstr ""
+
+#: src/opentex/gui/app.py
 #, python-brace-format
 msgid "“{name}” is now among your custom templates."
 msgstr ""
@@ -1170,6 +1183,20 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 #, python-brace-format
+msgid "OpenTeX may not look into “{name}”."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "macOS does not let OpenTeX read this folder. Allow it in System Settings, under Privacy & Security → Files & Folders, then try again. macOS remembers it."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "OpenTeX cannot save anything in “{name}”."
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
 msgid ""
 "Could not import {name}:\n"
 "{error}"
@@ -1199,6 +1226,18 @@ msgid "getting an address…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Open System Settings"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "OpenTeX can copy the folder to your projects and open the copy. The original stays as it is."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Copy to My Projects"
+msgstr ""
+
+#: src/opentex/gui/app.py
 #, python-brace-format
 msgid ""
 "Could not create the project:\n"
@@ -1217,6 +1256,13 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Project"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not copy {name}:\n"
+"{error}"
 msgstr ""
 
 #: src/opentex/gui/autostatus.py
@@ -4122,10 +4168,6 @@ msgstr ""
 
 #: src/opentex/gui/texsetup.py
 msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>How to install it: <a href=\"https://github.com/SevenAteNein/OpenTeX#how-to-install\">the README</a>."
-msgstr ""
-
-#: src/opentex/gui/texsetup.py
-msgid "Try Again"
 msgstr ""
 
 #: src/opentex/gui/texsetup.py

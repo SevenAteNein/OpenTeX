@@ -5097,3 +5097,44 @@ msgstr "Antrag an ein US-Bezirksgericht"
 #: src/opentex/data/templates/petition-district-court/template.json
 msgid "A petition to a United States district court, with the caption, numbered paragraphs, prayer for relief, verification, and certificate of service."
 msgstr "Ein Antrag an ein Bezirksgericht der Vereinigten Staaten, mit Rubrum, nummerierten Absätzen, Anträgen, eidesstattlicher Erklärung, und Zustellungsnachweis."
+
+#: src/opentex/gui/app.py
+msgid "Your system does not let OpenTeX read this folder."
+msgstr "Dein System lässt OpenTeX diesen Ordner nicht lesen."
+
+#: src/opentex/gui/app.py
+msgid "The folder or its drive is read-only."
+msgstr "Der Ordner oder sein Laufwerk ist schreibgeschützt."
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "OpenTeX may not look into “{name}”."
+msgstr "OpenTeX darf nicht in „{name}“ hineinsehen."
+
+#: src/opentex/gui/app.py
+msgid "macOS does not let OpenTeX read this folder. Allow it in System Settings, under Privacy & Security → Files & Folders, then try again. macOS remembers it."
+msgstr "macOS lässt OpenTeX diesen Ordner nicht lesen. Erlaube es in den Systemeinstellungen unter „Datenschutz & Sicherheit“ → „Dateien & Ordner“ und versuch es dann noch einmal. macOS merkt es sich."
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "OpenTeX cannot save anything in “{name}”."
+msgstr "OpenTeX kann in „{name}“ nichts speichern."
+
+#: src/opentex/gui/app.py
+msgid "Open System Settings"
+msgstr "Systemeinstellungen öffnen"
+
+#: src/opentex/gui/app.py
+msgid "OpenTeX can copy the folder to your projects and open the copy. The original stays as it is."
+msgstr "OpenTeX kann den Ordner zu deinen Projekten kopieren und die Kopie öffnen. Das Original bleibt, wie es ist."
+
+#: src/opentex/gui/app.py
+msgid "Copy to My Projects"
+msgstr "Zu meinen Projekten kopieren"
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Could not copy {name}:\n"
+"{error}"
+msgstr "{name} konnte nicht kopiert werden:\n{error}"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.3
+
+- When OpenTeX may not read a folder, it says so, and *Open System Settings* leads to where macOS keeps that choice. When a folder or its drive is read-only, OpenTeX offers to open a copy among your projects. Before, nothing happened. The project that is open stays open.
+- macOS says what for when it asks whether OpenTeX may use a drive or folder.
+
 ## 0.20.2
 
 - On macOS with nix-darwin, OpenTeX opens again from *Applications*. Since 0.19.0, it quit at once there.
