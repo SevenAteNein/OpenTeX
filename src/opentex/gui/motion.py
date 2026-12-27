@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QStackedWidget, QTabBar, QTabWidget, QWidget
 
 from . import native
 
-PAGE, PILL, GLIDE, POPOVER, SWIPE, DRAWER, LEAVE = 150, 220, 260, 110, 260, 240, 340  # milliseconds
+PAGE, PILL, GLIDE, POPOVER, SWIPE, DRAWER, LEAVE = 150, 220, 260, 110, 260, 160, 340  # milliseconds
 enabled = True  # the setting
 
 
@@ -148,7 +148,16 @@ def change(
         old.close()  # a second click must not wait for the first
     part = rect() if rect else w.rect()
     # From the window: what has no background of its own would get the window's, and not that of what it is on.
-    look = lambda: window.grab(QRect(w.mapTo(window, part.topLeft()), part.size()))  # noqa: E731
+    def look() -> QPixmap:
+        seen = window.grab(QRect(w.mapTo(window, part.topLeft()), part.size()))
+        whole = QPixmap(seen.size())  # where nothing is painted, as around what is in a dock, the window's colour shows
+        whole.setDevicePixelRatio(seen.devicePixelRatio())
+        whole.fill(window.palette().window().color())
+        p = QPainter(whole)
+        p.drawPixmap(0, 0, seen)
+        p.end()
+        return whole
+
     before = look()
     do()
     if w.isVisible() and part.isValid():
@@ -169,16 +178,23 @@ def leave(w: QWidget, do: Callable[[], None]) -> None:
     change(w, settled, veil=_Leave)
 
 
-def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool, page=None) -> None:
-    """`do` shows or hides `column` at one side of `w`. A `page` that is fitted to the room glides to its new size."""
+def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool, page=None, rect=None, line: int = 1) -> None:
+    """`do` shows or hides `column` at one side of `w`, or of a part of it, with a `line` between them. A `page` that is
+    fitted to the room glides to its new size."""
     out, wide = not column.isHidden(), column.width()
-    before = page.pose(w) if page else None
+    corner = rect().topLeft() if rect else QPoint()
+
+    def pose() -> tuple:
+        place, *rest = page.pose(w)
+        return (place.translated(-corner.x(), -corner.y()), *rest)
+
+    before = pose() if page else None
 
     def make(*args) -> _Veil:
-        poses = (before, page.pose(w)) if page else ()
-        return _Drawer(*args, wide=(wide if out else column.width()) + 1, left=left, out=out, page=page, poses=poses)
+        poses = (before, pose()) if page else ()
+        return _Drawer(*args, wide=(wide if out else column.width()) + line, left=left, out=out, page=page, poses=poses)
 
-    change(w, do, veil=make)
+    change(w, do, rect, veil=make)
 
 
 def tray(w: QWidget, panel: QWidget, do: Callable[[], None]) -> None:

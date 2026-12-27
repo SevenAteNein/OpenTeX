@@ -334,6 +334,17 @@ def detect_engine(main: Path) -> str | None:
     return None
 
 
+def copy_of(path: Path) -> Path:
+    """Where a copy of a file or folder goes: beside it, and without a space, which TeX does not like in names."""
+    suffix = "" if path.is_dir() else path.suffix
+    stem = re.sub(r"-copy(-\d+)?$", "", path.name[: len(path.name) - len(suffix)])
+    n, new = 1, path.with_name(f"{stem}-copy{suffix}")
+    while new.exists():
+        n += 1
+        new = path.with_name(f"{stem}-copy-{n}{suffix}")
+    return new
+
+
 def unique_dir(parent: Path, name: str) -> Path:
     base = slugify(name)
     p = parent / base

@@ -32,6 +32,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         case "visit":
             if let url = URL(string: path), url.scheme == "https", ["github.com", "www.github.com", "hosted.weblate.org"].contains(url.host()) { UIApplication.shared.open(url) }
             reply(nil, nil)
+        case "reveal": // a project's folder, in the Files app: without the slash, it would show what is around it
+            guard let url = try? place(path), let shown = URL(string: "shareddocuments://" + url.path(percentEncoded: true) + "/") else { return reply(nil, "Not a place for a file: \(path)") }
+            UIApplication.shared.open(shown) { reply(nil, $0 ? nil : "The Files app did not open.") }
         case "awake": // while co-working: a tablet that sleeps drops out
             UIApplication.shared.isIdleTimerDisabled = !path.isEmpty
             reply(nil, nil)

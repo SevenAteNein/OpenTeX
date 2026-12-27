@@ -20,6 +20,16 @@ export function tidy(name) {
   return name.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "").replace(/^[.\s]+/, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
 }
 
+/** Where a copy of a file goes, as the desktop app's copy_of(): without a space, which TeX does not like in names */
+export function copyOf(path, names) {
+  const [, folder, stem, suffix] = /^(.*\/)?(.[^/]*?)(\.[^./]*)?$/.exec(path);
+  const taken = new Set(names.map((n) => n.toLowerCase()));
+  const base = `${folder ?? ""}${stem.replace(/-copy(-\d+)?$/, "")}-copy`;
+  let name = base + (suffix ?? "");
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}${suffix ?? ""}`;
+  return name;
+}
+
 export async function projects() {
   const found = new Map();
   for (const f of await files.list()) {

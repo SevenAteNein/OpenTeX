@@ -7,9 +7,10 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QSize, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QDockWidget,
     QFileDialog,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QStyle,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -616,12 +618,39 @@ class MainWindow(QMainWindow):
             self.docks.append(d)
         self.view_menu.addSeparator()
         for d in self.docks:
-            a = d.toggleViewAction()
+            a = self.a_ai if d is ai_dock else QAction(d.windowTitle(), self, checkable=True)
+            a.toggled.connect(lambda on, d=d: self._slide_dock(d, on))
+            d.visibilityChanged.connect(a.setChecked)
+            close = d.findChild(QAbstractButton, "qt_dockwidget_closebutton")
+            close.clicked.disconnect()
+            close.clicked.connect(lambda _=False, a=a: a.setChecked(False))
             self.view_menu.addAction(a)
-        ai = self.docks[0]
-        ai.toggleViewAction().setShortcut(QKeySequence("Ctrl+Alt+A"))
-        self.a_ai.toggled.connect(lambda on: ai.setVisible(on))
-        ai.visibilityChanged.connect(self.a_ai.setChecked)
+        self.a_ai.setShortcut(QKeySequence("Ctrl+Alt+A"))
+
+    def _slide_dock(self, dock: QDockWidget, on: bool) -> None:
+        """Like the sidebar and the command palette, which are no docks."""
+        if on != dock.isHidden():
+            return
+        side = self.dockWidgetArea(dock)
+        beside = [d for d in self.docks if d is not dock and d.isVisible() and not d.isFloating()]
+
+        def do():
+            dock.setVisible(on)
+            for _ in range(3):  # each may make the next necessary
+                QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+            if self.workspace:
+                self.workspace.settle()
+
+        def room() -> QRect:
+            both = self.centralWidget().geometry()
+            return both if dock.isHidden() else both.united(dock.geometry())
+
+        if dock.isFloating() or beside or side not in (Qt.LeftDockWidgetArea, Qt.RightDockWidgetArea):
+            do()  # it shares its place with others, or is a window
+            return
+        page = self.workspace.fitted_page() if self.workspace and self.workspace.isVisible() else None
+        line = self.style().pixelMetric(QStyle.PM_DockWidgetSeparatorExtent, None, self)
+        motion.drawer(self, dock, do, left=side == Qt.LeftDockWidgetArea, page=page, rect=room, line=line)
 
     # ───────────────────────────── helpers ─────────────────────────────
 
@@ -1464,7 +1493,7 @@ class MainWindow(QMainWindow):
                 entries.append(PaletteEntry(a.text().replace("&", ""), a.shortcut().toString(QKeySequence.NativeText), a.trigger))
         for d in self.docks:
             entries.append(
-                PaletteEntry(tr("Show panel: {windowtitle}", windowtitle=d.windowTitle()), "", lambda d=d: (d.show(), d.raise_()))
+                PaletteEntry(tr("Show panel: {windowtitle}", windowtitle=d.windowTitle()), "", lambda d=d: (self._slide_dock(d, True), d.raise_()))
             )
         self._show_palette("commands", entries, tr("Command palette"), tr("Type a command…"))
 

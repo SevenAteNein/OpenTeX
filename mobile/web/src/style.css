@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark light;
   --bg: #1c1c1e; --side: #232326; --card: #2c2c2e; --line: #3a3a3d; --text: #f2f2f4; --muted: #98989f;
-  --accent: #8b7cf6; --on-accent: #fff; --error: #ff6961; --warning: #f5b14c; --ok: #5fd08a;
+  --accent: #8b7cf6; --on-accent: #fff; --error: #ff6961; --warning: #f5b14c; --ok: #5fd08a; --shade: 0.47;
   --display: "Alegreya Sans", -apple-system, system-ui, Roboto, sans-serif;
   font: 16px/1.4 -apple-system, system-ui, Roboto, sans-serif;
 }
@@ -10,10 +10,10 @@
 @font-face { font-family: "Alegreya Sans"; src: url(fonts/AlegreyaSans-Bold.ttf); font-weight: 700; size-adjust: 108%; font-display: swap; }
 h1, .primary, #title, #counts, #more, #menu { font-family: var(--display); font-variant-numeric: lining-nums; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-look="dark"]) { --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; }
+  :root:not([data-look="dark"]) { --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; }
 }
 /* the same, chosen in the settings */
-:root[data-look="light"] { color-scheme: light; --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; }
+:root[data-look="light"] { color-scheme: light; --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; }
 :root[data-look="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -106,6 +106,9 @@ aside h2 .icon { position: absolute; right: 0; }
 #files button.on { background: none; color: var(--text); }
 #files button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #files button > small { flex: none; padding: 0 4.5px 0 5px; border: 1px solid var(--faint); border-radius: 5px; color: var(--faint); font: 500 9px/12px -apple-system, system-ui, Roboto, sans-serif; letter-spacing: 0.5px; }
+#files .fork { display: block; width: 40px; height: 32px; padding: 0; border: 0; background: none; }
+#files .fork:active { color: var(--text); }
+#files .other { opacity: 0.5; cursor: default; }
 #files .folder { gap: 5px; padding-left: 3px; }
 #files .folder svg { flex: none; transition: rotate 0.15s; }
 #files .folder[aria-expanded="false"] svg { rotate: -90deg; }
@@ -113,12 +116,27 @@ li.error button { color: var(--error); }
 li.warning button { color: var(--warning); }
 #source, #paper { flex: 1 1 0; min-width: 0; overflow: auto; }
 #source { -webkit-user-select: text; user-select: text; }
-#paper { position: relative; overflow: hidden; border-left: 1px solid var(--line); }
+#paper { position: relative; overflow: hidden; border-left: 1px solid var(--between); --between: color-mix(in srgb, var(--line), var(--muted) 45%); } /* --line is as grey as what is behind the pages */
 #paper::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 22px 2px #0007; opacity: 0; transition: opacity 0.2s; } /* there is more beyond the edges */
 #paper.zoomed::after { opacity: 1; }
+/* it goes on above or below: shade.js */
+#source { position: relative; }
+#source::before, #paper::before {
+  content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: var(--from, 0); height: var(--high, 0); pointer-events: none; transition: opacity 0.2s;
+  --a: calc(var(--shade) * var(--up, 0)); --b: calc(var(--shade) * var(--down, 0));
+  background: linear-gradient(rgba(0, 0, 0, var(--a)), rgba(0, 0, 0, calc(var(--a) * 0.45)) 35%, rgba(0, 0, 0, calc(var(--a) * 0.12)) 70%, transparent) top / 100% 18px no-repeat,
+    linear-gradient(to top, rgba(0, 0, 0, var(--b)), rgba(0, 0, 0, calc(var(--b) * 0.45)) 35%, rgba(0, 0, 0, calc(var(--b) * 0.12)) 70%, transparent) bottom / 100% 18px no-repeat;
+}
+[data-shades="off"] #source::before, [data-shades="off"] #paper::before, #paper.zoomed::before { opacity: 0; } /* zoomed pages have their own, all around */
 #pdf { height: 100%; box-sizing: border-box; overflow: auto; touch-action: pan-x pan-y; scrollbar-gutter: stable; background: color-mix(in srgb, var(--bg), #000 18%); padding: 16px; text-align: center; }
 #pdf canvas { display: block; margin: 0 auto 16px; background: #fff; box-shadow: 0 1px 6px #0006; }
 #pdf > p { margin-top: 40%; }
+.cogs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; height: 100%; }
+.cogs svg { width: min(232px, 62%); max-height: 60%; }
+.cogs path { fill: var(--accent); }
+.cogs path + path { fill: var(--muted); }
+.cogs path + path + path { fill: var(--text); }
+.cogs p { margin: 0; color: var(--text); font: 17px/1.4 var(--display); }
 #pdf { position: relative; }
 #here { position: absolute; inset: 0 auto auto 0; opacity: 0.28; pointer-events: none; } /* as a whole: where its parts overlap, it is no darker */
 #here i { position: absolute; border-radius: 4px; background: #8b7cf6; }
@@ -140,7 +158,7 @@ li.warning button { color: var(--warning); }
   #panes[data-view="split"] { display: grid; grid-template: 1fr 1fr / auto 1fr; }
   #panes[data-view="split"] aside { grid-row: 1 / 3; }
   #panes[data-view="split"].no-side { grid-template-columns: 1fr; }
-  #panes[data-view="split"] #paper { border-left: 0; border-top: 1px solid var(--line); }
+  #panes[data-view="split"] #paper { border-left: 0; border-top: 1px solid var(--between); }
 }
 @media (max-width: 720px) { /* a narrow window */
   #title, #sigma, #redo + .line { display: none; }
@@ -236,7 +254,7 @@ dialog::backdrop { background: #0008; }
 #panel .commands.two li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 #panel ul + p { margin: 14px 8px 0; font-size: 13px; }
 #panel h2 { min-height: 32px; }
-#panel input[type="checkbox"] { width: 22px; min-height: 22px; accent-color: var(--accent); }
+#panel input[type="checkbox"] { flex: none; width: 22px; min-height: 22px; accent-color: var(--accent); }
 .about { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 12px 4px; text-align: center; line-height: 1.45; }
 .about .logo { margin: 0; -webkit-mask-position: center; mask-position: center; }
 .about p { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
@@ -253,8 +271,12 @@ dialog::backdrop { background: #0008; }
 #menu.above { position: fixed; inset: auto auto 0 0; margin: 0; min-width: 0; overflow: visible; box-shadow: 0 10px 36px #0008; transform-origin: var(--at) calc(100% + 8px); animation: rise 0.16s ease-out; }
 #menu.above::backdrop { background: none; }
 #menu.above::after { content: ""; position: absolute; left: var(--at); bottom: -8px; width: 15px; height: 15px; margin-left: -7.5px; border: 1px solid var(--line); border-width: 0 1px 1px 0; border-radius: 0 0 3px; background: var(--side); transform: rotate(45deg); }
+#menu.beside { position: fixed; inset: auto; margin: 0; min-width: 0; overflow: visible; box-shadow: 0 10px 36px #0008; transform-origin: -8px var(--at); animation: aside 0.16s ease-out; }
+#menu.beside::backdrop { background: none; }
+#menu.beside::after { content: ""; position: absolute; top: var(--at); left: -8px; width: 15px; height: 15px; margin-top: -7.5px; border: 1px solid var(--line); border-width: 0 0 1px 1px; border-radius: 0 0 0 3px; background: var(--side); transform: rotate(45deg); }
+@keyframes aside { from { opacity: 0; transform: translateX(-8px) scale(0.96); } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { #menu.above { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #menu.above, #menu.beside { animation: none; } }
 #menu-items { outline: none; }
 #menu button { display: block; width: 100%; border: 0; background: none; text-align: left; }
 #menu .danger { color: var(--error); }

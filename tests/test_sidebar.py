@@ -148,3 +148,77 @@ def test_a_sliding_column_is_seen_once(dense, left, out):
             assert not red or (red[0] == 0 if left else red[-1] == 299)
     app.processEvents()
     w.close()
+
+
+def test_copies_have_names_of_their_own(tmp_path):
+    from opentex.core.project import copy_of
+
+    for name in ("main.tex", "Makefile", ".latexmkrc"):
+        (tmp_path / name).write_text("")
+    assert copy_of(tmp_path / "main.tex").name == "main-copy.tex"
+    (tmp_path / "main-copy.tex").write_text("")
+    assert copy_of(tmp_path / "main.tex").name == copy_of(tmp_path / "main-copy.tex").name == "main-copy-2.tex"
+    assert copy_of(tmp_path / "Makefile").name == "Makefile-copy"
+    assert copy_of(tmp_path / ".latexmkrc").name == ".latexmkrc-copy"
+    (tmp_path / "v1.2").mkdir()
+    assert copy_of(tmp_path / "v1.2").name == "v1.2-copy"
+
+
+def test_the_menu_of_a_file(tmp_path, monkeypatch):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui import native
+    from opentex.gui.app import MainWindow
+    from opentex.gui.popover import SideMenu
+
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False, language="en", tex_declined=True), app)
+    w.resize(1300, 800)
+    w.show()
+    root = create_project(tmp_path, "Demo", "article").root
+    w.open_project(str(root))
+    QTest.qWait(600)
+    ws, seen = w.workspace, []
+    monkeypatch.setattr(native, "reveal", seen.append)
+
+    QTest.mouseClick(ws.fork, Qt.LeftButton, Qt.NoModifier, QPoint(20, 16))
+    QTest.mouseClick(ws.fork, Qt.LeftButton, Qt.NoModifier, QPoint(120, 16))  # beside the folder
+    assert seen == [ws.project.root]
+
+    def row() -> QPoint:
+        top = ws.tree.rootIndex()
+        rows = (ws.proxy.index(r, 0, top) for r in range(ws.proxy.rowCount(top)))
+        return ws.tree.visualRect(next(i for i in rows if ws._tree_path(i).name == "main.tex")).center()
+
+    def menu() -> SideMenu:
+        ws._tree_menu(row())
+        return next(m for m in app.topLevelWidgets() if isinstance(m, SideMenu) and m.isVisible())
+
+    def choose(m: SideMenu, text: str) -> None:
+        action = next(a for a in m.actions() if a.text() == text)
+        action.trigger()
+        m.close()
+        QTest.qWait(50)
+
+    m = menu()
+    assert m.x() >= ws.files_page.mapToGlobal(QPoint(ws.files_page.width() - 10, 0)).x()  # beside the column
+    assert abs(m.y() + m._tip - ws.tree.viewport().mapToGlobal(row()).y()) <= 1  # and at its file
+    choose(m, "Show in file manager")
+    assert seen[1:] == [ws.project.root / "main.tex"]
+
+    ed = ws.open_file("main.tex")
+    ed.appendPlainText("% not saved yet")
+    choose(menu(), "Duplicate")
+    copy = ws.project.root / "main-copy.tex"
+    assert copy.read_text(encoding="utf-8").rstrip().endswith("% not saved yet")
+    assert "main-copy.tex" in ws.prov.texts and ws.project.meta.main == "main.tex"
+
+    asked = []
+    monkeypatch.setattr(ws, "trash", asked.append)
+    choose(menu(), "Delete…")
+    assert asked == [ws.project.root / "main.tex"]
+    w.close_project()
+    w.close()

@@ -2160,6 +2160,10 @@ msgstr ""
 msgid "A package or class of the project's own"
 msgstr ""
 
+#: src/opentex/gui/filetree.py
+msgid "Show the project's folder in the file manager"
+msgstr ""
+
 #: src/opentex/gui/formula.py
 msgid "fraction"
 msgstr ""
@@ -4292,6 +4296,15 @@ msgid "Add files…"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+msgid "Show in file manager"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "The copy is called {name}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 msgid "New file"
 msgstr ""
 
@@ -4387,16 +4400,20 @@ msgid "Delete this comment? This cannot be undone."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-msgid "Move to trash"
+msgid "Duplicate"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-msgid "Show in file manager"
+msgid "Delete…"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "{name} already exists."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Move to trash"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

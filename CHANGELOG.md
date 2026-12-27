@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.0
+
+- A right click on a file in the sidebar opens its menu beside it, pointing at the file. *Duplicate* is new there, and *Delete…* moves the file to the trash. On tablets, hold a finger on the file.
+- A click on the folder at the top of the files shows the project in Finder, Explorer, or the file manager. On iPads, in the Files app.
+- The AI assistant slides in and out like the sidebar and the command palette, and all three take the same time: a little less than the latter two did before.
+- *Show in file manager* selects the file itself in Finder and Explorer.
+- On tablets, the three gears turn while the first PDF is being made.
+- On tablets, too, a soft shadow at the top and bottom of the source and the PDF shows that there is more above or below. *Settings* → *Shadows* turns it off.
+- On tablets, a line between the source and the PDF.
+- Installed by Nix on a Mac, OpenTeX is a program of its own to macOS, no longer Python: crash reports have its name and version (they said `???`).
+- Fixed: on tablets, some of the check boxes in *Settings* were smaller than the others, and files that are no text could not be renamed or deleted.
+
 ## 0.18.7
 
 - A soft shadow at the top and bottom of the source, the PDF, and TeXmacs' page shows that there is more above or below. *Settings* → *Appearance* → *Shadows* turns it off.

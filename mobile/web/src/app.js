@@ -9,7 +9,7 @@ import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
 import { Guest, Host, normal, parseInvitation } from "./cowork.js";
-import { files, incoming, pick, pickFolder, share, stayAwake, visit, WHERE } from "./host.js";
+import { files, incoming, pick, pickFolder, reveal, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import { barred } from "./bar.js";
 import * as C from "./count.js";
@@ -26,9 +26,11 @@ import { AROUND, lacks, load, preambleEnd, surround } from "./macros.js";
 import * as N from "./notes.js";
 import * as ot from "./ot.js";
 import { outline } from "./outline.js";
+import { cogs } from "./cogs.js";
 import * as P from "./project.js";
 import { asTex, hasR, knit, stop as stopR } from "./r.js";
 import { allow, apply, choose as set, mayRun, settings } from "./settings.js";
+import { shade } from "./shade.js";
 import { find, parse, source as sourceOf } from "./synctex.js";
 import { compile, stop as stopTex } from "./tex.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
@@ -72,18 +74,25 @@ function explain(e) {
   $("trouble-detail").textContent = e.detail;
   $("trouble").showModal();
 }
-/** A list to choose from; with a button as `from`, right above that one and pointing at it. */
-function choose(options, from) {
+/** A list to choose from; with a button as `from`, right above that one and pointing at it, or on its right. */
+function choose(options, from, beside = false) {
   const menu = $("menu");
   // Closed by hand: iPadOS doesn't submit a form of buttons made just now.
   const button = ([text, do_, danger]) =>
     el("button", { type: "button", textContent: text, className: danger ? "danger" : "", onclick: () => (menu.close(), guard(do_)()) });
   $("menu-items").replaceChildren(...options.map(button));
-  menu.classList.toggle("above", !!from);
+  menu.classList.toggle("above", !!from && !beside);
+  menu.classList.toggle("beside", beside);
   menu.style = "";
   menu.showModal();
   if (!from) return;
   const [b, wide] = [from.getBoundingClientRect(), menu.offsetWidth];
+  if (beside) {
+    const [mid, high] = [b.top + b.height / 2, menu.offsetHeight];
+    const y = Math.max(12, Math.min(mid - high / 2, innerHeight - 12 - high));
+    menu.style = `left: ${Math.min(b.right + 8, innerWidth - 12 - wide)}px; top: ${y}px; --at: ${Math.max(20, Math.min(mid - y, high - 20))}px`;
+    return;
+  }
   const middle = b.left + b.width / 2;
   const edge = from.closest("dialog")?.getBoundingClientRect().right ?? innerWidth;
   const x = Math.max(12, Math.min(middle - wide / 2, edge - 12 - wide));
@@ -190,9 +199,10 @@ function list() {
     pdf: pdf && [open.meta.main.split("/").pop().replace(/\.[^.]*$/, ".pdf"), pdf],
     role: (n) => roleOf(n, open.meta.main, open.formats),
     shut: open.shut,
+    reveal: reveal && guard(() => reveal(open.id)),
     button(n) {
-      const b = el("button", { className: n === open.file ? "on" : "", disabled: !P.isText(n) });
-      b.onclick = guard(() => edit(n));
+      const b = el("button", { className: n === open.file ? "on" : P.isText(n) ? "" : "other", ariaDisabled: String(!P.isText(n)) }); // disabled, it would not hear of a finger that is held down
+      b.onclick = guard(() => P.isText(n) && edit(n));
       const options = [
         ["Rename…", async () => {
           const to = (await ask("What should the file be called?", n))?.split("/").map(P.tidy).join("/");
@@ -204,6 +214,13 @@ function list() {
           if (n === open.meta.main) await P.remember(open.id, (open.meta = { ...open.meta, main: to }));
           await again(open.file === n ? to : open.file);
         }],
+        ["Duplicate", async () => {
+          await save(); // as it is in the window
+          const to = P.copyOf(n, open.names);
+          await files.write(`${open.id}/${to}`, await files.read(`${open.id}/${n}`));
+          await again(open.file);
+          state(`The copy is called ${to.split("/").pop()}.`);
+        }],
         ["Delete…", async () => {
           if (!(await ask(`Delete ${n}? This can't be undone.`, undefined, "Delete"))) return;
           await save();
@@ -212,7 +229,7 @@ function list() {
         }, true],
       ];
       if (P.isMain(n)) options.unshift(["Use as the main file", async () => (await P.remember(open.id, (open.meta = { ...open.meta, ...asMain(n) })), list())]);
-      held(b, () => choose(options));
+      held(b, () => choose(options, b, true));
       return b;
     },
   });
@@ -298,6 +315,7 @@ async function edit(name, line) {
         }),
       ],
     });
+    shade($("source"), editor.scrollDOM);
   }
   list();
   steps();
@@ -353,7 +371,13 @@ async function alone(do_) {
 /** `quiet`: by itself, so that nothing takes the place of what somebody is looking at */
 const run = (quiet) => alone(() => {
   $("status").classList.add("busy");
-  return compiled(quiet === true).finally(() => $("status").classList.remove("busy"));
+  const none = $("pdf").querySelector("p"); // nothing to look at yet
+  const turning = none && cogs();
+  if (none) none.replaceWith(turning), turning.append(none);
+  return compiled(quiet === true).finally(() => {
+    $("status").classList.remove("busy");
+    if (turning?.isConnected) turning.replaceWith(none);
+  });
 });
 async function compiled(quiet) {
   if (!open) return;
@@ -792,6 +816,7 @@ const zoom = pinchable($("pdf"), $("paper"), () => {
   showPlace();
   for (const c of $("pdf").querySelectorAll("canvas")) if (c.seen) paint(c);
 }, (x, y) => open && guard(pointed)(x, y));
+shade($("paper"), $("pdf"));
 const breadth = () => Math.max(200, $("pdf").clientWidth - 32);
 addEventListener("resize", () => open?.pdf && $("pdf").clientWidth && (zoom.refit(breadth()), showPlace()));
 
@@ -992,10 +1017,13 @@ function preferences() {
   auto.onchange = () => automatic(auto.checked);
   const updates = el("input", { type: "checkbox", checked: settings.updates });
   updates.onchange = () => (set({ updates: updates.checked }), guard(lookForUpdate)());
+  const shades = el("input", { type: "checkbox", checked: settings.shades });
+  shades.onchange = () => set({ shades: shades.checked });
   panel(
     "Settings",
     row("Text size", "In the source", select([12, 13, 14, 15, 16, 18, 20, 24].map((n) => [n, `${n} pt`]), settings.size, (size) => (set({ size: Number(size) }), editor?.requestMeasure()))),
     row("Appearance", "", select([["system", "As the tablet"], ["light", "Light"], ["dark", "Dark"]], settings.look, (look) => set({ look }))),
+    row("Shadows", "Show where the source and the PDF go on above and below.", shades),
     row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
     row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),
     el("small", { textContent: `OpenTeX ${VERSION}` }),

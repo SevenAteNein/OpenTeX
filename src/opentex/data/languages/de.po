@@ -5004,3 +5004,20 @@ msgstr "Zeigen, wo Quelltext und PDF darüber und darunter weitergehen"
 #: src/opentex/gui/dialogs.py
 msgid "Shadows"
 msgstr "Schatten"
+
+#: src/opentex/gui/filetree.py
+msgid "Show the project's folder in the file manager"
+msgstr "Den Ordner des Projekts im Dateimanager zeigen"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "The copy is called {name}"
+msgstr "Die Kopie heißt {name}"
+
+#: src/opentex/gui/workspace.py
+msgid "Duplicate"
+msgstr "Duplizieren"
+
+#: src/opentex/gui/workspace.py
+msgid "Delete…"
+msgstr "Löschen …"

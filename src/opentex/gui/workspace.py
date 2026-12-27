@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+import shutil
 import threading
 import time
 from dataclasses import replace
@@ -15,6 +16,7 @@ from PySide6.QtCore import (
     QLocale,
     QModelIndex,
     QObject,
+    QPoint,
     QRect,
     QSize,
     QSortFilterProxyModel,
@@ -61,13 +63,13 @@ from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bib
 from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.notstarted import NAMES as PROGRAMS
 from opentex.core.progress import Progress
-from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES, TEX, Project, format_of, is_text_file
+from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES, TEX, Project, copy_of, format_of, is_text_file
 from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import LIVE, Settings
 from opentex.core.texmacs_words import count_texmacs
 from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
 
-from . import motion
+from . import motion, native
 from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
@@ -78,10 +80,11 @@ from .motion import SmoothTabs
 from .notes_panel import NotesPanel
 from .outlinetree import Outline
 from .pdfview import PdfView
+from .popover import SideMenu
 from .position import Position
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
-from .widgets import Menu, Segmented, icon
+from .widgets import Segmented, icon
 
 LINK = "<a href='issues'"  # in a status message
 TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|latex|etex|aleph|context|typst|texmacs|TeXmacs"
@@ -228,9 +231,11 @@ class Workspace(QWidget):
         self.tree.setDragDropMode(FileTree.DragDrop)
         self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.fork = Fork()
+        self.fork.clicked.connect(lambda: native.reveal(self.project.root))
         self.made = GeneratedFiles()
         self.made.hide()
         self.made.opened.connect(self.open_file)
+        self.made.asked.connect(self._made_menu)
         column = QWidget()
         column.setObjectName("sidebar")
         fl = QVBoxLayout(column)
@@ -762,7 +767,7 @@ class Workspace(QWidget):
         idx = self.tree.indexAt(pos)
         target = self._tree_path(idx) if idx.isValid() else self.project.root
         folder = target if target.is_dir() else target.parent
-        m = Menu(self)
+        m = SideMenu(self.tree, self.colors)
         m.addAction(tr("New file…"), lambda: self.new_file(folder))
         m.addAction(tr("New folder…"), lambda: self.new_folder(folder))
         m.addAction(tr("Add files…"), lambda: self.add_files(folder))
@@ -771,9 +776,34 @@ class Workspace(QWidget):
             if target.is_file() and target.suffix.lower() in (".tex", ".typ", ".tm"):
                 m.addAction(tr("Set as main document"), lambda: self.set_main(self.rel(target)))
             m.addAction(tr("Rename…"), lambda: self.rename(target))
-            m.addAction(tr("Move to trash"), lambda: self.trash(target))
-            m.addAction(tr("Show in file manager"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(target.parent))))
-        m.exec(self.tree.viewport().mapToGlobal(pos))
+            m.addAction(tr("Duplicate"), lambda: self.duplicate(target))
+            m.addAction(tr("Show in file manager"), lambda: native.reveal(target))
+            m.addSeparator()
+            m.addAction(tr("Delete…"), lambda: self.trash(target))
+        row = self.tree.visualRect(idx).center() if idx.isValid() else pos
+        m.show_beside(self._beside(self.tree.viewport(), row.y()))
+
+    def _made_menu(self, rel: str, down: int) -> None:
+        m = SideMenu(self.made, self.colors)
+        m.addAction(tr("Show in file manager"), lambda: native.reveal(self.project.root / rel))
+        m.show_beside(self._beside(self.made, down))
+
+    def _beside(self, w: QWidget, y: int) -> QPoint:
+        """On the screen: the edge of the column, `y` down in this part of it."""
+        edge = self.files_page.mapToGlobal(QPoint(self.files_page.width() - 6, 0))
+        return QPoint(edge.x(), w.mapToGlobal(QPoint(0, y)).y())
+
+    def duplicate(self, target: Path) -> None:
+        self.save_all(compile_after=False, wait=True)  # as it is in the window
+        new = copy_of(target)
+        try:
+            shutil.copytree(target, new, symlinks=True) if target.is_dir() else shutil.copy2(target, new)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Duplicate"), str(e))
+            return
+        self.prov.added(self._files_in(new), self._me())
+        self.rebuild_index()
+        self.flash(tr("The copy is called {name}", name=new.name))
 
     def new_file(self, folder: Path | None = None):
         folder = folder or self.project.root
@@ -794,8 +824,6 @@ class Workspace(QWidget):
             ((folder or self.project.root) / name.strip()).mkdir(parents=True, exist_ok=True)
 
     def add_files(self, folder: Path | None = None):
-        import shutil
-
         files, _ = QFileDialog.getOpenFileNames(self, tr("Add files to the project"))
         added = []
         for f in files:
@@ -1840,7 +1868,7 @@ class Workspace(QWidget):
         self.layout_ctl.set_colors(colors.muted, colors.text)
         self.proxy.bright, self.proxy.dim = QColor(colors.text), QColor(colors.faint)
         self.tree.colour = self.fork.colour = self.made.colour = colors.faint
-        self.made.bright = colors.text
+        self.made.bright = self.fork.bright = colors.text
         for w in (self.tree.viewport(), self.fork, self.made):
             w.update()
         self.b_log.setIcon(icon("log", colors.muted, 16))

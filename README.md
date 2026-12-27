@@ -553,6 +553,10 @@ off until its owner allows it for that session, and the owner would see the code
 
 - **1.0.0** — the first public release, with a guided tutorial: a first project, step by step, in the app itself.
 - **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
+- **Cython** — compiling the parts of OpenTeX's own Python code that would gain from it. Measured first: what is slow because of Python,
+  and not because of TeX, Qt, or the disk. The likely ones are the translators between LaTeX, Typst, and TeXmacs, the reader of the
+  compiler's log and of SyncTeX, the analysis of the source for the outline and the counts, and the highlighting of large files. The same
+  files are to keep running as plain Python, for tablets, Windows 7, and wherever no compiler is at hand.
 - **TeXmacs without Nix** — a button that downloads the official GNU TeXmacs, checks it, and sets it up for OpenTeX, for
   pip installs and the prebuilt apps. (The Nix package has it already.)
 - **TeXmacs, the rest of it** — search and replace; spell checking; the dialogs for paragraphs, pages, cells, tables,

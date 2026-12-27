@@ -176,12 +176,38 @@ def _f(x: float, y: float) -> QPointF:
 
 
 class Fork(QWidget):
-    """The top of the trunk: the project's folder, and the bar that its files hang from."""
+    """The top of the trunk: the project's folder, and the bar that its files hang from. A click on the folder opens it."""
+
+    clicked = Signal()
+    ICON = QRect(0, 0, 40, 32)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.colour = "#666666"
+        self.colour, self.bright = "#666666", "#ffffff"
+        self.over = False
         self.setFixedHeight(32)
+        self.setMouseTracking(True)
+
+    def _is_over(self, over: bool) -> None:
+        if over != self.over:
+            self.over = over
+            self.setCursor(Qt.PointingHandCursor if over else Qt.ArrowCursor)
+            self.setToolTip(tr("Show the project's folder in the file manager") if over else "")
+            self.update()
+
+    def mouseMoveEvent(self, ev):  # noqa: N802
+        self._is_over(self.ICON.contains(ev.position().toPoint()))
+
+    def leaveEvent(self, ev):  # noqa: N802
+        self._is_over(False)
+        super().leaveEvent(ev)
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        ev.accept()  # or it would not hear of the release
+
+    def mouseReleaseEvent(self, ev):  # noqa: N802
+        if ev.button() == Qt.LeftButton and self.ICON.contains(ev.position().toPoint()):
+            self.clicked.emit()
 
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)
@@ -191,13 +217,14 @@ class Fork(QWidget):
         p.drawLine(_f(x, 24), _f(x, 32))
         p.setPen(_pen(self.colour, ends=True))
         p.drawLine(_f(x - 8, 24), _f(x + 8, 24))
-        QSvgRenderer(QByteArray((FOLDER % self.colour).encode())).render(p, QRectF(0, 0, 40, 32))
+        QSvgRenderer(QByteArray((FOLDER % (self.bright if self.over else self.colour)).encode())).render(p, QRectF(self.ICON))
 
 
 class GeneratedFiles(QWidget):
     """The files a compile made: a wave, then a dotted continuation of the tree."""
 
     opened = Signal(str)
+    asked = Signal(str, int)  # a right click on one, and how far down it is
     WAVE = 25
 
     def __init__(self, parent=None):
@@ -233,6 +260,11 @@ class GeneratedFiles(QWidget):
         i = self._row(ev.position().y())
         if i >= 0 and ev.button() == Qt.LeftButton:
             self.opened.emit(self.files[i])
+
+    def contextMenuEvent(self, ev):  # noqa: N802
+        i = self._row(ev.pos().y())
+        if i >= 0:
+            self.asked.emit(self.files[i], round(self.WAVE + self.row_height() * (i + 0.5)))
 
     def paintEvent(self, _ev):  # noqa: N802
         p = QPainter(self)

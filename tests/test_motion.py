@@ -151,3 +151,44 @@ def test_the_line_before_the_output_button_is_in_the_middle(window):
     ink = [x for x in range(im.width()) if any(abs(im.pixelColor(x, y).lightness() - ground) > 18 for y in rows)]
     left, right = at - max(x for x in ink if x < at - 1), min(x for x in ink if x > at + s) - at
     assert abs(left - right) <= 8 * s, (left, right)  # fonts differ
+
+
+def test_the_assistant_the_palette_and_the_sidebar_slide_alike(window):
+    from PySide6.QtGui import QPainter
+    from PySide6.QtWidgets import QAbstractButton
+
+    from opentex.gui.motion import DRAWER, _Drawer
+
+    QTest.qWait(700)  # the project is still being read
+    dock = window.docks[0]
+    close = dock.findChild(QAbstractButton, "qt_dockwidget_closebutton")
+    ways = [
+        (window.a_ai.trigger, dock, False, True),
+        (close.click, dock, False, False),
+        (window.command_palette, window.side, False, True),
+        (window.command_palette, window.side, False, False),
+        (window.a_toggle_files.trigger, window.workspace.left, True, False),
+        (window.a_toggle_files.trigger, window.workspace.left, True, True),
+    ]
+    for go, column, left, shown in ways:
+        go()
+        assert column.isVisible() == shown and window.a_ai.isChecked() == dock.isVisible()  # at once
+        (veil,) = (v for v in window.findChildren(_Drawer) if v.isVisible())
+        assert veil.run.duration() == DRAWER and veil.left == left and veil.out != shown
+        veil.run.pause()
+        assert veil.before.toImage().pixelColor(veil.width() - 2, 200).alpha() == 255 == veil.after.toImage().pixelColor(veil.width() - 2, 200).alpha()
+        veil._step(1.0)
+        place = veil.geometry()
+        seen = window.grab(place).toImage()
+        veil.close()
+        window.setFocus()  # no cursor that blinks
+        QTest.qWait(30)
+        now = window.grab(place)
+        whole = now.copy()  # around what is in a dock, only the window itself has a colour
+        whole.fill(window.palette().window().color())
+        p = QPainter(whole)
+        p.drawPixmap(0, 0, now)
+        p.end()
+        assert not _veils(window)
+        if column is not window.side or not shown:  # the palette's field has the focus, but not yet in the picture
+            assert _alike(whole.toImage(), seen), (column, shown)  # no jump at the end

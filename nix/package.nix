@@ -30,7 +30,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.18.7";
+  version = "0.19.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -142,6 +142,17 @@ python3Packages.buildPythonApplication {
     from pathlib import Path
     from opentex.core.macapp import NAME, write_bundle
     write_bundle(Path('$out/Applications') / NAME, ['$out/bin/opentex'])"
+    rm $out/Applications/OpenTeX.app/Contents/MacOS/OpenTeX
+    $CC -O2 -Wall -Werror -DPYTHON='"${python3Packages.python.interpreter}"' ${./launcher.c} \
+      -L${lib.getLib python3Packages.python}/lib $(${lib.getExe' (lib.getDev python3Packages.python) "python3-config"} --includes --ldflags --embed) \
+      -o $out/Applications/OpenTeX.app/Contents/MacOS/OpenTeX
+  '';
+
+  # What runs OpenTeX is then the program in the app: see launcher.c.
+  postFixup = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    for script in $out/bin/.opentex*-wrapped; do
+      substituteInPlace "$script" --replace-fail "#!${python3Packages.python.interpreter}" "#!$out/Applications/OpenTeX.app/Contents/MacOS/OpenTeX"
+    done
   '';
 
   pythonImportsCheck = [

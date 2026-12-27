@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import subprocess
 import sys
 from ctypes import c_bool, c_char_p, c_long, c_ulong, c_void_p
 from functools import cache
+from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QProcess, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 MAC, WINDOWS = "cocoa", "windows"
 BUTTONS = {MAC: 90, WINDOWS: 144}  # the width that the window's buttons need
@@ -215,3 +217,15 @@ def reduced_motion() -> bool:
         return bool(_send(_send(_class("NSWorkspace"), "sharedWorkspace"), "accessibilityDisplayShouldReduceMotion", returns=c_bool))
     except (OSError, AttributeError, ValueError):
         return False
+
+
+def reveal(path: Path) -> None:
+    """Show a file in Finder or Explorer, selected in its folder; elsewhere the folder. A folder itself is opened."""
+    if path.is_dir():
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+    elif sys.platform == "darwin":
+        QProcess.startDetached("/usr/bin/open", ["-R", str(path)])
+    elif sys.platform == "win32":
+        subprocess.Popen(f'explorer /select,"{path}"')  # it wants the quotation marks just there
+    else:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))

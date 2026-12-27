@@ -37,7 +37,7 @@ from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY, needs_translation
 
 from .about_tools import InfoDot
-from .bubble import ABOVE, BELOW, outline
+from .bubble import ABOVE, BELOW, RIGHT, outline
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import Dropdown, FadeLine, Menu
@@ -158,11 +158,13 @@ class Popover(QWidget):
 class PopMenu(Menu):
     """A menu in the shape of the popovers: under the middle of its button, and pointing at it."""
 
+    side = BELOW
+
     def __init__(self, button: QWidget, colours: Colors):
         super().__init__(button)
         self.c, self.button, self._tip = colours, button, 0.0
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setContentsMargins(0, Popover.ARROW, 0, 0)
+        self.setContentsMargins(*((0, Popover.ARROW, 0, 0) if self.side == BELOW else (Popover.ARROW, 0, 0, 0)))
         self.setStyleSheet(
             f"Menu {{ background: {colours.toolbar}; border: 2px solid {colours.faint}; border-radius: 10px; padding: 6px; }}"
             "PopMenu { background: transparent; border: none; padding: 8px; }"
@@ -185,12 +187,26 @@ class PopMenu(Menu):
         p.setRenderHint(QPainter.Antialiasing)
         p.setBrush(QColor(self.c.toolbar))
         p.setPen(QPen(QColor(self.c.faint), Popover.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), BELOW, self._tip, Popover.ARROW, 10, Popover.EDGE))
+        p.drawPath(outline(self.size(), self.side, self._tip, Popover.ARROW, 10, Popover.EDGE))
         p.end()
         super().paintEvent(ev)
 
     def outside(self, at: QPoint) -> None:
         pass_on(self, at, self.button)
+
+
+class SideMenu(PopMenu):
+    """The same on the right of what it is for."""
+
+    side = RIGHT
+
+    def show_beside(self, at: QPoint) -> None:
+        """It points at this place on the screen, from the right."""
+        area = self.button.screen().availableGeometry()
+        size = self.sizeHint()
+        fade_in(self)
+        self.popup(QPoint(min(at.x(), area.right() - 8 - size.width()), max(area.top() + 8, min(at.y() - size.height() // 2, area.bottom() - 8 - size.height()))))
+        self._tip = min(max(at.y() - self.y(), 24), self.height() - 24)
 
 
 class ProjectPopover(Popover):

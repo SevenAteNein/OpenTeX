@@ -102,5 +102,7 @@ export async function incoming() {
 }
 /** Whether the screen stays on: a tablet that sleeps drops out of co-working. */
 export const stayAwake = (on) => call("awake", { path: on ? "yes" : "" });
+/** Shows a project's folder in the Files app. Android keeps the files of an app to itself, and so does a browser. */
+export const reveal = ios && ((path) => call("reveal", { path }));
 export const visit = (address) => call("visit", { path: address });
 export const WHERE = ios ? "On My iPad → OpenTeX, in the Files app" : android ? "inside the app, on this tablet" : "in this page, until it is closed";
