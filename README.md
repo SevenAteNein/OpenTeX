@@ -168,8 +168,8 @@ copies in the store from *Open With*, so that only the one in *Applications* is 
 ```nix
 system.activationScripts.postActivation.text = ''
   echo "keeping two generations, and collecting garbage..." >&2
-  ${config.nix.package}/bin/nix-env --profile /nix/var/nix/profiles/system --delete-generations +2
-  ${config.nix.package}/bin/nix-store --gc > /dev/null
+  ${config.nix.package}/bin/nix-env --profile /nix/var/nix/profiles/system --delete-generations +2 || true
+  ${config.nix.package}/bin/nix-store --gc > /dev/null || true
 
   user=${config.system.primaryUser}
   for app in /nix/store/*-opentex-*/Applications/OpenTeX.app; do
