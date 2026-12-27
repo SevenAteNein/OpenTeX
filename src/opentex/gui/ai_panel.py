@@ -8,18 +8,22 @@ from __future__ import annotations
 import html
 import re
 import threading
+import time
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from opentex.ai import client as ai
+from opentex.core import dialogue
 from opentex.core.i18n import tr
+from opentex.core.logparser import Diagnostic
+from opentex.core.provenance import Author
 
 MAX_CONTEXT = 24000
 
 
 class _Bridge(QObject):
-    done = Signal(str, bool)
+    done = Signal(int, str, bool)  # which conversation, the answer or the error, and which of the two
 
 
 class AIPanel(QWidget):
@@ -61,6 +65,8 @@ class AIPanel(QWidget):
         self.bridge = _Bridge()
         self.bridge.done.connect(self._done)
         self.busy = False
+        self._talk = 0  # counts the conversations: an answer to an earlier one comes too late
+        self._topic = ""  # of this one, until it has been written down
         self._render()
 
     def keyPressEvent(self, ev):  # noqa: N802
@@ -86,34 +92,75 @@ class AIPanel(QWidget):
             text = "\n".join(lines[lo : lo + 400])
         return f"Current file `{ws.current_rel()}` (cursor on line {ed.current_line()}):\n```latex\n{text}\n```\n"
 
-    def ask(self, prompt: str, with_context: bool = True) -> None:
-        if self.busy or not prompt.strip():
+    def ask(self, prompt: str, context: str | None = None, topic: str = "") -> None:
+        """`context`: what goes with the first question; None is the open file."""
+        if not prompt.strip():
             return
-        content = (self._context() + "\n" if with_context and not self.history else "") + prompt
+        if self.busy:
+            self.status.setText(tr("Wait for the answer first, or clear the conversation."))
+            return
+        content = prompt
+        if not any(m["role"] == "user" for m in self.history):
+            content = (self._context() if context is None else context) + "\n" + prompt
+            self._topic = topic or prompt.strip().split("\n")[0][:80]
         self.history.append({"role": "user", "content": content, "shown": prompt})
         self._render()
         self.busy = True
         self.status.setText(tr("Asking {ai_model}…", ai_model=self.host.settings.ai_model))
         cfg = self._config()
-        msgs = [{"role": m["role"], "content": m["content"]} for m in self.history]
+        msgs = [{"role": m["role"], "content": m["content"]} for m in self.history if m["role"] != "error"]
+        talk = self._talk
 
         def work():
             try:
-                self.bridge.done.emit(ai.chat(cfg, msgs), True)
+                self.bridge.done.emit(talk, ai.chat(cfg, msgs), True)
             except Exception as e:  # noqa: BLE001
-                self.bridge.done.emit(str(e), False)
+                self.bridge.done.emit(talk, str(e), False)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _done(self, text: str, ok: bool):
+    def _done(self, talk: int, text: str, ok: bool):
+        if talk != self._talk:
+            return
         self.busy = False
         self.status.setText("" if ok else tr("The request failed; check Settings → AI."))
         if ok:
             self.history.append({"role": "assistant", "content": text, "shown": text})
+            self._keep()
+            if not self.host.settings.ai_active:
+                self.host.activate_ai()
         else:
             self.history.pop()
             self.history.append({"role": "error", "content": text, "shown": text})
         self._render()
+
+    def _keep(self) -> None:
+        """Write the last question and its answer into the project."""
+        ws, s = self.host.workspace, self.host.settings
+        if not ws or not s.ai_dialogue:
+            return
+        who = (tr("You"), f"{tr('Assistant')} ({s.ai_model})")
+        new = dialogue.passage(self.history[-2]["shown"], self.history[-1]["shown"], who, self._topic, time.strftime("%Y-%m-%d %H:%M"))
+        try:
+            ws.add_to_file(dialogue.FILE, lambda old: dialogue.joined(old, new, tr("Conversations with the AI assistant")), Author(s.ai_model, person="ai"))
+            self._topic = ""
+        except (OSError, UnicodeError) as e:
+            self.status.setText(tr("The conversation could not be saved: {error}", error=e))
+
+    def explain_issue(self, d: Diagnostic) -> None:
+        """A new conversation about one entry of the Issues."""
+        ws = self.host.workspace
+        if self.busy:
+            self.status.setText(tr("Wait for the answer first, or clear the conversation."))
+            return
+        self.clear()
+        place = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
+        context = f"What TeX said:\n```\n{(d.context or d.raw or d.message)[:2000]}\n```\n"
+        text = ws.text_around(d.file, d.line) if ws and d.file else ""
+        if text:
+            context += f"`{d.file}`, with line numbers:\n```latex\n{text}\n```\n"
+        question = tr("Explain this message, what causes it, and how to solve it:") + f"\n`{d.message}`" + (f" ({place})" if place else "")
+        self.ask(question, context, f"{d.message[:80]} ({place})" if place else d.message[:80])
 
     def send(self):
         q = self.input.toPlainText().strip()
@@ -146,6 +193,9 @@ class AIPanel(QWidget):
 
     def clear(self):
         self.history = []
+        self._talk += 1
+        self.busy = False
+        self.status.setText("")
         self._render()
 
     def _render(self):

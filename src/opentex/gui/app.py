@@ -630,6 +630,17 @@ class MainWindow(QMainWindow):
             self.view_menu.addAction(a)
         self.a_ai.setShortcut(QKeySequence("Ctrl+Alt+A"))
 
+    def activate_ai(self) -> None:
+        """The assistant works: offer it beside every issue."""
+        self.settings.ai_active = True
+        self.settings.save()
+        if self.workspace:
+            self.workspace.redraw_issues()
+
+    def explain_issue(self, d) -> None:
+        self.a_ai.setChecked(True)
+        self.ai_panel.explain_issue(d)
+
     def _slide_dock(self, dock: QDockWidget, on: bool) -> None:
         """Like the sidebar and the command palette, which are no docks."""
         if on != dock.isHidden():
@@ -991,6 +1002,7 @@ class MainWindow(QMainWindow):
         self.workspace.undo_changed.connect(self._show_undo)
         self.auto_status.set_state("ok")
         self.workspace.state_changed.connect(self.auto_status.set_state)
+        self.workspace.explain.connect(self.explain_issue)
         self.workspace.not_translated.connect(self._not_translated)
         self.workspace.compiled.connect(lambda _r: self._watch())  # new files, too
         self.workspace.collab_panel.share.connect(self.share)

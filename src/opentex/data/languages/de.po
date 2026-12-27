@@ -1079,10 +1079,6 @@ msgid "API key"
 msgstr "API-Schlüssel"
 
 #: src/opentex/gui/dialogs.py
-msgid "Off until you use it. For a local model run Ollama and keep the default URL (http://localhost:11434/v1). Keys go to the OS keychain when the 'keyring' package is installed, otherwise they last for this session only."
-msgstr "Aus, bis du es benutzt. Für ein lokales Modell starte Ollama und lass die Adresse, wie sie ist (http://localhost:11434/v1). Schlüssel kommen in den Schlüsselbund des Systems, wenn das Paket „keyring“ installiert ist; sonst gelten sie nur für diese Sitzung."
-
-#: src/opentex/gui/dialogs.py
 msgid "AI"
 msgstr "KI"
 
@@ -5233,3 +5229,37 @@ msgstr "Ein Programm (MCP)"
 #, python-brace-format
 msgid "Console at {size} pt"
 msgstr "Konsole in {size} pt"
+
+#: src/opentex/gui/ai_panel.py
+msgid "Wait for the answer first, or clear the conversation."
+msgstr "Warte zuerst die Antwort ab, oder leere das Gespräch."
+
+#: src/opentex/gui/ai_panel.py
+msgid "Explain this message, what causes it, and how to solve it:"
+msgstr "Erkläre diese Meldung, was sie verursacht, und wie man sie behebt:"
+
+#: src/opentex/gui/ai_panel.py
+#, python-brace-format
+msgid "The conversation could not be saved: {error}"
+msgstr "Das Gespräch ließ sich nicht speichern: {error}"
+
+#: src/opentex/gui/ai_panel.py
+msgid "Conversations with the AI assistant"
+msgstr "Gespräche mit dem KI-Assistenten"
+
+#: src/opentex/gui/dialogs.py
+msgid "Activate the AI assistant"
+msgstr "Den KI-Assistenten aktivieren"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Save conversations in the project, in {file}"
+msgstr "Gespräche im Projekt speichern, in {file}"
+
+#: src/opentex/gui/dialogs.py
+msgid "Once it is active, its symbol beside each of the issues asks it for an explanation. Nothing is sent until you ask. For a local model run Ollama and keep the default URL (http://localhost:11434/v1). Conversations are not shared in co-working sessions. Keys go to the OS keychain when the 'keyring' package is installed, otherwise they last for this session only."
+msgstr "Sobald er aktiv ist, bittet ihn sein Symbol neben jedem Problem um eine Erklärung. Nichts wird gesendet, bevor du fragst. Für ein lokales Modell starte Ollama und behalte die vorgegebene URL (http://localhost:11434/v1). Gespräche werden in gemeinsamen Sitzungen nicht geteilt. Schlüssel kommen in den Schlüsselbund des Systems, wenn das Paket „keyring“ installiert ist, sonst gelten sie nur für diese Sitzung."
+
+#: src/opentex/gui/issues.py
+msgid "Ask for an explanation from your AI Assistant?"
+msgstr "Deinen KI-Assistenten um eine Erklärung bitten?"

@@ -32,7 +32,7 @@ from time import time
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, QTcpServer, QTcpSocket
 
-from opentex.core import ot
+from opentex.core import dialogue, ot
 from opentex.core.comments import clean_text
 from opentex.core.i18n import N, tr
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
@@ -63,7 +63,7 @@ def shareable(rel) -> bool:
     parts = rel.split("/")
     if any(not p or p.startswith(".") or p.endswith((" ", ".")) or p in IGNORED_DIRS for p in parts):
         return False
-    return parts[-1].lower() != "latexmkrc"
+    return parts[-1].lower() not in ("latexmkrc", dialogue.FILE)  # the one runs code, the other is private
 
 
 def inside(root: Path, rel: str) -> Path | None:

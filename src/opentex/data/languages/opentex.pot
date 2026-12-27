@@ -553,6 +553,13 @@ msgid "Asking {ai_model}…"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
+#: src/opentex/gui/history.py
+#: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/position.py
+msgid "You"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
 #, python-brace-format
 msgid ""
 "Explain what this LaTeX does, briefly:\n"
@@ -570,7 +577,15 @@ msgid ""
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
+msgid "Wait for the answer first, or clear the conversation."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
 msgid "The request failed; check Settings → AI."
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Explain this message, what causes it, and how to solve it:"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
@@ -586,19 +601,21 @@ msgid "<p>Ask questions about the open file, explain a selection, or get help wi
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
-#: src/opentex/gui/history.py
-#: src/opentex/gui/notes_panel.py
-#: src/opentex/gui/position.py
-msgid "You"
+msgid "Assistant"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
-msgid "Assistant"
+#, python-brace-format
+msgid "The conversation could not be saved: {error}"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
 #: src/opentex/gui/workspace.py
 msgid "Error"
+msgstr ""
+
+#: src/opentex/gui/ai_panel.py
+msgid "Conversations with the AI assistant"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1717,6 +1734,15 @@ msgid "Compiler"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+msgid "Activate the AI assistant"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Save conversations in the project, in {file}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
 msgid "Provider"
 msgstr ""
 
@@ -1737,7 +1763,7 @@ msgid "API key"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Off until you use it. For a local model run Ollama and keep the default URL (http://localhost:11434/v1). Keys go to the OS keychain when the 'keyring' package is installed, otherwise they last for this session only."
+msgid "Once it is active, its symbol beside each of the issues asks it for an explanation. Nothing is sent until you ask. For a local model run Ollama and keep the default URL (http://localhost:11434/v1). Conversations are not shared in co-working sessions. Keys go to the OS keychain when the 'keyring' package is installed, otherwise they last for this session only."
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1917,15 +1943,6 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
-msgid "{font} (default)"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "The system's (default)"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-#, python-brace-format
 msgid "every {n} minute"
 msgid_plural "every {n} minutes"
 msgstr[0] ""
@@ -2020,6 +2037,15 @@ msgstr ""
 #: src/opentex/gui/dialogs.py
 #, python-brace-format
 msgid "The main file asks for {eff} with a % !TEX program comment; that wins."
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "{font} (default)"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The system's (default)"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -3639,6 +3665,10 @@ msgstr ""
 
 #: src/opentex/gui/importbox.py
 msgid "Browse Overleaf’s templates"
+msgstr ""
+
+#: src/opentex/gui/issues.py
+msgid "Ask for an explanation from your AI Assistant?"
 msgstr ""
 
 #: src/opentex/gui/language.py

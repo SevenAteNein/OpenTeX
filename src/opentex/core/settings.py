@@ -55,6 +55,8 @@ class Settings:
     ai_provider: str = "openai-compatible"  # openai-compatible | anthropic
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"
+    ai_active: bool = False  # its symbol is beside every issue; asking it once is enough to turn this on
+    ai_dialogue: bool = True  # answers are written into core.dialogue.FILE in the project
     mcp_server: bool = False  # AI programs on this computer can ask about the open project
     mcp_writes: bool = False  # and change its files
     mcp_token: str = ""  # the secret in its address

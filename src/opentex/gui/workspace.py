@@ -27,7 +27,7 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QDesktopServices, QFont
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QTextCursor
 
 from opentex.core.i18n import N, ntr, tr
 
@@ -75,6 +75,7 @@ from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .fetch import Fetcher
 from .filetree import CAPSULE, ROLES, FileTree, Fork, GeneratedFiles, role_of
+from .issues import Issues
 from .launchreport import launch_report
 from .linked import Linked
 from .logview import Light, LogView
@@ -180,6 +181,7 @@ class Workspace(QWidget):
     undo_changed = Signal()
     state_changed = Signal(str)  # of compiling: busy, ok, warning, error
     _copy_failed = Signal(str)
+    explain = Signal(object)  # a Diagnostic, by the AI assistant
     not_translated = Signal(str, str)  # format, why
 
     def __init__(self, project: Project, settings: Settings, colors: Colors, parent=None):
@@ -283,12 +285,12 @@ class Workspace(QWidget):
 
         # Issues (compile problems), in the sidebar as in Texifier: a short
         # report whose entries wrap and link to their source line.
-        self.problems = QTextBrowser()
+        self.problems = Issues()
         self.problems.setObjectName("problems")
         self.problems.setOpenLinks(False)
         self.problems.setFrameShape(QTextBrowser.NoFrame)
         self.problems.anchorClicked.connect(self._problem_link)
-        self._problem_targets: list[tuple[str | None, int | None]] = []
+        self._problem_items: list[Diagnostic] = []
 
         # ── left: sidebar with an icon tab strip ──
         self.side_stack = QStackedWidget()
@@ -1297,22 +1299,24 @@ class Workspace(QWidget):
         tint = {"error": c.error, "warning": c.warning, "badbox": c.muted, "info": c.accent}
         label = {"error": tr("Error"), "warning": tr("Warning"), "badbox": tr("Bad box"), "info": tr("Note")}
         order = {"error": 0, "warning": 1, "info": 2, "badbox": 3}
-        self._problem_targets = []
+        self._problem_items = []
+        self.problems.set_symbol(c.muted if self.settings.ai_active else "")
         parts = [f"<style>a {{ color: {c.text}; text-decoration: none; }} .loc {{ color: {c.muted}; }}</style>"]
         for d in sorted(res.diagnostics, key=lambda d: order.get(d.severity, 9)):
-            i = len(self._problem_targets)
-            self._problem_targets.append((d.file, d.line))
+            i = len(self._problem_items)
+            self._problem_items.append(d)
             loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
             if d.code == "no-start":
-                parts.append(launch_report(d.message, f"<span style='color:{c.error}; font-weight:600'>{label['error']}</span>"))
+                parts.append(self.problems.entry(i, launch_report(d.message, f"<span style='color:{c.error}; font-weight:600'>{label['error']}</span>")))
                 continue
             msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message))
-            parts.append(
+            entry = (
                 f"<p style='margin: 0 0 9px 0'><span style='color:{tint.get(d.severity, c.muted)}; font-weight:600'>"
                 f"{label.get(d.severity, '')}</span><br><a href='issue:{i}'>{msg}</a>"
                 + (f"<br><span class='loc'>{html.escape(loc)}</span>" if loc else "")
                 + "</p>"
             )
+            parts.append(self.problems.entry(i, entry))
         clear = res.ok and not res.diagnostics
         if res.ok and not clear and all(d.severity == "badbox" for d in res.diagnostics):  # lines a little too full or empty: no complication
             parts.insert(1, f"<p align='center' style='margin: 6px 10px 18px 10px; color:{c.muted}'>{html.escape(tr(ALL_CLEAR))}</p>")
@@ -1321,12 +1325,55 @@ class Workspace(QWidget):
         self._update_counts(len(res.errors), len(res.warnings))
 
     def _problem_link(self, url) -> None:
+        what, _, i = url.toString().partition(":")
         try:
-            file, line = self._problem_targets[int(url.toString().split(":", 1)[1])]
+            d = self._problem_items[int(i)]
         except (ValueError, IndexError):
             return
-        if file:
-            self.open_file(file, line)
+        if what == "ask":
+            self.explain.emit(d)
+        elif d.file:
+            self.open_file(d.file, d.line)
+
+    def redraw_issues(self) -> None:
+        """Again, as the settings are now."""
+        if self._reported:
+            self._fill_problems(self._reported)
+
+    def text_around(self, rel: str, line: int | None, lines: int = 60) -> str:
+        """A part of one of the project's files, numbered; "" if it has none such."""
+        if rel in self.editors:
+            text = self.editors[rel].text()
+        elif rel in self.project.files() and is_text_file(rel):
+            text = self._glance(rel) or ""
+        else:
+            return ""
+        every = text.split("\n")
+        first = max(0, (line or 1) - 1 - lines)
+        return "\n".join(f"{n}: {t[:500]}" for n, t in enumerate(every[first : first + 2 * lines], first + 1))
+
+    def add_to_file(self, rel: str, change, who: Author) -> None:
+        """Give a text file of the project `change(its text)`, whether it is open, closed, or not there yet."""
+        path = self.project.root / rel
+        ed = self.editors.get(rel)
+        if ed:
+            self.prov.wrote(rel, ed.text(), self._me())
+            old, new = ed.text(), change(ed.text())
+            same = len(os.path.commonprefix([old, new]))
+            cur = QTextCursor(ed.document())
+            cur.setPosition(ed._qt_positions(old, [same])[0])
+            cur.movePosition(QTextCursor.End, QTextCursor.KeepAnchor)
+            cur.insertText(new[same:])
+            self.save_editor(ed, who)
+            return
+        there = path.is_file()
+        text = change(path.read_text(encoding="utf-8") if there else "")
+        path.write_text(text, encoding="utf-8", newline="")
+        if there:
+            self.prov.wrote(rel, text, who)
+        else:
+            self.prov.added([rel], who)
+            self.refresh_totals()
 
     def _update_counts(self, errors: int, warnings: int) -> None:
         c = self.colors

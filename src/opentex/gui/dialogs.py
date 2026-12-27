@@ -6,7 +6,7 @@ import html
 from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QEvent, QLocale, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QFontDatabase, QIcon
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetrics, QIcon, QPalette, QRawFont
 from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
-    QFontComboBox,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -29,6 +28,10 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionComboBox,
+    QStylePainter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -36,7 +39,7 @@ from PySide6.QtWidgets import (
 
 from opentex import APP_NAME, VERSION
 from opentex.ai import client as ai
-from opentex.core import autosave, i18n, tinytex
+from opentex.core import autosave, dialogue, i18n, tinytex
 from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.i18n import ntr, tr
@@ -192,23 +195,61 @@ class TextCheck(QWidget):
             self.box.toggle()
 
 
+def _in_itself(family: str) -> QFont:
+    """The usual font, or `family` in the same size if a name can be read in it: not one of symbols."""
+    font = QFont(QApplication.font())
+    if family:
+        own = QFont(family)
+        own.setPointSizeF(font.pointSizeF())
+        if QRawFont.fromFont(own).supportsCharacter("a"):
+            return own
+    return font
+
+
+class _FontNames(QStyledItemDelegate):
+    def initStyleOption(self, option, index):  # noqa: N802
+        super().initStyleOption(option, index)
+        option.font = _in_itself(self.parent().family(index.row()))
+
+    def sizeHint(self, option, index):  # noqa: N802 - the same for all, or every font would have to be loaded for it
+        return QSize(super().sizeHint(option, self.parent().model().index(0, 0)).width(), QFontMetrics(QApplication.font()).height() + 8)
+
+
 class FontChoice(QComboBox):
-    """OpenTeX's own choice first, then every font there is."""
+    """OpenTeX's own choice first, then every font there is, each name in its font. `kind` "any" and "fixed" have only the
+    fonts, and `chosen` is one of them."""
 
     def __init__(self, kind: str, chosen: str):
         super().__init__()
         self.setMaxVisibleItems(16)
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(28)
-        name = default_font(kind)
-        self.addItem(tr("{font} (default)", font=name) if name else tr("The system's (default)"), "")
-        self.insertSeparator(1)
+        soft(self.view().window())
+        self.setItemDelegate(_FontNames(self))
+        self._usual = ""
+        if kind not in ("any", "fixed"):
+            name = self._usual = default_font(kind)
+            self.addItem(tr("{font} (default)", font=name) if name else tr("The system's (default)"), "")
+            self.insertSeparator(1)
         for family in families():
-            if not family.startswith((".", "@")) and (kind != "mono" or QFontDatabase.isFixedPitch(family)):
+            if not family.startswith((".", "@")) and (kind not in ("mono", "fixed") or QFontDatabase.isFixedPitch(family)):
                 self.addItem(family, family)
         if chosen and self.findData(chosen) < 0:
             self.addItem(chosen, chosen)  # not installed at the moment
         self.setCurrentIndex(max(0, self.findData(chosen)))
+
+    def family(self, row: int) -> str:
+        return self.itemData(row) or (self._usual if row == 0 else "")
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p, option = QStylePainter(self), QStyleOptionComboBox()
+        self.initStyleOption(option)
+        p.drawComplexControl(QStyle.CC_ComboBox, option)
+        field = self.style().subControlRect(QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField, self)
+        p.setFont(_in_itself(self.family(self.currentIndex())))
+        p.setOpacity(1 if self.isEnabled() else 0.5)
+        p.setPen(self.palette().color(QPalette.Active, QPalette.Text))
+        p.drawText(field, Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(self.currentText(), Qt.ElideRight, field.width()))
 
     def wheelEvent(self, ev):  # noqa: N802 — scrolling the page must not change a font
         ev.ignore()
@@ -309,9 +350,7 @@ class SettingsForm(QWidget):
         f2.addRow(tr("Shadows"), self.shadows)
         _section(f2, tr("FONTS"))
         self.auto_display = TextCheck(tr("ABC Arizona Flare if it is installed, else Alegreya Sans"), checked=not settings.display_font)
-        self.display = QFontComboBox()
-        soft(self.display.view().window())
-        self.display.setCurrentFont(QFont(title_family()))
+        self.display = FontChoice("any", title_family())
         self.display.setEnabled(bool(settings.display_font))
         self.auto_display.box.toggled.connect(self.display.setDisabled)
         f2.addRow(tr("Title font"), self.auto_display)
@@ -395,6 +434,10 @@ class SettingsForm(QWidget):
         # AI
         a = QWidget()
         f = QFormLayout(a)
+        self.ai_active = TextCheck(tr("Activate the AI assistant"), checked=settings.ai_active)
+        f.addRow(self.ai_active)
+        self.ai_dialogue = TextCheck(tr("Save conversations in the project, in {file}", file=dialogue.FILE), checked=settings.ai_dialogue)
+        f.addRow(self.ai_dialogue)
         self.provider = _combo(["openai-compatible", "anthropic"], settings.ai_provider)
         f.addRow(tr("Provider"), self.provider)
         self.base_url = QLineEdit(settings.ai_base_url)
@@ -407,8 +450,8 @@ class SettingsForm(QWidget):
         f.addRow(tr("API key"), self.key)
         hint = QLabel(
             tr(
-                "Off until you use it. For a local model run Ollama and keep the default URL "
-                "(http://localhost:11434/v1). Keys go to the OS keychain when the 'keyring' package is installed, "
+                "Once it is active, its symbol beside each of the issues asks it for an explanation. Nothing is sent until you ask. For a local model run Ollama and keep the default URL "
+                "(http://localhost:11434/v1). Conversations are not shared in co-working sessions. Keys go to the OS keychain when the 'keyring' package is installed, "
                 "otherwise they last for this session only."
             )
         )
@@ -567,10 +610,7 @@ class SettingsForm(QWidget):
         s = self.s
         _section(form, tr("EDITOR"))
         self.auto_font = TextCheck(tr("The monospace font of the interface"), checked=not s.editor_font)
-        self.font = QFontComboBox()
-        soft(self.font.view().window())
-        self.font.setFontFilters(QFontComboBox.MonospacedFonts)
-        self.font.setCurrentFont(QFont(s.editor_font or mono_family()))
+        self.font = FontChoice("fixed", s.editor_font or mono_family())
         self.font.setEnabled(bool(s.editor_font))
         self.auto_font.box.toggled.connect(self.font.setDisabled)
         form.addRow(tr("Font"), self.auto_font)
@@ -754,8 +794,8 @@ class SettingsForm(QWidget):
         it = self.palettes.currentItem()
         if it is not None:
             s.theme_source = it.data(Qt.UserRole)
-        s.editor_font = "" if self.auto_font.isChecked() else self.font.currentFont().family()
-        s.display_font = "" if self.auto_display.isChecked() else self.display.currentFont().family()
+        s.editor_font = "" if self.auto_font.isChecked() else self.font.currentData()
+        s.display_font = "" if self.auto_display.isChecked() else self.display.currentData()
         s.ui_font, s.second_font, s.mono_font = (b.currentData() for b in (self.ui_font, self.second_font, self.mono_font))
         s.editor_font_size = self.size.value()
         s.tab_width = self.tabw.value()
@@ -770,6 +810,8 @@ class SettingsForm(QWidget):
         relay = self.relay.text().strip()
         if not relay or relay_host(relay):
             s.collab_relay = relay_host(relay) or ""
+        s.ai_active = self.ai_active.isChecked()
+        s.ai_dialogue = self.ai_dialogue.isChecked()
         s.ai_provider = self.provider.currentData()
         s.ai_base_url = self.base_url.text().strip()
         s.ai_model = self.model.text().strip()

@@ -84,6 +84,8 @@ a copy of its sources goes into the *autosaves* folder every 15 minutes, if
   see what they missed between two sessions.
 - **Optional AI assistance.** Ask about the data structures of an open file, explain a selection, or get help with tough-to-crack compilation errors. 
 Nothing is sent until you ask, and explicitly go out of your way to activate it and set up an MCP in the first place.
+  Once it is active, its symbol beside each of the issues asks for an explanation. Conversations are kept in the project, in
+  `chatbot-dialogue.md`, if you like.
 - **An MCP server, if you open one.** AI programs on your computer, such as Claude Code or Cursor, can then read, search, and
   compile the project that is open, and change it if you allow that: see [below](#mcp-server).
 - **Plugins!** A small Python API for commands, panels, status-bar items, templates, and events. Built-in: word count and

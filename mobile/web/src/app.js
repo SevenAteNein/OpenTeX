@@ -858,7 +858,7 @@ function more() {
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
-    tile("info", "About OpenTeX", `Version ${VERSION} (${COMMIT})`, about),
+    tile("info", "About OpenTeX", `Version ${VERSION}`, about),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
   $("more").showModal();
@@ -1030,7 +1030,7 @@ function preferences() {
     row("Shadows", "Show where the source and the PDF go on above and below.", shades),
     row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
     row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),
-    el("small", { textContent: `OpenTeX ${VERSION} (${COMMIT})` }),
+    el("small", { textContent: `OpenTeX ${VERSION}` }),
   );
 }
 

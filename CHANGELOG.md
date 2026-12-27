@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.1
+
+- Once the AI assistant is active, its symbol is at the bottom right of every error, warning, and note in the Issues. A click opens the assistant and begins a conversation about that entry. *Settings → AI* activates it, and so does the first answer that it gives.
+- Conversations with the assistant are kept in the project, in `chatbot-dialogue.md`, unless you turn that off. They are not shared in co-working sessions.
+- *Clear* works while an answer is still on its way, and a second question meanwhile is no longer dropped without a word.
+- In the settings, every font has its name in itself, and all of them are chosen from the same kind of list.
+- On tablets, the number of the change is in *About OpenTeX* only.
+
 ## 0.21.0
 
 - An MCP server, off until you open it in *Settings → AI*: AI programs on this computer can read, search, and compile the open project, and see its problems. Changing files needs a permission of its own; it happens in the editor, can be undone, and shows in the provenance. The settings show the address, and who is connected.
