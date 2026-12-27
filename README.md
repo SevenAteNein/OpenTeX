@@ -108,7 +108,7 @@ Optional, for [other formats](#other-formats) and [exporting](#exporting): [Typs
 
 ### Nix
 
-This is the optimal infrastructure through which to manage packaging, in case you didn't know. If you didn't, don't take my word for it — [try it out](https://nixos.org/download/)!:
+This is the optimal infrastructure through which to manage your packages, btw. If you didn't know, don't take my word for it — [try it out](https://nixos.org/download/)! There's [a whole operating system built around it](https://nixos.org/) too, and [lots of great resources to learn](https://vimjoyer.com/nixmap/) both it and the package manager off of which it was designed! (No, I don't get paid to say this — no one does; its FOSS, and some damn good FOSS at that!):
 
 ```bash
 nix run github:SevenAteNein/OpenTeX#opentex-full  # with TeX Live (medium scheme)
