@@ -1,0 +1,80 @@
+% Gestaltung für main.tex: Pakete, Seitenlayout und Befehle.
+% main.tex lädt diese Datei mit \input{formatting} gleich nach \documentclass,
+% damit das Dokument selbst lesbar bleibt. Seine Angaben stehen in main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{tgtermes}
+\usepackage[scale=0.92]{tgheros}
+\usepackage[a4paper,left=60pt,right=60pt,top=88pt,bottom=70pt,headsep=26pt,headheight=16pt]{geometry}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\emergencystretch=2em
+\newcommand{\VORBLATT}{\sffamily\bfseries\normalsize}
+\newcommand{\ARTIKEL}{\normalsize\bfseries}
+
+% ---- Vorblatt und Begründung: \section*{A. Problem und Ziel}, \subsection*{...}
+\titleformat{name=\section,numberless}{\VORBLATT}{}{0pt}{}
+\titlespacing*{name=\section,numberless}{0pt}{14pt plus 2pt}{5pt}
+\titleformat{name=\subsection,numberless}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{name=\subsection,numberless}{0pt}{9pt plus 1pt}{4pt}
+
+% ---- Das Gesetz: \section{Titel} ist ein Artikel, \subsection{Titel} ein Paragraf
+\renewcommand{\thesection}{Artikel~\arabic{section}}
+\renewcommand{\thesubsection}{\S~\arabic{subsection}}
+\titleformat{\section}[display]{\ARTIKEL\filcenter}{\thesection}{4pt}{}
+\titlespacing*{\section}{0pt}{24pt plus 4pt}{12pt}
+\titleformat{\subsection}[display]{\normalsize\filcenter}{\thesubsection}{2pt}{\bfseries}
+\titlespacing*{\subsection}{0pt}{16pt plus 3pt}{6pt}
+
+% ---- Absätze: \Absatz beginnt (1), (2), ... in einem Paragrafen --------------
+\newcounter{absatz}[subsection]
+\newcommand{\Absatz}{\par\refstepcounter{absatz}\hspace*{1.6em}(\arabic{absatz})\hspace{0.5em}\ignorespaces}
+
+% ---- Aufzählungen: 1., a), aa) -----------------------------------------------
+\setlist[enumerate]{leftmargin=2em,labelwidth=1.5em,labelsep=0.5em,align=left,itemsep=3pt,topsep=4pt,parsep=0pt,beginpenalty=10000}
+\setlist[enumerate,1]{label=\arabic*.}
+\setlist[enumerate,2]{label=\alph*)}
+\setlist[enumerate,3]{label=\alph*\alph*)}
+
+% ---- Kopfzeile ab der zweiten Seite: links und rechts wechseln sich ab -------
+\newcommand{\Nummer}{\textsf{\textbf{Drucksache} \wahlperiode/\textbf{\drucksache}}}
+\newcommand{\Haus}{\small Deutscher Bundestag -- \wahlperiode.~Wahlperiode}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\Nummer}
+\fancyhead[RE,LO]{\Haus}
+\fancyhead[C]{\small -- \thepage{} --}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---- Die erste Seite ---------------------------------------------------------
+\newcommand{\titelseite}{%
+  \thispagestyle{empty}%
+  \vspace*{-44pt}%
+  {\sffamily
+  {\Large\bfseries Deutscher Bundestag}\hfill{\large\textbf{Drucksache} \Large\wahlperiode/\textbf{\drucksache}}\par
+  \vspace{2pt}
+  {\bfseries\wahlperiode.~Wahlperiode}\hfill{\footnotesize\datum}\par
+  \vspace{44pt}
+  {\Large\bfseries Gesetzentwurf\par}
+  \vspace{2pt}
+  {\bfseries\raggedright\einbringende\par}
+  \vspace{34pt}
+  {\large\bfseries\raggedright\titel\par}}
+  \vspace{24pt}}
+% Das Vorblatt ist schmaler als der Rest
+\newenvironment{vorblatt}{\list{}{\leftmargin=0pt\rightmargin=110pt\topsep=0pt\partopsep=0pt\listparindent=0pt\parsep=5pt}\item\relax}{\endlist}
+\newcommand{\gesetz}[1]{%
+  \clearpage
+  {\centering\sffamily{\large\bfseries\titel\par}\vspace{10pt}Vom \dots\par}
+  \vspace{20pt}
+  \hspace*{1.6em}#1\par}
+\newcommand{\unterschrift}[2]{\par\vspace{24pt}\hspace*{1.6em}#1\par\vspace{16pt}\hspace*{1.6em}\textbf{#2}\par}
+\newcommand{\begruendung}{\clearpage{\centering\large\bfseries Begründung\par}\vspace{6pt}}

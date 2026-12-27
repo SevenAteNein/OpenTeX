@@ -16,6 +16,14 @@
     "ieee",
     "math-notes",
     "articulo-es",
+    "petition-district-court",
+    "petition-circuit-court",
+    "bill-us-senate",
+    "bill-us-house",
+    "bill-texas-senate",
+    "bill-texas-house",
+    "bill-bundestag",
+    "bill-bundesrat",
     "journal-ieee",
     "journal-nature",
     "journal-elsevier",
@@ -72,6 +80,20 @@
     {
       "id": "book",
       "label": "Books"
+    },
+    {
+      "id": "legal",
+      "label": "Legal"
+    },
+    {
+      "id": "petition",
+      "label": "Petitions",
+      "parent": "legal"
+    },
+    {
+      "id": "parliamentary",
+      "label": "Parliamentary",
+      "parent": "legal"
     },
     {
       "id": "other",

@@ -1,0 +1,23 @@
+{
+  "id": "bill-bundestag",
+  "name": "Bundestag bill",
+  "description": "A bill from among the members of the German Bundestag (Gesetzentwurf), in German: cover sheet from A to F, the law in articles and sections, and its explanation.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "bundestag",
+    "gesetzentwurf",
+    "deutsch"
+  ],
+  "colors": [
+    "#111827",
+    "#dc2626"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "petition-circuit-court",
+  "name": "Circuit court petition",
+  "description": "A petition for a writ of mandamus to a United States court of appeals, with the cover, tables of contents and authorities, and certificates that the rules require.",
+  "category": "petition",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "petition",
+    "court",
+    "appeal",
+    "mandamus"
+  ],
+  "colors": [
+    "#7c2d12",
+    "#b45309"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

@@ -1,0 +1,129 @@
+% =====================================================================
+%  OpenTeX -- District court petition
+% ---------------------------------------------------------------------
+%  A petition to a United States district court: here, to confirm the award of
+%  an arbitrator (9 U.S.C. 9).
+%
+%  Every paper has a caption, numbered paragraphs, and a signature with the
+%  address, e-mail address, and telephone number of whoever signs it (Federal
+%  Rules of Civil Procedure 10 and 11). \para begins a numbered paragraph.
+%  A corporation also files a disclosure statement, and in diversity cases so
+%  does everyone, about citizenship (Rule 7.1): as a paper of its own.
+%  Many courts have local rules on margins, fonts, and length. Read those of
+%  yours, and its judges' own, before you file.
+%  The parties and facts are made up. This is a form, not legal advice.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- The case --------------------------------------------------------------
+\newcommand{\district}{Western District of Example}
+\newcommand{\division}{Sample Division}  % empty, if the district has none
+\newcommand{\petitioner}{Example Paper Company}
+\newcommand{\respondent}{Sample Printing LLC}
+\newcommand{\casenumber}{\underline{\hspace{1.1in}}}  % the clerk gives it
+\newcommand{\papertitle}{Petition to confirm arbitration award}
+
+\begin{document}
+\makecaption
+
+Petitioner Example Paper Company petitions this Court under section~9 of the
+Federal Arbitration Act, 9~U.S.C. \S~9, to confirm the award described below and
+to enter judgment on it, and states:
+
+\section{Parties}
+\para Petitioner Example Paper Company is a corporation organized under the laws
+of the State of \blank{1in}, with its principal place of business in
+\blank{1in}.
+\para Respondent Sample Printing LLC is a limited liability company. Its members
+are citizens of the State of \blank{1in}.
+
+\section{Jurisdiction and venue}
+\para This Court has jurisdiction under 28~U.S.C. \S~1332(a). The parties are
+citizens of different States, and the amount in controversy exceeds \$75,000,
+exclusive of interest and costs.
+\para Venue is proper in this district under 9~U.S.C. \S~9, because the award was
+made in this district.
+
+\section{Facts}
+\subsection{The agreement to arbitrate}
+\para On March~2, 2025, the parties signed a contract for the delivery of paper
+(the ``Agreement''). A copy is attached as Exhibit~A.
+\para\label{p:clause} Section~12 of the Agreement provides that any dispute under it shall be
+settled by arbitration, and that judgment on the award may be entered in any
+court having jurisdiction.
+
+\subsection{The award}
+\para The respondent did not pay for three deliveries. On May~18, 2026, the
+petitioner demanded arbitration under Section~12.
+\para\label{p:award} After a hearing at which both parties appeared, the arbitrator issued a
+final award on October~6, 2026 (the ``Award''). A copy is attached as
+Exhibit~B. It orders the respondent to pay the petitioner \$182,400, with
+interest from the date of the Award.
+\para The respondent has not paid any part of the Award.
+
+\section{Grounds for relief}
+\para The parties agreed that a judgment of the court shall be entered upon the
+award, as paragraph~\ref{p:clause} states.
+\para This petition is filed within one year after the Award was made.
+9~U.S.C. \S~9.
+\para The Award described in paragraph~\ref{p:award} has not been vacated,
+modified, or corrected under 9~U.S.C. \S\S~10 and~11, and no ground for doing so
+exists. The Court must therefore grant an order confirming it. 9~U.S.C. \S~9.
+
+\section*{Prayer for relief}
+The petitioner respectfully asks the Court to:
+\begin{enumerate}[label=(\alph*),leftmargin=1in,itemsep=4pt,before=\singlespacing]
+  \item confirm the Award of October~6, 2026;
+  \item enter judgment for the petitioner in the amount of \$182,400, with
+    interest as the Award provides and as the law allows;
+  \item award the petitioner its costs; and
+  \item grant any other relief to which the petitioner is entitled.
+\end{enumerate}
+
+\begin{signature}
+Dated: \blank{1.4in}\\[14pt]
+Respectfully submitted,\\[28pt]
+\blank{2.8in}\\
+Alex Counsel (State Bar No.~\blank{0.7in})\\
+Counsel \& Sample LLP\\
+100 Example Street\\
+Example City, EX 00000\\
+(000) 555-0100\\
+alex@example.com\\[6pt]
+\textit{Attorney for Petitioner Example Paper Company}
+\end{signature}
+
+\clearpage
+\section*{Verification}
+I, \blank{2in}, am the \blank{1.5in} of Example Paper Company. I have read this
+petition, and the facts stated in it are true to the best of my knowledge.
+
+I declare under penalty of perjury that the foregoing is true and correct.
+
+\begin{signature}
+Executed on \blank{1.5in}\\[28pt]
+\blank{2.8in}\\
+{[Name]}
+\end{signature}
+
+\section*{Certificate of service}
+I certify that on \blank{1.5in} I served this petition and its exhibits on the
+respondent by \blank{2.5in}.
+
+\begin{signature}
+\blank{2.8in}\\
+Alex Counsel
+\end{signature}
+
+\clearpage
+\section*{Exhibits}
+\begin{singlespace}
+\noindent\begin{tabular}{@{}lp{5in}@{}}
+  Exhibit A & The Agreement of March~2, 2025, with its arbitration clause\\[4pt]
+  Exhibit B & The Award of October~6, 2026
+\end{tabular}
+\end{singlespace}
+
+\end{document}

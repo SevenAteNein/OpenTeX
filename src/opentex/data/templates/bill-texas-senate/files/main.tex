@@ -1,0 +1,57 @@
+% =====================================================================
+%  OpenTeX -- Texas Senate bill
+% ---------------------------------------------------------------------
+%  A bill as it is filed in the Texas Senate.
+%
+%  On legal paper, with 24 numbered lines on each page. The secretary gives
+%  it its number.
+%  \billsection begins a section of the bill. The text of the law that it
+%  changes follows with \law[level]{...}, or \newlaw[level]{...} where all of
+%  it is new. New words are underlined, \added{...}, and words that go are
+%  struck through in brackets, \removed{...}.
+%  The bill, its author, and the sections of the law in it are made up.
+%  The Texas Legislative Council's Drafting Manual has all the rules.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+\renewcommand{\author}{Example}
+\newcommand{\billnumber}{S.B.~No.~\underline{\hspace{1.6cm}}}
+\renewcommand{\caption}{relating to the use of plain language in forms that state agencies make
+available to the public.}
+
+\begin{document}
+\firstpage
+
+\billsection Chapter 9999, Government Code, is amended by adding
+Section 9999.005 to read as follows:
+
+\newlaw{Sec. 9999.005.~~PLAIN LANGUAGE IN FORMS.~~(a)~~In this section, ``form''
+means a document that a state agency makes available for completion by a member
+of the public.}
+
+\newlaw{(b)~~A state agency shall write each form in language that:}
+
+\newlaw[1]{(1)~~a member of the public can understand the first time the member
+reads it; and}
+
+\newlaw[1]{(2)~~avoids:}
+
+\newlaw[2]{(A)~~technical terms that the form does not explain; and}
+
+\newlaw[2]{(B)~~references to a statute without a description of what the
+statute requires.}
+
+\billsection Section 9999.002(a), Government Code, is amended to read as
+follows:
+
+\law{(a)~~A state agency \added{shall} \removed{may} review its forms every
+\added{two} \removed{five} years.}
+
+\billsection The change in law made by this Act applies only to a form that a
+state agency adopts or revises on or after the effective date of this Act.
+
+\billsection This Act takes effect September 1, 2027.
+
+\end{document}

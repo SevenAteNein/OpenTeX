@@ -1,0 +1,56 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgcursor}
+\renewcommand{\familydefault}{\ttdefault}
+\usepackage[legalpaper,left=1in,textwidth=6.75in,top=2.6in,textheight=566pt,headsep=0.5in,headheight=16pt,footskip=0.95in]{geometry}
+\usepackage[pagewise]{lineno}
+\usepackage[normalem]{ulem}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% ---- Twenty-four numbered lines on a page, ten characters to the inch ------
+\AtBeginDocument{\fontsize{12}{24}\selectfont}
+\setlength{\parindent}{0.6in}
+\setlength{\parskip}{0pt}
+\setlength{\topskip}{12pt}
+\raggedbottom
+\frenchspacing
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\sloppy
+\renewcommand{\linenumberfont}{\normalfont\ttfamily}
+\setlength{\linenumbersep}{0.25in}
+
+% ---- The number of the bill at the top, the page at the bottom -------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[R]{\billnumber}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{first}{\fancyhf{}\fancyhead[L]{By:~~\author}\fancyhead[R]{\billnumber}\fancyfoot[C]{\thepage}}
+
+\newcommand{\firstpage}{%
+  \thispagestyle{first}\enlargethispage{24pt}%
+  {\centering A BILL TO BE ENTITLED\par}
+  \linenumbers
+  {\centering AN ACT\par}
+  \noindent\caption\par
+  BE IT ENACTED BY THE LEGISLATURE OF THE STATE OF TEXAS:\par}
+
+% ---- SECTION 1., SECTION 2., ... of the bill -------------------------------
+\newcounter{billsection}
+\newcommand{\billsection}{\par\refstepcounter{billsection}SECTION~\arabic{billsection}.~~\ignorespaces}
+
+% ---- The law that the bill changes -----------------------------------------
+% New words are underlined, and those that go are struck through, in brackets.
+\newcommand{\added}[1]{\uline{#1}}
+\newcommand{\removed}[1]{[\sout{#1}]}
+% A paragraph of the law, by its level: 0 is a section or (a), 1 is (1), 2 is (A)
+\newcommand{\law}[2][0]{\par{\parindent=\dimexpr0.6in+#1\dimexpr0.5in\relax\relax\indent#2\par}}
+% The same, where all of it is new
+\newcommand{\newlaw}[2][0]{\law[#1]{\uline{#2}}}

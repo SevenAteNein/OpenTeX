@@ -1,0 +1,92 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgtermes}
+\usepackage[letterpaper,textwidth=5in,textheight=585pt,top=1.4in,headsep=24pt,headheight=16pt]{geometry}
+\usepackage{setspace}
+\usepackage[pagewise]{lineno}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\setstretch{1.6}  % 25 lines on a page
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\emergencystretch=2em
+\newlength{\step}
+\setlength{\step}{1.6em}  % how far each level is moved in
+
+% ---- The page number at the top, the line numbers at the left --------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\linenumberfont}{\normalfont\small}
+\setlength{\linenumbersep}{16pt}
+
+% ---- SECTION 1., SEC. 2., ... ----------------------------------------------
+\newcommand{\sectiontitle}[1]{\MakeUppercase{#1}.}
+\titleformat{\section}[block]
+  {\leftskip=0pt\normalfont\bfseries\raggedright}
+  {\ifnum\value{section}=1 SECTION\else SEC.\fi~\thesection.}{0.4em}{\sectiontitle}
+\titlespacing*{\section}{0pt}{0pt}{0pt}
+
+% ---- (a) Subsection, (1) paragraph, (A) subparagraph, (i) clause, (I) subclause
+% Each begins with its number, and with a heading if there is one:
+%   \Subsection[In general] The head of each agency shall ...
+%   \Paragraph the term ...
+% A \label after it lets \ref name it.
+\newcounter{billa}[section]
+\newcounter{billb}[billa]
+\newcounter{billc}[billb]
+\newcounter{billd}[billc]
+\newcounter{bille}[billd]
+\renewcommand{\thebilla}{(\alph{billa})}
+\renewcommand{\thebillb}{(\arabic{billb})}
+\renewcommand{\thebillc}{(\Alph{billc})}
+\renewcommand{\thebilld}{(\roman{billd})}
+\renewcommand{\thebille}{(\Roman{bille})}
+\newcommand{\billheading}[1]{\ifx\relax#1\relax\else\textsc{#1}.---\fi\ignorespaces}
+\newcommand{\billlevel}[3]{\par\refstepcounter{#1}\leftskip=#2\step\relax
+  \noindent\hspace*{\step}\csname the#1\endcsname~\billheading{#3}}
+\newcommand{\Subsection}[1][]{\billlevel{billa}{0}{#1}}
+\newcommand{\Paragraph}[1][]{\billlevel{billb}{1}{#1}}
+\newcommand{\Subparagraph}[1][]{\billlevel{billc}{2}{#1}}
+\newcommand{\Clause}[1][]{\billlevel{billd}{3}{#1}}
+\newcommand{\Subclause}[1][]{\billlevel{bille}{4}{#1}}
+% Text that goes on at the margin of its section, after such a list
+\newcommand{\Flush}{\par\leftskip=0pt\noindent\ignorespaces}
+% Text without a number, at the beginning of a section
+\newcommand{\Text}{\par\leftskip=0pt\noindent\hspace*{\step}\ignorespaces}
+% Words that are put into another law, moved in as far as their own level
+\newenvironment{newlaw}[1][2]{\par\leftskip=#1\step\relax\noindent\hspace*{\step}\ignorespaces}{\par}
+
+% ---- The first page --------------------------------------------------------
+\newcommand{\billrule}{\par\vspace{6pt}\hrule\vspace{10pt}}
+\newcommand{\firstpage}{%
+  \thispagestyle{empty}%
+  \begin{singlespace}
+  {\large\noindent\begin{tabular}[b]{@{}c@{}}\uppercase\expandafter{\congress} CONGRESS\\[2pt] \uppercase\expandafter{\session} SESSION\end{tabular}\hfill
+  {\Huge\bfseries \billnumber}\hspace*{1.2in}\par}
+  \vspace{16pt}
+  {\hangindent=1em\noindent\longtitle\par}
+  \billrule
+  {\centering\large \chamber\par}
+  \vspace{10pt}
+  {\raggedleft\introduced\hspace*{1em}\par}
+  \vspace{6pt}
+  \hspace*{1em}\sponsors\par
+  \billrule
+  \vspace{10pt}
+  {\centering\Huge\bfseries A BILL\par}
+  \vspace{12pt}
+  {\leftskip=1.2em\noindent\hangindent=1em\longtitle\par}
+  \end{singlespace}
+  \clearpage}
+% The words that every Act of Congress begins with (1 U.S.C. 101)
+\newcommand{\enactingclause}{\linenumbers\noindent\hspace*{\step}%
+  \textit{Be it enacted by the Senate and House of Representatives of the United States of America in Congress assembled,}\par}

@@ -1,0 +1,23 @@
+{
+  "id": "bill-bundesrat",
+  "name": "Bundesrat bill",
+  "description": "A bill that a German state moves in the Bundesrat (Gesetzesantrag), in German: cover sheet, letter to the president of the Bundesrat, the law, and its explanation.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "bundesrat",
+    "gesetzesantrag",
+    "deutsch"
+  ],
+  "colors": [
+    "#111827",
+    "#dc2626"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

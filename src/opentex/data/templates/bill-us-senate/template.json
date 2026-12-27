@@ -1,0 +1,23 @@
+{
+  "id": "bill-us-senate",
+  "name": "US Senate bill",
+  "description": "A bill as introduced in the United States Senate: first page, enacting clause, numbered lines, and all levels from section to subclause.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "congress",
+    "senate",
+    "law"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#b91c1c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

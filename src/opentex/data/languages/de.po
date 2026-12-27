@@ -5021,3 +5021,79 @@ msgstr "Duplizieren"
 #: src/opentex/gui/workspace.py
 msgid "Delete…"
 msgstr "Löschen …"
+
+#: src/opentex/data/templates/index.json
+msgid "Legal"
+msgstr "Recht"
+
+#: src/opentex/data/templates/index.json
+msgid "Petitions"
+msgstr "Gerichtsanträge"
+
+#: src/opentex/data/templates/index.json
+msgid "Parliamentary"
+msgstr "Parlamentarisches"
+
+#: src/opentex/data/templates/bill-bundesrat/template.json
+msgid "Bundesrat bill"
+msgstr "Gesetzesantrag im Bundesrat"
+
+#: src/opentex/data/templates/bill-bundesrat/template.json
+msgid "A bill that a German state moves in the Bundesrat (Gesetzesantrag), in German: cover sheet, letter to the president of the Bundesrat, the law, and its explanation."
+msgstr "Der Gesetzesantrag eines Landes im Bundesrat: Vorblatt, Brief an die Präsidentin oder den Präsidenten des Bundesrates, das Gesetz, und die Begründung."
+
+#: src/opentex/data/templates/bill-bundestag/template.json
+msgid "Bundestag bill"
+msgstr "Gesetzentwurf im Bundestag"
+
+#: src/opentex/data/templates/bill-bundestag/template.json
+msgid "A bill from among the members of the German Bundestag (Gesetzentwurf), in German: cover sheet from A to F, the law in articles and sections, and its explanation."
+msgstr "Ein Gesetzentwurf aus der Mitte des Deutschen Bundestages: Vorblatt von A bis F, das Gesetz in Artikeln und Paragrafen, und die Begründung."
+
+#: src/opentex/data/templates/bill-texas-house/template.json
+msgid "Texas House bill"
+msgstr "Gesetzentwurf im Repräsentantenhaus von Texas"
+
+#: src/opentex/data/templates/bill-texas-house/template.json
+msgid "A bill as filed in the Texas House of Representatives, with the clause for taking effect immediately."
+msgstr "Ein Gesetzentwurf, wie er im Repräsentantenhaus von Texas eingereicht wird, mit der Klausel für das sofortige Inkrafttreten."
+
+#: src/opentex/data/templates/bill-texas-senate/template.json
+msgid "Texas Senate bill"
+msgstr "Gesetzentwurf im Senat von Texas"
+
+#: src/opentex/data/templates/bill-texas-senate/template.json
+msgid "A bill as filed in the Texas Senate: 24 numbered lines to a page, new law underlined, and deleted law struck through in brackets."
+msgstr "Ein Gesetzentwurf, wie er im Senat von Texas eingereicht wird: 24 nummerierte Zeilen je Seite, Neues unterstrichen, und Gestrichenes durchgestrichen in Klammern."
+
+#: src/opentex/data/templates/bill-us-house/template.json
+msgid "US House bill"
+msgstr "Gesetzentwurf im US-Repräsentantenhaus"
+
+#: src/opentex/data/templates/bill-us-house/template.json
+msgid "A bill as introduced in the United States House of Representatives, with a table of contents and numbered lines."
+msgstr "Ein Gesetzentwurf, wie er in das Repräsentantenhaus der Vereinigten Staaten eingebracht wird, mit Inhaltsverzeichnis und nummerierten Zeilen."
+
+#: src/opentex/data/templates/bill-us-senate/template.json
+msgid "US Senate bill"
+msgstr "Gesetzentwurf im US-Senat"
+
+#: src/opentex/data/templates/bill-us-senate/template.json
+msgid "A bill as introduced in the United States Senate: first page, enacting clause, numbered lines, and all levels from section to subclause."
+msgstr "Ein Gesetzentwurf, wie er in den Senat der Vereinigten Staaten eingebracht wird: erste Seite, Eingangsformel, nummerierte Zeilen, und alle Gliederungsebenen."
+
+#: src/opentex/data/templates/petition-circuit-court/template.json
+msgid "Circuit court petition"
+msgstr "Antrag an ein US-Berufungsgericht"
+
+#: src/opentex/data/templates/petition-circuit-court/template.json
+msgid "A petition for a writ of mandamus to a United States court of appeals, with the cover, tables of contents and authorities, and certificates that the rules require."
+msgstr "Ein Antrag auf einen „writ of mandamus“ an ein Berufungsgericht der Vereinigten Staaten, mit Deckblatt, Inhalts- und Fundstellenverzeichnis, und den vorgeschriebenen Erklärungen."
+
+#: src/opentex/data/templates/petition-district-court/template.json
+msgid "District court petition"
+msgstr "Antrag an ein US-Bezirksgericht"
+
+#: src/opentex/data/templates/petition-district-court/template.json
+msgid "A petition to a United States district court, with the caption, numbered paragraphs, prayer for relief, verification, and certificate of service."
+msgstr "Ein Antrag an ein Bezirksgericht der Vereinigten Staaten, mit Rubrum, nummerierten Absätzen, Anträgen, eidesstattlicher Erklärung, und Zustellungsnachweis."

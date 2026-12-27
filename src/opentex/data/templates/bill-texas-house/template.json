@@ -1,0 +1,23 @@
+{
+  "id": "bill-texas-house",
+  "name": "Texas House bill",
+  "description": "A bill as filed in the Texas House of Representatives, with the clause for taking effect immediately.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "texas",
+    "house of representatives",
+    "law"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#b91c1c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

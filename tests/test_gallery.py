@@ -40,6 +40,15 @@ def test_import_use_and_sort(tmp_path):
     assert tpl._moved() == {}
 
 
+def test_legal_templates_are_in_two_groups():
+    inside = tpl.within("legal")
+    assert inside == {"legal", "petition", "parliamentary"}
+    found = {c: {t.id for t in tpl.list_templates() if t.category == c} for c in inside}
+    assert found["petition"] == {"petition-district-court", "petition-circuit-court"} and not found["legal"]
+    chambers = ("us-senate", "us-house", "texas-senate", "texas-house", "bundestag", "bundesrat")
+    assert found["parliamentary"] == {f"bill-{c}" for c in chambers}
+
+
 def test_nobody_adds_to_the_journals(tmp_path):
     fixed = next(c for c in tpl.categories() if c.get("fixed"))
     assert fixed == {"id": "journal", "label": "Journal-specified templates", "parent": "academic", "fixed": True}
@@ -192,7 +201,7 @@ def test_overleaf_field(tmp_path, monkeypatch):
     d = gallery.NewProjectDialog(colors_for(True))
     d.show()
     names = [d.cats.item(i).text() for i in range(d.cats.count())]
-    assert names[-2:] == ["Theses", "Books"]
+    assert names[-5:] == ["Theses", "Books", "Legal", "Petitions", "Parliamentary"]
     box = d.imports
     assert box.drawer.height() == 0
     box.menu.actions()[0].trigger()

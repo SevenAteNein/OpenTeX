@@ -1,0 +1,83 @@
+% =====================================================================
+%  OpenTeX -- US Senate bill
+% ---------------------------------------------------------------------
+%  A bill as it is introduced in the Senate.
+%
+%  The first page has the Congress and session, the number (which the clerk
+%  gives it), the long title, the sponsors, and the committee. The text
+%  begins on the second page, with numbered lines.
+%  Sections are \section{...}. Within them, from the highest level down:
+%  \Subsection (a), \Paragraph (1), \Subparagraph (A), \Clause (i), and
+%  \Subclause (I), each with an optional heading: \Subsection[In general]
+%  The bill, the people, and the laws in it are made up.
+%  The offices of the Legislative Counsel write bills for members of
+%  Congress; have them look at yours before it is introduced.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- The first page --------------------------------------------------------
+\newcommand{\congress}{120th}
+\newcommand{\session}{1st}  % the second is the 2d
+\newcommand{\billnumber}{S.\,\underline{\hspace{1.8cm}}}
+\newcommand{\chamber}{IN THE SENATE OF THE UNITED STATES}
+\newcommand{\introduced}{January \underline{\hspace{0.8cm}}, 2027}
+\newcommand{\sponsors}{Ms.~\textsc{Example} (for herself and Mr.~\textsc{Sample})
+  introduced the following bill; which was read twice and referred to the
+  Committee on \underline{\hspace{3.4cm}}.}
+\newcommand{\longtitle}{To require Federal agencies to write their public forms
+  in plain language, and for other purposes.}
+
+\begin{document}
+\firstpage
+\enactingclause
+
+\section{Short title}
+\Text This Act may be cited as the ``Plain Forms Act of 2027''.
+
+\section{Findings}
+\Text Congress finds the following:
+\Paragraph People fill in public forms to pay taxes, to claim benefits, and to
+apply for licenses.
+\Paragraph A form that is hard to understand costs both the people and the
+agencies time.
+
+\section{Definitions}
+\Text In this Act:
+\Paragraph[Agency] The term ``agency'' has the meaning given that term in
+section 551 of title 5, United States Code.
+\Paragraph[Public form] The term ``public form'' means a document that---
+\Subparagraph an agency makes available to the public; and
+\Subparagraph a person completes in order to---
+\Clause receive a service or a benefit; or
+\Clause comply with a requirement of the agency.
+
+\section{Plain language in public forms}\label{sec:plain}
+\Subsection[In general] Not later than 1 year after the date of enactment of
+this Act, the head of each agency shall ensure that each new public form of the
+agency is written in language that its readers can understand the first time
+they read it.
+\Subsection[Existing forms]\label{sub:existing}The head of each agency shall
+revise the public forms that are in use on the date of enactment of this Act---
+\Paragraph beginning with those that the most people complete; and
+\Paragraph not later than 3 years after that date.
+\Subsection[Exception] Subsection~\ref{sub:existing} does not apply to a public
+form that the agency will cease to use within that period.
+
+\section{Conforming amendment}
+\Text Section 4 of the Example Forms Act (Public Law 000--00) is amended---
+\Paragraph in subsection (a), by striking ``may'' and inserting ``shall''; and
+\Paragraph by adding at the end the following:
+\begin{newlaw}
+``(c) \textsc{Plain language}.---Each form shall comply with section 4 of the
+Plain Forms Act of 2027.''.
+\end{newlaw}
+
+\section{Report to Congress}
+\Text Not later than 2 years after the date of enactment of this Act, and
+annually thereafter for 3 years, the Director of the Office of Management and
+Budget shall submit to Congress a report on the progress of the agencies under
+section~\ref{sec:plain}.
+
+\end{document}

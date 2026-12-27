@@ -1,0 +1,79 @@
+% =====================================================================
+%  OpenTeX -- US House bill
+% ---------------------------------------------------------------------
+%  A bill as it is introduced in the House of Representatives.
+%
+%  The first page has the Congress and session, the number (which the clerk
+%  gives it), the long title, the sponsors, and the committee. The text
+%  begins on the second page, with numbered lines.
+%  Sections are \section{...}. Within them, from the highest level down:
+%  \Subsection (a), \Paragraph (1), \Subparagraph (A), \Clause (i), and
+%  \Subclause (I), each with an optional heading: \Subsection[In general]
+%  The bill, the people, and the laws in it are made up.
+%  The offices of the Legislative Counsel write bills for members of
+%  Congress; have them look at yours before it is introduced.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- The first page --------------------------------------------------------
+\newcommand{\congress}{120th}
+\newcommand{\session}{1st}  % the second is the 2d
+\newcommand{\billnumber}{H.\,R.\,\underline{\hspace{1.8cm}}}
+\newcommand{\chamber}{IN THE HOUSE OF REPRESENTATIVES}
+\newcommand{\introduced}{January \underline{\hspace{0.8cm}}, 2027}
+\newcommand{\sponsors}{Mr.~\textsc{Sample} (for himself and Ms.~\textsc{Example})
+  introduced the following bill; which was referred to the Committee on
+  \underline{\hspace{4cm}}.}
+\newcommand{\longtitle}{To require Federal agencies to offer their public forms
+  in open file formats, and for other purposes.}
+
+\begin{document}
+\firstpage
+\enactingclause
+
+\section{Short title; table of contents}
+\Subsection[Short title] This Act may be cited as the ``Open Forms Act of
+2027''.
+\Subsection[Table of contents] The table of contents of this Act is as follows:
+\begin{contentslist}
+  \item[Sec. 1.] Short title; table of contents.
+  \item[Sec. 2.] Definitions.
+  \item[Sec. 3.] Public forms in open formats.
+  \item[Sec. 4.] Authorization of appropriations.
+  \item[Sec. 5.] Effective date.
+\end{contentslist}
+
+\section{Definitions}
+\Text In this Act:
+\Paragraph[Agency] The term ``agency'' has the meaning given that term in
+section 551 of title 5, United States Code.
+\Paragraph[Open format] The term ``open format'' means a file format that---
+\Subparagraph anyone may use without paying a fee; and
+\Subparagraph is described in a specification that is available to the public.
+\Paragraph[Public form] The term ``public form'' means a document that an
+agency makes available to the public for completion.
+
+\section{Public forms in open formats}\label{sec:open}
+\Subsection[In general] The head of each agency shall make each public form of
+the agency available on its website in at least one open format.
+\Subsection[Accessibility] A public form under subsection (a) shall be
+accessible to---
+\Paragraph individuals with disabilities; and
+\Paragraph individuals who complete the form---
+\Subparagraph on a mobile device; or
+\Subparagraph on paper.
+\Subsection[Rule of construction] Nothing in this section may be construed to
+prohibit an agency from offering a public form in another format as well.
+
+\section{Authorization of appropriations}
+\Text There are authorized to be appropriated to carry out
+section~\ref{sec:open} such sums as may be necessary for each of fiscal years
+2028 through 2030.
+
+\section{Effective date}
+\Text This Act shall take effect on the date that is 180 days after the date of
+enactment of this Act.
+
+\end{document}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- Eight new templates under *Legal* in the *New Project* window. *Petitions*: to a United States district court, and to a court of appeals. *Parliamentary*: bills for the United States Senate and House of Representatives, the Texas Senate and House of Representatives, the Bundestag, and the Bundesrat. They follow the papers that these courts and parliaments publish, down to the line numbers. On tablets too.
+
 ## 0.19.0
 
 - A right click on a file in the sidebar opens its menu beside it, pointing at the file. *Duplicate* is new there, and *Delete…* moves the file to the trash. On tablets, hold a finger on the file.

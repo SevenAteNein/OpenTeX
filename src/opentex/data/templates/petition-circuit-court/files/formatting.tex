@@ -1,0 +1,66 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgtermes}
+% Rule 32(a): 14-point type with serifs, double-spaced, margins of an inch
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\doublespacing
+\setlength{\parindent}{0.5in}
+\emergencystretch=3em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% ---- Headings may be single-spaced -----------------------------------------
+\titleformat{\section}{\singlespacing\normalfont\bfseries\centering}{}{0pt}{\MakeUppercase}
+\titlespacing{\section}{0pt}{12pt}{10pt}
+\titleformat{\subsection}[hang]{\singlespacing\normalfont\bfseries}{\thesubsection.}{0.6em}{}
+\renewcommand{\thesubsection}{\Roman{subsection}}
+\titlespacing{\subsection}{0pt}{8pt}{10pt}
+\renewcommand{\contentsname}{Table of contents}
+\setcounter{tocdepth}{2}
+\titlecontents{section}[0pt]{\addvspace{8pt}}{}{\MakeUppercase}{\titlerule*[0.6pc]{.}\contentspage}
+\titlecontents{subsection}[3.2em]{\addvspace{4pt}}{\contentslabel[\thecontentslabel.]{1.8em}}{}{\titlerule*[0.6pc]{.}\contentspage}
+
+% ---- The table of authorities ----------------------------------------------
+% Where you cite: \cites{cheney}. In the table: \authority{Cheney v. ...}{cheney}
+% It shows the first page of each; write further ones after it by hand.
+\newcommand{\cites}[1]{\phantomsection\label{auth:#1}}
+\newcommand{\authority}[2]{\par\vspace{6pt}{\noindent\hangindent=2em\rightskip=3em plus 1fil\parfillskip=-3em #1\nobreak\titlerule*[0.6pc]{.}\nobreak\makebox[2em][r]{\pageref{auth:#2}}\par}}
+
+% ---- The cover -------------------------------------------------------------
+\newcommand{\cover}{%
+  \begin{titlepage}
+  \singlespacing\centering
+  {No.~\casenumber\par}
+  \vspace{10pt}\hrule\vspace{16pt}
+  {\bfseries UNITED STATES COURT OF APPEALS\\ FOR THE \MakeUppercase{\circuit} CIRCUIT\par}
+  \vspace{16pt}\hrule\vspace{30pt}
+  {\bfseries \textit{In re} \MakeUppercase{\petitioner},\par}
+  \vspace{4pt}
+  {\hspace*{2.6in}\textit{Petitioner.}\par}
+  \vspace{26pt}\hrule\vspace{20pt}
+  {On Petition for a Writ of Mandamus to the\\ United States District Court for the \below\\ No.~\casebelow{} (Hon.~\judge)\par}
+  \vspace{20pt}\hrule\vspace{30pt}
+  {\bfseries \MakeUppercase{\papertitle}\par}
+  \vspace{30pt}\hrule
+  \vfill
+  \begin{flushright}\begin{minipage}{2.6in}\raggedright\counsel\end{minipage}\end{flushright}
+  \end{titlepage}}
+
+\newcommand{\blank}[1]{\underline{\hspace{#1}}}
+\newenvironment{signature}
+  {\par\vspace{8pt}\noindent\hspace*{3.1in}\begin{minipage}[t]{3.3in}\singlespacing\raggedright}
+  {\end{minipage}\par\vspace{12pt}}

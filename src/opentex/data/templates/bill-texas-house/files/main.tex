@@ -1,0 +1,50 @@
+% =====================================================================
+%  OpenTeX -- Texas House bill
+% ---------------------------------------------------------------------
+%  A bill as it is filed in the Texas House of Representatives.
+%
+%  On legal paper, with 24 numbered lines on each page. The chief clerk gives
+%  it its number.
+%  \billsection begins a section of the bill. The text of the law that it
+%  changes follows with \law[level]{...}, or \newlaw[level]{...} where all of
+%  it is new. New words are underlined, \added{...}, and words that go are
+%  struck through in brackets, \removed{...}.
+%  The bill, its author, and the sections of the law in it are made up.
+%  The Texas Legislative Council's Drafting Manual has all the rules.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+\renewcommand{\author}{Sample of Travis}  % with the county, where two members share a name
+\newcommand{\billnumber}{H.B.~No.~\underline{\hspace{1.6cm}}}
+\renewcommand{\caption}{relating to the availability of state agency forms in open file formats.}
+
+\begin{document}
+\firstpage
+
+\billsection Chapter 9999, Government Code, is amended by adding
+Section 9999.006 to read as follows:
+
+\newlaw{Sec. 9999.006.~~FORMS IN OPEN FORMATS.~~(a)~~In this section, ``open
+format'' means a file format that:}
+
+\newlaw[1]{(1)~~a person may use without paying a fee; and}
+
+\newlaw[1]{(2)~~is described in a specification that is available to the public.}
+
+\newlaw{(b)~~A state agency that publishes a form on the agency's Internet
+website shall make the form available in at least one open format.}
+
+\billsection Section 9999.003(b), Government Code, is amended to read as
+follows:
+
+\law{(b)~~A state agency shall provide a printed copy of a form \added{free of
+charge} to a person who requests \added{the copy} \removed{it in writing}.}
+
+\billsection This Act takes effect immediately if it receives a vote of
+two-thirds of all the members elected to each house, as provided by Section 39,
+Article III, Texas Constitution.  If this Act does not receive the vote
+necessary for immediate effect, this Act takes effect September 1, 2027.
+
+\end{document}

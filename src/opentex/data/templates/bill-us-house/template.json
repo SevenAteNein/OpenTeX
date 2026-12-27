@@ -1,0 +1,23 @@
+{
+  "id": "bill-us-house",
+  "name": "US House bill",
+  "description": "A bill as introduced in the United States House of Representatives, with a table of contents and numbered lines.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "congress",
+    "house of representatives",
+    "law"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#b91c1c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

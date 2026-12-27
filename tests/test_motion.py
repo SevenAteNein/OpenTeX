@@ -41,6 +41,19 @@ def _alike(a, b) -> bool:
     return a == b or all(abs(x - y) <= 2 for x, y in zip(a, b, strict=True) if x != y)
 
 
+def _still(window) -> None:
+    """Waits until the project has been read: it changes the window several times, on a slow computer for long."""
+    same, last = 0, None
+    for _ in range(300):
+        QTest.qWait(30)
+        now = window.grab().toImage()
+        same = same + 1 if now == last and not window.workspace._analysis_timer.isActive() else 0
+        if same == 10:
+            return
+        last = now
+    raise AssertionError("the window does not come to rest")
+
+
 def _until(done):
     for _ in range(100):
         if done():
@@ -122,7 +135,7 @@ def test_title_and_path_are_in_the_middle_of_their_row(window):
 def test_the_output_slides_in_and_out(window):
     from opentex.gui.motion import _Tray
 
-    QTest.qWait(700)  # the project is still being read
+    _still(window)
     ws = window.workspace
     for shown in (True, False):
         ws.b_log.click()
@@ -159,7 +172,7 @@ def test_the_assistant_the_palette_and_the_sidebar_slide_alike(window):
 
     from opentex.gui.motion import DRAWER, _Drawer
 
-    QTest.qWait(700)  # the project is still being read
+    _still(window)
     dock = window.docks[0]
     close = dock.findChild(QAbstractButton, "qt_dockwidget_closebutton")
     ways = [

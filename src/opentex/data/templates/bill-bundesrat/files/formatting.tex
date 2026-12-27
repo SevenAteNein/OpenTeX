@@ -1,0 +1,79 @@
+% Gestaltung für main.tex: Pakete, Seitenlayout und Befehle.
+% main.tex lädt diese Datei mit \input{formatting} gleich nach \documentclass,
+% damit das Dokument selbst lesbar bleibt. Seine Angaben stehen in main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{tgtermes}
+\usepackage[scale=0.92]{tgheros}
+\usepackage[a4paper,left=85pt,right=70pt,top=96pt,bottom=72pt,headsep=30pt,headheight=16pt]{geometry}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt}
+\linespread{1.1}
+\emergencystretch=2em
+\newcommand{\VORBLATT}{\bfseries\normalsize}
+\newcommand{\ARTIKEL}{\sffamily\large\bfseries}
+
+% ---- Vorblatt und Begründung: \section*{A. Problem und Ziel}, \subsection*{...}
+\titleformat{name=\section,numberless}{\VORBLATT}{}{0pt}{}
+\titlespacing*{name=\section,numberless}{0pt}{14pt plus 2pt}{5pt}
+\titleformat{name=\subsection,numberless}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{name=\subsection,numberless}{0pt}{9pt plus 1pt}{4pt}
+
+% ---- Das Gesetz: \section{Titel} ist ein Artikel, \subsection{Titel} ein Paragraf
+\renewcommand{\thesection}{Artikel~\arabic{section}}
+\renewcommand{\thesubsection}{\S~\arabic{subsection}}
+\titleformat{\section}[display]{\ARTIKEL\filcenter}{\thesection}{4pt}{}
+\titlespacing*{\section}{0pt}{24pt plus 4pt}{12pt}
+\titleformat{\subsection}[display]{\normalsize\filcenter}{\thesubsection}{2pt}{\bfseries}
+\titlespacing*{\subsection}{0pt}{16pt plus 3pt}{6pt}
+
+% ---- Absätze: \Absatz beginnt (1), (2), ... in einem Paragrafen --------------
+\newcounter{absatz}[subsection]
+\newcommand{\Absatz}{\par\refstepcounter{absatz}\hspace*{1.6em}(\arabic{absatz})\hspace{0.5em}\ignorespaces}
+
+% ---- Aufzählungen: 1., a), aa) -----------------------------------------------
+\setlist[enumerate]{leftmargin=2em,labelwidth=1.5em,labelsep=0.5em,align=left,itemsep=3pt,topsep=4pt,parsep=0pt,beginpenalty=10000}
+\setlist[enumerate,1]{label=\arabic*.}
+\setlist[enumerate,2]{label=\alph*)}
+\setlist[enumerate,3]{label=\alph*\alph*)}
+
+% ---- Kopfzeile ab der zweiten Seite ------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries Drucksache \drucksache}
+\fancyhead[C]{\small\sffamily -~\thepage~-}
+\renewcommand{\headrulewidth}{0pt}
+
+% ---- Der Kopf der Drucksache: über dem Vorblatt und über dem Brief -----------
+\newcommand{\kopf}{%
+  \thispagestyle{empty}%
+  \vspace*{-52pt}%
+  {\sffamily\bfseries
+  \makebox[0.55\textwidth][l]{\Large\textls[80]{Bundesrat}}{\small Drucksache}\hfill{\Large\drucksache}\par
+  \vspace{26pt}
+  \hspace*{0.55\textwidth}{\small\datum}\par
+  \vspace{18pt}
+  {\Large\textls[60]{Gesetzesantrag}\par}
+  \vspace{-4pt}
+  des Landes \bundesland\par
+  \vspace{2pt}\hrule\vspace{8pt}
+  {\large\raggedright\titel\par}}
+  \vspace{6pt}}
+\newcommand{\brief}[1]{%
+  \clearpage\kopf\vspace{8pt}
+  \begin{minipage}[t]{0.6\textwidth}\raggedright\absender\end{minipage}\hfill
+  \begin{minipage}[t]{0.36\textwidth}\raggedleft\ort, \briefdatum\end{minipage}\par
+  \vspace{16pt}#1}
+\newcommand{\gesetz}[1]{%
+  \clearpage\sffamily
+  {\centering{\large\bfseries\titel\par}\vspace{10pt}Vom \dots\par}
+  \vspace{20pt}#1\par}
+\newcommand{\begruendung}{\clearpage{\centering\sffamily\large\bfseries Begründung\par}\vspace{6pt}}

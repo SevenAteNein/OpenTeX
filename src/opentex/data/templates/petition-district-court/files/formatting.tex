@@ -1,0 +1,64 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgtermes}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\doublespacing
+\setlength{\parindent}{0.5in}
+\emergencystretch=2em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% ---- Headings: centred, in capitals ----------------------------------------
+\titleformat{\section}{\singlespacing\normalfont\bfseries\centering}{\thesection.}{0.5em}{\MakeUppercase}
+\renewcommand{\thesection}{\Roman{section}}
+\titlespacing{\section}{0pt}{10pt}{8pt}
+\titleformat{\subsection}{\singlespacing\normalfont\bfseries}{\thesubsection.}{0.5em}{}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titlespacing{\subsection}{0pt}{8pt}{8pt}
+
+% ---- Numbered paragraphs, all through the petition (Fed. R. Civ. P. 10(b)) --
+% \para The petitioner is ...        \para\label{p:award} ... see \ref{p:award}
+\newcounter{para}
+\newcommand{\para}{\par\refstepcounter{para}\arabic{para}.\hspace{1.5em}\ignorespaces}
+
+% ---- The caption (Fed. R. Civ. P. 10(a)) -----------------------------------
+\newcommand{\makecaption}{%
+  \begin{singlespace}
+  {\centering\bfseries UNITED STATES DISTRICT COURT\\ FOR THE \MakeUppercase{\district}\\ \MakeUppercase{\division}\par}
+  \vspace{16pt}
+  \noindent
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.46\textwidth}@{}c@{\hspace{1.5em}}>{\raggedright\arraybackslash}p{0.42\textwidth}@{}}
+    \MakeUppercase{\petitioner}, & ) & \\
+     & ) & \\
+    \hspace*{1.2in}Petitioner, & ) & \\
+     & ) & Civil Action No.~\casenumber \\
+    \hspace*{0.6in}v. & ) & \\
+     & ) & \\
+    \MakeUppercase{\respondent}, & ) & \\
+     & ) & \\
+    \hspace*{1.2in}Respondent. & ) & \\
+  \end{tabular}\par
+  \vspace{18pt}
+  {\centering\bfseries \MakeUppercase{\papertitle}\par}
+  \vspace{10pt}
+  \end{singlespace}}
+
+% ---- Signatures ------------------------------------------------------------
+\newcommand{\blank}[1]{\underline{\hspace{#1}}}
+\newenvironment{signature}
+  {\par\vspace{8pt}\noindent\hspace*{3.1in}\begin{minipage}[t]{3.3in}\singlespacing\raggedright}
+  {\end{minipage}\par\vspace{12pt}}

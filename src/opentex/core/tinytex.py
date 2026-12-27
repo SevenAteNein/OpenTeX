@@ -30,9 +30,9 @@ URL = "https://github.com/rstudio/tinytex-releases/releases/download"
 BUNDLE = "tinytex.tar.xz"
 # What the templates need beyond TinyTeX's own choice (tests/test_tinytex.py compiles them all).
 PACKAGES = tuple(
-    """a0poster ae babel-spanish beamer biber biblatex caption cleveref csquotes enumitem extsizes fancyhdr grfext
-    hyphen-spanish ieeetran listings makeindex mathtools microtype parskip pdfcol pgf pgfplots siunitx tcolorbox tex-gyre
-    tikzfill tikzposter titlesec xstring""".split()
+    """a0poster ae babel-german babel-spanish beamer biber biblatex caption cleveref csquotes enumitem extsizes fancyhdr grfext
+    hyphen-german hyphen-spanish ieeetran lineno listings makeindex mathtools microtype parskip pdfcol pgf pgfplots siunitx tcolorbox tex-gyre
+    tikzfill tikzposter titlesec ulem xstring""".split()
 )
 SEARCHES = 12  # at most so many new files in one search
 

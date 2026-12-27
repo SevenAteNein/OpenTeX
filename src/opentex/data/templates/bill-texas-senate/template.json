@@ -1,0 +1,23 @@
+{
+  "id": "bill-texas-senate",
+  "name": "Texas Senate bill",
+  "description": "A bill as filed in the Texas Senate: 24 numbered lines to a page, new law underlined, and deleted law struck through in brackets.",
+  "category": "parliamentary",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "bill",
+    "texas",
+    "senate",
+    "law"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#b91c1c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

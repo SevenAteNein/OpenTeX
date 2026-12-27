@@ -1,0 +1,144 @@
+% =====================================================================
+%  OpenTeX -- Gesetzentwurf im Bundestag
+% ---------------------------------------------------------------------
+%  Ein Gesetzentwurf aus der Mitte des Deutschen Bundestages, wie er als
+%  Drucksache erscheint: Vorblatt, Gesetz und Begründung.
+%
+%  \section{...} ist ein Artikel des Gesetzes, \subsection{...} ein Paragraf,
+%  \Absatz beginnt einen Absatz. Mit Stern, \section*{...}, stehen die
+%  Überschriften von Vorblatt und Begründung.
+%  Einbringen können ihn eine Fraktion oder fünf Prozent der Mitglieder des
+%  Bundestages (Art. 76 Abs. 1 GG, § 76 GO-BT). Die Nummer der Drucksache
+%  vergibt der Bundestag. Alle Regeln: Handbuch der Rechtsförmlichkeit.
+%  Das Gesetz, die Namen und die Zahlen sind erfunden.
+%  Satzprogramm: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt,a4paper,twoside]{article}
+\input{formatting}  % Pakete, Layout und Befehle: formatting.tex
+
+% ---- Angaben -----------------------------------------------------------------
+\newcommand{\wahlperiode}{21}
+\newcommand{\drucksache}{0000}
+\newcommand{\datum}{14.01.2027}
+\newcommand{\einbringende}{der Abgeordneten Erika Beispiel, Dr.~Max Muster,
+  Kim Probe (Musterstadt) und der Fraktion [Name]}
+\newcommand{\titel}{Entwurf eines Gesetzes über verständliche Formulare der
+  Bundesverwaltung}
+
+\begin{document}
+\titelseite
+
+\begin{vorblatt}
+\section*{A. Problem und Ziel}
+Viele Menschen verstehen die Formulare der Bundesverwaltung beim ersten Lesen
+nicht. Rückfragen kosten sie und die Behörden Zeit. Ziel des Gesetzes ist, dass
+Formulare ohne fremde Hilfe ausgefüllt werden können.
+
+\section*{B. Lösung}
+Die Behörden des Bundes werden verpflichtet, neue Formulare in verständlicher
+Sprache zu verfassen und bestehende innerhalb von drei Jahren zu überarbeiten.
+
+\section*{C. Alternativen}
+Keine.
+
+\section*{D. Haushaltsausgaben ohne Erfüllungsaufwand}
+Keine.
+
+\section*{E. Erfüllungsaufwand}
+\subsection*{E.1 Erfüllungsaufwand für Bürgerinnen und Bürger}
+Der Zeitaufwand sinkt um schätzungsweise [\dots] Stunden im Jahr.
+\subsection*{E.2 Erfüllungsaufwand für die Wirtschaft}
+Für die Wirtschaft entsteht kein zusätzlicher Erfüllungsaufwand.
+% Verlangt der Entwurf Neues von ihr, folgt hier:
+% Davon Bürokratiekosten aus Informationspflichten
+\subsection*{E.3 Erfüllungsaufwand der Verwaltung}
+Für die Überarbeitung der Formulare entsteht dem Bund ein einmaliger Aufwand von
+schätzungsweise [\dots] Euro. Länder und Kommunen sind nicht betroffen.
+
+\section*{F. Weitere Kosten}
+Keine.
+\end{vorblatt}
+
+% Braucht das Gesetz die Zustimmung des Bundesrates:
+% \gesetz{Der Bundestag hat mit Zustimmung des Bundesrates das folgende Gesetz beschlossen:}
+\gesetz{Der Bundestag hat das folgende Gesetz beschlossen:}
+
+\section{Gesetz über verständliche Formulare der Bundesverwaltung (Formularverständlichkeitsgesetz -- FormVerstG)}
+
+\subsection{Anwendungsbereich}
+Dieses Gesetz gilt für Formulare, die Behörden des Bundes Bürgerinnen und
+Bürgern oder Unternehmen zum Ausfüllen bereitstellen.
+
+\subsection{Verständliche Formulare}
+\Absatz Formulare sind so zu verfassen, dass die Personen, an die sie sich
+richten, sie beim ersten Lesen verstehen können.
+\Absatz Formulare müssen insbesondere
+\begin{enumerate}
+  \item Fachbegriffe erklären,
+  \item bei jeder Angabe erkennen lassen,
+    \begin{enumerate}
+      \item wofür sie gebraucht wird und
+      \item ob sie freiwillig ist, sowie
+    \end{enumerate}
+  \item barrierefrei sein.
+\end{enumerate}
+
+\subsection{Übergangsvorschrift}
+Formulare, die am [einsetzen: Tag des Inkrafttretens dieses Gesetzes] verwendet
+werden, sind bis zum [einsetzen: Tag und Monat des Inkrafttretens sowie
+Jahreszahl des dritten auf das Inkrafttreten folgenden Jahres] an die
+Anforderungen des \S~2 anzupassen.
+
+\section{Änderung des Beispielgesetzes}
+\S~4 des Beispielgesetzes vom 1.~Januar 2000 (BGBl. I S.~000), das zuletzt durch
+Artikel~0 des Gesetzes vom 1.~Januar 2020 (BGBl. I S.~000) geändert worden ist,
+wird wie folgt geändert:
+\begin{enumerate}
+  \item In Absatz~1 wird das Wort "`kann"' durch das Wort "`soll"' ersetzt.
+  \item Folgender Absatz~3 wird angefügt:
+
+    "`(3) Für Formulare gilt das Formularverständlichkeitsgesetz."'
+\end{enumerate}
+
+\section{Inkrafttreten}
+Dieses Gesetz tritt am Tag nach der Verkündung in Kraft.
+
+\unterschrift{Berlin, den 14.~Januar 2027}{[Name] und Fraktion}
+
+\begruendung
+\section*{A. Allgemeiner Teil}
+\subsection*{I. Zielsetzung und Notwendigkeit der Regelungen}
+[Welches Problem besteht, und warum braucht es dafür ein Gesetz?]
+\subsection*{II. Wesentlicher Inhalt des Entwurfs}
+Der Entwurf verpflichtet die Behörden des Bundes, Formulare verständlich zu
+verfassen, und gibt ihnen drei Jahre, um bestehende anzupassen.
+\subsection*{III. Alternativen}
+Keine.
+\subsection*{IV. Gesetzgebungskompetenz}
+[Artikel des Grundgesetzes, aus dem sich die Kompetenz des Bundes ergibt.]
+\subsection*{V. Vereinbarkeit mit dem Recht der Europäischen Union und
+  völkerrechtlichen Verträgen}
+Der Entwurf ist mit dem Recht der Europäischen Union und den völkerrechtlichen
+Verträgen, die die Bundesrepublik Deutschland abgeschlossen hat, vereinbar.
+\subsection*{VI. Gesetzesfolgen}
+[Rechts- und Verwaltungsvereinfachung, Nachhaltigkeitsaspekte,
+Haushaltsausgaben ohne Erfüllungsaufwand, Erfüllungsaufwand, weitere Kosten und
+weitere Gesetzesfolgen.]
+\subsection*{VII. Befristung; Evaluierung}
+Eine Befristung ist nicht vorgesehen.
+
+\section*{B. Besonderer Teil}
+\subsection*{Zu Artikel~1 (Formularverständlichkeitsgesetz)}
+\subsection*{Zu \S~1 (Anwendungsbereich)}
+Die Vorschrift erfasst alle Formulare unabhängig davon, ob sie auf Papier oder
+elektronisch bereitgestellt werden.
+\subsection*{Zu \S~2 (Verständliche Formulare)}
+Absatz~1 enthält den Grundsatz, Absatz~2 nennt die wichtigsten Anforderungen.
+\subsection*{Zu \S~3 (Übergangsvorschrift)}
+Die Frist gibt den Behörden Zeit, mit den meistgenutzten Formularen zu beginnen.
+\subsection*{Zu Artikel~2 (Änderung des Beispielgesetzes)}
+Es handelt sich um eine Folgeänderung.
+\subsection*{Zu Artikel~3 (Inkrafttreten)}
+Die Vorschrift regelt das Inkrafttreten.
+
+\end{document}

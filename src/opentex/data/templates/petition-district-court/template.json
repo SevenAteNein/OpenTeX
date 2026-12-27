@@ -1,0 +1,23 @@
+{
+  "id": "petition-district-court",
+  "name": "District court petition",
+  "description": "A petition to a United States district court, with the caption, numbered paragraphs, prayer for relief, verification, and certificate of service.",
+  "category": "petition",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "legal",
+    "petition",
+    "court",
+    "federal",
+    "arbitration"
+  ],
+  "colors": [
+    "#7c2d12",
+    "#b45309"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

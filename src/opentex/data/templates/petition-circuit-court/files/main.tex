@@ -1,0 +1,149 @@
+% =====================================================================
+%  OpenTeX -- Circuit court petition
+% ---------------------------------------------------------------------
+%  A petition to a United States court of appeals: here, for a writ of mandamus
+%  (Federal Rule of Appellate Procedure 21).
+%
+%  Rule 21(a)(2) wants, in this order: the relief sought, the issues presented,
+%  the facts, and the reasons why the writ should issue; and the orders of the
+%  court below attached. At most 7,800 words, not counting what Rule 32(f)
+%  leaves out (cover, tables, certificates, ...).
+%  For permission to appeal, Rule 5(b)(1) wants the facts, the question, the
+%  relief sought, and the reasons, in at most 5,200 words; change the titles.
+%  Many circuits have rules of their own. Read those of yours before you file.
+%  The parties and facts are made up. This is a form, not legal advice.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[14pt]{extarticle}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- The case --------------------------------------------------------------
+\newcommand{\circuit}{Example}  % First, ..., Eleventh, District of Columbia, or Federal
+\newcommand{\casenumber}{\underline{\hspace{1.1in}}}  % the clerk gives it
+\newcommand{\petitioner}{Example Paper Company}
+\newcommand{\below}{Western District of Example}
+\newcommand{\casebelow}{0:26-cv-00000}
+\newcommand{\judge}{\underline{\hspace{1.6in}}}
+\newcommand{\papertitle}{Petition for writ of mandamus}
+\newcommand{\counsel}{Alex Counsel\\ Counsel \& Sample LLP\\ 100 Example Street\\
+  Example City, EX 00000\\ (000) 555-0100\\ alex@example.com\\[6pt]
+  \textit{Attorney for Petitioner}}
+
+\begin{document}
+\cover
+\pagenumbering{roman}
+
+\section*{Corporate disclosure statement}
+Under Federal Rule of Appellate Procedure 26.1, Example Paper Company states
+that it has no parent corporation, and that no publicly held corporation owns
+10\% or more of its stock.
+
+\clearpage
+\begin{singlespace}
+\tableofcontents
+\clearpage
+\section*{Table of authorities}
+\noindent\textbf{Cases}
+\authority{\textit{Cheney v.\ U.S.\ District Court}, 542 U.S. 367 (2004)}{cheney}
+\authority{\textit{Mohawk Industries, Inc.\ v.\ Carpenter}, 558 U.S. 100 (2009)}{mohawk}
+
+\vspace{14pt}\noindent\textbf{Statutes}
+\authority{28 U.S.C. \S~1651(a)}{writs}
+
+\vspace{14pt}\noindent\textbf{Rules}
+\authority{Federal Rule of Appellate Procedure 21}{rule21}
+\end{singlespace}
+
+\clearpage
+\pagenumbering{arabic}
+\section{Relief sought}
+Example Paper Company petitions\cites{writs}\cites{rule21} for a writ of mandamus
+under 28~U.S.C. \S~1651(a) and Federal Rule of Appellate Procedure~21. It asks
+this Court to direct the district court to vacate its order of November~9, 2026,
+which compels the company to produce letters between it and its attorneys.
+
+\section{Issues presented}
+\begin{enumerate}[leftmargin=0.5in]
+  \item Whether the district court clearly erred in holding that a company gives
+    up the attorney--client privilege for all of its letters when it produces
+    one of them by accident.
+  \item Whether mandamus is the only adequate means to protect those letters.
+\end{enumerate}
+
+\section{Statement of facts}
+The case below is about the price of paper. In discovery, the petitioner
+produced 14,000 documents. One was a letter from its attorney, which it asked to
+have back two days later. App.~12.
+
+On November~9, 2026, the district court held that the privilege was lost for
+that letter and for every other letter between the petitioner and its attorneys.
+App.~\mbox{1--9}. It ordered the petitioner to produce them all within 30 days, and
+declined to certify the question for appeal. App.~10.
+
+\section{Reasons why the writ should issue}
+A writ of mandamus may issue when the petitioner has no other adequate means to
+attain the relief, when its right to the writ is clear and indisputable, and
+when the court is satisfied that the writ is appropriate under the
+circumstances. \cites{cheney}\textit{Cheney v.\ U.S.\ District Court}, 542 U.S.
+367, 380--81 (2004). All three conditions are met.
+
+\subsection{The petitioner has no other adequate means of relief.}
+An order to produce privileged documents cannot be appealed at once as a
+collateral order, but a party may petition for mandamus where the order is
+particularly injurious or novel.
+\cites{mohawk}\textit{Mohawk Industries, Inc.\ v.\ Carpenter}, 558 U.S. 100, 111
+(2009). After a final judgment it would be too late: what has been read cannot
+be unread.
+
+\subsection{The right to the writ is clear and indisputable.}
+[Show the error, with the authorities of your circuit.]
+
+\subsection{The writ is appropriate under the circumstances.}
+[Say why the question matters beyond this case.]
+
+\section{Conclusion}
+The petition for a writ of mandamus should be granted.
+
+\begin{signature}
+Dated: \blank{1.4in}\\[12pt]
+Respectfully submitted,\\[26pt]
+\blank{2.8in}\\
+\counsel
+\end{signature}
+
+\clearpage
+\section*{Certificate of compliance}
+This petition complies with the type-volume limit of Federal Rule of Appellate
+Procedure 21(d)(1) because, excluding the parts exempted by Rule 32(f), it
+contains \blank{0.8in} words. It complies with the typeface requirements of
+Rule~32(a)(5) and the type-style requirements of Rule~32(a)(6) because it has
+been prepared in a proportionally spaced typeface, 14-point \TeX{} Gyre Termes,
+using \LaTeX.
+
+\begin{signature}
+\blank{2.8in}\\
+Alex Counsel
+\end{signature}
+
+\clearpage
+\section*{Certificate of service}
+I certify that on \blank{1.4in} I filed this petition with the clerk, served it
+on all parties to the proceeding in the district court, and provided a copy to
+the district judge, as Rule~21(a)(1) requires.
+
+\begin{signature}
+\blank{2.8in}\\
+Alex Counsel
+\end{signature}
+
+\clearpage
+\section*{Appendix}
+\begin{singlespace}
+\noindent\begin{tabular}{@{}lp{4.6in}@{}}
+  App. 1  & Opinion and order of November~9, 2026\\[4pt]
+  App. 10 & Order denying certification\\[4pt]
+  App. 12 & The petitioner's request to return the letter
+\end{tabular}
+\end{singlespace}
+
+\end{document}
