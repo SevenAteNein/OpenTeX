@@ -164,3 +164,20 @@ def test_a_double_tap_returns_to_the_width_of_the_window(window):
     page, at, _ = under(pdf, spot)
     QTest.mouseDClick(page, Qt.LeftButton, Qt.NoModifier, at)
     assert len(jumps) == 1  # nothing to undo: to the source, as ever
+
+
+def test_the_pdf_is_in_place_when_a_sidebar_has_slid(window):
+    w = window
+    ws, pdf = w.workspace, w.workspace.pdf
+    pdf.fit_to_width()
+    QTest.qWait(200)
+
+    def place():
+        p = pdf.pages[0]
+        return p.mapTo(w, QPoint(0, 0)), p.size()
+
+    for do in (ws.toggle_sidebar, ws.toggle_sidebar, w.a_palette.trigger, w.a_palette.trigger):
+        do()
+        at_once = place()  # this is what the end of the slide shows
+        QTest.qWait(500)
+        assert place() == at_once

@@ -16,6 +16,44 @@ test("the outline and the words of a Typst file", () => {
   assert.ok(isMain("a/B.TYP") && isMain("x.tex") && !isMain("x.bib"));
 });
 
+test("the words of a TeXmacs document", () => {
+  const tm = String.raw`<TeXmacs|2.1.5>
+
+<style|<tuple|article|std-latex>>
+
+<\body>
+  <\hide-preamble>
+    <assign|foo|<macro|x|not this>>
+  </hide-preamble>
+
+  <doc-data|<doc-title|Two words>>
+
+  <section|Three><label|sec:no>
+
+  Paul Erd�s met <with|font-series|bold|A>da <math|a+b> at <hlink|home|http://no.example>
+  \<less\>\; and <cite|no1984>.<footnote|Yes, 3.5 times.>
+
+  <\equation>
+    x=y<label|eq:no>
+  </equation>
+
+  <big-figure|<image|<tuple|<#89504E47>|no.png>|1par|||>|A caption>
+
+  <\with|par-mode|center>
+    In the middle
+  </with>
+</body>
+
+<\initial>
+  <\collection>
+    <associate|language|german>
+  </collection>
+</initial>
+`;
+  assert.deepEqual(count("a.tm", tm), [tm.split("\n").length - 1, 18]);
+  for (const broken of ["", ">", "<", "</x>|", "<a|b", "<|x>c", "<<x>", tm.slice(0, 300), tm.slice(200)]) count("a.tm", broken);
+});
+
 test("Typst's messages, with lines as people count them", () => {
   const found = said([
     { package: "", path: "/parts/a.typ", range: "2:1-2:4", severity: "error", message: "unknown variable: foo" },

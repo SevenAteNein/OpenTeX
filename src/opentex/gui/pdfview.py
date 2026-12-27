@@ -29,6 +29,7 @@ from opentex.core.i18n import tr
 
 from .cogs import Cogs
 from .pinch import Pinch
+from .shade import Shades
 from .theme import STRIP
 from .widgets import ShortLabel, icon
 
@@ -345,6 +346,7 @@ class PdfView(QWidget):
         self.scroll.setWidget(self.container)
         self.scroll.setWidgetResizable(True)
         self.scroll.setAlignment(Qt.AlignHCenter)
+        self.shades = Shades(self.scroll)
         self.pinch = Pinch(self.scroll)
         self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.zoom * by, at))
         self.pinch.ended.connect(self._sharpen)

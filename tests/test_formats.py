@@ -398,6 +398,7 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
     w.open_project(str(root))
     ws, bar = w.workspace, w.tm_bar
     page = ws.texmacs_pages()[0]
+    assert ws.totals.startswith("7 lines • 2 words")  # of the document, and not of notes.tex, which is in another format
     assert bar.isHidden()  # nothing to press before TeXmacs answers
     assert until(lambda: page.live, 60), page.title.text()
     assert until(lambda: bar.isVisible() and page.font[0], 20) and page.font[1:] == ("Regular", "10")

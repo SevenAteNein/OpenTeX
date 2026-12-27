@@ -1591,6 +1591,26 @@ msgid "Appearance"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+msgid "Minimize animations"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Motion"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Show where the source and the PDF go on above and below"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Shadows"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "FONTS"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
 msgid "ABC Arizona Flare if it is installed, else Alegreya Sans"
 msgstr ""
 
@@ -1611,56 +1631,11 @@ msgid "Monospace font"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Minimize animations"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Motion"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
 msgid "COLOURS"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Download community palettes"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "The monospace font of the interface"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-#: src/opentex/gui/texmacs_bar.py
-msgid "Font"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Font size"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Indent width"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Wrap long lines"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Auto-close brackets and $"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "off"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Auto-save after typing"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Editor"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -1735,6 +1710,43 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Downloading…"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "EDITOR"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "The monospace font of the interface"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+#: src/opentex/gui/texmacs_bar.py
+msgid "Font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Font size"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Indent width"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Wrap long lines"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Auto-close brackets and $"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "off"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Auto-save after typing"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py

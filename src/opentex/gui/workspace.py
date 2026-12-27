@@ -64,6 +64,7 @@ from opentex.core.progress import Progress
 from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES, TEX, Project, format_of, is_text_file
 from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import LIVE, Settings
+from opentex.core.texmacs_words import count_texmacs
 from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
 
 from . import motion
@@ -424,7 +425,8 @@ class Workspace(QWidget):
         line.setFixedSize(1, 14)
         tb.addWidget(line)
         self.bar_line = line
-        tb.addSpacing(23)  # in the middle: the counts leave as much on the left by themselves
+        self._beside_line = QWidget()
+        tb.addWidget(self._beside_line)
         tb.addWidget(self.b_log)
 
         self.hsplit = QSplitter(Qt.Horizontal)
@@ -1309,6 +1311,8 @@ class Workspace(QWidget):
         QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
         if self.pdf.fit_width:
             self.pdf.fit_to_width()
+            for _ in range(2):  # its pages, and then what they are on
+                QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
         self._place_switch()
 
     def _place_switch(self) -> None:
@@ -1349,8 +1353,14 @@ class Workspace(QWidget):
             self.tree.viewport().update()
         self._fit_timer.start()
 
+    def _centre_line(self) -> None:
+        """The line before the last button is in the middle: the counts leave room beside them, two spaces of their font."""
+        self.b_warnings.ensurePolished()
+        self._beside_line.setFixedWidth(max(0, 2 * self.b_warnings.fontMetrics().horizontalAdvance(" ") - 5))
+
     def refresh_totals(self) -> None:
         """Lines and words of the project's documents, and the size of all its files."""
+        self._centre_line()
         lines = words = size = 0
         files = [f for f in self.project.files() if f not in self.proxy.generated]
         for rel in files:
@@ -1359,9 +1369,9 @@ class Workspace(QWidget):
             except OSError:
                 continue
             size += st.st_size
-            if not is_text_file(rel) or st.st_size > 5_000_000:
+            if not (is_text_file(rel) or rel.endswith(".tm")) or st.st_size > 5_000_000:
                 continue
-            if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ")) and not in_format(rel, self.project):
+            if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ", ".tm")) and not in_format(rel, self.project):
                 continue  # the same document in another format
             stamp = (st.st_mtime_ns, st.st_size)
             if self._totals.get(rel, (None,))[0] != stamp:
@@ -1373,6 +1383,8 @@ class Workspace(QWidget):
                         r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M
                     )
                     n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
+                elif rel.endswith(".tm"):
+                    n = count_texmacs((self.project.root / rel).read_bytes()).words
                 (self._preambles.add if preamble else self._preambles.discard)(rel)
                 self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
             lines += self._totals[rel][1]

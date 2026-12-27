@@ -25,11 +25,43 @@ export function typstWords(source) {
   const code = /\{[^{}]*\}|#[A-Za-z_][\w.-]*(?:\((?:[^()]|\([^()]*\))*\)(?:\.\w+)?)*/g; // calls with what is in their brackets, and blocks
   return s.replace(code, " ").replace(/"(?:\\.|[^"\\\n])*"|<[\w:.-]+>|@[\w:.-]+/g, " ").match(/\p{L}[\p{L}\p{N}_'’-]*|\p{N}+(?:[.,]\p{N}+)*/gu)?.length ?? 0;
 }
+const SILENT = new RegExp(`^(?:TeXmacs|style|initial|references|auxiliary|attachments|project|hide-preamble|preamble|associate|assign|provide|macro|drd-props|use-(?:package|module)|label|reference|pageref|eqref|smart-ref|image|graphics|[vh]space\\*?|space|[ct]with|bibliography\\*?|bib-list|table-of-contents|the-(?:index|glossary)|list-of-(?:figures|tables)|(?:sub){0,2}index|glossary|tag|value|date|include|slink|verbatim|code|program|session|script-(?:in|out)put|nocite|write|set-binding|new-counter|math|math-display|(?:equation|eqnarray|align|gather|multline|flalign|alignat)\\*?|cite.*|.*-(?:code|comment))$`);
+const LAST = /^(?:with|style-with|color|minipage|font-magnify)$/, FIRST = /^(?:hlink|href|action|resize|move|clipped)$/, WITHIN = /^(?:with|em|strong|underline|strike-through|hlink|rsup|rsub)$/;
+const TOKEN = /\\<([^<>\\]*)\\>|\\([^\n])|<#[0-9A-Fa-f\s]*>|(<\/[^<>]*>)|<(\\|\|)?((?:[^<>|\\]|\\.)*)(?=[|>])|(\|)|(>)|([^<>|\\]+)/g;
+/** The words of a TeXmacs document, as the desktop app counts them (core/texmacs_words.py). */
+export function texmacsWords(source) {
+  const open = [{ name: "", parts: [""], block: false }], heads = [];
+  let head = false;
+  const close = () => {
+    const { name, parts } = open.pop(), around = WITHIN.test(name) ? "" : " ";
+    head = heads.pop();
+    const said = !parts.length || SILENT.test(name) ? " " : LAST.test(name) ? parts.at(-1) : FIRST.test(name) ? parts[0] : parts.join(" ");
+    const to = open.at(-1).parts;
+    if (to.length) to[to.length - 1] += around + said + around;
+  };
+  for (const [, symbol, escaped, end, block, name, bar, shut, text] of source.matchAll(TOKEN)) {
+    const { parts, block: long } = open.at(-1);
+    const add = (s) => parts.length && (parts[parts.length - 1] += s);
+    if (name !== undefined) {
+      if (block === "|" && open.length > 1) parts.push("");
+      else (heads.push(head), open.push({ name: name.replaceAll("\\", ""), parts: [], block: !!block }));
+      head = true;
+    } else if (bar) head && parts.push("");
+    else if (shut && head && long) (parts.push(""), (head = false));
+    else if (shut || end) open.length > 1 && close();
+    else if (symbol !== undefined) add(/^#[0-9A-Fa-f]{1,5}$/.test(symbol) ? String.fromCodePoint(parseInt(symbol.slice(1), 16)) : " ");
+    else if (escaped) add(escaped === ";" ? "" : escaped);
+    else if (text) add(text.replaceAll("\ufffd", "x")); // a letter in TeXmacs' own encoding
+  }
+  while (open.length > 1) close();
+  return open[0].parts[0].match(/\p{L}[\p{L}\p{N}_'’-]*|\p{N}+(?:[.,]\p{N}+)*/gu)?.length ?? 0;
+}
 export const lines = (text) => text.split("\n").length - (text.endsWith("\n") || !text ? 1 : 0);
 
 /** [lines, words] of a file; a preamble of its own has no words. */
 export function count(rel, text) {
   if (rel.endsWith(".typ")) return [lines(text), typstWords(text)];
+  if (rel.endsWith(".tm")) return [lines(text), texmacsWords(text)];
   const preamble = !text.includes("\\begin{document}") && /\\(usepackage|RequirePackage)\b/.test(text);
   return [lines(text), /\.(tex|Rnw|Rtex)$/.test(rel) && !preamble ? words(text) : 0];
 }

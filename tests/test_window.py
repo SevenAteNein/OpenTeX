@@ -420,3 +420,43 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
             if not w.exporter.busy:
                 break
     assert asked == [("out.docx", "docx")] * 2 and len(said) == 1 and "no such luck" in said[0]
+
+
+def test_shadows_where_the_source_goes_on(window):
+    from opentex.gui import shade
+
+    w = window[0]
+    ed = w.workspace.current_editor()
+    ed.setPlainText("\n".join(f"Line {i}" for i in range(400)))
+    QTest.qWait(50)
+    s, bar = ed.shades, ed.verticalScrollBar()
+
+    def seen():
+        return not s.above.isHidden(), not s.below.isHidden()
+
+    bar.setValue(0)
+    assert seen() == (False, True)
+    bar.setValue(bar.maximum() // 2)
+    assert seen() == (True, True) and s.above.much == 1
+    at = ed.viewport().geometry()
+    assert s.above.y() == at.top() and s.below.geometry().bottom() == at.bottom() and s.above.width() > at.width() - 1
+    bar.setValue(1)
+    assert 0 < s.above.much < 1  # it does not appear all at once
+    bar.setValue(bar.maximum())
+    assert seen() == (True, False)
+    w.settings.scroll_shadows = False
+    w.reapply_theme()
+    assert seen() == (False, False)
+    w.settings.scroll_shadows = True
+    w.reapply_theme()
+    assert seen() == (True, False) and shade.dark == w.colors.dark
+    w.workspace.open_file("formatting.tex")
+    many = len(shade._all)
+    w.workspace.close_tab(w.workspace.tabs.currentIndex())
+    QTest.qWait(50)
+    assert len(shade._all) == many - 1
+    w.reapply_theme()  # does not look for what is gone
+    w.workspace.tabs.setCurrentWidget(ed)
+    ed.setPlainText("Short")
+    QTest.qWait(50)
+    assert seen() == (False, False)

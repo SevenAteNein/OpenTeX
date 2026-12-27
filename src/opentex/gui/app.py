@@ -44,7 +44,7 @@ from opentex.core.winassoc import ensure_registered
 from opentex.core.zipio import import_zip
 from opentex.plugins import Registry, load_plugins
 
-from . import language, motion, native
+from . import language, motion, native, shade
 from .ai_panel import AIPanel
 from .autostatus import AutoStatus
 from .bubble import Tips
@@ -164,6 +164,7 @@ class MainWindow(QMainWindow):
         self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
         motion.enabled = settings.animations
+        shade.apply(settings.scroll_shadows, self.colors.dark)
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
 
@@ -651,6 +652,7 @@ class MainWindow(QMainWindow):
     def reapply_theme(self) -> None:
         self._use_fonts()
         self.colors = self._apply_theme()
+        shade.apply(self.settings.scroll_shadows, self.colors.dark)
         self.dashboard.apply_colors(self.colors)
         if self.workspace:
             self.workspace.apply_settings(self.settings, self.colors)

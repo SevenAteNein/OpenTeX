@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.7
+
+- A soft shadow at the top and bottom of the source, the PDF, and TeXmacs' page shows that there is more above or below. *Settings* → *Appearance* → *Shadows* turns it off.
+- The words of TeXmacs documents are counted, in the bottom bar as well as by *Word count of the current file*. On tablets too.
+- Fixed: on Retina and other dense screens, parts of the window were seen twice while a sidebar slid in or out, and the PDF jumped into place at the end.
+- The settings of the editor are now under *Settings* → *Appearance*, below the fonts, and *Auto-save after typing* is with the other autosaves under *General*.
+
 ## 0.18.6
 
 - *Minimize animations* has moved to *Settings* → *Appearance*.

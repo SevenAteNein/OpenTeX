@@ -41,6 +41,7 @@ from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
 from .pinch import Pinch
+from .shade import Shades
 from .theme import Colors, mono_family
 from .undo import Steps
 
@@ -258,6 +259,7 @@ class CodeEditor(QPlainTextEdit):
         self.typst = path is not None and path.suffix == ".typ"
         self.highlighter = (TypstHighlighter if self.typst else LatexHighlighter)(self.document(), colors)
         # Commented passages: comment → (start, end, tool tip). The cursors move along with every edit.
+        self.shades = Shades(self)
         self.steps = Steps(self.document())
         self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
         self._entered = ""

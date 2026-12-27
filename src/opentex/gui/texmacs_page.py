@@ -39,6 +39,7 @@ from opentex.core.tree import clean_texmacs
 
 from .pdfview import _Renderer
 from .pinch import Pinch
+from .shade import Shades
 from .widgets import Menu
 
 UNIT = 600 * 256 / 72  # TeXmacs' lengths per PDF point
@@ -246,6 +247,7 @@ class Canvas(QAbstractScrollArea):
         self.size_pt = (595.27, 841.89)
         self.pages: dict[int, tuple[int, _Renderer]] = {}  # number → (version, PDF)
         self._images: dict[tuple, object] = {}
+        self.shades = Shades(self)
         self.pinch = Pinch(self)
         self.pinch.zoomed.connect(lambda by, at: self.zoom_at(self.scale * by, at))
         self.pinch.ended.connect(lambda: self.set_zoom(self.zoom))
@@ -347,6 +349,7 @@ class Canvas(QAbstractScrollArea):
             self._paint(p, QSize(w, round(h)))
         finally:
             self._pose = None
+        self.shades.paint_in(p, QRect(0, 0, w, round(h)))
         p.restore()
 
     def set_zoom(self, z: float) -> None:

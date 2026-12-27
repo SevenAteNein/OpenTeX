@@ -94,10 +94,12 @@ class _Drawer(_Veil):
         p.drawPixmap(rest.x(), 0, bare)
         # Only while the column is almost all there: longer, and the page would be seen twice, old and new.
         p.setOpacity(max(0.0, (shown - 0.7) / 0.3))  # without the column in it, which slides in below: it would be seen twice
-        p.drawPixmap(rest.x(), 0, full, wide if self.left else 0, 0, w - wide, h)
+        # Whole pictures, cut off by the clip: a part of a picture would be asked for in the screen's pixels.
+        p.setClipRect(rest if self.left else QRect(0, 0, min(w - wide, w - seen), h))
+        p.drawPixmap(seen - wide if self.left else 0, 0, full)
         p.setOpacity(1.0)
         p.setClipRect(QRect(0 if self.left else w - seen, 0, seen, h))
-        p.drawPixmap(seen - wide if self.left else w - seen, 0, full, 0 if self.left else w - wide, 0, wide, h)
+        p.drawPixmap(seen - wide if self.left else wide - seen, 0, full)
         if self.page:
             p.setClipRect(rest)
             self.page.paint_between(p, *self.poses, self.t)

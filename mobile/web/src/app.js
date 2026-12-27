@@ -1035,7 +1035,8 @@ function sums() {
       if (!open.names.includes(rel)) continue;
       n++;
       size += f.size;
-      if (!P.isText(rel) || f.size > 5e6) continue;
+      const texmacs = rel.endsWith(".tm") && open.meta.format === "texmacs"; // in another format, it is a translation of the document
+      if (!(P.isText(rel) || texmacs) || f.size > 5e6) continue;
       const stamp = `${f.time} ${f.size}`;
       if (rel === open.file) counted.set(f.path, { n: C.count(rel, open.text) });
       else if (counted.get(f.path)?.stamp !== stamp) counted.set(f.path, { stamp, n: C.count(rel, await files.text(f.path)) });

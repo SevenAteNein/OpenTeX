@@ -1055,10 +1055,6 @@ msgid "Auto-save after typing"
 msgstr "Sichern nach dem Tippen"
 
 #: src/opentex/gui/dialogs.py
-msgid "Editor"
-msgstr "Editor"
-
-#: src/opentex/gui/dialogs.py
 msgid "Default backend"
 msgstr "Kompilieren mit"
 
@@ -4992,3 +4988,19 @@ msgstr "Das Kompilieren in TeXmacs beginnt, sobald du tippst oder von Hand auffr
 #: src/opentex/gui/dialogs.py
 msgid "ABC Arizona Flare if it is installed, else Alegreya Sans"
 msgstr "ABC Arizona Flare, falls installiert, sonst Alegreya Sans"
+
+#: src/opentex/gui/dialogs.py
+msgid "FONTS"
+msgstr "SCHRIFTEN"
+
+#: src/opentex/gui/dialogs.py
+msgid "EDITOR"
+msgstr "EDITOR"
+
+#: src/opentex/gui/dialogs.py
+msgid "Show where the source and the PDF go on above and below"
+msgstr "Zeigen, wo Quelltext und PDF darüber und darunter weitergehen"
+
+#: src/opentex/gui/dialogs.py
+msgid "Shadows"
+msgstr "Schatten"

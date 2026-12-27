@@ -114,7 +114,8 @@ def test_lists_show_every_entry(project, tmp_path):
 
 @pytest.mark.parametrize("out", [False, True])
 @pytest.mark.parametrize("left", [False, True])
-def test_a_sliding_column_is_seen_once(left, out):
+@pytest.mark.parametrize("dense", [1, 2])
+def test_a_sliding_column_is_seen_once(dense, left, out):
     """Pictures with a column of one colour: however far it has come, there is as much of it as has come."""
     from PySide6.QtCore import QRect
 
@@ -124,14 +125,16 @@ def test_a_sliding_column_is_seen_once(left, out):
     w = QWidget()
     w.resize(300, 20)
     w.show()
-    bare, full = QPixmap(300, 20), QPixmap(300, 20)
+    bare, full = QPixmap(300 * dense, 20 * dense), QPixmap()
     bare.fill(QColor("#0000ff"))
-    image = QImage(300, 20, QImage.Format_RGB32)
+    image = QImage(300 * dense, 20 * dense, QImage.Format_RGB32)
     image.fill(QColor("#0000ff"))
-    for x in range(100):
-        for y in range(20):
-            image.setPixelColor(x if left else 200 + x, y, QColor("#ff0000"))
+    for x in range(100 * dense):
+        for y in range(20 * dense):
+            image.setPixelColor(x if left else 200 * dense + x, y, QColor("#ff0000"))
     full.convertFromImage(image)
+    for pic in (bare, full):
+        pic.setDevicePixelRatio(dense)  # as on a Retina screen
     before, after = (full, bare) if out else (bare, full)
     veil = _Drawer(w, QRect(0, 0, 300, 20), before, after, 0, None, wide=100, left=left, out=out)
     veil.run.stop()
@@ -139,7 +142,9 @@ def test_a_sliding_column_is_seen_once(left, out):
         veil.t = t
         shot = veil.grab().toImage()
         k = shot.width() / 300
-        red = sum(shot.pixelColor(int((x + 0.5) * k), 5).red() > 20 for x in range(300))
-        assert red == round(100 * (1 - t if out else t)), (t, red)
+        for y in (5, 15):
+            red = [x for x in range(300) if shot.pixelColor(int((x + 0.5) * k), int(y * k)).red() > 20]
+            assert len(red) == round(100 * (1 - t if out else t)), (t, y, len(red))
+            assert not red or (red[0] == 0 if left else red[-1] == 299)
     app.processEvents()
     w.close()

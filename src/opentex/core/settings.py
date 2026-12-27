@@ -39,6 +39,7 @@ class Settings:
     tab_width: int = 2
     word_wrap: bool = True
     animations: bool = True
+    scroll_shadows: bool = True  # where the source and the PDF go on above and below
     show_line_numbers: bool = True
     auto_close_brackets: bool = True
     auto_compile: bool = True  # compile by itself after edits
