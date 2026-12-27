@@ -107,10 +107,26 @@ export async function fromZip({ name, data }) {
   return id;
 }
 
+/** Put the % before lines such as `!TEX program = lualatex` that a document begins with: TeX would print them. No line moves. */
+export function commentOutMagic(text) {
+  const lines = text.slice(0, 4000).split("\n");
+  let changed = false;
+  for (const [i, l] of lines.entries()) {
+    if (/^\s*!\s*(TEX|BIB)[ \t]+[^=]+=/i.test(l)) [lines[i], changed] = ["%" + l, true];
+    else if (l.trim() && !l.trim().startsWith("%")) break;
+  }
+  return changed ? lines.join("\n") + text.slice(4000) : text;
+}
+
+/** The engine that the document itself asks for, which wins over the project's */
+export function asksFor(text) {
+  return /^[ \t]*%+\s*!\s*TEX\s+(?:TS-)?program\s*=\s*["']?((?:pdf|xe|lua)(?:la)?tex)/im.exec(commentOutMagic(text))?.[1].toLowerCase().replace(/^(pdf|xe|lua)tex$/, "$1latex");
+}
+
 /** As the desktop app's detect_engine() */
 export function engineOf(text) {
-  const asked = /^%\s*!\s*T[Ee]X\s+(?:TS-)?program\s*=\s*(\w+)/im.exec(text)?.[1].toLowerCase();
-  if (["pdflatex", "xelatex", "lualatex"].includes(asked)) return asked;
+  const asked = asksFor(text);
+  if (asked) return asked;
   if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\b(?:fontspec|unicode-math|polyglossia|xeCJK)\b/.test(text)) return "xelatex";
   if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\bluacode|\\directlua/.test(text)) return "lualatex";
   return "pdflatex";

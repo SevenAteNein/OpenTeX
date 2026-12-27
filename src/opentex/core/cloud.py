@@ -11,6 +11,7 @@ from typing import Iterable
 
 DATALESS = 0x40000000  # macOS: SF_DATALESS in st_flags
 RECALL = 0x00400000 | 0x00001000  # Windows: FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS and _OFFLINE
+_seen: set[str] = set()  # read to the end, though the drive goes on saying that they are away
 SLOW = {errno.ETIMEDOUT, errno.EDEADLK, errno.EAGAIN, errno.EINTR}  # what is worth another try
 
 
@@ -20,7 +21,10 @@ def away(path: str | Path) -> bool:
         st = os.stat(path)
     except OSError:
         return False
-    return bool(getattr(st, "st_flags", 0) & DATALESS or getattr(st, "st_file_attributes", 0) & RECALL)
+    if not (getattr(st, "st_flags", 0) & DATALESS or getattr(st, "st_file_attributes", 0) & RECALL):
+        _seen.discard(str(path))
+        return False
+    return str(path) not in _seen
 
 
 def fetch(path: str | Path, tries: int = 3, pause: float = 2.0) -> None:
@@ -30,6 +34,7 @@ def fetch(path: str | Path, tries: int = 3, pause: float = 2.0) -> None:
             with open(path, "rb") as f:
                 while f.read(1 << 20):
                     pass
+            _seen.add(str(path))
             return
         except OSError as e:
             if n == tries or e.errno not in SLOW:

@@ -53,6 +53,17 @@ msgid "Compile cancelled."
 msgstr ""
 
 #: src/opentex/core/compiler.py
+#: src/opentex/core/exports.py
+#: src/opentex/core/translate.py
+#, python-brace-format
+msgid "The main document, {main}, does not exist."
+msgstr ""
+
+#: src/opentex/core/compiler.py
+msgid "Right-click a file in Files, and choose “Set as main document”."
+msgstr ""
+
+#: src/opentex/core/compiler.py
 msgid "No TeX installation found. Let OpenTeX set one up (Settings → Compiler, or `opentex install-tex`), or install TeX Live, MacTeX, MiKTeX, or Tectonic."
 msgstr ""
 
@@ -199,12 +210,6 @@ msgid "{n} picture"
 msgid_plural "{n} pictures"
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/opentex/core/exports.py
-#: src/opentex/core/translate.py
-#, python-brace-format
-msgid "The main document, {main}, does not exist."
-msgstr ""
 
 #: src/opentex/core/exports.py
 #, python-brace-format
@@ -4306,6 +4311,10 @@ msgid "The most recent compilation harboured no complications. Isn't that wonder
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+msgid "Still compiling…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "{name} failed to launch; check the {issues} tab for more information."
 msgstr ""
@@ -4334,8 +4343,12 @@ msgid "Show the compiler's output"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+msgid "the drive did not answer in time"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 #, python-brace-format
-msgid "Could not download from the cloud: {files}. Check the connection, then open the file again."
+msgid "Could not download from the cloud: {files} ({why}). OpenTeX tries again every minute."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -4457,6 +4470,10 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "Downloading the project’s files from the cloud…"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "unknown error"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

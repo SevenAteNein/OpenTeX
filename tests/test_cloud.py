@@ -120,6 +120,40 @@ def test_one_file_that_does_not_come_leaves_the_rest_alone(window, folder, onlin
     _until(lambda: {n for n, _ in ws._index["label"]} == {"here", "one"})
 
 
+def test_when_nothing_comes_the_main_document_is_still_known(window, folder, online, monkeypatch):
+    away, stuck = online
+    (folder / "charter.log").write_text("", encoding="utf-8")
+    away |= _all(folder)
+    stuck |= _all(folder)
+    window.open_project(str(folder))
+    ws = window.workspace
+    _until(lambda: not len(ws.fetcher) and not ws.fetcher._tell.isActive())
+    assert ws.project.undecided and ws.project.meta.main == "charter.tex" and not ws.editors
+    assert "charter.tex" in ws._shown and "in time" in ws._shown
+    assert not (folder / ".opentex" / "project.json").exists()
+    assert ws.proxy.generated == {"charter.log"}
+    # the drive has them after all, without anybody asking again
+    stuck.clear(), away.clear()
+    ws.fetcher._look()
+    _until(lambda: "charter.tex" in ws.editors)
+    assert not ws.project.undecided and not ws.fetcher.lost and not ws.fetcher._patience.isActive()
+
+
+def test_it_says_only_once_what_did_not_come(window, folder, online, monkeypatch):
+    away, stuck = online
+    one = str(folder / "parts" / "one.tex")
+    away.add(one), stuck.add(one)
+    window.open_project(str(folder))
+    f, said = window.workspace.fetcher, []
+    f.failed.connect(said.append)
+    _until(lambda: said)
+    monkeypatch.setattr("opentex.gui.fetch.TRY", 1)
+    f._look()
+    assert len(f)
+    _until(lambda: not len(f) and not f._tell.isActive())
+    assert f.lost == {"parts/one.tex"} and len(said) == 1
+
+
 def test_compiling_waits_for_the_main_document(window, folder, online, monkeypatch):
     away, _stuck = online
     window.open_project(str(folder))

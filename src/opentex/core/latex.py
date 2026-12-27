@@ -152,7 +152,26 @@ def mask_latex(src: str) -> str:
     return "".join(parts)
 
 
-_MAGIC = re.compile(r"^[ \t]*%+[ \t]*!(TEX|BIB)[ \t]+([^=\n]+?)[ \t]*=[ \t]*([^\n]*?)[ \t]*$", re.I | re.M)
+_BARE = re.compile(r"[ \t]*![ \t]*(?:TEX|BIB)[ \t]+[^=\n]+=", re.I)
+_MAGIC = re.compile(r"^\ufeff?[ \t]*%+[ \t]*![ \t]*(TEX|BIB)[ \t]+([^=\n]+?)[ \t]*=[ \t]*([^\n]*?)[ \t]*$", re.I | re.M)
+
+
+def comment_out_magic(source: str) -> str:
+    """Put the % before lines such as `!TEX program = lualatex` that a document begins with: some editors take them without,
+    but TeX would print them. No line moves."""
+    if "!" not in source[:4000]:
+        return source
+    at = 1 if source.startswith("\ufeff") else 0
+    while at < len(source):
+        end = source.find("\n", at)
+        end = len(source) if end < 0 else end
+        line = source[at:end].strip()
+        if _BARE.match(line):
+            source, end = source[:at] + "%" + source[at:], end + 1
+        elif line and not line.startswith("%"):
+            break
+        at = end + 1
+    return source
 
 
 def parse_magic_comments(source: str) -> dict[str, str]:
@@ -160,11 +179,12 @@ def parse_magic_comments(source: str) -> dict[str, str]:
 
     Keys are lower-cased with spaces turned into '-'; `ts-program` is also
     exposed as `program`; BIB keys get a `bib-` prefix. First occurrence wins.
+    At the very beginning, the % may be missing.
     """
     magic: dict[str, str] = {}
     if "!" not in source:
         return magic
-    for m in _MAGIC.finditer(source):
+    for m in _MAGIC.finditer(comment_out_magic(source)):
         prefix = "bib-" if m.group(1).upper() == "BIB" else ""
         key = prefix + re.sub(r"\s+", "-", m.group(2).lower())
         value = m.group(3).rstrip("\r")

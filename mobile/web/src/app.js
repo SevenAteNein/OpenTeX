@@ -385,7 +385,10 @@ async function compiled(quiet) {
   $("compile").disabled = !quiet;
   if (!quiet) mine.stuck = false;
   const late = quiet && setTimeout(() => (stopTex(TOO_LONG), stopTypst(TOO_LONG)), LONGEST);
+  let long; // it says so when it takes long
   const say = (t, colour) => {
+    clearTimeout(long);
+    if (t === "Compiling…") long = setTimeout(() => open === mine && say("Still compiling…"), 10_000);
     state(t, colour);
     const none = $("pdf").querySelector("p"); // no PDF yet
     if (none) none.textContent = t;
@@ -400,7 +403,7 @@ async function compiled(quiet) {
     for (const f of open.names) {
       const contents = await (P.isText(f) ? files.text : files.read)(`${id}/${f}`);
       if (typeof contents === "string") texts.set(f, contents);
-      sources.push({ path: f, contents });
+      sources.push({ path: f, contents: typeof contents === "string" && /\.(tex|Rnw|Rtex)$/.test(f) ? P.commentOutMagic(contents) : contents });
     }
     const start = performance.now();
     const isTypst = P.isTypst(meta.main);
@@ -419,7 +422,7 @@ async function compiled(quiet) {
       code.found.push({ kind: "warning", text: why, line: null, near: "", file: withR[0] });
       code.sources = sources.map((f) => ({ ...f, path: asTex(f.path) }));
     }
-    const { pdf, synctex, log, partly, later, found = issues(log).filter((i) => !partly || i.kind === "error") } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), engine(), say);
+    const { pdf, synctex, log, partly, later, found = issues(log).filter((i) => !partly || i.kind === "error") } = isTypst ? await compileTypst(sources, meta.main, say) : await compile(code.sources, asTex(meta.main), P.asksFor(texts.get(meta.main) ?? "") ?? engine(), say);
     if (open?.id !== id) return;
     // The results moved the lines: only what TeX quotes tells where something is in the source.
     if (code.knitted.length) for (const i of found) if (![...texts].some(([, t]) => i.near && t.split("\n")[i.line - 1]?.includes(i.near))) i.line = null;
@@ -472,6 +475,7 @@ async function compiled(quiet) {
     explain(e);
   } finally {
     clearTimeout(late);
+    clearTimeout(long);
     $("compile").disabled = false;
     if (mine.dirty) soon();
   }

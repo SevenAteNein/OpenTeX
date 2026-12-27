@@ -166,26 +166,32 @@ class Project:
             return ProjectMeta(name=self.root.name, updated=f.stat().st_mtime)
         if f.is_file():
             try:
-                return ProjectMeta.from_dict(json.loads(f.read_text(encoding="utf-8")))
+                meta = ProjectMeta.from_dict(json.loads(f.read_text(encoding="utf-8")))
+                if not (self.root / meta.main).is_file():  # renamed elsewhere, or never more than a guess
+                    self._detect(meta)
+                return meta
             except (ValueError, TypeError):
                 pass
         meta = ProjectMeta(name=self.root.name)
-        self.undecided = any(f.endswith(SOURCE_SUFFIXES) and cloud.away(self.root / f) for f in walk(self.root))
         self._detect(meta)
         return meta
 
     def _detect(self, meta: ProjectMeta) -> None:
-        main = detect_main_file(self.root)
-        if main:
-            meta.main = main
+        self.undecided = any(f.endswith(SOURCE_SUFFIXES) and cloud.away(self.root / f) for f in walk(self.root))
+        main = detect_main_file(self.root) or guess_main_file(self.root)
+        if not main:
+            return
+        meta.main = main
+        if not cloud.away(self.root / main):
             meta.engine = detect_engine(self.root / main) or meta.engine
             meta.format = format_of(self.root / main)
 
-    def decide(self) -> None:
-        """Once its files are here."""
-        self.undecided = False
+    def decide(self) -> bool:
+        """Which one is the main document, from what is here by now. True if that is certain; only then is it kept."""
         self._detect(self.meta)
-        self.save_meta()
+        if not self.undecided and self.main_path.is_file():
+            self.save_meta()
+        return not self.undecided
 
     def save_meta(self) -> None:
         self.meta.updated = time.time()
@@ -230,14 +236,17 @@ class Project:
             for suffix in GENERATED_SUFFIXES:
                 if f.endswith(suffix) and f[: -len(suffix)] in stems and not (suffix == ".bbl" and self.meta.bib_tool == "none"):
                     built.add(f)
-        pdf = Path(self.meta.main).stem + ".pdf"
-        return built | ({pdf} & set(files))
+        pdfs = {Path(self.meta.main).stem + ".pdf", Path(self.meta.main).with_suffix(".pdf").as_posix()}
+        return built | (pdfs & set(files))
 
     def generated(self) -> list[str]:
-        """Files in the project folder that a compile made (not those hidden in .tmp)."""
+        """Files in the project folder that a compile made, here or in another program (not those hidden in .tmp)."""
         files = list(walk(self.root))
         extra = set(self._recorded()) & set(files)
-        return sorted((self._built(files) if not self.meta.hide_temp else set()) | extra)
+        built = self._built(files)
+        if self.meta.hide_temp:  # another program put them there; a .bbl may well be handed in with the sources
+            built = {f for f in built if not f.endswith((".bbl", ".ist"))}
+        return sorted(built | extra)
 
     def _recorded(self) -> list[str]:
         try:
@@ -304,7 +313,10 @@ _AMS = ("amsart", "amsbook", "amsproc", "aomart")
 
 def _program(name: str) -> str | None:
     """The engine that a `% !TEX program` means."""
-    name = {"aleph": "omega", "lamed": "omega"}.get(name, name)
+    name = (name.split() or [""])[0].strip("\"'")  # without options such as --shell-escape
+    name = re.sub(r"(?<=latex)(?:mk|-dev)$|\.exe$", "", name)
+    same = {"aleph": "omega", "lamed": "omega", "pdftex": "pdflatex", "xetex": "xelatex", "luatex": "lualatex"}
+    name = same.get(name, name)
     return name if name in ENGINES else None
 
 
@@ -321,30 +333,61 @@ def format_of(path: Path, otherwise: str = "latex") -> str:
     return "context" if _CONTEXT.search(text) else otherwise
 
 
+_BEGIN = re.compile(r"^[^%\n]*\\begin\s*\{document\}", re.M)
+_SUBFILE = re.compile(r"^[^%\n]*\\documentclass\s*\[([^\],]*)\]\s*\{subfiles\}", re.M)
+_USUAL = ("main", "paper", "thesis", "document")
+_PARTS = ("formatting", "preamble")
+
+
 def detect_main_file(root: Path) -> str | None:
-    """Pick the root document: main.tex, then any file with \\documentclass (shallowest first)."""
-    cands = []
-    for p in (q for s in SOURCE_SUFFIXES for q in root.rglob("*" + s)):
-        rel = p.relative_to(root)
-        if any(part in IGNORED_DIRS for part in rel.parts):
-            continue
-        if cloud.away(p):
-            continue
-        try:
-            head = p.read_text(encoding="utf-8", errors="replace")[:20000]
-        except OSError:
-            continue
-        if _DOCCLASS.search(head) or _CONTEXT.search(head):
-            score = (0 if p.name.lower() in ("main.tex", "paper.tex", "thesis.tex", "document.tex") else 1, len(rel.parts), rel.as_posix())
-            cands.append((score, rel.as_posix()))
+    """Pick the root document by what the files say: the one that others name as theirs, then main.tex and the like, then any
+    that is a whole document (shallowest first). Files that are only online say nothing."""
+    names = list(walk(root))
+    texts = {}
+    for rel in names:
+        if rel.endswith(SOURCE_SUFFIXES) and not cloud.away(root / rel):
+            try:
+                texts[rel] = (root / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    named, parts, cands = set(), set(), []
+    for rel, text in texts.items():
+        sub = _SUBFILE.search(text)
+        up = sub[1] if sub else parse_magic_comments(text[:4000]).get("root", "")
+        if up:
+            to = os.path.normpath(os.path.join(os.path.dirname(rel), up.strip().strip("\"'"))).replace(os.sep, "/")
+            found = next((t for t in (to, to + ".tex") if t in names), None)
+            if found and found != rel:
+                named.add(found)
+                parts.add(rel)
+    for rel, text in texts.items():
+        begins, classy = bool(_BEGIN.search(text)), bool(_DOCCLASS.search(text))
+        if begins or classy or _CONTEXT.search(text):
+            p = Path(rel)
+            whole = 0 if classy == begins else 1 if begins else 2  # the class may be in another file, such as formatting.tex
+            cands.append((rel in parts, rel not in named, p.stem.lower() not in _USUAL, whole, len(p.parts), rel))
     if cands:
-        return min(cands)[1]
+        return min(cands)[-1]
+    if any(rel.endswith(SOURCE_SUFFIXES) and rel not in texts for rel in names):
+        return None
     for suffix in OTHER_FORMATS:  # no LaTeX: a project in another format
-        rels = [p.relative_to(root) for p in root.rglob("*" + suffix)]
-        rels = [r for r in rels if not any(part in IGNORED_DIRS for part in r.parts)]
+        rels = [Path(n) for n in names if n.endswith(suffix)]
         if rels:
             return min(rels, key=lambda r: (len(r.parts), r.stem.lower() != "main", r.as_posix())).as_posix()
     return None
+
+
+def guess_main_file(root: Path) -> str | None:
+    """The same by names alone, where the content does not tell: a document that was compiled before has files of its name."""
+    names = set(walk(root))
+    built = (".pdf", ".aux", ".log", ".synctex.gz", ".fls", ".fdb_latexmk")
+
+    def rank(rel: str) -> tuple:
+        p = Path(rel)
+        stem = rel[: -len(p.suffix)]
+        return p.stem.lower() in _PARTS, p.stem.lower() not in _USUAL, -sum(stem + s in names for s in built), len(p.parts), rel
+
+    return min((n for n in names if n.endswith(SOURCE_SUFFIXES)), key=rank, default=None)
 
 
 def detect_engine(main: Path) -> str | None:

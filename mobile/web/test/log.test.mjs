@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { fileOf, issues, unwrap } from "../src/log.js";
-import { engineOf, tidy, unpack } from "../src/project.js";
+import { asksFor, commentOutMagic, engineOf, tidy, unpack } from "../src/project.js";
 import { find, parse } from "../src/synctex.js";
 
 const LOG = `This is pdfTeX
@@ -182,4 +182,12 @@ Postamble:
   assert.deepEqual(spans(4), [[100, 150]]);
   assert.deepEqual(spans(5), [[150, 400], [100, 150]]);
   assert.deepEqual(spans(6), [[150, 400]]); // and not the head of the page, nor the whole paragraph
+});
+
+test("what a document asks for at its beginning, with a % and without", () => {
+  for (const line of ["% !TEX program = lualatex", "!TEX program = lualatex", "%!TeX TS-program = LuaLaTeX", "% hi\n\n!TEX TS-program = lualatexmk"]) assert.equal(engineOf(line + "\n\\documentclass{article}"), "lualatex");
+  assert.equal(commentOutMagic("!TEX program = xelatex\nA"), "%!TEX program = xelatex\nA");
+  assert.equal(commentOutMagic("A\n!TEX program = xelatex"), "A\n!TEX program = xelatex");
+  assert.equal(asksFor("\\documentclass{article}\n\\usepackage{fontspec}"), undefined);
+  assert.equal(engineOf("% !TEX program = pdftex"), "pdflatex");
 });

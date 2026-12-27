@@ -5149,11 +5149,6 @@ msgid "The drive did not send a file in time. If the folder is in OneDrive, iClo
 msgstr "Das Laufwerk hat eine Datei nicht rechtzeitig geliefert. Falls der Ordner in OneDrive, iCloud Drive, oder Ähnlichem liegt, prüfe die Verbindung und versuche es noch einmal."
 
 #: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "Could not download from the cloud: {files}. Check the connection, then open the file again."
-msgstr "Konnte nicht aus der Cloud geladen werden: {files}. Prüfe die Verbindung und öffne die Datei dann noch einmal."
-
-#: src/opentex/gui/workspace.py
 msgid "Downloading the project’s files from the cloud…"
 msgstr "Die Dateien des Projekts werden aus der Cloud geladen …"
 
@@ -5161,3 +5156,24 @@ msgstr "Die Dateien des Projekts werden aus der Cloud geladen …"
 #, python-brace-format
 msgid "Downloading {name} from the cloud…"
 msgstr "{name} wird aus der Cloud geladen …"
+
+#: src/opentex/core/compiler.py
+msgid "Right-click a file in Files, and choose “Set as main document”."
+msgstr "Klicke mit der rechten Maustaste auf eine der Dateien und wähle „Zum Hauptdokument machen“."
+
+#: src/opentex/gui/workspace.py
+msgid "Still compiling…"
+msgstr "Wird noch kompiliert …"
+
+#: src/opentex/gui/workspace.py
+msgid "the drive did not answer in time"
+msgstr "das Laufwerk hat nicht rechtzeitig geantwortet"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not download from the cloud: {files} ({why}). OpenTeX tries again every minute."
+msgstr "Konnte nicht aus der Cloud geladen werden: {files} ({why}). OpenTeX versucht es jede Minute noch einmal."
+
+#: src/opentex/gui/workspace.py
+msgid "unknown error"
+msgstr "unbekannter Fehler"

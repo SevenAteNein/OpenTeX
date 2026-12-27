@@ -36,10 +36,11 @@ from typing import Callable
 from . import cloud, embedded, tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
+from .latex import comment_out_magic
 from .logparser import Diagnostic, parse_latex_log
 from .notstarted import NAMES, Fault, ended_at_once, explain, sign
 from .places import Finder
-from .project import SOURCE_SUFFIXES, TMP_DIR, Project
+from .project import SOURCE_SUFFIXES, TMP_DIR, Project, is_text_file
 from .scripts import find_scripts, scripts_supported
 from .settings import Settings
 
@@ -254,6 +255,8 @@ class Compiler:
         live: bool = False,
     ):
         self.project = project
+        if not project.main_path.is_file():
+            project.decide()  # it may have come, or got its name, since the project was opened
         try:
             cloud.bring([project.main_path])
         except OSError:  # TeX says what it cannot read
@@ -440,6 +443,25 @@ class Compiler:
             if rel == self.project.meta.main:
                 self._source = str(dest)
         self._knit_dir = out
+
+    def _hide_magic(self) -> None:
+        """A document that begins with `!TEX program = …`, without a %: TeX gets a copy that has one."""
+        ours = self._knit_dir is None
+        out = self.project.root / TMP_DIR / "magic" if ours else self._knit_dir
+        for rel in self.project.files():
+            if not rel.endswith(SOURCE_SUFFIXES):
+                continue
+            dest = out / Path(rel).with_suffix(".tex")
+            text = self._read(dest if not ours and dest.is_file() else self.project.root / rel)
+            fixed = comment_out_magic(text)
+            if fixed != text:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(fixed, encoding="utf-8", newline="")
+                self._knit_dir = out
+                if rel == self.project.meta.main:
+                    self._source = str(dest)
+            elif ours:
+                dest.unlink(missing_ok=True)  # from an earlier run
 
     @staticmethod
     def _result_file(out: Path, n: int, text: str) -> str:
@@ -954,6 +976,16 @@ class Compiler:
     # ── entry point ──
 
     def run(self) -> CompileResult:
+        if not self.project.main_path.is_file():
+            msg = tr("The main document, {main}, does not exist.", main=self.project.meta.main)
+            hint = tr("Right-click a file in Files, and choose “Set as main document”.")
+            return CompileResult(False, None, message=msg, diagnostics=[Diagnostic("error", f"{msg} {hint}", code="no-main")])
+        for rel in self.project.files():  # TeX does not wait as long for a drive as this does
+            if is_text_file(rel) and cloud.away(self.project.root / rel) and not self._cancel.is_set():
+                try:
+                    cloud.bring([self.project.root / rel])
+                except OSError:  # nor will the others come
+                    break
         if self.project.meta.format in ("typst", "texmacs", "context"):
             return self._run_other(self.project.meta.format)
         t0 = time.time()
@@ -983,6 +1015,7 @@ class Compiler:
         self._scripts("pre", build, pdf)
         self._knit(build)
         self._embed()
+        self._hide_magic()
         asked: set[str] = set()
         old_log = self._stamp(build / f"{stem}.log")
         hurried = self._can_hurry(build, backend)

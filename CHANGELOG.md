@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.7
+
+- OpenTeX finds the main document of a folder whose files cannot be downloaded or read yet, by their names. Before, it took it to be `main.tex`, kept that, and then failed with `I can't find file 'main.tex'`. Projects where this has happened mend themselves when they are opened.
+- The main document is found as well when its `\documentclass` is in another file, and when other files name it with `% !TEX root`. When there is none, OpenTeX says so rather than starting TeX.
+- Files that could not be downloaded from the cloud are tried again every minute, and open by themselves once they are there.
+- What another program has built beside the sources (`.aux`, `.log`, `.synctex.gz`, the PDF, and so on) is listed with the generated files.
+- `!TEX program = lualatex` at the beginning of a document counts without the `%` too, and TeX no longer prints that line. More spellings are understood, such as `lualatexmk` and `lualatex --shell-escape`. On tablets too, where the document's wish now wins over the project's setting.
+- The light at the bottom slowly blinks yellow while compiling, as on tablets, unless animations are minimized. After ten seconds, the status says “Still compiling…”. On tablets too.
+- The output and the raw log have line numbers.
+
 ## 0.20.6
 
 - Folders in OneDrive, iCloud Drive, Dropbox, and the like open at once, even when their files are only online. OpenTeX downloads what it needs in the background, tries again when the drive is slow, and fills in the outline, the counts, and the PDF as the files arrive. Before, one file that did not come in time kept the whole project from opening.

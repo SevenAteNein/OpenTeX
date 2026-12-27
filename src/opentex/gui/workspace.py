@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import shutil
 import threading
@@ -42,7 +43,6 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QMessageBox,
-    QPlainTextEdit,
     QScrollArea,
     QSplitter,
     QStackedWidget,
@@ -77,6 +77,7 @@ from .fetch import Fetcher
 from .filetree import CAPSULE, ROLES, FileTree, Fork, GeneratedFiles, role_of
 from .launchreport import launch_report
 from .linked import Linked
+from .logview import Light, LogView
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
 from .outlinetree import Outline
@@ -206,6 +207,7 @@ class Workspace(QWidget):
         self.fetcher = Fetcher(project.root, self)  # of files that are only online
         self.fetcher.arrived.connect(self._have_arrived)
         self.fetcher.failed.connect(self._have_not_arrived)
+        self._long_timer = QTimer(self, singleShot=True, interval=10000, timeout=self._say_still)
         self._awaited: dict[str, int | None] = {}  # files to open once they are here, and the line
         self._compile_then = False
         self._index: dict[str, list] = {}
@@ -388,23 +390,16 @@ class Workspace(QWidget):
         self.pdf.resettled.connect(lambda: self.scroll_link and self.linked.pdf_to_editor())
 
         # ── bottom: log panel (hidden until asked for) and the typeset bar ──
-        self.output = QPlainTextEdit(readOnly=True)
-        self.output.setObjectName("plain")
-        self.output.setMaximumBlockCount(20000)
-        self.output.setLineWrapMode(QPlainTextEdit.NoWrap)
-        self.rawlog = QPlainTextEdit(readOnly=True)
-        self.rawlog.setObjectName("plain")
-        self.rawlog.setLineWrapMode(QPlainTextEdit.NoWrap)
         mono = QFont(mono_family())
-        self.output.setFont(mono)
-        self.rawlog.setFont(mono)
+        self.output = LogView(mono, most=20000)
+        self.rawlog = LogView(mono)
         self.bottom = SmoothTabs()
         self.bottom.setDocumentMode(True)
         self.bottom.addTab(self.output, tr("Output"))
         self.bottom.addTab(self.rawlog, tr("Raw log"))
         self.bottom.hide()
 
-        self.status_dot = QLabel()
+        self.status_dot = Light()
         self.status_text = QLabel(tr("Ready to compile when you are!"))
         self.status_text.setMinimumWidth(40)  # a long one is cut off, and does not keep the window from getting narrower
         self.status_text.linkActivated.connect(lambda _to: self.show_issues())
@@ -529,7 +524,10 @@ class Workspace(QWidget):
         if self._over:
             return
         if self.project.undecided and not len(self.fetcher):
+            guess = self.project.meta.main
             self._decide()
+            if self.project.meta.main != guess and self._awaited.get(guess, 0) is None:
+                self._awaited.pop(guess)
         for rel in files:
             if rel in self._awaited:
                 self.open_file(rel, self._awaited.pop(rel))
@@ -547,17 +545,22 @@ class Workspace(QWidget):
             return
         if self.project.undecided:
             self._decide()
-        for rel in files:
-            self._awaited.pop(rel, None)
-        self._compile_then = False
+        self._compile_then = False  # those that somebody wants to see still open once they come
         some = ", ".join(files[:3]) + (" …" if len(files) > 3 else "")
-        self.flash(tr("Could not download from the cloud: {files}. Check the connection, then open the file again.", files=some), 15000)
+        slow = self.fetcher.why in cloud.SLOW
+        why = tr("the drive did not answer in time") if slow else os.strerror(self.fetcher.why) if self.fetcher.why > 0 else tr("unknown error")
+        self.flash(
+            tr("Could not download from the cloud: {files} ({why}). OpenTeX tries again every minute.", files=some, why=why),
+            15000 if self.editors else 600000,
+        )
 
     def _decide(self) -> None:
+        """Which file is the main document, now that more of them are here."""
         self.project.decide()
         self.refresh_generated()
+        self.tree.viewport().update()
         self.title_changed.emit()
-        if not self.editors:
+        if not self.editors and not cloud.away(self.project.main_path):
             self.open_file(self.project.meta.main)
 
     # ───────────────────────────── files ─────────────────────────────
@@ -961,6 +964,7 @@ class Workspace(QWidget):
         self.project.meta.main = rel
         fmt = self.project.meta.format
         self.project.meta.format = format_of(self.project.root / rel, fmt if fmt in TEX else "latex")
+        self.project.undecided = False  # somebody has decided
         self.project.save_meta()
         self.refresh_generated()
         self.tree.viewport().update()
@@ -1125,6 +1129,8 @@ class Workspace(QWidget):
             self._pending_compile = True
             return
         self._compile_then = False
+        if not self.project.main_path.is_file():
+            self._decide()
         if cloud.away(self.project.main_path):
             self._compile_then = True
             self.fetcher.want(self.project.meta.main, now=True)
@@ -1140,7 +1146,7 @@ class Workspace(QWidget):
             self._compile_texmacs(page)
             return
         self._main_stamp = self._stamp_of_main()
-        self.output.clear()
+        self.output.show_all("")
         self.status.emit(tr("Compiling…"))
         self._set_status("busy", tr("Compiling…"))
         backend = None if self.project.meta.backend != "auto" else self.settings.backend
@@ -1161,7 +1167,7 @@ class Workspace(QWidget):
         self.title_changed.emit()
 
     def _compile_output(self, line: str) -> None:
-        self.output.appendPlainText(line)
+        self.output.add(line)
         self._progress.feed(line)
 
     def _compile_texmacs(self, page: TexmacsPage) -> None:
@@ -1223,7 +1229,7 @@ class Workspace(QWidget):
 
     def _compiled(self, res: CompileResult):
         self.last_result = self._reported = res
-        self.rawlog.setPlainText(res.log)
+        self.rawlog.show_all(res.log)
         self._fill_problems(res)
         if res.pdf:
             self._load_pdf(res.pdf, res.synctex)
@@ -1323,10 +1329,20 @@ class Workspace(QWidget):
         self._state = state
         self.state_changed.emit(state)
         c = self.colors
-        col = {"busy": c.accent, "ok": c.success, "warning": c.warning, "error": c.error}.get(state, c.faint)
-        self.status_dot.setPixmap(icon("circle-fill", col, 14).pixmap(14, 14))
+        col = {"busy": c.warning, "ok": c.success, "warning": c.warning, "error": c.error}.get(state, c.faint)
+        self.status_dot.show_state(col, state == "busy")
         self._status_msg = text
         self._show_status(text)
+        if state != "busy":
+            self._long_timer.stop()
+        elif text == tr("Compiling…"):
+            self._long_timer.start()
+
+    def _say_still(self) -> None:
+        shown = self._shown == self._status_msg  # and not a short message about something else
+        self._status_msg = tr("Still compiling…")
+        if shown:
+            self._show_status(self._status_msg)
 
     def _launch_status(self, res: CompileResult) -> str:
         if not any(d.code == "no-start" for d in res.diagnostics):
@@ -1453,6 +1469,8 @@ class Workspace(QWidget):
         pdf, output = self.project.pdf_path(), ""
         if pdf.is_file():  # shown even where it is kept in .tmp
             output = pdf.relative_to(self.project.root).as_posix()
+        elif (beside := Path(self.project.meta.main).with_suffix(".pdf").as_posix()) in made:  # by another program
+            output = beside
         self.made.set_files([*([output] if output and output not in made else []), *made], output)
         if self.tree.goes_on != bool(self.made.files):
             self.tree.goes_on = bool(self.made.files)
@@ -1955,6 +1973,8 @@ class Workspace(QWidget):
         for w in (self.tree.viewport(), self.fork, self.made):
             w.update()
         self.b_log.setIcon(icon("log", colors.muted, 16))
+        for log in (self.output, self.rawlog):
+            log.set_colour(colors.faint)
         self.outline.set_colours(colors.text, colors.muted)
         self.notes_panel.set_colors(colors)
         self.pdf.apply_colors(colors)
