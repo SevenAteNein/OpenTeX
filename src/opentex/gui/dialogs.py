@@ -276,8 +276,6 @@ class SettingsForm(QWidget):
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(settings.language)))
         f.addRow(tr("Language"), self.language)
-        self.still = QCheckBox(tr("Minimize animations"), checked=not settings.animations)
-        f.addRow(tr("Motion"), self.still)
         if parent is not None and not getattr(parent, "can_reopen", lambda: True)():
             hint = QLabel(tr("Another language applies from the next start: something is still at work here."))
             hint.setObjectName("muted")
@@ -318,6 +316,8 @@ class SettingsForm(QWidget):
         f2.addRow(tr("Primary interface font"), self.ui_font)
         f2.addRow(tr("Secondary interface font"), self.second_font)
         f2.addRow(tr("Monospace font"), self.mono_font)
+        self.still = QCheckBox(tr("Minimize animations"), checked=not settings.animations)
+        f2.addRow(tr("Motion"), self.still)
         al.addLayout(f2)
         head = QHBoxLayout()
         lab = QLabel(tr("COLOURS"))

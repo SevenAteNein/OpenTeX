@@ -1571,14 +1571,6 @@ msgid "Language"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
-msgid "Minimize animations"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-msgid "Motion"
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
 msgid "FILE STORAGE"
 msgstr ""
 
@@ -1616,6 +1608,14 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Monospace font"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Minimize animations"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Motion"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -3918,6 +3918,11 @@ msgid "Only for TeX documents"
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
+#, python-brace-format
+msgid "{size} pt."
+msgstr ""
+
+#: src/opentex/gui/texmacs_bar.py
 msgid "Search fonts"
 msgstr ""
 
@@ -3956,11 +3961,6 @@ msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py
 msgid "List a source without citing it"
-msgstr ""
-
-#: src/opentex/gui/texmacs_bar.py
-#, python-brace-format
-msgid "{size} pt."
 msgstr ""
 
 #: src/opentex/gui/texmacs_bar.py

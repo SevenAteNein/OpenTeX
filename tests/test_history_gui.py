@@ -258,6 +258,7 @@ def test_settings_in_the_column_and_in_the_window(window, monkeypatch):
     assert [b.text() for b in form.findChildren(QPushButton) if b.isDefault() or b.autoDefault()] == ["OK"]
     window.a_settings_side.trigger()  # and back
     assert window.settings_window is None and window.side.isVisible() and window.form is form and form.size.value() == 17
+    assert form.tabs.widget(1).isAncestorOf(form.still) and form.tabs.tabText(1) == "Appearance"
     form.still.setChecked(True)
     form.accepted.emit()
     assert window.side.isHidden() and window.form is None

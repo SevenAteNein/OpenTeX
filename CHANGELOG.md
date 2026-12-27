@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.6
+
+- *Minimize animations* has moved to *Settings* → *Appearance*.
+
 ## 0.18.5
 
 - The cursor in the icon of *Follow the cursor in the PDF* is as high as the icons beside it.
