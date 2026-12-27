@@ -330,6 +330,18 @@ aside .primary, aside .wide { width: 100%; margin-top: 8px; }
 .cm-peer::after { content: attr(data-name); position: absolute; left: -2px; bottom: 100%; padding: 0 5px; border-radius: 4px 4px 4px 0; background: var(--peer); color: #1c1c1e; font: 600 11px/1.5 -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 
 /* completion */
+.cm-editor .cm-scroller > .cm-selectionLayer .cm-selectionBackground.cm-selectionBackground { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.cm-editor .cm-searchMatch.cm-searchMatch { background: color-mix(in srgb, var(--warning) 35%, transparent); border-radius: 3px; }
+.cm-editor .cm-searchMatch.cm-searchMatch-selected { background: none; outline: 2px solid var(--warning); }
+/* Find and replace: CodeMirror's own colours are for a light page only */
+.cm-editor .cm-panels.cm-panels { background: var(--side); color: var(--text); border-color: var(--line); }
+.cm-editor .cm-panel.cm-search { padding: 8px 44px 8px 12px; font: 15px/1.4 -apple-system, system-ui, Roboto, sans-serif; }
+.cm-editor .cm-search .cm-textfield { margin: 3px 8px 3px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 16px; }
+.cm-editor .cm-search .cm-textfield::placeholder { color: var(--muted); }
+.cm-editor .cm-search .cm-button { margin: 3px 6px 3px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 15px; }
+.cm-editor .cm-search label { display: inline-flex; align-items: center; gap: 5px; margin: 0 12px 0 0; font-size: 14px; }
+.cm-editor .cm-search input[type="checkbox"] { min-height: 0; margin: 0; accent-color: var(--accent); }
+.cm-editor .cm-search.cm-search button[name="close"] { top: 8px; right: 8px; width: 32px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 22px; }
 .cm-editor .cm-tooltip { border: 1px solid var(--line); border-radius: 12px; background: var(--side); color: var(--text); box-shadow: 0 6px 24px #0005; overflow: hidden; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { max-height: 13.5em; margin: 0; padding: 4px; font: 15px/1.3 ui-monospace, "SF Mono", Menlo, monospace; }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { display: flex; gap: 14px; align-items: baseline; padding: 8px 10px; border-radius: 8px; }

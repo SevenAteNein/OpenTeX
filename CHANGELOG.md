@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.1
+
+- On tablets, *Find and replace* has the app's own look, and is dark in dark mode. Found places and selected text are readable there as well: they were light on light.
+
 ## 0.20.0
 
 - Eight new templates under *Legal* in the *New Project* window. *Petitions*: to a United States district court, and to a court of appeals. *Parliamentary*: bills for the United States Senate and House of Representatives, the Texas Senate and House of Representatives, the Bundestag, and the Bundesrat. They follow the papers that these courts and parliaments publish, down to the line numbers. On tablets too.
