@@ -37,7 +37,8 @@ def _alike(a, b) -> bool:
 
     if a.size() != b.size():
         return False
-    a, b = (bytes(x.convertToFormat(QImage.Format_RGB32).constBits()) for x in (a, b))
+    kept = [x.convertToFormat(QImage.Format_RGB32) for x in (a, b)]  # what constBits() shows is gone with its picture
+    a, b = (bytes(x.constBits()) for x in kept)
     return a == b or all(abs(x - y) <= 2 for x, y in zip(a, b, strict=True) if x != y)
 
 
@@ -46,6 +47,8 @@ def _where(a, b) -> tuple:
     if a.size() != b.size():
         return a.size(), b.size()
     at = [(x, y) for x in range(a.width()) for y in range(a.height()) if a.pixel(x, y) != b.pixel(x, y)]
+    if not at:
+        return ()
     xs, ys = zip(*at, strict=True)
     return min(xs), min(ys), max(xs), max(ys)
 

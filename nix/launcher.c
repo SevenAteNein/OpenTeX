@@ -7,11 +7,13 @@
  * Without a script to run, it was opened as an app: the command `opentex` sets up everything that OpenTeX needs, and
  * then runs its own script with this program (its first line says so).
  *
- * It holds no path of this very version. Otherwise it would be a different program after each update, and macOS would
- * ask again whether it may use what OpenTeX keeps in the keychain. */
+ * nix-darwin copies the app to /Applications/Nix Apps, so where the command is cannot be told from where the app is.
+ * It is in the app, in Resources/command, and not in here: otherwise this would be a different program after each
+ * update, and macOS would ask again whether it may use what OpenTeX keeps in the keychain. */
 
 #include <Python.h>
 #include <mach-o/dyld.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -23,20 +25,27 @@ static int is_script(const char *path) {
   return n > m && path[0] == '/' && strcmp(path + n - m, SCRIPT) == 0;
 }
 
-/* …/Applications/OpenTeX.app/Contents/MacOS/OpenTeX → …/bin/opentex */
+/* Contents/MacOS/OpenTeX → the command in Contents/Resources/command */
 static int open_app(char **argv) {
-  char here[4096], real[PATH_MAX];
+  char here[4096], path[PATH_MAX], command[PATH_MAX];
   uint32_t size = sizeof here;
-  if (_NSGetExecutablePath(here, &size) != 0 || !realpath(here, real)) return 1;
-  for (int i = 0; i < 5; i++) {
-    char *cut = strrchr(real, '/');
+  if (_NSGetExecutablePath(here, &size) != 0 || !realpath(here, path)) return 1;
+  for (int i = 0; i < 2; i++) {
+    char *cut = strrchr(path, '/');
     if (!cut) return 1;
     *cut = 0;
   }
-  if (strlcat(real, "/bin/opentex", sizeof real) >= sizeof real) return 1;
-  argv[0] = real;
-  execv(real, argv);
-  perror(real);
+  if (strlcat(path, "/Resources/command", sizeof path) >= sizeof path) return 1;
+  FILE *file = fopen(path, "r");
+  if (!file || !fgets(command, sizeof command, file)) {
+    perror(path);
+    return 1;
+  }
+  fclose(file);
+  command[strcspn(command, "\n")] = 0;
+  argv[0] = command;
+  execv(command, argv);
+  perror(command);
   return 1;
 }
 

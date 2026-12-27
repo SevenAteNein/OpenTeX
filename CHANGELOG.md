@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2
+
+- On macOS with nix-darwin, OpenTeX opens again from *Applications*. Since 0.19.0, it quit at once there.
+
 ## 0.20.1
 
 - On tablets, *Find and replace* has the app's own look, and is dark in dark mode. Found places and selected text are readable there as well: they were light on light.

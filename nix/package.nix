@@ -30,7 +30,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.20.1";
+  version = "0.20.2";
   pyproject = true;
 
   src = lib.cleanSource ../.;
@@ -146,6 +146,7 @@ python3Packages.buildPythonApplication {
     $CC -O2 -Wall -Werror -DPYTHON='"${python3Packages.python.interpreter}"' ${./launcher.c} \
       -L${lib.getLib python3Packages.python}/lib $(${lib.getExe' (lib.getDev python3Packages.python) "python3-config"} --includes --ldflags --embed) \
       -o $out/Applications/OpenTeX.app/Contents/MacOS/OpenTeX
+    echo "$out/bin/opentex" > $out/Applications/OpenTeX.app/Contents/Resources/command
   '';
 
   # What runs OpenTeX is then the program in the app: see launcher.c.
@@ -153,6 +154,10 @@ python3Packages.buildPythonApplication {
     for script in $out/bin/.opentex*-wrapped; do
       substituteInPlace "$script" --replace-fail "#!${python3Packages.python.interpreter}" "#!$out/Applications/OpenTeX.app/Contents/MacOS/OpenTeX"
     done
+    # nix-darwin copies the app: it has to open from anywhere.
+    mkdir -p "$TMPDIR/Nix Apps"
+    cp -R $out/Applications/OpenTeX.app "$TMPDIR/Nix Apps/"
+    HOME=$TMPDIR "$TMPDIR/Nix Apps/OpenTeX.app/Contents/MacOS/OpenTeX" --version | grep -F "$version"
   '';
 
   pythonImportsCheck = [
