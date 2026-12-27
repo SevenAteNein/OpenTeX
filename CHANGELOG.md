@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.5
+
+- The cursor in the icon of *Follow the cursor in the PDF* is as high as the icons beside it.
+
 ## 0.18.4
 
 - The toolbar for TeXmacs documents is in two parts, with a line between them and one before *Refresh!*. The font and the buttons stay in the middle of one, the menus in the middle of the other, however wide the window is. In a very wide window, the buttons are in one row.
