@@ -154,7 +154,8 @@ def test_fonts_show_themselves(window):
         box.grab()
         assert box.sizeHint().height() == height
     form.auto_display.box.setChecked(False)
-    form.display.setCurrentIndex(1)
+    last = form.display.count() - 1  # it may be the only one: Qt finds none of Windows' fonts without a screen
+    form.display.setCurrentIndex(last)
     form.apply()
-    assert window.settings.display_font == form.display.itemText(1) and window.settings.editor_font == ""
+    assert window.settings.display_font == form.display.itemText(last) != "" and window.settings.editor_font == ""
     form.deleteLater()
