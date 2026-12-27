@@ -409,14 +409,6 @@ msgid "Zoom source out"
 msgstr "Quelltext verkleinern"
 
 #: src/opentex/gui/app.py
-msgid "Zoom PDF in"
-msgstr "PDF vergrößern"
-
-#: src/opentex/gui/app.py
-msgid "Zoom PDF out"
-msgstr "PDF verkleinern"
-
-#: src/opentex/gui/app.py
 msgid "&File"
 msgstr "&Datei"
 
@@ -1103,10 +1095,6 @@ msgid "Relay"
 msgstr "Relay"
 
 #: src/opentex/gui/dialogs.py
-msgid "Sharing with anyone, anywhere uses iroh. A relay helps the two computers find each other and passes the traffic on where they cannot connect directly. It sees IP addresses and amounts of data, never your text. If you run a relay of your own, enter its https address."
-msgstr "Das Teilen über das Internet läuft über iroh. Ein Relay hilft den beiden Computern, einander zu finden, und reicht die Daten weiter, wo sie sich nicht direkt verbinden können. Es sieht IP-Adressen und Datenmengen, nie deinen Text. Wenn du ein eigenes Relay betreibst, trage seine https-Adresse ein."
-
-#: src/opentex/gui/dialogs.py
 msgid "Changes to plugins apply after a restart. User plugins live in the 'plugins' folder of the config directory."
 msgstr "Änderungen an Erweiterungen gelten nach einem Neustart. Eigene Erweiterungen liegen im Ordner „plugins“ des Konfigurationsordners."
 
@@ -1196,10 +1184,6 @@ msgstr "Gefundene TeX-Programme"
 #: src/opentex/gui/dialogs.py
 msgid "Shown to the others, and on your comments"
 msgstr "Für die anderen und an deinen Kommentaren sichtbar"
-
-#: src/opentex/gui/dialogs.py
-msgid "The public relays of iroh's makers"
-msgstr "Die öffentlichen Relays der Macher von iroh"
 
 #: src/opentex/gui/dialogs.py
 #: src/opentex/gui/theme.py
@@ -5177,3 +5161,75 @@ msgstr "Konnte nicht aus der Cloud geladen werden: {files} ({why}). OpenTeX vers
 #: src/opentex/gui/workspace.py
 msgid "unknown error"
 msgstr "unbekannter Fehler"
+
+#: src/opentex/gui/app.py
+msgid "Zoom PDF or console in"
+msgstr "PDF oder Konsole vergrößern"
+
+#: src/opentex/gui/app.py
+msgid "Zoom PDF or console out"
+msgstr "PDF oder Konsole verkleinern"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "<b>Automatic</b> compilation waits until you pause: then the document is saved and compiled as a whole, with its references, contents, and bibliography, in as many runs as that takes.<br><br><b>Live</b> compilation happens while you type, about every second, with a single quick run. What that leaves open, such as a new reference, follows as soon as you pause.<br><br>Live compilation is possible once the document has been compiled as a whole, and if a run takes less than {seconds} seconds. Where it takes longer, OpenTeX goes back to automatic compilation by itself. That is also so for TeXmacs documents, e‑TeX, Omega, and projects that may run code of their own."
+msgstr "Beim <b>automatischen</b> Kompilieren wartet OpenTeX, bis du innehältst: Dann wird das Dokument gespeichert und ganz kompiliert, mit Verweisen, Inhaltsverzeichnis, und Bibliographie, in so vielen Durchläufen, wie das braucht.<br><br><b>Live</b> kompiliert wird, während du tippst, etwa jede Sekunde, mit einem einzigen schnellen Durchlauf. Was der offen lässt, etwa ein neuer Verweis, folgt, sobald du innehältst.<br><br>Live geht es, sobald das Dokument einmal ganz kompiliert worden ist, und wenn ein Durchlauf weniger als {seconds} Sekunden dauert. Dauert er länger, kehrt OpenTeX von selbst zum automatischen Kompilieren zurück. Das gilt auch für TeXmacs-Dokumente, e‑TeX, Omega, und Projekte, die eigenen Code ausführen dürfen."
+
+#: src/opentex/gui/dialogs.py
+msgid "Sharing with anyone, anywhere uses iroh. A relay helps the two computers find each other and passes the traffic on where they cannot connect directly. It sees IP addresses and amounts of data, never your text. Leave the field empty to use the public relays of iroh's makers. If you run a relay of your own, enter its https address."
+msgstr "Das Teilen über das Internet läuft über iroh. Ein Relay hilft den beiden Computern, einander zu finden, und reicht die Daten weiter, wo sie sich nicht direkt verbinden können. Es sieht IP-Adressen und Datenmengen, nie deinen Text. Lass das Feld leer, um die öffentlichen Relays der Macher von iroh zu nutzen. Wenn du ein eigenes Relay betreibst, trage seine https-Adresse ein."
+
+#: src/opentex/gui/dialogs.py
+msgid "MCP SERVER"
+msgstr "MCP-SERVER"
+
+#: src/opentex/gui/dialogs.py
+msgid "Open an MCP server"
+msgstr "Einen MCP-Server öffnen"
+
+#: src/opentex/gui/dialogs.py
+msgid "Let connected programs change the project's files"
+msgstr "Verbundene Programme dürfen die Dateien des Projekts ändern"
+
+#: src/opentex/gui/dialogs.py
+msgid "MCP, the Model Context Protocol, is a common language in which AI programs ask other programs for help. While this server is open, a program such as Claude Code or Cursor that you give the address to can read the project that is open here, search it, compile it, and see what is wrong with it. Only programs on this computer can reach it. The address works like a password: give it only to programs that you trust. What they read, they may send to the makers of their AI."
+msgstr "MCP, das Model Context Protocol, ist eine gemeinsame Sprache, in der KI-Programme andere Programme um Hilfe bitten. Solange dieser Server offen ist, kann ein Programm wie Claude Code oder Cursor, dem du die Adresse gibst, das Projekt lesen, das hier offen ist, es durchsuchen, es kompilieren, und sehen, was daran nicht stimmt. Nur Programme auf diesem Computer können ihn erreichen. Die Adresse ist wie ein Passwort: Gib sie nur Programmen, denen du vertraust. Was sie lesen, senden sie womöglich an die Macher ihrer KI."
+
+#: src/opentex/gui/dialogs.py
+msgid "Click the address to copy it."
+msgstr "Klicke auf die Adresse, um sie zu kopieren."
+
+#: src/opentex/gui/dialogs.py
+msgid "No program is connected."
+msgstr "Kein Programm ist verbunden."
+
+#: src/opentex/gui/dialogs.py
+msgid "Live compilation"
+msgstr "Live-Kompilierung"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "The server could not be opened: {error}"
+msgstr "Der Server ließ sich nicht öffnen: {error}"
+
+#: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid "Connected: {name}, last heard from at {time}"
+msgstr "Verbunden: {name}, zuletzt gehört um {time}"
+
+#: src/opentex/gui/dialogs.py
+msgid "Copied."
+msgstr "Kopiert."
+
+#: src/opentex/gui/dialogs.py
+msgid "A program without a name"
+msgstr "Ein Programm ohne Namen"
+
+#: src/opentex/gui/mcp.py
+msgid "A program (MCP)"
+msgstr "Ein Programm (MCP)"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Console at {size} pt"
+msgstr "Konsole in {size} pt"

@@ -5,12 +5,14 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QModelIndex, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QStyledItemDelegate, QTreeView, QWidget
 
 from opentex.core.i18n import N, tr
+
+from .bubble import RIGHT
 
 INDENT = 26
 STEM = 9.5  # the trunk's x within one indent
@@ -106,6 +108,8 @@ def _pen(colour: str, dotted: bool = False, ends: bool = False) -> QPen:
 class FileTree(QTreeView):
     """A QTreeView whose branches are drawn as one trunk with a twig per file."""
 
+    tip_side = RIGHT
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.colour = "#666666"
@@ -124,6 +128,12 @@ class FileTree(QTreeView):
             self.hideColumn(col)
         self.header().hide()
         self.header().setSectionResizeMode(0, QHeaderView.Stretch)
+
+    def tip_at(self, at: QPoint) -> tuple[str, QRect]:
+        """What a file is to the document. The bubble points at the end of its capsule."""
+        idx = self.indexAt(at)
+        where = self.visualRect(idx).adjusted(0, 0, -EDGE, 0)
+        return (str(idx.data(Qt.ToolTipRole) or "") if idx.isValid() and where.contains(at) else ""), where
 
     def _last(self, idx: QModelIndex) -> bool:
         return idx.row() == self.model().rowCount(idx.parent()) - 1
@@ -180,6 +190,7 @@ class Fork(QWidget):
 
     clicked = Signal()
     ICON = QRect(0, 0, 40, 32)
+    tip_side = RIGHT
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -192,8 +203,10 @@ class Fork(QWidget):
         if over != self.over:
             self.over = over
             self.setCursor(Qt.PointingHandCursor if over else Qt.ArrowCursor)
-            self.setToolTip(tr("Show the project's folder in the file manager") if over else "")
             self.update()
+
+    def tip_at(self, at: QPoint) -> tuple[str, QRect]:
+        return (tr("Show the project's folder in the file manager") if self.ICON.contains(at) else ""), self.ICON
 
     def mouseMoveEvent(self, ev):  # noqa: N802
         self._is_over(self.ICON.contains(ev.position().toPoint()))
@@ -226,6 +239,7 @@ class GeneratedFiles(QWidget):
     opened = Signal(str)
     asked = Signal(str, int)  # a right click on one, and how far down it is
     WAVE = 25
+    tip_side = RIGHT
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -250,11 +264,10 @@ class GeneratedFiles(QWidget):
         i = int((y - self.WAVE) // self.row_height())
         return i if y >= self.WAVE and i < len(self.files) else -1
 
-    def event(self, ev):
-        if ev.type() == QEvent.ToolTip:
-            i = self._row(ev.pos().y())
-            self.setToolTip(tr(ROLES["output"][1]) if i >= 0 and self.files[i] == self.output else "")
-        return super().event(ev)
+    def tip_at(self, at: QPoint) -> tuple[str, QRect]:
+        i, h = self._row(at.y()), self.row_height()
+        where = QRect(0, self.WAVE + max(i, 0) * h, self.width() - EDGE, h)
+        return (tr(ROLES["output"][1]) if i >= 0 and self.files[i] == self.output and where.contains(at) else ""), where
 
     def mouseReleaseEvent(self, ev):  # noqa: N802
         i = self._row(ev.position().y())

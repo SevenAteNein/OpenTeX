@@ -36,7 +36,7 @@ import { compile, stop as stopTex } from "./tex.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
 import { compile as compileTypst, stop as stopTypst } from "./typst.js";
 import { typst } from "./typst-mode.js";
-import { FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
+import { COMMIT, FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
 import { dial, listen } from "./wire.js";
 import { pinchable } from "./pinch.js";
@@ -858,7 +858,7 @@ function more() {
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
-    tile("info", "About OpenTeX", `Version ${VERSION}`, about),
+    tile("info", "About OpenTeX", `Version ${VERSION} (${COMMIT})`, about),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
   $("more").showModal();
@@ -1002,7 +1002,7 @@ function about() {
     "About OpenTeX",
     el("div", { className: "about" },
       el("div", { className: "logo", role: "img", ariaLabel: "OpenTeX" }),
-      el("small", { textContent: `Version ${VERSION}` }),
+      el("small", { textContent: `Version ${VERSION} (${COMMIT})` }),
       p("OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, macOS, Windows, iPadOS, and Android, with support available for select legacy systems and multiple typesetting paradigms, distributions, and languages."),
       p("Licensed under the GNU Affero General Public License v3.0", el("br"), "by Anton-August Macklin"),
       el("hr"),
@@ -1030,7 +1030,7 @@ function preferences() {
     row("Shadows", "Show where the source and the PDF go on above and below.", shades),
     row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
     row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),
-    el("small", { textContent: `OpenTeX ${VERSION}` }),
+    el("small", { textContent: `OpenTeX ${VERSION} (${COMMIT})` }),
   );
 }
 

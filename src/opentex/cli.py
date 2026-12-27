@@ -22,7 +22,7 @@ import json
 import sys
 from pathlib import Path
 
-from opentex import APP_NAME, __version__
+from opentex import APP_NAME, VERSION, __version__
 
 _COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch")
 
@@ -129,7 +129,7 @@ def cmd_doctor(_a) -> int:
     from opentex.core.compiler import find_tools, resolve_backend
     from opentex.core.paths import config_dir
 
-    print(f"{APP_NAME} {__version__} on Python {sys.version.split()[0]} ({sys.platform})")
+    print(f"{APP_NAME} {VERSION} on Python {sys.version.split()[0]} ({sys.platform})")
     tools = find_tools()
     for name, path in tools.items():
         print(f"  {'✓' if path else '✗'} {name:<10} {path or '-'}")
@@ -198,12 +198,12 @@ def cmd_update(a) -> int:
     try:
         version = u.newest(way)
         if not version or not u.is_newer(version):
-            print(f"{APP_NAME} {__version__} is the newest version.")
+            print(f"{APP_NAME} {VERSION} is the newest version.")
             return 0
         if not u.is_tested(way, version):
-            print(f"{APP_NAME} {version} has not passed its tests yet. This is {__version__}. Try again later.")
+            print(f"{APP_NAME} {version} has not passed its tests yet. This is {VERSION}. Try again later.")
             return 0
-        print(f"{APP_NAME} {version} is available. This is {__version__}.")
+        print(f"{APP_NAME} {version} is available. This is {VERSION}.")
         if a.check:
             return 0
         if way.flake:
@@ -268,6 +268,7 @@ def build_parser() -> argparse.ArgumentParser:
     from opentex.core.exports import FORMATS
 
     ap = argparse.ArgumentParser(prog="opentex", description=f"{APP_NAME}: a local-first LaTeX studio.")
+    # The version is the last word: the updates of older ones look for it there.
     ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     sub = ap.add_subparsers(dest="command")
     p = sub.add_parser("gui", help="open the app")

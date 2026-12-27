@@ -84,6 +84,8 @@ a copy of its sources goes into the *autosaves* folder every 15 minutes, if
   see what they missed between two sessions.
 - **Optional AI assistance.** Ask about the data structures of an open file, explain a selection, or get help with tough-to-crack compilation errors. 
 Nothing is sent until you ask, and explicitly go out of your way to activate it and set up an MCP in the first place.
+- **An MCP server, if you open one.** AI programs on your computer, such as Claude Code or Cursor, can then read, search, and
+  compile the project that is open, and change it if you allow that: see [below](#mcp-server).
 - **Plugins!** A small Python API for commands, panels, status-bar items, templates, and events. Built-in: word count and
   a symbol palette.
 - **Commands consultable at a glance!** (<kbd>Ctrl+Shift+P</kbd>), quick open (<kbd>Ctrl+P</kbd>), light and dark themes, accent colors.
@@ -146,6 +148,65 @@ On a Mac, OpenTeX.app is then in *Applications/Nix Apps* (nix-darwin) or *Home M
 TeXmacs, Typst, Pandoc, and Qt come from nixpkgs. A [weekly job](.github/workflows/update.yml) moves them to their newest
 versions if OpenTeX builds and passes its tests with them. Add `inputs.opentex.inputs.nixpkgs.follows = "nixpkgs"` to use
 your own instead.
+
+#### One copy at a time
+
+Every rebuild keeps the system before it as a *generation*, so that you can go back. Each of them has its own OpenTeX in
+`/nix/store`, and on a Mac, *Open With* may list all of those. To keep only the two newest generations, once:
+
+```bash
+sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations +2  # NixOS, nix-darwin
+nix-env --delete-generations +2                                              # nix profile, nix-env
+home-manager expire-generations "-7 days"                                    # home-manager, by age
+sudo nix-collect-garbage                                                     # deletes what nothing needs any more
+```
+
+This is about the whole system, not only OpenTeX: you can no longer go back to the generations that are gone. To have it done at
+every rebuild on a Mac, add this to your nix-darwin configuration, in a module that gets `config`. Its second half removes the
+copies in the store from *Open With*, so that only the one in *Applications* is left:
+
+```nix
+system.activationScripts.postActivation.text = ''
+  echo "keeping two generations, and collecting garbage..." >&2
+  ${config.nix.package}/bin/nix-env --profile /nix/var/nix/profiles/system --delete-generations +2
+  ${config.nix.package}/bin/nix-store --gc > /dev/null
+
+  user=${config.system.primaryUser}
+  for app in /nix/store/*-opentex-*/Applications/OpenTeX.app; do
+    [ -d "$app" ] || continue
+    launchctl asuser "$(id -u -- "$user")" sudo --user="$user" -- \
+      /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$app" || true
+  done
+'';
+```
+
+On NixOS, `programs.nh.clean = { enable = true; extraArgs = "--keep 2"; };` does it on a schedule.
+
+#### An older version
+
+Any version can be had, even one that has never been on your computer: Nix builds it from its commit. The titles in the
+[list of commits](https://github.com/SevenAteNein/OpenTeX/commits/main) begin with the version, and the button beside each copies
+its hash. To try one, without changing what is installed:
+
+```bash
+nix run github:SevenAteNein/OpenTeX/5244141  # OpenTeX 0.20.7
+```
+
+To stay with it, pin it in the folder of your flake, and rebuild as above. `nix flake update opentex` returns to the newest:
+
+```bash
+nix flake lock --override-input opentex github:SevenAteNein/OpenTeX/5244141
+```
+
+If you had the version before, and its generation is still there, you can also return to that whole system without a build:
+
+```bash
+sudo darwin-rebuild --rollback         # nix-darwin; --list-generations and --switch-generation 12 for a certain one
+sudo nixos-rebuild switch --rollback   # NixOS
+nix profile rollback                   # nix profile
+```
+
+Before you go back, close OpenTeX. Your projects and settings stay as they are; an older version ignores settings that it does not know.
 
 ### Ubuntu and Debian
 
@@ -286,7 +347,7 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Completion | <kbd>Ctrl+Space</kbd> (also opens by itself after `\`, `{`, and `,`) |
 | Save version | <kbd>Ctrl+Alt+S</kbd> |
 | Source larger · smaller | <kbd>Ctrl+Alt+=</kbd> · <kbd>Ctrl+Alt+-</kbd> |
-| PDF larger · smaller | <kbd>Ctrl+=</kbd> · <kbd>Ctrl+-</kbd> |
+| PDF larger · smaller; the console if the cursor is in it | <kbd>Ctrl+=</kbd> · <kbd>Ctrl+-</kbd> |
 | Comment on the selection | <kbd>Ctrl+Alt+M</kbd> |
 | Show or hide the compiler's output | <kbd>Ctrl+Alt+O</kbd> |
 | AI assistant panel | <kbd>Ctrl+Alt+A</kbd> |
@@ -395,6 +456,27 @@ Scripts live in the `scripts` folder of the config directory (*Open scripts fold
 
 What an earlier piece defines, a later one can use. Until you permit a language, its code is shown as text and nothing runs.
 Errors name the line in your source; for R, positions refer to the knitted copy.
+
+## MCP server
+
+MCP, the Model Context Protocol, is a common language in which AI programs ask other programs for help. *Settings → AI → Open an
+MCP server* opens such a server in OpenTeX, and shows its address: a click copies it. Then give it to your program, for example:
+
+```bash
+claude mcp add --transport http opentex "http://127.0.0.1:47391/mcp/…"  # Claude Code
+```
+
+Others, such as Cursor, take it as `{"mcpServers": {"opentex": {"url": "http://127.0.0.1:47391/mcp/…"}}}`. Below the address, the
+settings say which programs have been connected within the last ten minutes, by the names that they give themselves.
+
+These programs can see the project that is open, its files, outline, and problems, what you have selected, and they can compile it.
+A second checkbox, off as well, lets them change and create text files. That happens in the editor, where you see it and can undo
+it, and the provenance has their name. From the first such change on, the project's own scripts and embedded code do not run until
+you open it again, as if somebody else were working on it with you.
+
+Only programs on your computer can reach the server, and only with the secret in its address; it turns requests from web pages away.
+The address stays the same from one start to the next, unless another OpenTeX is open already. What a program reads, it may send to
+the makers of its AI.
 
 ## Co-working
 
@@ -795,7 +877,7 @@ What these have for TeX and Typst that OpenTeX does not, beyond the lists above.
 TexIt features that are not in this preview yet:
 
 - The in-app TeX Live (WebAssembly) and the self-hostable compile server.
-- AI agent mode with project tools and reviewable diffs, inline edits, and ghost-text completion; MCP client and server;
+- AI agent mode with project tools and reviewable diffs, inline edits, and ghost-text completion; an MCP client;
   subscription CLIs (Codex, Claude Code, Gemini).
 - More built-in plugins (table generator, BibTeX lookup by DOI / arXiv / ISBN, snippets manager, lorem ipsum, zen mode),
   KaTeX math preview on hover, Vim and Emacs keymaps, Spanish interface.

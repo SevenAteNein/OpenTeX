@@ -1,5 +1,6 @@
 // Whether there is a newer version: asked on the internet, and only if the settings allow it.
 export const VERSION = globalThis.OPENTEX_VERSION ?? "0"; // filled in by build.mjs
+export const COMMIT = globalThis.OPENTEX_COMMIT ?? "0"; // which change of the repository this is: scripts/version.py
 const LATEST = "https://api.github.com/repos/SevenAteNein/OpenTeX/releases/latest";
 // As in the desktop app: gui/help.py.
 export const REPOSITORY = "https://www.github.com/SevenAteNein/OpenTeX";

@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from opentex import __version__
+from opentex import VERSION
 from opentex.core import cloud
 from opentex.core.i18n import tr
 from opentex.core.paths import config_dir
@@ -38,7 +38,7 @@ def note(kind, e, trace) -> None:
         f.parent.mkdir(parents=True, exist_ok=True)
         new = f.is_file() and f.stat().st_size > LARGEST
         with f.open("w" if new else "a", encoding="utf-8") as out:
-            out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {__version__}  {sys.platform}\n")
+            out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {VERSION}  {sys.platform}\n")
             out.write("".join(traceback.format_exception(kind, e, trace)) + "\n")
     except OSError:
         pass

@@ -208,6 +208,7 @@ class Workspace(QWidget):
         self.fetcher.arrived.connect(self._have_arrived)
         self.fetcher.failed.connect(self._have_not_arrived)
         self._long_timer = QTimer(self, singleShot=True, interval=10000, timeout=self._say_still)
+        self._distrusted = False
         self._awaited: dict[str, int | None] = {}  # files to open once they are here, and the line
         self._compile_then = False
         self._index: dict[str, list] = {}
@@ -393,6 +394,13 @@ class Workspace(QWidget):
         mono = QFont(mono_family())
         self.output = LogView(mono, most=20000)
         self.rawlog = LogView(mono)
+        self._log_size = 0.0  # of their letters, while two fingers are at it
+        for log in (self.output, self.rawlog):
+            if settings.console_font_size:
+                log.set_size(settings.console_font_size)
+            log.pinch.zoomed.connect(lambda by, _at: self.zoom_logs(by, False))
+            log.pinch.ended.connect(self._logs_zoomed)
+            log.pinch.tapped.connect(lambda _at: self.zoom_logs(0))
         self.bottom = SmoothTabs()
         self.bottom.setDocumentMode(True)
         self.bottom.addTab(self.output, tr("Output"))
@@ -730,12 +738,16 @@ class Workspace(QWidget):
     def is_dirty(self) -> bool:
         return any(e.document().isModified() for e in self.editors.values()) or any(w.modified for w in self.texmacs_pages())
 
-    def save_editor(self, ed: CodeEditor) -> None:
+    def save_editor(self, ed: CodeEditor, who: Author | None = None) -> None:
         if not ed.path:
             return
         ed.path.write_text(ed.text(), encoding="utf-8", newline="")
         ed.document().setModified(False)
-        self.prov.wrote(self.rel(ed.path), ed.text(), self._me())
+        self.prov.wrote(self.rel(ed.path), ed.text(), who or self._me())
+
+    def distrust(self) -> None:
+        """Somebody else than the user changes the project: until it is opened again, it must not run commands."""
+        self._distrusted = True
 
     def _me(self) -> Author:
         return Author(self._my_name(), mine=True, person=self.settings.person)
@@ -754,7 +766,7 @@ class Workspace(QWidget):
     def can_be_live(self) -> bool:
         """Whether a compile can keep up with the typing, as far as is known."""
         s = self.settings
-        quiet = not {"scripts", *CODE} & s.permitted(self.project.root)  # those may do anything, and as often as this
+        quiet = self._distrusted or not {"scripts", *CODE} & s.permitted(self.project.root)  # those may do anything, and as often as this
         return s.live_compile and self.project.meta.format != "texmacs" and quiet and self._slow < 2
 
     def options_changed(self) -> None:
@@ -1152,7 +1164,7 @@ class Workspace(QWidget):
         backend = None if self.project.meta.backend != "auto" else self.settings.backend
         self._thread = QThread(self)
         permits = self.settings.permitted(self.project.root)
-        if self.session:  # others can edit the document: it must not run commands here
+        if self.session or self._distrusted:  # others can edit the document: it must not run commands here
             permits -= set(MAY_RUN)
         self._worker = _CompileWorker(self.project, backend, permits, live)
         self._worker.moveToThread(self._thread)
@@ -2005,6 +2017,27 @@ class Workspace(QWidget):
             self.settings.editor_font_size = size
             self.set_font_size(size)
             self.flash(tr("Source at {size} pt", size=size), 2000)
+
+    def zoom_logs(self, by: float, whole: bool = True) -> None:
+        """The letters of the output and the raw log. `whole`: by a whole point at least; 0 is back to the usual size."""
+        usual = max(6.0, QApplication.font().pointSizeF())
+        now = self._log_size or self.settings.console_font_size or usual
+        size = max(6.0, min(40.0, now * by if by else usual))
+        if whole and by:
+            size = round(size) if round(size) != round(now) else max(6, min(40, round(now) + (1 if by > 1 else -1)))
+        self._log_size = float(size)
+        shown = round(self._log_size * 2) / 2
+        if shown != self.settings.console_font_size:
+            self.settings.console_font_size = 0 if not by else shown
+            for log in (self.output, self.rawlog):
+                log.set_size(shown)
+            self.flash(tr("Console at {size} pt", size=f"{shown:g}"), 2000)
+        if whole:
+            self._logs_zoomed()
+
+    def _logs_zoomed(self) -> None:
+        self._log_size = 0.0
+        self.settings.save()
 
     def _pinch_ended(self) -> None:
         self._pinch_size = 0.0

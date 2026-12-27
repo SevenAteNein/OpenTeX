@@ -46,8 +46,8 @@ def outline(size: QSize, side: str, tip: float, arrow: float, radius: float, edg
     return path
 
 
-def place(target: QRect, inner: QSize, arrow: int, area: QRect, gap: int = 2) -> tuple[str, QRect, int]:
-    """Centred below the target; if there is no room for that, centred on another side of it.
+def place(target: QRect, inner: QSize, arrow: int, area: QRect, gap: int = 2, first: str = BELOW) -> tuple[str, QRect, int]:
+    """Centred at the `first` side of the target; if there is no room for that, centred on another side of it.
     `inner` is the box without its point. → side, place, how far along its side the point is"""
     c = target.center()
     tall, wide = inner + QSize(0, arrow), inner + QSize(arrow, 0)
@@ -58,7 +58,8 @@ def place(target: QRect, inner: QSize, arrow: int, area: QRect, gap: int = 2) ->
         LEFT: QRect(QPoint(target.left() - gap - wide.width(), y), wide),
         RIGHT: QRect(QPoint(target.right() + 1 + gap, y), wide),
     }
-    for side, spot in spots.items():
+    for side in sorted(spots, key=lambda s: s != first):
+        spot = spots[side]
         if area.contains(spot):
             return side, spot, c.x() - spot.left() if side in (BELOW, ABOVE) else c.y() - spot.top()
     # Nowhere: below, moved into view, and the point still at the target.
@@ -86,11 +87,11 @@ class Tip(QWidget):
         self.lay = QVBoxLayout(self)
         self.lay.addWidget(self.text)
 
-    def point_at(self, target: QRect) -> None:
+    def point_at(self, target: QRect, first: str = BELOW) -> None:
         a = self.ARROW
         text = QSize(self.WIDEST, self.text.heightForWidth(self.WIDEST)) if self.text.wordWrap() else self.text.sizeHint()
         screen = QGuiApplication.screenAt(target.center()) or self.parentWidget().screen()
-        self.side, spot, self.tip = place(target, text + QSize(20, 10), a, screen.availableGeometry().adjusted(4, 4, -4, -4))
+        self.side, spot, self.tip = place(target, text + QSize(20, 10), a, screen.availableGeometry().adjusted(4, 4, -4, -4), first=first)
         room = {BELOW: (10, 5 + a, 10, 5), ABOVE: (10, 5, 10, 5 + a), LEFT: (10, 5, 10 + a, 5), RIGHT: (10 + a, 5, 10, 5)}
         self.lay.setContentsMargins(*room[self.side])
         self.setFixedSize(spot.size())
@@ -105,7 +106,9 @@ class Tip(QWidget):
 
 
 class Tips(QObject):
-    """Shows every tooltip of the application as such a bubble."""
+    """Shows every tooltip of the application as such a bubble.
+
+    A widget can have `tip_at(position) -> (text, what it is about)` for its parts, and `tip_side`: where its bubbles go."""
 
     GONE = (QEvent.MouseButtonPress, QEvent.Wheel, QEvent.KeyPress, QEvent.WindowDeactivate, QEvent.ContextMenu)
 
@@ -150,11 +153,12 @@ class Tips(QObject):
         self.hide()
         self._over = (w, QRect(where))
         self.shown = Tip(text, self.colours, w)
-        self.shown.point_at(QRect(w.mapToGlobal(where.topLeft()), where.size()))
+        side = getattr(w, "tip_side", None) or getattr(w.parentWidget(), "tip_side", BELOW)
+        self.shown.point_at(QRect(w.mapToGlobal(where.topLeft()), where.size()), side)
         fade_in(self.shown)
         self.shown.show()
         self._watch.start()
-        self._long.start()
+        self._long.start(max(12000, 60 * len(text)))  # there is time to read it
 
     def _still_there(self) -> None:
         try:

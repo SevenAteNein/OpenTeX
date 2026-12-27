@@ -16,7 +16,7 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from opentex import __version__
+from opentex import __commit__, __version__
 
 NAME = "OpenTeX.app"
 IDENTIFIER = "io.github.sevenatenein.OpenTeX"
@@ -57,7 +57,7 @@ def write_bundle(app: Path, command: list[str], otherwise: str = "") -> Path:
         "CFBundleIconFile": "icon",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": __version__,
-        "CFBundleVersion": __version__,
+        "CFBundleVersion": str(__commit__),
         "LSMinimumSystemVersion": "12.0",
         "LSArchitecturePriority": [os.uname().machine],  # it is a script: no Rosetta for it
         "NSHighResolutionCapable": True,
@@ -139,10 +139,11 @@ def install_app(folder: Path | None = None) -> Path:
 def _current(app: Path) -> bool:
     try:
         script = (app / "Contents" / "MacOS" / "OpenTeX").read_text(encoding="utf-8")
-        version = plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleVersion")
+        info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
     except (OSError, ValueError, plistlib.InvalidFileException):
         return False
-    return version == __version__ and " ".join(shlex.quote(c) for c in _command()) + ' "$@"' in script
+    same = (info.get("CFBundleShortVersionString"), info.get("CFBundleVersion")) == (__version__, str(__commit__))
+    return same and " ".join(shlex.quote(c) for c in _command()) + ' "$@"' in script
 
 
 def ensure_app() -> Path | None:

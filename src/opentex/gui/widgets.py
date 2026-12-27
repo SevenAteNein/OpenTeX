@@ -21,9 +21,34 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient, QTransform
+from PySide6.QtGui import (
+    QColor,
+    QIcon,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPalette,
+    QPen,
+    QPixmap,
+    QPolygonF,
+    QRadialGradient,
+    QTransform,
+)
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QMenu,
+    QSizePolicy,
+    QSpinBox,
+    QToolButton,
+    QWidget,
+)
 
 from .motion import Pill
 
@@ -150,6 +175,96 @@ class Menu(QMenu):
         # The end of the click that opened it, on its button, would close it again.
         if not self._beside(ev.globalPosition().toPoint()):
             super().mouseReleaseEvent(ev)
+
+
+class Stepper(QSpinBox):
+    """A number field with two chevrons in the app's style, in place of the system's buttons."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.setButtonSymbols(QSpinBox.NoButtons)
+        self.lineEdit().setTextMargins(0, 0, _Chevrons.WIDE, 0)
+        self.chevrons = _Chevrons(self)
+
+    def resizeEvent(self, ev):  # noqa: N802
+        super().resizeEvent(ev)
+        self.chevrons.setGeometry(self.width() - _Chevrons.WIDE - 3, 1, _Chevrons.WIDE, self.height() - 2)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(super().sizeHint().width() + _Chevrons.WIDE, self._height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(super().minimumSizeHint().width() + _Chevrons.WIDE, self._height())
+
+    def _height(self) -> int:
+        """That of a text field beside it, whose padding theme.py sets: on its own, this would be a bit higher."""
+        return self.fontMetrics().height() + 14
+
+    def can(self, way: int) -> bool:
+        return self.isEnabled() and bool(self.stepEnabled() & (QSpinBox.StepUpEnabled if way > 0 else QSpinBox.StepDownEnabled))
+
+
+class _Chevrons(QWidget):
+    """Up and down. Held, they go on by themselves."""
+
+    WIDE = 20
+
+    def __init__(self, box: Stepper):
+        super().__init__(box)
+        self.box, self.over, self.held = box, 0, 0
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self._more = QTimer(self, timeout=self._step)
+        box.valueChanged.connect(lambda _v: self.update())
+
+    def _way(self, ev) -> int:
+        return 1 if ev.position().y() < self.height() / 2 else -1
+
+    def _step(self) -> None:
+        if not self.box.can(self.held):
+            return self._more.stop()
+        self.box.stepBy(self.held)
+        self._more.setInterval(60 if self._more.isActive() else 400)
+        if not self._more.isActive():
+            self._more.start()
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        if ev.button() == Qt.LeftButton:
+            self.held = self._way(ev)
+            self._step()
+            self.update()
+
+    def mouseDoubleClickEvent(self, ev):  # noqa: N802
+        self.mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, _ev):  # noqa: N802
+        self._more.stop()
+        self.held = 0
+        self.update()
+
+    def mouseMoveEvent(self, ev):  # noqa: N802
+        self.over = self._way(ev)
+        self.update()
+
+    def leaveEvent(self, ev):  # noqa: N802
+        self.over = 0
+        self.update()
+        super().leaveEvent(ev)
+
+    def hideEvent(self, ev):  # noqa: N802
+        self._more.stop()
+        super().hideEvent(ev)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        x, mid = self.width() / 2, self.height() / 2
+        for way in (1, -1):
+            colour = QColor(self.box.palette().color(QPalette.Text))
+            colour.setAlphaF(0.25 if not self.box.can(way) else 1.0 if self.held == way or (self.over == way and not self.held) else 0.6)
+            p.setPen(QPen(colour, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            y = mid - way * 4.5
+            p.drawPolyline(QPolygonF([QPointF(x - 3.5, y + way * 1.6), QPointF(x, y - way * 1.6), QPointF(x + 3.5, y + way * 1.6)]))
 
 
 class Dropdown(QComboBox):

@@ -4,6 +4,8 @@ OpenTeX is a Python port of TexIt (https://github.com/fernandevdaza/texit).
 Both are licensed under the GNU Affero General Public License v3.0.
 """
 
-__version__ = "0.20.7"
+__version__ = "0.21.0"
+__commit__ = 136  # which change of the repository this is, counted from its first: scripts/version.py
+VERSION = f"{__version__} ({__commit__})"  # as people see it
 APP_NAME = "OpenTeX"
 APP_ID = "io.github.sevenatenein.OpenTeX"

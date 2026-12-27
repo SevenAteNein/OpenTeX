@@ -19,7 +19,7 @@ await build({
   minify: true,
   target: ["safari17", "chrome111"],
   legalComments: "linked",
-  define: { "globalThis.OPENTEX_VERSION": JSON.stringify(JSON.parse(await readFile(join(here, "package.json"), "utf8")).version) },
+  define: { "globalThis.OPENTEX_VERSION": JSON.stringify(JSON.parse(await readFile(join(here, "package.json"), "utf8")).version), "globalThis.OPENTEX_COMMIT": JSON.stringify((await readFile(join(data, "../__init__.py"), "utf8")).match(/^__commit__ = (\d+)/m)[1]) },
 });
 await build({
   entryPoints: { worker: join(here, "src/typst-worker.js") },

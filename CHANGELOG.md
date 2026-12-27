@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0
+
+- An MCP server, off until you open it in *Settings → AI*: AI programs on this computer can read, search, and compile the open project, and see its problems. Changing files needs a permission of its own; it happens in the editor, can be undone, and shows in the provenance. The settings show the address, and who is connected.
+- The letters of the output and the raw log grow and shrink: with two fingers, with Ctrl and the wheel, or with `Ctrl+=` and `Ctrl+-` while the cursor is in them.
+- An information symbol beside “Use live compilation when available” explains how live and automatic compilation differ, and when live is possible.
+- Number fields have two chevrons in OpenTeX's style in place of the system's buttons.
+- In the Files column, tooltips stand to the right and point at what they explain.
+- The field for a relay shows an example address. What an empty one means is in the text below it.
+- The version comes with the number of the change it is, such as 0.21.0 (136), in *About OpenTeX* and on tablets. `opentex --version` prints the version alone, as updates rely on it.
+- The README says how to keep a single copy with Nix, and how to go back to any older version.
+
 ## 0.20.7
 
 - OpenTeX finds the main document of a folder whose files cannot be downloaded or read yet, by their names. Before, it took it to be `main.tex`, kept that, and then failed with `I can't find file 'main.tex'`. Projects where this has happened mend themselves when they are opened.

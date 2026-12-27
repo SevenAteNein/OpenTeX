@@ -5,9 +5,10 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QDateTime, QEvent, QLocale, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QButtonGroup,
     QCheckBox,
@@ -27,31 +28,31 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
-    QSpinBox,
     QStackedWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from opentex import APP_NAME, __version__
+from opentex import APP_NAME, VERSION
 from opentex.ai import client as ai
 from opentex.core import autosave, i18n, tinytex
 from opentex.core import palettes as P
 from opentex.core.compiler import BACKENDS, find_tools
 from opentex.core.i18n import ntr, tr
 from opentex.core.project import BIB_TOOLS, Project
-from opentex.core.settings import Settings
+from opentex.core.settings import LIVE, Settings
 from opentex.core.templates import ENGINES
 
 from . import motion, updates
+from .about_tools import Explain
 from .help import FEEDBACK, REPOSITORY, WEBLATE
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
 from .theme import default_font, families, mono_family, title_family
 from .updates import Updater
-from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, soft
+from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, Stepper, soft
 
 
 def _swatch(pal, dark: bool) -> QIcon:
@@ -96,7 +97,7 @@ class AboutDialog(QDialog):
         lay.setSpacing(12)
         lay.addWidget(LogoLabel(colours.logo, 52), 0, Qt.AlignHCenter)
         texts = (
-            (tr("Version {version}", version=__version__), "muted"),
+            (tr("Version {version}", version=VERSION), "muted"),
             (
                 tr(
                     "OpenTeX is a local-first, free and open-source, co-working-capable LaTeX, Typst, and TeXmacs studio for Linux, BSD, "
@@ -213,7 +214,7 @@ class FontChoice(QComboBox):
         ev.ignore()
 
 
-class _Minutes(QSpinBox):
+class _Minutes(Stepper):
     """“every 15 minutes”"""
 
     def __init__(self, **kw):
@@ -356,7 +357,23 @@ class SettingsForm(QWidget):
         self.autocompile = TextCheck(tr("Automatically compile following edits"), checked=settings.auto_compile)
         f.addRow(self.autocompile)
         self.live = TextCheck(tr("Use live compilation when available"), checked=settings.live_compile)
-        f.addRow(self.live)
+        self.live.label.setWordWrap(False)
+        about_live = tr(
+            "<b>Automatic</b> compilation waits until you pause: then the document is saved and compiled as a whole, with its "
+            "references, contents, and bibliography, in as many runs as that takes.<br><br><b>Live</b> compilation happens while you type, "
+            "about every second, with a single quick run. What that leaves open, such as a new reference, follows as soon as you pause."
+            "<br><br>Live compilation is possible once the document has been compiled as a whole, and if a run takes less than {seconds} "
+            "seconds. Where it takes longer, OpenTeX goes back to automatic compilation by itself. That is also so for TeXmacs documents, "
+            "e‑TeX, Omega, and projects that may run code of their own.",
+            seconds=QLocale().toString(LIVE, "g", 3),
+        )
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.live)
+        if colours is not None:
+            row.addWidget(Explain(tr("Live compilation"), colours, about_live), 0, Qt.AlignVCenter)
+        row.addStretch(1)
+        f.addRow(row)
         self.backend = _combo(BACKENDS, settings.backend)
         f.addRow(tr("Default backend"), self.backend)
         self.fetch = TextCheck(tr("With TinyTeX, fetch missing LaTeX packages from CTAN"), checked=settings.fetch_packages)
@@ -398,6 +415,7 @@ class SettingsForm(QWidget):
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         f.addRow(hint)
+        self._add_mcp(f, getattr(parent, "mcp", None), colours)
         tabs.addTab(_Page(a), tr("AI"))
 
         # Co-working
@@ -406,13 +424,13 @@ class SettingsForm(QWidget):
         self.collab_name = QLineEdit(settings.collab_name, placeholderText=tr("Shown to the others, and on your comments"))
         self.collab_name.setMaxLength(40)
         f.addRow(tr("Your name"), self.collab_name)
-        self.relay = QLineEdit(settings.collab_relay, placeholderText=tr("The public relays of iroh's makers"))
+        self.relay = QLineEdit(settings.collab_relay, placeholderText="https://relay.example.org")
         f.addRow(tr("Relay"), self.relay)
         hint = QLabel(
             tr(
                 "Sharing with anyone, anywhere uses iroh. A relay helps the two computers find each other and passes the "
                 "traffic on where they cannot connect directly. It sees IP addresses and amounts of data, never your text. "
-                "If you run a relay of your own, enter its https address."
+                "Leave the field empty to use the public relays of iroh's makers. If you run a relay of your own, enter its https address."
             )
         )
         hint.setWordWrap(True)
@@ -557,9 +575,9 @@ class SettingsForm(QWidget):
         self.auto_font.box.toggled.connect(self.font.setDisabled)
         form.addRow(tr("Font"), self.auto_font)
         form.addRow("", self.font)
-        self.size = QSpinBox(minimum=8, maximum=32, value=s.editor_font_size)
+        self.size = Stepper(minimum=8, maximum=32, value=s.editor_font_size)
         form.addRow(tr("Font size"), self.size)
-        self.tabw = QSpinBox(minimum=1, maximum=8, value=s.tab_width)
+        self.tabw = Stepper(minimum=1, maximum=8, value=s.tab_width)
         form.addRow(tr("Indent width"), self.tabw)
         self.wrap = TextCheck(tr("Wrap long lines"), checked=s.word_wrap)
         self.autoclose = TextCheck(tr("Auto-close brackets and $"), checked=s.auto_close_brackets)
@@ -567,7 +585,7 @@ class SettingsForm(QWidget):
         form.addRow(self.autoclose)
 
     def _add_autosaves(self, form: QFormLayout) -> None:
-        self.autosave = QSpinBox(minimum=0, maximum=60000, singleStep=250, value=self.s.auto_save_ms, suffix=" ms")
+        self.autosave = Stepper(minimum=0, maximum=60000, singleStep=250, value=self.s.auto_save_ms, suffix=" ms")
         self.autosave.setSpecialValueText(tr("off"))
         form.addRow(tr("Auto-save after typing"), self.autosave)
         self.autosaves_dir = QLineEdit(str(autosave.folder(self.s)))
@@ -586,7 +604,7 @@ class SettingsForm(QWidget):
         note.setObjectName("smallNote")
         note.setWordWrap(True)
         form.addRow(note)
-        self.kept = QSpinBox(minimum=1, maximum=99, value=self.s.autosaves_kept)
+        self.kept = Stepper(minimum=1, maximum=99, value=self.s.autosaves_kept)
         self.kept.setToolTip(tr("Of each project. The oldest makes room for a new one."))
         form.addRow(tr("Amount of autosaves retained"), self.kept)
 
@@ -599,6 +617,75 @@ class SettingsForm(QWidget):
         if d:
             self._usual = False
             self.autosaves_dir.setText(d)
+
+    def _add_mcp(self, form: QFormLayout, host, colours) -> None:
+        """Unlike the rest, this applies at once: the address is only there when the server is."""
+        self.mcp, self._c = host, colours
+        _section(form, tr("MCP SERVER"))
+        self.mcp_on = TextCheck(tr("Open an MCP server"), checked=self.s.mcp_server)
+        form.addRow(self.mcp_on)
+        self.mcp_state = QLabel()
+        self.mcp_state.setWordWrap(True)
+        self.mcp_state.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.mcp_state.linkActivated.connect(self._copy_address)
+        form.addRow(self.mcp_state)
+        self.mcp_writes = TextCheck(tr("Let connected programs change the project's files"), checked=self.s.mcp_writes)
+        form.addRow(self.mcp_writes)
+        note = QLabel(
+            tr(
+                "MCP, the Model Context Protocol, is a common language in which AI programs ask other programs for help. While this "
+                "server is open, a program such as Claude Code or Cursor that you give the address to can read the project that is open here, "
+                "search it, compile it, and see what is wrong with it. Only programs on this computer can reach it. The address works "
+                "like a password: give it only to programs that you trust. What they read, they may send to the makers of their AI."
+            )
+        )
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        form.addRow(note)
+        if host is None:
+            self.mcp_on.setEnabled(False)
+            self.mcp_writes.setEnabled(False)
+            return
+        self.mcp_on.box.toggled.connect(self._mcp_switched)
+        self.mcp_writes.box.toggled.connect(self._mcp_switched)
+        host.changed.connect(self._show_mcp)
+        self._mcp_timer = QTimer(self, interval=15000, timeout=self._show_mcp)  # "connected" ends by itself
+        self._mcp_timer.start()
+        self._show_mcp()
+
+    def _mcp_switched(self) -> None:
+        self.s.mcp_server, self.s.mcp_writes = self.mcp_on.isChecked(), self.mcp_writes.isChecked()
+        self.s.save()
+        self.mcp.follow()
+
+    def _show_mcp(self) -> None:
+        server = self.mcp.server
+        self.mcp_writes.setVisible(self.mcp_on.isChecked())
+        self.mcp_state.setVisible(self.mcp_on.isChecked())
+        if server is None:
+            self.mcp_state.setText(html.escape(tr("The server could not be opened: {error}", error=self.mcp.trouble)))
+            return
+        colour = self._c.accent if self._c else "#8b7cf6"
+        address = (
+            f"<a href='copy' style='color:{colour}; text-decoration:none; font-family:\"{mono_family()}\"'>{html.escape(server.address)}</a>"
+        )
+        lines = [address, tr("Click the address to copy it.")]
+        clients = server.clients()
+        for c in clients:
+            when = QLocale().toString(QDateTime.fromSecsSinceEpoch(int(c.seen)).time(), QLocale.ShortFormat)
+            name = f"{c.name or tr('A program without a name')} {c.version}".strip()
+            lines.append(html.escape(tr("Connected: {name}, last heard from at {time}", name=name, time=when)))
+        if not clients:
+            lines.append(tr("No program is connected."))
+        text = "<br>".join(lines)
+        if text != self.mcp_state.text():
+            self.mcp_state.setText(text)
+
+    def _copy_address(self, _link: str) -> None:
+        if self.mcp.server:
+            QApplication.clipboard().setText(self.mcp.server.address)
+            self.mcp_state.setText(self.mcp_state.text().replace(tr("Click the address to copy it."), tr("Copied.")))
+            QTimer.singleShot(2500, self, self._show_mcp)
 
     def _add_updates(self, form: QFormLayout, updater: Updater | None) -> None:
         self.updater = updater

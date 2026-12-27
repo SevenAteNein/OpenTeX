@@ -43,7 +43,7 @@ def test_a_newer_version_renews_it(mac, monkeypatch, tmp_path):
     app = macapp.ensure_app()
     monkeypatch.setattr(macapp, "__version__", "99.0")
     macapp.ensure_app()
-    assert plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleVersion"] == "99.0"
+    assert plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"] == "99.0"
     newer = tmp_path / "newer"
     monkeypatch.setenv("OPENTEX_COMMAND", str(newer))
     assert macapp.ensure_app() == app and str(newer) in (app / "Contents/MacOS/OpenTeX").read_text()

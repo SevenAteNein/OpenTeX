@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QWidget
 
 from opentex.gui import motion
+from opentex.gui.pinch import Pinch
 
 
 class LogView(QPlainTextEdit):
@@ -23,6 +24,7 @@ class LogView(QPlainTextEdit):
         self.colour = QColor("gray")
         self._dropped = 0  # lines that went at the top for want of room: the others keep their numbers
         self.gutter = _Numbers(self)
+        self.pinch = Pinch(self)
         self.blockCountChanged.connect(self._fit)
         self.updateRequest.connect(self._scrolled)
         self._fit()
@@ -44,6 +46,16 @@ class LogView(QPlainTextEdit):
     def set_colour(self, colour: str) -> None:
         self.colour = QColor(colour)
         self.gutter.update()
+
+    def set_size(self, points: float) -> None:
+        """Bigger or smaller letters. What is at the bottom stays there if it was the end, else the line at the top."""
+        bar, top = self.verticalScrollBar(), self.firstVisibleBlock().blockNumber()
+        at_end = bar.value() >= bar.maximum()
+        f = self.font()
+        f.setPointSizeF(points)
+        self.setFont(f)
+        self._fit()
+        bar.setValue(bar.maximum() if at_end else top)
 
     def _numbers_font(self) -> QFont:
         f = QFont(QApplication.font())

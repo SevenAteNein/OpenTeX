@@ -36,6 +36,7 @@ class Settings:
     mono_font: str = ""  # code and numbers in the interface
     editor_font: str = ""  # the text of a document; empty = mono_font
     editor_font_size: int = 13
+    console_font_size: float = 0  # of the output and the raw log; 0 = as the interface
     tab_width: int = 2
     word_wrap: bool = True
     animations: bool = True
@@ -54,6 +55,9 @@ class Settings:
     ai_provider: str = "openai-compatible"  # openai-compatible | anthropic
     ai_base_url: str = "http://localhost:11434/v1"
     ai_model: str = "llama3.1"
+    mcp_server: bool = False  # AI programs on this computer can ask about the open project
+    mcp_writes: bool = False  # and change its files
+    mcp_token: str = ""  # the secret in its address
     disabled_plugins: list[str] = field(default_factory=list)
     # What each project folder may do on this machine: "shell", "scripts", and the languages in
     # compiler.CODE.

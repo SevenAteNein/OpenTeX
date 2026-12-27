@@ -60,6 +60,7 @@ from .gallery import NewProjectDialog, import_folder
 from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
 from .macros import MacroDialog, MacrosDialog, as_macro
+from .mcp import McpHost
 from .popover import ProjectPopover
 from .sidepanel import CommandPalette, Head, PaletteEntry, SidePanel
 from .texmacs_bar import TexmacsBar
@@ -162,12 +163,15 @@ class MainWindow(QMainWindow):
             settings.second_font, settings.mono_font, settings.version = settings.display_font, settings.editor_font, 5
         self._use_fonts()
         self.colors = self._apply_theme()
+        self.mcp = McpHost(self)
         self.guest: Guest | None = None  # joining, until the project has arrived
         self.workspace: Workspace | None = None
         motion.enabled = settings.animations
         shade.apply(settings.scroll_shadows, self.colors.dark)
         self.setWindowTitle(APP_NAME)
         self.resize(1440, 900)
+        if settings.mcp_server:
+            self.mcp.follow()
 
         self.stack = _Pages()
         self.dashboard = Dashboard(settings, self.colors)
@@ -299,8 +303,8 @@ class MainWindow(QMainWindow):
         )
         self.a_source_in = A(tr("Zoom source in"), lambda: self._zoom_source(1), "Ctrl+Alt+=")
         self.a_source_out = A(tr("Zoom source out"), lambda: self._zoom_source(-1), "Ctrl+Alt+-")
-        self.a_zoom_in = A(tr("Zoom PDF in"), lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom * 1.15), "Ctrl+=")
-        self.a_zoom_out = A(tr("Zoom PDF out"), lambda: self.ws and self.ws.pdf.set_zoom(self.ws.pdf.zoom / 1.15), "Ctrl+-")
+        self.a_zoom_in = A(tr("Zoom PDF or console in"), lambda: self._zoom(1.15), "Ctrl+=")
+        self.a_zoom_out = A(tr("Zoom PDF or console out"), lambda: self._zoom(1 / 1.15), "Ctrl+-")
 
         mb = self.menus = QMenuBar() if self.joined == native.WINDOWS else self.menuBar()
 
@@ -838,6 +842,14 @@ class MainWindow(QMainWindow):
             self.formula_window.attach(self.b_formula)
         else:
             self.formula_window.show()
+
+    def _zoom(self, by: float) -> None:
+        """The console if the cursor is in it, else the PDF."""
+        ws = self.workspace
+        if ws and QApplication.focusWidget() in (ws.output, ws.rawlog):
+            ws.zoom_logs(by)
+        elif ws:
+            ws.pdf.set_zoom(ws.pdf.zoom * by)
 
     def _zoom_source(self, by: int) -> None:
         size = max(8, min(32, self.settings.editor_font_size + by))
@@ -1542,6 +1554,7 @@ class MainWindow(QMainWindow):
             place = (self.workspace.current_rel(), ed.textCursor().blockNumber() + 1 if ed else None)
         self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
         language.apply(self.settings.language)
+        self.mcp.stop()  # so that the new window gets the same address
         new = MainWindow(self.settings, self.app)
         self.app.opentex_window = new  # keeps it
         new.show()
@@ -1644,6 +1657,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):  # noqa: N802
         self._drop_settings()
         self.tex.shutdown()
+        self.mcp.stop()
         if self.workspace:
             self.workspace.shutdown()
         self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()

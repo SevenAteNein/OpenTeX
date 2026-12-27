@@ -30,7 +30,7 @@ let
 in
 python3Packages.buildPythonApplication {
   pname = "opentex";
-  version = "0.20.7";
+  version = "0.21.0";
   pyproject = true;
 
   src = lib.cleanSource ../.;

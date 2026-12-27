@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPen
-from PySide6.QtWidgets import QAbstractButton
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QHelpEvent, QPainter, QPen
+from PySide6.QtWidgets import QAbstractButton, QApplication
 
 from opentex.core.i18n import N, tr
 
@@ -132,3 +132,22 @@ class InfoDot(QAbstractButton):
         p.setPen(QPen(colour, 1.5, Qt.SolidLine, Qt.RoundCap))
         p.drawLine(QPointF(8, 7.6), QPointF(8, 11))
         p.drawPoint(QPointF(8, 5))
+
+
+class Explain(InfoDot):
+    """The same with a text of its own: hovering shows it, and so does a click."""
+
+    def __init__(self, name: str, colours: Colors, text: str):
+        super().__init__(name, colours, lambda: "")
+        self.text = text
+        self.setAccessibleDescription(re.sub(r"<[^>]+>", " ", text))
+        self.setCursor(Qt.WhatsThisCursor)
+        self.clicked.disconnect()
+        self.clicked.connect(self._show)
+
+    def tip_at(self, _at):
+        return f"<qt>{self.text}</qt>", self.rect()
+
+    def _show(self) -> None:
+        middle = self.rect().center()
+        QApplication.sendEvent(self, QHelpEvent(QEvent.ToolTip, middle, self.mapToGlobal(middle)))
