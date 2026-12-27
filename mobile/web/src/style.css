@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark light;
   --bg: #1c1c1e; --side: #232326; --card: #2c2c2e; --line: #3a3a3d; --text: #f2f2f4; --muted: #98989f;
-  --accent: #8b7cf6; --on-accent: #fff; --error: #ff6961; --warning: #f5b14c; --ok: #5fd08a; --shade: 0.47;
+  --accent: #8b7cf6; --on-accent: #fff; --error: #ff6961; --warning: #f5b14c; --ok: #5fd08a; --shade: 0.47; --cog-2: var(--muted); --cog-3: var(--text);
   --display: "Alegreya Sans", -apple-system, system-ui, Roboto, sans-serif;
   font: 16px/1.4 -apple-system, system-ui, Roboto, sans-serif;
 }
@@ -10,10 +10,10 @@
 @font-face { font-family: "Alegreya Sans"; src: url(fonts/AlegreyaSans-Bold.ttf); font-weight: 700; size-adjust: 108%; font-display: swap; }
 h1, .primary, #title, #counts, #more, #menu { font-family: var(--display); font-variant-numeric: lining-nums; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-look="dark"]) { --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; }
+  :root:not([data-look="dark"]) { --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; --cog-2: #4c4c53; --cog-3: #fff; }
 }
 /* the same, chosen in the settings */
-:root[data-look="light"] { color-scheme: light; --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; }
+:root[data-look="light"] { color-scheme: light; --bg: #fff; --side: #f4f4f6; --card: #fff; --line: #dcdce0; --text: #1c1c1e; --muted: #6b6b73; --accent: #6a58e0; --error: #d1362c; --warning: #b26a00; --ok: #1d8a4a; --shade: 0.19; --cog-2: #4c4c53; --cog-3: #fff; }
 :root[data-look="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -134,8 +134,8 @@ li.warning button { color: var(--warning); }
 .cogs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; height: 100%; }
 .cogs svg { width: min(232px, 62%); max-height: 60%; }
 .cogs path { fill: var(--accent); }
-.cogs path + path { fill: var(--muted); }
-.cogs path + path + path { fill: var(--text); }
+.cogs path + path { fill: var(--cog-2); }
+.cogs path + path + path { fill: var(--cog-3); }
 .cogs p { margin: 0; color: var(--text); font: 17px/1.4 var(--display); }
 #pdf { position: relative; }
 #here { position: absolute; inset: 0 auto auto 0; opacity: 0.28; pointer-events: none; } /* as a whole: where its parts overlap, it is no darker */

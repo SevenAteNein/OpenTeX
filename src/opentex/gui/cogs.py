@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
 from opentex.core.i18n import tr
+from opentex.core.palettes import mix
 
 from . import motion
 from .theme import Colors, display_family
@@ -114,7 +115,8 @@ class Cogs(QWidget):
             self._size, self._paths = size, [cog(t, size, n) for t, n in zip(TEETH, SPOKES, strict=True)]
         middle = QPointF(self.width() / 2, self.height() / 2 - 24)
         p.setPen(Qt.NoPen)
-        colours = (self.c.accent, self.c.muted, "#ffffff" if self.c.dark else self.c.text)  # white is nothing on white
+        greys = (self.c.muted, "#ffffff") if self.c.dark else (mix(self.c.muted, self.c.text, 0.45), mix(self.c.muted, self.c.bg, 0.5))  # white is nothing on white
+        colours = (self.c.accent, *greys)
         for path, at, turn, colour in zip(self._paths, centres(size), phases(self._angle), colours, strict=True):
             p.save()
             p.translate(middle + at)

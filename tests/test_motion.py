@@ -41,8 +41,19 @@ def _alike(a, b) -> bool:
     return a == b or all(abs(x - y) <= 2 for x, y in zip(a, b, strict=True) if x != y)
 
 
+def _where(a, b) -> tuple:
+    """From where to where two pictures differ"""
+    if a.size() != b.size():
+        return a.size(), b.size()
+    at = [(x, y) for x in range(a.width()) for y in range(a.height()) if a.pixel(x, y) != b.pixel(x, y)]
+    xs, ys = zip(*at, strict=True)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 def _still(window) -> None:
     """Waits until the project has been read: it changes the window several times, on a slow computer for long."""
+    files = window.workspace.fs
+    _until(lambda: files.rowCount(files.index(files.rootPath())) > 0)
     same, last = 0, None
     for _ in range(300):
         QTest.qWait(30)
@@ -175,15 +186,13 @@ def test_the_assistant_the_palette_and_the_sidebar_slide_alike(window):
     _still(window)
     dock = window.docks[0]
     close = dock.findChild(QAbstractButton, "qt_dockwidget_closebutton")
-    ways = [
-        (window.a_ai.trigger, dock, False, True),
-        (close.click, dock, False, False),
-        (window.command_palette, window.side, False, True),
-        (window.command_palette, window.side, False, False),
-        (window.a_toggle_files.trigger, window.workspace.left, True, False),
-        (window.a_toggle_files.trigger, window.workspace.left, True, True),
+    pairs = [
+        ((window.a_ai.trigger, dock, False, True), (close.click, dock, False, False)),
+        ((window.command_palette, window.side, False, True), (window.command_palette, window.side, False, False)),
+        ((window.a_toggle_files.trigger, window.workspace.left, True, False), (window.a_toggle_files.trigger, window.workspace.left, True, True)),
     ]
-    for go, column, left, shown in ways:
+
+    def slide(go, column, left, shown):
         go()
         assert column.isVisible() == shown and window.a_ai.isChecked() == dock.isVisible()  # at once
         (veil,) = (v for v in window.findChildren(_Drawer) if v.isVisible())
@@ -203,5 +212,17 @@ def test_the_assistant_the_palette_and_the_sidebar_slide_alike(window):
         p.drawPixmap(0, 0, now)
         p.end()
         assert not _veils(window)
-        if column is not window.side or not shown:  # the palette's field has the focus, but not yet in the picture
-            assert _alike(whole.toImage(), seen), (column, shown)  # no jump at the end
+        if column is window.side and shown:  # its field has the focus, but not yet in the picture
+            return None
+        return None if _alike(whole.toImage(), seen) else (column.objectName(), shown, _where(whole.toImage(), seen))
+
+    for pair in pairs:
+        # A jump at the end is there every time. What changes once came from elsewhere, such as the list of files.
+        jumps = []
+        for _ in range(3):
+            found = [x for x in (slide(*way) for way in pair) if x]
+            if not found:
+                break
+            jumps.append(found)
+            _still(window)
+        assert len(jumps) < 3, jumps

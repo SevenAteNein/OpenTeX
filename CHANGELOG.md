@@ -3,6 +3,7 @@
 ## 0.20.1
 
 - On tablets, *Find and replace* has the app's own look, and is dark in dark mode. Found places and selected text are readable there as well: they were light on light.
+- In light mode, the smallest of the turning gears is light instead of black, and the gray one is darker.
 
 ## 0.20.0
 
