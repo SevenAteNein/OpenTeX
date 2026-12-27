@@ -84,3 +84,58 @@ def test_the_question_in_a_terminal(answer, said):
     assert str(said) in p.communicate(timeout=20)[0]
     os.close(main)
     os.close(side)
+
+
+@pytest.mark.parametrize("nix", (True, False))
+def test_the_app_in_applications_is_found(tmp_path, monkeypatch, nix):
+    from opentex.core import macapp
+
+    monkeypatch.setattr(macapp, "_folders", lambda: [tmp_path])
+    inside = tmp_path / "Nix Apps" / macapp.NAME / "Contents"
+    (inside / "MacOS").mkdir(parents=True)
+    (inside / "Resources").mkdir()
+    if nix:  # the app is a program, and says beside it what it starts
+        (inside / "MacOS" / "OpenTeX").write_bytes(b"\xcf\xfa\xed\xfe\x0c")
+        (inside / "Resources" / "command").write_text("/nix/store/abc/bin/opentex\n")
+    else:
+        (inside / "MacOS" / "OpenTeX").write_text('#!/bin/sh\nexec /nix/store/abc/bin/opentex "$@"\n')
+    assert relaunch._bundle(["/nix/store/abc/bin/opentex"]) == inside.parent
+    assert relaunch._bundle(["/nix/store/other/bin/opentex"]) is None
+
+
+QUIT = """
+import sys
+from PySide6.QtCore import QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+from opentex import cli
+from opentex.gui import app
+
+show = app.MainWindow.show
+def shown(window):
+    show(window)
+    window.destroyed.connect(lambda: print("taken apart", flush=True))
+    window.open_project(sys.argv[1])
+    editor = window.workspace.editors["main.tex"]
+    editor.selectAll()
+    QTest.keyClicks(editor, "Changed")
+    QTimer.singleShot(300, QApplication.closeAllWindows)
+app.MainWindow.show = shown
+sys.stdout.reconfigure(line_buffering=False)
+print("begun")
+cli.main(["gui"])
+print("still here", flush=True)
+"""
+
+
+def test_quitting_saves_and_does_not_take_the_windows_apart(tmp_path):
+    """What PySide does about them at the end crashed now and then."""
+    pytest.importorskip("PySide6")
+    from opentex.core.project import create_project
+
+    root = create_project(tmp_path, "Paper", "blank").root
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    p = subprocess.run([sys.executable, "-c", QUIT, str(root)], capture_output=True, text=True, env=env, timeout=60)
+    assert (p.returncode, p.stdout.split("\n")) == (0, ["begun", ""]), p.stderr
+    assert (root / "main.tex").read_text(encoding="utf-8").strip() == "Changed"
+    assert not list(relaunch.folder().glob("*.open"))

@@ -221,6 +221,7 @@ class Engine(QObject):
             except subprocess.TimeoutExpired:
                 self._process.kill()
                 self._process.wait()
+        self.dir.remove()
 
 
 class Canvas(QAbstractScrollArea):

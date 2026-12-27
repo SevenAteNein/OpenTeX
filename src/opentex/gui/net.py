@@ -58,11 +58,14 @@ def _run(coro):
         _post = _Post()  # here, in the window's thread
         _loop = asyncio.new_event_loop()
         threading.Thread(target=_loop.run_forever, name="opentex-iroh", daemon=True).start()
-        atexit.register(_finish)
+        atexit.register(farewell)
     return asyncio.run_coroutine_threadsafe(coro, _loop)
 
 
-def _finish() -> None:
+def farewell() -> None:
+    """Before the program ends: let the others know that this one is gone."""
+    if _loop is None:
+        return
     for f in list(_busy):
         try:
             f.result(FAREWELL_S + 1)

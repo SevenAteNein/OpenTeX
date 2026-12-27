@@ -1661,6 +1661,19 @@ class Application(QApplication):
             QTimer.singleShot(0, window, lambda: window.open_path(path))
 
 
+def leave(code: int) -> None:
+    """Ends the program once `run` is over: everything is saved, and the system takes back the rest. Otherwise PySide
+    would now delete what is left of the windows, in no particular order, and that crashed now and then."""
+    if net := sys.modules.get("opentex.gui.net"):
+        net.farewell()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (AttributeError, OSError, ValueError):  # there is none, or nobody reads it any more
+            pass
+    os._exit(code)
+
+
 def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
     # Name the process "opentex" (X11's WM_CLASS) rather than the interpreter's,

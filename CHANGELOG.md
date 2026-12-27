@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.4
+
+- OpenTeX no longer crashes now and then while it quits. Everything had been saved by then, but macOS reported that it quit unexpectedly.
+- On macOS with Nix, restarting OpenTeX after an update in the terminal opens the app from *Applications* again, not one that belongs to the terminal.
+
 ## 0.20.3
 
 - When OpenTeX may not read a folder, it says so, and *Open System Settings* leads to where macOS keeps that choice. When a folder or its drive is read-only, OpenTeX offers to open a copy among your projects. Before, nothing happened. The project that is open stays open.

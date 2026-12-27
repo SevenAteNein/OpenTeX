@@ -127,7 +127,8 @@ def _bundle(command: list[str]) -> Path | None:
     for place in _folders():
         for app in (place / NAME, place / "Nix Apps" / NAME, place / "Home Manager Apps" / NAME):
             try:
-                script = (app / "Contents" / "MacOS" / "OpenTeX").read_text(encoding="utf-8")
+                script = app / "Contents" / "Resources" / "command"  # Nix's: the app itself is a program
+                script = (script if script.is_file() else app / "Contents" / "MacOS" / "OpenTeX").read_text(encoding="utf-8")
                 if command[0] in script or os.path.realpath(command[0]) in script:  # nix-darwin's names the store's
                     return app
             except (OSError, ValueError):
