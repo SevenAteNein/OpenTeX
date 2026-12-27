@@ -181,7 +181,7 @@ async function show(id) {
   people();
   notes();
   zoom.reset();
-  $("pdf").replaceChildren(el("p", { className: "muted", textContent: "Compile to see the PDF." }));
+  $("pdf").replaceChildren(el("p", { className: "muted", textContent: "A PDF will appear as soon as you make your first compilation." }));
   const main = names.includes(open.meta.main) ? open.meta.main : names.find(P.isText);
   await edit(main);
   try {

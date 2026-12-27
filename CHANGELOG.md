@@ -4,6 +4,7 @@
 
 - On tablets, *Find and replace* has the app's own look, and is dark in dark mode. Found places and selected text are readable there as well: they were light on light.
 - In light mode, the smallest of the turning gears is light instead of black, and the gray one is darker.
+- On tablets, the empty PDF view says that a PDF will appear as soon as you make your first compilation.
 
 ## 0.20.0
 
