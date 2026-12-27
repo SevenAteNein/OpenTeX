@@ -107,3 +107,37 @@ def test_title_and_path_are_in_the_middle_of_their_row(window):
     above = a.mapTo(row, QPoint()).y() + a.fontMetrics().ascent() - a.fontMetrics().capHeight()
     below = row.height() - 1 - (b.mapTo(row, QPoint()).y() + b.fontMetrics().ascent())
     assert abs(above - below) <= 1.5
+
+
+def test_the_output_slides_in_and_out(window):
+    from opentex.gui.motion import _Tray
+
+    QTest.qWait(700)  # the project is still being read
+    ws = window.workspace
+    for shown in (True, False):
+        ws.b_log.click()
+        assert ws.bottom.isVisible() == shown  # at once
+        veil = window.findChildren(_Tray)[-1]
+        veil.run.pause()
+        veil._step(1.0)
+        seen = window.grab().toImage()
+        veil.close()
+        QTest.qWait(30)
+        assert not _veils(window) and window.grab().toImage() == seen  # no jump at the end
+    from opentex.gui import motion
+
+    motion.enabled = False
+    ws.b_log.click()
+    assert ws.bottom.isVisible() and not _veils(window)
+
+
+def test_the_line_before_the_output_button_is_in_the_middle(window):
+    ws = window.workspace
+    QTest.qWait(50)
+    im = ws.typeset_bar.grab().toImage()
+    s = im.devicePixelRatio()
+    at, ground = ws.bar_line.x() * s, im.pixelColor(2, round(6 * s)).lightness()
+    rows = range(round(9 * s), round(im.height() - 9 * s))
+    ink = [x for x in range(im.width()) if any(abs(im.pixelColor(x, y).lightness() - ground) > 18 for y in rows)]
+    left, right = at - max(x for x in ink if x < at - 1), min(x for x in ink if x > at + s) - at
+    assert abs(left - right) <= 8 * s, (left, right)  # fonts differ

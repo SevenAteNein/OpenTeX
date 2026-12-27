@@ -141,7 +141,8 @@ def _with_margins(tm: bytes, margins: dict[str, str]) -> bytes:
     lines = [f"    <associate|{n}|{v}>\n" for side, v in margins.items() for n in names[side]]
     if not {"left", "right"} <= set(margins) or tm.count(b"<\\collection>\n") != 1:
         return tm
-    lines.append("    <associate|page-width-margin|false>\n")
+    # The text gets its width from the margins; "auto" says so to what asks for that width, such as the title.
+    lines.append("    <associate|page-width-margin|false>\n    <associate|par-width|auto>\n")
     return tm.replace(b"<\\collection>\n", b"<\\collection>\n" + "".join(lines).encode())
 
 
@@ -504,6 +505,7 @@ def _to_texmacs(source: Path, target: Path, tex: str | None = None) -> None:
         name = bib[1].encode()
         ours = b"<\\bibliography|bib|tm-plain|" + name + b">\n    <\\bib-list|0>\n      \\;\n    </bib-list>\n  </bibliography>"
         tm = tm.replace(b"<printbibliography>", ours, 1)
+    tm = re.sub(rb"(<next-line>\s*<vspace\*\|[^<>|]*>)\s+", rb"\1", tm)  # TeX ignores it there; here, it would push a centred line aside
     # It reads the names of these characters, but would print the names.
     for word, sign in ((b"textasciitilde", b"~"), (b"textless", b"\\<less\\>"), (b"textgreater", b"\\<gtr\\>"), (b"textbar", b"\\|")):
         tm = re.sub(rb"<" + word + rb"(?:\|\s*)?>", lambda _, sign=sign: sign, tm)

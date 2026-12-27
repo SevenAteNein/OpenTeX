@@ -93,7 +93,8 @@ def test_margins_come_along(tmp_path):
     (tmp_path / "formatting.tex").write_text("% \\usepackage[margin=9cm]{geometry}\n\\usepackage[margin=2.5cm,\n top=1in]{geometry}\n")
     got = tr._margins("\\documentclass{article}\\input{formatting}\\begin{document}", tmp_path)
     assert got == {"left": "2.5cm", "right": "2.5cm", "top": "1in", "bottom": "2.5cm"}
-    assert b"<associate|page-odd|2.5cm>" in tr._with_margins(b"<\\collection>\n", got)
+    made = tr._with_margins(b"<\\collection>\n", got)
+    assert b"<associate|page-odd|2.5cm>" in made and b"<associate|par-width|auto>" in made  # else the title is not in the middle
     assert tr._with_margins(b"<\\collection>\n", {}) == b"<\\collection>\n"
 
 
@@ -406,11 +407,22 @@ def test_texmacs_toolbar_and_fonts(tmp_path):
         return x.mapTo(w, QPoint(0, 0)).x()
 
     assert bar.menus.isVisible() and bar.one.isHidden()
-    middle = (left(bar.fonts) + left(bar.menus) + bar.menus.width()) / 2
-    assert abs(middle - (left(bar) + bar.width() / 2)) < 12 and left(bar) + bar.width() <= left(w.typeset_btn)
+    from PySide6.QtWidgets import QFrame
+
+    def lines():
+        return [left(x.findChild(QFrame)) for x in (bar.line, bar.end)]
+
+    for width, rows in ((1500, 2), (1600, 2), (2300, 1)):  # each half in the middle between its lines
+        w.resize(width, 900)
+        assert until(lambda width=width, rows=rows: w.width() == width and len({b.y() for b, _ in bar.icons}) == rows), width
+        QTest.qWait(50)
+        first, second = lines()
+        assert abs((left(bar) - 7 + first) / 2 - (left(bar.fonts) + left(bar.quick) + bar.quick.width()) / 2) < 5
+        assert abs((first + second) / 2 - (left(bar.menus) + bar.menus.width() / 2)) < 3
+        assert left(bar) + bar.width() <= left(w.typeset_btn)
     for width in (1000, 800, 640):
         w.resize(width, 700)
-        assert until(lambda: bar.one.isVisible() and bar.menus.isHidden())
+        assert until(lambda width=width: w.width() == width and bar.one.isVisible() and bar.menus.isHidden())  # no text keeps it wider
         assert w.typeset_btn.isVisible() and left(w.typeset_btn) + w.typeset_btn.width() <= w.width(), w.width()
     w.resize(1600, 900)
     assert until(lambda: bar.menus.isVisible())

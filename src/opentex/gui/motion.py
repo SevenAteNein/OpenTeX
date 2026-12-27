@@ -103,6 +103,31 @@ class _Drawer(_Veil):
             self.page.paint_between(p, *self.poses, self.t)
 
 
+class _Tray(_Veil):
+    """What is at the bottom slides up or down. What is above it stays where it is, and is only covered."""
+
+    LONG, CURVE = DRAWER, QEasingCurve.InOutCubic
+
+    def __init__(self, *args, tall: int, out: bool):
+        self.tall, self.out = tall, out
+        super().__init__(*args)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        w, h, tall = self.width(), self.height(), self.tall
+        shown = 1 - self.t if self.out else self.t
+        full, bare = (self.before, self.after) if self.out else (self.after, self.before)
+        seen = round(tall * shown)
+        p.setClipRect(0, 0, w, h - seen)
+        p.drawPixmap(0, 0, bare)
+        p.setClipRect(0, 0, w, h - tall)  # not the panel itself, which would be seen twice
+        p.setOpacity(max(0.0, (shown - 0.7) / 0.3))  # what is centred, or at the bottom, finds its new place at the end
+        p.drawPixmap(0, 0, full)
+        p.setOpacity(1.0)
+        p.setClipRect(0, h - seen, w, seen)
+        p.drawPixmap(0, tall - seen, full)
+
+
 def change(
     w: QWidget,
     do: Callable[[], None],
@@ -152,6 +177,12 @@ def drawer(w: QWidget, column: QWidget, do: Callable[[], None], left: bool, page
         return _Drawer(*args, wide=(wide if out else column.width()) + 1, left=left, out=out, page=page, poses=poses)
 
     change(w, do, veil=make)
+
+
+def tray(w: QWidget, panel: QWidget, do: Callable[[], None]) -> None:
+    """`do` shows or hides `panel` at the bottom of `w`."""
+    out, tall = not panel.isHidden(), panel.height()
+    change(w, do, veil=lambda *args: _Tray(*args, tall=(tall if out else panel.height()) + 1, out=out))
 
 
 def fade_in(popup: QWidget) -> None:

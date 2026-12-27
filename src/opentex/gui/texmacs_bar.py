@@ -189,8 +189,9 @@ class FontPopover(Popover):
 
 
 class TexmacsBar(QWidget):
-    """For the page that is in front. It takes the free space of the toolbar and sits in its middle;
-    where that is narrow, the menus become one, and then the buttons go."""
+    """For the page that is in front. It takes the free space of the toolbar, and lines divide that in two: the font
+    and the buttons are in the middle of one part, the menus in the middle of the other. In a very wide window, the
+    buttons are in one row; in a narrow one, the menus become one, and then the buttons go."""
 
     shown = Signal(bool)
 
@@ -201,21 +202,21 @@ class TexmacsBar(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(10)
+        lay.setSpacing(0)
         lay.addStretch(1)
         self.fonts = self._group(lay)
-        self.quick = QWidget()  # two rows, as high as the toolbar has room for
+        self.quick = QWidget()  # two rows are as high as the toolbar has room for
         grid = QGridLayout(self.quick)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(4)
+        grid.setContentsMargins(self.BESIDE, 0, 0, 0)
+        grid.setHorizontalSpacing(self.APART)
         grid.setVerticalSpacing(1)
         lay.addWidget(self.quick)
-        self.line = QFrame()
-        self.line.setObjectName("quickLine")
-        self.line.setFixedSize(1, 28)
-        lay.addWidget(self.line)
+        lay.addStretch(1)
+        self.line = self._line(lay, self.GAP)
+        lay.addStretch(1)
         self.menus, self.one = self._group(lay), self._group(lay)
         lay.addStretch(1)
+        self.end = self._line(lay, self.GAP)
         self.sources = lambda: ([], [])  # the project's sources as (key, title), and its .bib files
         self.icons: list[tuple[QToolButton, str]] = []
         for i, (name, tip, command) in enumerate((
@@ -233,7 +234,7 @@ class TexmacsBar(QWidget):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
             b.setFocusPolicy(Qt.NoFocus)
-            b.setFixedSize(30, 20)
+            b.setFixedSize(self.WIDE, 20)
             b.setIconSize(QSize(18, 18))
             grid.addWidget(b, i // 4, i % 4)
             self.icons.append((b, name))
@@ -269,6 +270,17 @@ class TexmacsBar(QWidget):
         self.colours = colours
         for b, name in self.icons:
             b.setIcon(icon(name, colours.text, 18))
+
+    @staticmethod
+    def _line(lay: QHBoxLayout, after: int) -> QWidget:
+        w, line = QWidget(), QFrame()
+        line.setObjectName("quickLine")
+        line.setFixedSize(1, 28)
+        row = QHBoxLayout(w)
+        row.setContentsMargins(TexmacsBar.GAP, 0, after, 0)
+        row.addWidget(line)
+        lay.addWidget(w)
+        return w
 
     @staticmethod
     def _group(lay: QHBoxLayout) -> QWidget:
@@ -352,36 +364,55 @@ class TexmacsBar(QWidget):
 
     # ── as much as fits ──
 
-    NARROW = 150  # the least for the font's name
+    NARROW, SIZE = 150, 70  # the least for the font's name, and for its size alone
+    ROOMY = 330  # for a long name and some air: not the name itself, or the rows would change with the font at the cursor
+    GAP = 13  # on both sides of a line, as the toolbar has it
+    BESIDE, WIDE, APART = 10, 30, 4  # the buttons
 
-    def _needed(self, *groups: QWidget) -> int:
+    def _needed(self, menus: QWidget, columns: int) -> int:
         """Beside the font."""
-        return sum(g.sizeHint().width() for g in groups) + self.layout().spacing() * (len(groups) + 2)
+        quick = self.BESIDE + columns * (self.WIDE + self.APART) - self.APART + self.line.sizeHint().width() if columns else self.BESIDE
+        return quick + menus.sizeHint().width() + (self.end.sizeHint().width() if columns else 0)
 
     def _fold(self) -> None:
         wide = self.width()
-        full = wide >= self._needed(self.quick, self.line, self.menus) + self.NARROW
+        full = wide >= self._needed(self.menus, 4) + self.NARROW
+        menus = self.menus if full else self.one
+        columns = 8 if wide >= self._needed(self.menus, 8) + self.ROOMY else 4 if wide >= self._needed(menus, 4) + self.NARROW else 0
         self.menus.setVisible(full)
         self.one.setVisible(not full)
-        some = full or wide >= self._needed(self.quick, self.line, self.one) + self.NARROW
-        self.quick.setVisible(some)
-        self.line.setVisible(some)
-        self._name_font(wide - self._needed(*(w for w in (self.quick, self.line, self.menus, self.one) if not w.isHidden())))
+        self.quick.setVisible(columns > 0)
+        self.line.setVisible(columns > 0)
+        self.end.setVisible(columns > 0)
+        if columns:
+            self._arrange(columns)
+        self._name_font(wide - self._needed(menus, columns))
+
+    def _arrange(self, columns: int) -> None:
+        grid = self.quick.layout()
+        if grid.itemAtPosition(0, columns - 1) and not grid.itemAtPosition(0, columns):
+            return
+        for b, _ in self.icons:
+            grid.removeWidget(b)
+        for i, (b, _) in enumerate(self.icons):
+            b.setFixedHeight(20 if columns < 8 else 28)
+            grid.addWidget(b, i // columns, i % columns)
 
     def _name_font(self, room: int) -> None:
         family, _, size = self.page.font if self.page else ("", "", "")
         b, m = self.font_button, self.font_button.fontMetrics()
-        tail = "  |  " + tr("{size} pt.", size=size)
-        space = max(self.NARROW, room) - 18 - m.horizontalAdvance(tail)
-        text = m.elidedText(family, Qt.ElideRight, space) + tail if family else tr("Font")
+        points = tr("{size} pt.", size=size)
+        tail = "  |  " + points
+        space = room - 18 - m.horizontalAdvance(tail)
+        text = tr("Font") if not family else points if room < self.NARROW else m.elidedText(family, Qt.ElideRight, space) + tail
         b.setText(text)
-        b.setFixedWidth(max(self.NARROW, m.horizontalAdvance(text) + 18))
+        b.setFixedWidth(max(self.SIZE if room < self.NARROW else self.NARROW, m.horizontalAdvance(text) + 18))
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         self._fold()
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
-        return QSize(self._needed(self.one) + self.NARROW, self.font_button.sizeHint().height())
+        return QSize(self._needed(self.one, 0) + self.SIZE, self.font_button.sizeHint().height())
 
     sizeHint = minimumSizeHint  # noqa: N815 — it must never push Compile out of the window

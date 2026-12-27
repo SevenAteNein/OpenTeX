@@ -394,6 +394,7 @@ class Workspace(QWidget):
 
         self.status_dot = QLabel()
         self.status_text = QLabel(tr("Ready to compile when you are!"))
+        self.status_text.setMinimumWidth(40)  # a long one is cut off, and does not keep the window from getting narrower
         self.status_text.linkActivated.connect(lambda _to: self.show_issues())
         self.b_errors = QToolButton()
         self.b_errors.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -404,7 +405,7 @@ class Workspace(QWidget):
         self.b_log = QToolButton()
         self.b_log.setCheckable(True)
         self.b_log.setToolTip(tr("Show the compiler's output"))
-        self.b_log.toggled.connect(self.bottom.setVisible)
+        self.b_log.toggled.connect(self._show_output)
         self.typeset_bar = QWidget()
         self.typeset_bar.setObjectName("typesetBar")
         tb = QHBoxLayout(self.typeset_bar)
@@ -419,9 +420,11 @@ class Workspace(QWidget):
         tb.addWidget(self.b_errors)
         tb.addWidget(self.b_warnings)
         line = QFrame()
-        line.setObjectName("barLine")
-        line.setFixedSize(1, 24)
+        line.setObjectName("quickLine")
+        line.setFixedSize(1, 14)
         tb.addWidget(line)
+        self.bar_line = line
+        tb.addSpacing(23)  # in the middle: the counts leave as much on the left by themselves
         tb.addWidget(self.b_log)
 
         self.hsplit = QSplitter(Qt.Horizontal)
@@ -1277,6 +1280,14 @@ class Workspace(QWidget):
         self.side_title.setProperty("files", i == 0)  # the folder is right below its name
         self.side_title.style().unpolish(self.side_title)
         self.side_title.style().polish(self.side_title)
+
+    def _show_output(self, on: bool) -> None:
+        def do():
+            self.bottom.setVisible(on)
+            self.settle()
+
+        if on == self.bottom.isHidden():
+            motion.tray(self.vsplit, self.bottom, do)
 
     def toggle_sidebar(self) -> None:
         def do():

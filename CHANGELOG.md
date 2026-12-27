@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.4
+
+- The toolbar for TeXmacs documents is in two parts, with a line between them and one before *Refresh!*. The font and the buttons stay in the middle of one, the menus in the middle of the other, however wide the window is. In a very wide window, the buttons are in one row.
+- The compiler's output slides in and out at the bottom, and the line beside its button is in the middle between the button and the warnings.
+- Fixed: in documents translated from LaTeX to TeXmacs, the title, authors, and date were too far to the left where the document sets its own margins. Translate it again to correct one that you have already.
+- Fixed: with a TeXmacs document open, the window could not be made narrow.
+
 ## 0.18.3
 
 - *Follow the cursor in the PDF* has a new icon: binoculars, looking at the cursor.
