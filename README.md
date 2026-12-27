@@ -26,41 +26,39 @@
 
 ## Features
 
-- **A calm, SwiftUI-style (MacOS-like) UI language.** A layout switch on the divider (source, both, both scrolling together, PDF), a
+- **A calm, SwiftUI-style (MacOS-like) UI language!** A layout switch on the divider (source, both, both scrolling together, PDF), a
   sidebar for files, outline, issues, co-working, and comments, a bottom bar with the compile status and the project's size, and
   its own icon set. Dark by default.
-- **Co-working.** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
-- **Comments.** Notes on any passage, for yourself or for the people you share with (see [Comments](#comments-and-chat)).
-- **Your desktop's colours, or any palette.** *Desktop* follows the system's light/dark mode and accent colour, and
+- **Live co-working!** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
+- **Comments and notes!** Notes on any passage, for yourself or for the people you share with (see [Comments](#comments-and-chat)).
+- **Community-made palattes and colours!** *Desktop* follows the system's light/dark mode and accent colour, and
   under [Noctalia](https://github.com/noctalia-dev/noctalia) its live palette (see [Colours](#colours)). Two palettes
   are built in, and the 125 [community palettes](https://github.com/noctalia-dev/community-palettes) are a click away.
-- **Templates you can see.** The gallery shows each template's compiled first page, and the pages turn away from the
-  pointer. Each template keeps its packages, layout, and macros in `formatting.tex`, so `main.tex` holds the document.
-  The chevron beside *Create* begins the project in another format than the template's: LaTeX, Typst, or TeXmacs.
-- **Templates for journals.** Under *Academic*, 17 more follow what journals and publishers ask for, from IEEE, Nature, and
+- **Built-in journal-prescribed templates!** Under *Academic*, 17 more follow what journals and publishers ask for, from IEEE, Nature, and
   Elsevier to Physical Review and the Annals of Mathematics, with the classes that TeX Live has of them. TinyTeX fetches
-  what it lacks the first time you use one. Check the journal's own guide before you submit.
-- **Templates of your own.** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
+  what it lacks the first time you use one. Check the journal's own guide before you submit. Each template — both those made according to journal specification, 
+  and those not — keeps its packages, layout, and macros in `formatting.tex`, so `main.tex` holds the document.
+  The chevron beside *Create* begins the project in another format than the template's: LaTeX, Typst, or TeXmacs.
+- **Make your own templates!** Import a folder in the gallery, or choose *File → Save as a custom template* in an open
   project. Right-click a template to choose its categories, or to remove one of yours. The chevron beside the import
   button takes the address of an [Overleaf template](https://www.overleaf.com/latex/templates) instead.
-- **Compiles on your machine.** Uses the TeX you already have, or sets up a small one and gets the packages your
+- **Everything compiles on your machine!** Uses the TeX you already have, or sets up a small one and gets the packages your
   document needs: `latexmk` (TeX Live, MacTeX, MiKTeX), Tectonic, or
   pdfLaTeX / XeLaTeX / LuaLaTeX run directly with BibTeX or Biber and makeindex. `% !TEX program = xelatex` magic
   comments are honoured. e-TeX and Omega (as Aleph) are there for documents that want them. Build files go to a hidden `.tmp`
   folder, so your sources stay clean, or beside them if you prefer.
-- **Compiles by itself.** After every pause, or live while you type: then a single run of TeX does, with a whole compile
+- **Automatic and live compilation!** After every pause, or live while you type: then a single run of TeX does, with a whole compile
   once references or the contents need one. Where a run takes longer than 1.5 seconds, live waits for a pause as well. A
   dot in the toolbar says how it goes: green, blinking yellow while it runs, yellow for warnings, red for errors. Both
   choices are in the popover under the sliders button.
-- **Undo to any point.** Hold down the undo or redo button for the list of changes, and pick how far to go.
-- **Many formats.** LaTeX, AMS-LaTeX, REVTeX, Plain TeX, ConTeXt, Typst, and GNU TeXmacs. Change a project's document format
+- **Formats and languages galore!** LaTeX, AMS-LaTeX, REVTeX, Plain TeX, ConTeXt, Typst, and GNU TeXmacs. Change a project's document format
   in the popover under the sliders button, and it is translated into a new file where that is needed (see
   [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
-- **Formulas built by hand.** The Σ button opens a formula editor: put fractions, roots, sums, matrices, and symbols
+- **Accessible formula typesetting!** The Σ button opens a formula editor: put fractions, roots, sums, matrices, and symbols
   together, and watch the TeX or Typst appear, or write that and watch the formula (see [Formulas and macros](#formulas-and-macros)).
-- **Code in the document.** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
+- **Embedded code processing!** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
   (see [Embedded code](#embedded-code)).
-- **Editor that knows LaTeX.** Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
+- **It knows what you're trying to say.** (Or at least has a good-enough idea...) Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
   `\begin{…}`/`\end{…}`, and completion for 900 commands, 100 environments, and 190 packages plus the labels, citation
   keys, images, and files in your project. Hover a command for its description, or an imported package for what it is and
   does, in CTAN's words; find and replace with regular expressions.
@@ -69,26 +67,27 @@
   **linked scrolling** (the third layout, <kbd>Ctrl+Alt+L</kbd>) and the PDF follows the source as you scroll, and the
   source follows the PDF. The PDF can also show where the cursor is, all the time (<kbd>Ctrl+Alt+K</kbd>), and where the
   others are while you co-work, each in their colour.
-- **An outline like a table of contents.** Dots lead from each heading to its page in the PDF and its line in the source,
+- **Interactive section organization and outlining!** Dots lead from each heading to its page in the PDF and its line in the source,
   for LaTeX, ConTeXt, and Typst. A click takes you there.
-- **Problems you can click.** The TeX log is parsed into errors, warnings, and bad boxes with file and line, shown in a
+- **Problems you can understand!** The TeX log is parsed into errors, warnings, and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
-- **Projects are folders.** Open any folder of `.tex` files (the main document and engine are detected), create
+- **Folder-based orgnization structures!** Open any folder of `.tex` files (the main document and engine are detected), create
   projects from **33 templates** (article, report, thesis, Beamer, poster, CV, cover letter, book, homework, lab
-  report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files.
-- **Saved versions.** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources, and restore them.
-- **Autosaves.** While a project is open, a copy of its sources goes into the *autosaves* folder every 15 minutes, if
+  report, IEEE paper, math notes …), import and export **Overleaf-compatible `.zip`** files. In case you said *"Psh...that's not a lot of templates..."*,
+  dont worry, because **MORE. WILL. COME!**
+- **Atomic versioning!** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources, and restore them. While a project is open, 
+a copy of its sources goes into the *autosaves* folder every 15 minutes, if
   something changed. Three are kept of each project; *Settings → General* has the folder, the interval, and the number.
   They are `.zip` files, and *Import .zip* opens one.
-- **Provenance.** Who wrote, added, renamed, or deleted what, with the changes shown in the source or as compiled. It is
+- **Provenance and permanence with neither pride nor prejudice!** Who wrote, added, renamed, or deleted what, with the changes shown in the source or as compiled. It is
   kept on your computer, in the project's `.opentex` folder and out of its Git history. People who co-work can sync it, and
   see what they missed between two sessions.
-- **Optional AI assistant.** Ask about the open file, explain a selection, or get help with compile errors, using a
-  local model through Ollama, any OpenAI-compatible endpoint, or Anthropic. Nothing is sent until you ask.
-- **Plugins.** A small Python API for commands, panels, status-bar items, templates, and events. Built-in: word count and
+- **Optional AI assistance.** Ask about the data structures of an open file, explain a selection, or get help with tough-to-crack compilation errors. 
+Nothing is sent until you ask, and explicitly go out of your way to activate it and set up an MCP in the first place.
+- **Plugins!** A small Python API for commands, panels, status-bar items, templates, and events. Built-in: word count and
   a symbol palette.
-- **Command palette** (<kbd>Ctrl+Shift+P</kbd>), quick open (<kbd>Ctrl+P</kbd>), light and dark themes, accent colors.
-- **A command line** that works without the GUI: `opentex new`, `compile`, `import`, `export`, `doctor`.
+- **Commands consultable at a glance!** (<kbd>Ctrl+Shift+P</kbd>), quick open (<kbd>Ctrl+P</kbd>), light and dark themes, accent colors.
+- **CLI control!** Use commands like `opentex new`, `compile`, `import`, `export`, `doctor`, etc. without a GUI.
 
 On macOS, <kbd>Ctrl</kbd> in the shortcuts above is <kbd>⌘</kbd>.
 
