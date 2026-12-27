@@ -237,8 +237,8 @@ msgid "No compile errors to fix. Compile first."
 msgstr "Keine Fehler zu beheben. Kompiliere zuerst."
 
 #: src/opentex/gui/ai_panel.py
-msgid "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p><p>Nothing is sent until you ask.</p>"
-msgstr "<p><b>KI-Assistent</b></p><p>Stelle Fragen zur offenen Datei, lass dir eine Auswahl erklären, oder bei Fehlern helfen. Den Anbieter bestimmst du unter Einstellungen → KI; ein lokales Modell mit Ollama braucht keinen Schlüssel.</p><p>Nichts wird gesendet, bevor du fragst.</p>"
+msgid "<p>Ask questions about the open file, explain a selection, or get help with compile errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p><p>Nothing is sent until you ask.</p>"
+msgstr "<p>Stelle Fragen zur offenen Datei, lass dir eine Auswahl erklären, oder bei Fehlern helfen. Den Anbieter bestimmst du unter Einstellungen → KI; ein lokales Modell mit Ollama braucht keinen Schlüssel.</p><p>Nichts wird gesendet, bevor du fragst.</p>"
 
 #: src/opentex/gui/ai_panel.py
 #: src/opentex/gui/notes_panel.py
@@ -5138,3 +5138,8 @@ msgid ""
 "Could not copy {name}:\n"
 "{error}"
 msgstr "{name} konnte nicht kopiert werden:\n{error}"
+
+#: src/opentex/gui/trouble.py
+#, python-brace-format
+msgid "Something went wrong: {error}"
+msgstr "Etwas ist schiefgegangen: {error}"

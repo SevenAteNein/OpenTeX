@@ -9,7 +9,7 @@ import html
 import re
 import threading
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from opentex.ai import client as ai
@@ -26,6 +26,8 @@ class AIPanel(QWidget):
     def __init__(self, host, parent=None):
         super().__init__(parent)
         self.host = host  # MainWindow
+        self.setObjectName("sidePanel")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.history: list[dict] = []
         self.view = QTextBrowser()
         self.view.setOpenExternalLinks(True)
@@ -50,7 +52,8 @@ class AIPanel(QWidget):
         row.addStretch(1)
         row.addWidget(send)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
+        lay.setContentsMargins(14, 14, 14, 14)  # like the command palette, which has the same place
+        lay.setSpacing(10)
         lay.addWidget(self.view, 1)
         lay.addWidget(self.status)
         lay.addWidget(self.input)
@@ -61,8 +64,6 @@ class AIPanel(QWidget):
         self._render()
 
     def keyPressEvent(self, ev):  # noqa: N802
-        from PySide6.QtCore import Qt
-
         if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and ev.modifiers() & (Qt.ControlModifier | Qt.MetaModifier):
             self.send()
             return
@@ -151,7 +152,7 @@ class AIPanel(QWidget):
         if not self.history:
             self.view.setHtml(
                 tr(
-                    "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile "
+                    "<p>Ask questions about the open file, explain a selection, or get help with compile "
                     "errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p>"
                     "<p>Nothing is sent until you ask.</p>"
                 )

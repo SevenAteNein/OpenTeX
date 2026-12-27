@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.5
+
+- When a project cannot be opened, OpenTeX always says why. Before, some errors, such as those of a drive on the network, went by without a word, as if nothing had been chosen. Other unexpected errors are named in the status line as well, and written to `errors.log` beside the settings. Nothing is sent anywhere.
+- LuaLaTeX no longer ends with `cannot find file ''` when another project has the same font in a folder of another name: OpenTeX has it look for the font again, and compiles once more.
+- The AI assistant has the same heading, background, and margins as the command palette and the settings.
+- The button for the output has as much room on its right as on its left, and so have the entries of the outline.
+
 ## 0.20.4
 
 - OpenTeX no longer crashes now and then while it quits. Everything had been saved by then, but macOS reported that it quit unexpectedly.

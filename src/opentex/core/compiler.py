@@ -89,6 +89,7 @@ RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|wa
 RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
 RX_SAGETEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bsagetex\b", re.M)
 RX_PYTHONTEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bpythontex\b", re.M)
+RX_LOST_FONT = re.compile(r"error:.*\(type ?\d\w*\): cannot (?:find|open)[^']*''|error:.*\(ttf font\): cannot (?:find|open)[^']*''")
 RX_CONTEXT = re.compile(r"^(?:tex|lua|mp) error\s*> (?:\w+ error )?on line (?P<line>\d+) in file (?P<file>.+?): (?P<text>.*)$")
 
 
@@ -675,6 +676,28 @@ class Compiler:
             return False
         return True
 
+    def _lost_font(self) -> bool:
+        """LuaTeX remembers fonts by the names of their files, with the place where it saw them, seen from the project then.
+        Where another project has the same font in a folder of another name, it looks there and finds nothing. True if it
+        has been made to forget the fonts of this one, and can try again."""
+        if self._cancel.is_set() or not any(RX_LOST_FONT.search(line) for line in self._output[self._last_run :]):
+            return False
+        n = len(self._output)
+        for var in ("TEXMFCACHE", "TEXMFVAR"):
+            self._run(["kpsewhich", "-progname=lualatex", f"-var-value={var}"], self.project.root)
+        places = [Path(p) for line in self._output[n:] if not line.startswith("$") for p in line.strip().split(os.pathsep) if p]
+        ours = {re.sub(r"[^a-z0-9]+", "-", Path(f).stem.lower()) for f in self.project.files() if f.lower().endswith((".otf", ".ttf", ".ttc"))}
+        forgotten = False
+        for place in dict.fromkeys(places):
+            for f in place.glob("luatex-cache/generic*/fonts/*/*.lu[ac]"):
+                if re.sub(r"[^a-z0-9]+", "-", f.stem) in ours:
+                    try:
+                        f.unlink()  # it makes it anew
+                        forgotten = True
+                    except OSError:
+                        pass
+        return forgotten
+
     def _latexmk(self, build: Path) -> None:
         flag = {"pdflatex": "-pdf", "xelatex": "-xelatex", "lualatex": "-lualatex"}.get(self.engine, "-pdf")
         by_dvi = []
@@ -967,6 +990,9 @@ class Compiler:
             if len(asked) > 200 or not self._fetch_missing(build, asked):
                 break
             self._again = True
+        if self._lost_font():
+            self._again = True
+            getattr(self, "_" + backend)(build)
         if any([self._pythontex(build), self._sagetex(build)]):
             self._again = True
             getattr(self, "_" + backend)(build)

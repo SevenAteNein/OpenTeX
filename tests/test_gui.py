@@ -72,7 +72,10 @@ def test_gallery_previews_and_tilt(tmp_path):
     card._target = QPointF(1, 0)
     card._hover_target = 1.0
     card._start()
-    _wait(400)
+    for _ in range(50):  # as long as it takes on a busy computer
+        _wait(100)
+        if card._tilt.x() > 0.9 and card._hover > 0.9:
+            break
     assert card._tilt.x() > 0.9 and card._hover > 0.9
     r = card.page_rect()
     height = lambda x: (lambda t: t.map(QPointF(x, r.bottom())).y() - t.map(QPointF(x, r.top())).y())(card._transform(r))  # noqa: E731

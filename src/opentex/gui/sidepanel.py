@@ -14,6 +14,42 @@ from .theme import STRIP
 from .widgets import icon
 
 
+class Head(QWidget):
+    """What is above a column at the edge of the window: its title in the middle, and a button that closes it."""
+
+    closing = Signal()
+
+    def __init__(self, title: str, colours, parent=None):
+        super().__init__(parent)
+        self.setObjectName("sidebarTabs")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setFixedHeight(STRIP + 1)
+        self.title = QLabel()
+        self.title.setObjectName("sidebarTitle")
+        self.b_close = QToolButton()
+        self.b_close.setToolTip(tr("Close"))
+        self.b_close.setIconSize(QSize(18, 18))
+        self.b_close.clicked.connect(self.closing)
+        row = QGridLayout(self)  # in one cell: the title is in the middle whatever is beside it
+        row.setContentsMargins(10, 0, 10, 0)
+        row.addWidget(self.title, 0, 0, Qt.AlignCenter)
+        row.addWidget(self.b_close, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
+        self.say(title)
+        self.set_colors(colours)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        """A dock asks for this, and not for the fixed height."""
+        return QSize(super().sizeHint().width(), STRIP + 1)
+
+    minimumSizeHint = sizeHint  # noqa: N815
+
+    def say(self, title: str) -> None:
+        self.title.setText(title.upper())
+
+    def set_colors(self, colours) -> None:
+        self.b_close.setIcon(icon("close", colours.muted))
+
+
 class SidePanel(QWidget):
     """One page at a time, with its title and a button that closes it."""
 
@@ -24,28 +60,16 @@ class SidePanel(QWidget):
         self.setObjectName("sidePanel")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.page: QWidget | None = None
-        self.title = QLabel()
-        self.title.setObjectName("sidebarTitle")
-        self.b_close = QToolButton()
-        self.b_close.setToolTip(tr("Close"))
-        self.b_close.setIconSize(QSize(18, 18))
-        self.b_close.clicked.connect(self.closing)
-        head = QWidget()
-        head.setObjectName("sidebarTabs")
-        head.setAttribute(Qt.WA_StyledBackground, True)
-        head.setFixedHeight(STRIP + 1)
-        row = QGridLayout(head)  # in one cell: the title is in the middle whatever is beside it
-        row.setContentsMargins(10, 0, 10, 0)
-        row.addWidget(self.title, 0, 0, Qt.AlignCenter)
-        row.addWidget(self.b_close, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
+        self.head = Head("", colours)
+        self.head.closing.connect(self.closing)
+        self.title, self.b_close = self.head.title, self.head.b_close
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(0)
-        self.lay.addWidget(head)
-        self.set_colors(colours)
+        self.lay.addWidget(self.head)
 
     def set_colors(self, colours) -> None:
-        self.b_close.setIcon(icon("close", colours.muted))
+        self.head.set_colors(colours)
 
     def take(self) -> QWidget | None:
         """Let go of the page, which may go on elsewhere."""
@@ -59,7 +83,7 @@ class SidePanel(QWidget):
     def put(self, page: QWidget, title: str) -> None:
         self.take()
         self.page = page
-        self.title.setText(title.upper())
+        self.head.say(title)
         self.lay.addWidget(page, 1)
         self.setMinimumWidth(max(320, page.minimumSizeHint().width()))
         page.show()

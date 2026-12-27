@@ -23,6 +23,7 @@ class _Entry(QStyledItemDelegate):
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         title, opt.text = opt.text, ""
+        opt.rect.setRight(opt.rect.right() - tree.spare())
         (tree.style() or QApplication.style()).drawControl(QStyle.CE_ItemViewItem, opt, p, tree)  # what is behind it
         fm = QFontMetrics(opt.font)
         row = opt.rect.adjusted(EDGE, 0, -EDGE, 0)
@@ -57,6 +58,11 @@ class Outline(QTreeWidget):
         self.setIndentation(14)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setItemDelegate(_Entry(self))
+
+    def spare(self) -> int:
+        """What a row leaves free on the right: as much as there is to the left of a first-level one."""
+        bar = self.verticalScrollBar()
+        return max(0, self.indentation() - 1 - (bar.width() if bar.isVisible() else 0))
 
     def set_colours(self, text: str, gray: str) -> None:
         self.text_colour, self.colour = text, gray

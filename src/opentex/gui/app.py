@@ -10,7 +10,6 @@ from pathlib import Path
 from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
-    QAbstractButton,
     QApplication,
     QDockWidget,
     QFileDialog,
@@ -46,7 +45,7 @@ from opentex.core.winassoc import ensure_registered
 from opentex.core.zipio import import_zip
 from opentex.plugins import Registry, load_plugins
 
-from . import language, motion, native, shade
+from . import language, motion, native, shade, trouble
 from .ai_panel import AIPanel
 from .autostatus import AutoStatus
 from .bubble import Tips
@@ -62,7 +61,7 @@ from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
 from .macros import MacroDialog, MacrosDialog, as_macro
 from .popover import ProjectPopover
-from .sidepanel import CommandPalette, PaletteEntry, SidePanel
+from .sidepanel import CommandPalette, Head, PaletteEntry, SidePanel
 from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .texsetup import TexNotice, has_tex
@@ -621,9 +620,9 @@ class MainWindow(QMainWindow):
             a = self.a_ai if d is ai_dock else QAction(d.windowTitle(), self, checkable=True)
             a.toggled.connect(lambda on, d=d: self._slide_dock(d, on))
             d.visibilityChanged.connect(a.setChecked)
-            close = d.findChild(QAbstractButton, "qt_dockwidget_closebutton")
-            close.clicked.disconnect()
-            close.clicked.connect(lambda _=False, a=a: a.setChecked(False))
+            head = Head(d.windowTitle(), self.colors)  # it can still be dragged by it
+            head.closing.connect(lambda a=a: a.setChecked(False))
+            d.setTitleBarWidget(head)
             self.view_menu.addAction(a)
         self.a_ai.setShortcut(QKeySequence("Ctrl+Alt+A"))
 
@@ -686,6 +685,8 @@ class MainWindow(QMainWindow):
         if self.workspace:
             self.workspace.apply_settings(self.settings, self.colors)
         self.ai_panel.setStyleSheet("")
+        for d in self.docks:
+            d.titleBarWidget().set_colors(self.colors)
         self.apply_icons()
 
     def _watch_theme(self) -> None:
@@ -943,6 +944,32 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=e))
             return
         self.close_project(go_home=False)
+        QApplication.setOverrideCursor(Qt.WaitCursor)  # a folder on another computer can take its time
+        try:
+            self._show_project(project)
+        except Exception as e:  # noqa: BLE001 - whatever it is, it must not look as if nothing had happened
+            trouble.note(*sys.exc_info())
+            QApplication.restoreOverrideCursor()
+            self._give_up()
+            self._cannot_open(path, e)
+            return
+        QApplication.restoreOverrideCursor()
+        if resolve_backend(project.meta.backend, project.effective_engine()) is None:
+            self.offer_tex()
+
+    def _cannot_open(self, path: str, e: Exception) -> None:
+        QMessageBox.warning(self, APP_NAME, tr("Cannot open {path}:\n{error}", path=path, error=trouble.words(e)))
+
+    def _give_up(self) -> None:
+        """Back to the projects, when one could not be shown."""
+        broken, self.workspace = self.workspace, None
+        if broken:
+            self.stack.removeWidget(broken)
+            broken.deleteLater()
+        self.stack.setCurrentWidget(self.dashboard)
+        self._sync_ui()
+
+    def _show_project(self, project: Project) -> None:
         self.workspace = Workspace(project, self.settings, self.colors)
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
@@ -966,12 +993,10 @@ class MainWindow(QMainWindow):
         self._sync_ui()
         self._update_status_items()
         self.registry.emit("project-opened", self.workspace)
-        if resolve_backend(project.meta.backend, project.effective_engine()) is None:
-            self.offer_tex()
 
     def _reachable(self, folder: Path) -> Path | None:
         """The folder, if OpenTeX may work in it, or a copy where it may. Says what is in the way."""
-        while folder.is_dir() and (found := access.trouble(folder)):
+        while found := access.trouble(folder):
             kind, error = found
             box = QMessageBox(QMessageBox.Warning, APP_NAME, "", parent=self)
             go = settings = None
@@ -1688,6 +1713,7 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     ensure_app()
     ensure_registered()
     native.name_app(APP_NAME)
+    trouble.listen()
     app = QApplication.instance() or Application(argv)
     icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
     if icon.is_file():

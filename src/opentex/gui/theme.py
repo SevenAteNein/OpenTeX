@@ -400,7 +400,7 @@ def stylesheet(c: Colors) -> str:
     QMenuBar::item:selected {{ background: {c.hover}; border-radius: 5px; }}
     QStatusBar {{ background: {c.toolbar}; color: {c.muted}; border-top: 1px solid {c.border}; }}
     QDockWidget {{ color: {c.text}; }}
-    QDockWidget::title {{ background: {c.sidebar}; padding: 6px 10px; text-align: center; }}
+    QMainWindow::separator {{ background: {c.border}; width: 1px; height: 1px; }}
     QLabel#muted {{ color: {c.muted}; }}
     QFrame#texNotice {{ background: {c.toolbar}; border: none; border-top: 1px solid {c.border}; }}
     QFrame#texNotice QLabel {{ background: transparent; }}

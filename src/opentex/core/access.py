@@ -18,6 +18,8 @@ def trouble(folder: Path) -> tuple[str, OSError] | None:
     try:
         with os.scandir(folder) as entries:
             next(entries, None)
+    except (FileNotFoundError, NotADirectoryError):
+        return None  # no question of permission: opening it says so
     except OSError as e:
         return "closed", e
     try:

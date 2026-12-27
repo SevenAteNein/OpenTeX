@@ -577,7 +577,7 @@ msgid "No compile errors to fix. Compile first."
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
-msgid "<p><b>AI assistant</b></p><p>Ask questions about the open file, explain a selection, or get help with compile errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p><p>Nothing is sent until you ask.</p>"
+msgid "<p>Ask questions about the open file, explain a selection, or get help with compile errors. Configure a provider in Settings → AI: a local model through Ollama works without a key.</p><p>Nothing is sent until you ask.</p>"
 msgstr ""
 
 #: src/opentex/gui/ai_panel.py
@@ -921,6 +921,13 @@ msgid "Added to the preamble: {packages}"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#, python-brace-format
+msgid ""
+"Cannot open {path}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Save as a custom template"
 msgstr ""
 
@@ -1172,13 +1179,6 @@ msgstr[1] ""
 
 #: src/opentex/gui/app.py
 msgid "nobody else here yet"
-msgstr ""
-
-#: src/opentex/gui/app.py
-#, python-brace-format
-msgid ""
-"Cannot open {path}:\n"
-"{error}"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -4180,6 +4180,11 @@ msgstr ""
 
 #: src/opentex/gui/texsetup.py
 msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."
+msgstr ""
+
+#: src/opentex/gui/trouble.py
+#, python-brace-format
+msgid "Something went wrong: {error}"
 msgstr ""
 
 #: src/opentex/gui/undo.py

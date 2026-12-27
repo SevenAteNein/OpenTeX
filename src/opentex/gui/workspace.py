@@ -1384,7 +1384,10 @@ class Workspace(QWidget):
     def _centre_line(self) -> None:
         """The line before the last button is in the middle: the counts leave room beside them, two spaces of their font."""
         self.b_warnings.ensurePolished()
-        self._beside_line.setFixedWidth(max(0, 2 * self.b_warnings.fontMetrics().horizontalAdvance(" ") - 5))
+        wide = max(0, 2 * self.b_warnings.fontMetrics().horizontalAdvance(" ") - 5)
+        self._beside_line.setFixedWidth(wide)
+        row = self.typeset_bar.layout()
+        row.setContentsMargins(12, 3, wide + 2 * row.spacing(), 3)  # the last button has as much on its right as on its left
 
     def refresh_totals(self) -> None:
         """Lines and words of the project's documents, and the size of all its files."""

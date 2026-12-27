@@ -182,13 +182,12 @@ def test_the_line_before_the_output_button_is_in_the_middle(window):
 
 def test_the_assistant_the_palette_and_the_sidebar_slide_alike(window):
     from PySide6.QtGui import QPainter
-    from PySide6.QtWidgets import QAbstractButton
 
     from opentex.gui.motion import DRAWER, _Drawer
 
     _still(window)
     dock = window.docks[0]
-    close = dock.findChild(QAbstractButton, "qt_dockwidget_closebutton")
+    close = dock.titleBarWidget().b_close
     pairs = [
         ((window.a_ai.trigger, dock, False, True), (close.click, dock, False, False)),
         ((window.command_palette, window.side, False, True), (window.command_palette, window.side, False, False)),
