@@ -1,0 +1,24 @@
+{
+  "id": "grant-wenner-gren",
+  "name": "Wenner-Gren fieldwork grant",
+  "description": "An application for a Dissertation Fieldwork Grant of the Wenner-Gren Foundation: abstract, the project questions with their word limits, two budgets, and bibliography.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "wenner-gren",
+    "anthropology",
+    "fieldwork",
+    "dissertation"
+  ],
+  "colors": [
+    "#b45309",
+    "#4d7c0f"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "references.bib"
+  ]
+}

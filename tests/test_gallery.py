@@ -4,7 +4,9 @@ import os
 
 import pytest
 
+from conftest import needs_tex
 from opentex.core import templates as tpl
+from opentex.core.compiler import compile_project
 from opentex.core.project import create_project
 
 TEX = "% !TEX program = xelatex\n\\documentclass{article}\n\\begin{document}\nHello\n\\end{document}\n"
@@ -47,6 +49,26 @@ def test_legal_templates_are_in_two_groups():
     assert found["petition"] == {"petition-district-court", "petition-circuit-court"} and not found["legal"]
     chambers = ("us-senate", "us-house", "texas-senate", "texas-house", "bundestag", "bundesrat")
     assert found["parliamentary"] == {f"bill-{c}" for c in chambers}
+
+
+def test_grants_and_letters():
+    found = {c: {t.id for t in tpl.list_templates() if t.category == c} for c in ("grant", "grant-application", "statement", "letter")}
+    assert tpl.within("grant") == {"grant", "grant-application", "statement"} and not found["grant"]
+    funders = ("nsf", "nih", "cdc", "neh", "wenner-gren", "max-planck", "dfg", "erc")
+    assert found["grant-application"] == {f"grant-{f}" for f in funders}
+    assert found["statement"] == {"cover-letter", "statement-of-purpose"} and found["letter"] == {"formal-letter"}
+
+
+@needs_tex
+def test_a_part_that_is_too_long(tmp_path):
+    p = create_project(tmp_path, "g", "grant-max-planck")  # needs no BibTeX
+    r = compile_project(p, backend="engine")
+    assert r.ok and not r.diagnostics, [d.message for d in r.diagnostics]
+    text = p.read_text("parts/summary.tex")
+    p.write_text("parts/summary.tex", text.replace("\\end{upload}", "\\clearpage More.\n\\end{upload}"))
+    r = compile_project(p, backend="engine")
+    said = [d for d in r.diagnostics if "Research summary: 2 pages, but 1 allowed" in d.message]
+    assert r.ok and said and said[0].severity == "warning" and said[0].file == "parts/summary.tex"
 
 
 def test_nobody_adds_to_the_journals(tmp_path):
@@ -201,7 +223,7 @@ def test_overleaf_field(tmp_path, monkeypatch):
     d = gallery.NewProjectDialog(colors_for(True))
     d.show()
     names = [d.cats.item(i).text() for i in range(d.cats.count())]
-    assert names[-5:] == ["Theses", "Books", "Legal", "Petitions", "Parliamentary"]
+    assert names[-5:] == ["Petitions", "Parliamentary", "Grants", "Grant applications", "Cover letters and declarative statements"]
     box = d.imports
     assert box.drawer.height() == 0
     box.menu.actions()[0].trigger()

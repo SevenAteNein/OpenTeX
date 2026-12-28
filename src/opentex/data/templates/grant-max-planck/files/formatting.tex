@@ -1,0 +1,49 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What the Max Planck Society asks for (questions and answers on the open-topic
+% call) ----------------------------------------------------------------------
+% Research summary and proposal: Times New Roman of 11 points, double-spaced, with
+% margins of 25 mm on all four sides.
+\usepackage{iftex}
+\iftutex  % XeLaTeX and LuaLaTeX: the real Times New Roman, if it is installed
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\else     % pdfLaTeX: TeX Gyre Termes, which is as wide and as high
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{tgtermes}
+\fi
+\usepackage{microtype}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=3pt,topsep=2pt,leftmargin=1.6em}
+\setcounter{secnumdepth}{0}
+\titleformat{\section}{\normalfont\bfseries}{}{0pt}{}
+\titlespacing{\section}{0pt}{4pt}{0pt}
+\newcommand{\parttitle}[1]{{\large\bfseries #1\par}}
+\newcommand{\important}{\textbf{[Most important]}\ }
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}

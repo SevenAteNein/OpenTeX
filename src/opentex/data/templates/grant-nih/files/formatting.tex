@@ -1,0 +1,46 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What NIH asks for ("Format Attachments") -------------------------------
+% 11 points or more, no more than 15 characters in an inch and six lines in an
+% inch, margins of at least half an inch, and one column. No headers, footers, or
+% page numbers: NIH adds them. Links are not allowed unless the funding
+% opportunity says so, so there is no hyperref here.
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella}  % Palatino, one of the recommended fonts
+\usepackage{microtype}
+\usepackage[letterpaper,margin=0.75in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[numbers,sort&compress]{natbib}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing{\section}{0pt}{8pt}{2pt}
+\titleformat{\subsection}{\normalfont\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing{\subsection}{0pt}{6pt}{1pt}
+
+\newcommand{\parttitle}[1]{{\Large\bfseries #1\par}\vspace{4pt}}
+\newcommand{\aim}[2]{\textbf{Aim #1: #2}\quad\ignorespaces}
+\renewcommand{\bibsection}{}  % the part has its own title
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}

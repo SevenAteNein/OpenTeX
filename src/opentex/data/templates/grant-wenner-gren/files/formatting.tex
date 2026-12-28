@@ -1,0 +1,35 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella}
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{muted}{HTML}{6B7280}
+\definecolor{accent}{HTML}{B45309}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\setcounter{secnumdepth}{0}
+\titleformat{\section}{\normalfont\Large\bfseries}{}{0pt}{}
+\titlespacing{\section}{0pt}{16pt}{4pt}
+
+% \question{3a}{Research methodology: Plan A}{1000 words}
+\newcommand{\question}[3]{\par\addvspace{12pt}%
+  {\raggedright\bfseries\textcolor{accent}{#1}\quad #2\par}\nopagebreak
+  {\small\color{muted}At most #3\par}\nopagebreak\vspace{2pt}}
+\newcommand{\limit}[1]{{\small\color{muted}#1\par}}
+\renewcommand{\bibsection}{}  % the part has its own title
+\renewcommand{\bibfont}{\small}

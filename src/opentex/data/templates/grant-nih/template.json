@@ -1,0 +1,30 @@
+{
+  "id": "grant-nih",
+  "name": "NIH research plan",
+  "description": "The attachments of an application to the US National Institutes of Health (R01): summary, narrative, specific aims, 12-page research strategy, and references.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "nih",
+    "funding",
+    "r01",
+    "usa"
+  ],
+  "colors": [
+    "#0369a1",
+    "#7c3aed"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "parts/aims.tex",
+    "parts/strategy.tex",
+    "parts/references.tex",
+    "parts/summary.tex",
+    "parts/narrative.tex",
+    "parts/data.tex",
+    "references.bib"
+  ]
+}

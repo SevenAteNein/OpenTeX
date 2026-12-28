@@ -1,0 +1,23 @@
+{
+  "id": "grant-dfg",
+  "name": "DFG project proposal",
+  "description": "The project description of a proposal to the German Research Foundation (Deutsche Forschungsgemeinschaft), with the numbered sections of its form 54.01 and their page limits.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "dfg",
+    "sachbeihilfe",
+    "funding",
+    "germany"
+  ],
+  "colors": [
+    "#1e40af",
+    "#64748b"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

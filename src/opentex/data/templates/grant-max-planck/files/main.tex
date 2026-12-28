@@ -1,0 +1,38 @@
+% =====================================================================
+%  OpenTeX -- Max Planck Research Group
+% ---------------------------------------------------------------------
+%  An application to lead a Max Planck Research Group, after the Max Planck
+%  Society's answers to questions about its open-topic call (mpg.de, read in
+%  December 2026). The next call is announced for September 2027.
+%
+%  You apply in English, to one of three sections, and through the portal only.
+%  The proposal has at most
+%       3 pages  Biology and Medicine; Chemistry, Physics and Technology
+%       5 pages  Human Sciences
+%  with references, figures, and tables: set it below. Biology and Medicine does not
+%  ask for a font and spacing. You also need your three most important papers, and two
+%  referees who upload their letters themselves.
+%  Institutes also announce groups of their own, and then say what they want.
+%
+%  Each part is a file in parts/. For one alone, name it after \input{formatting}:
+%       \includeonly{parts/proposal}
+%  TeX warns when a part is longer than it may be.
+%  The person, project, and works in this template are made up.
+%  Engine: pdfLaTeX. With XeLaTeX or LuaLaTeX, the font is Times New Roman itself.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{parts/proposal}
+
+\newcommand{\applicant}{Dr.~Alex Example}
+\newcommand{\groupname}{Physics of Thawing Ground}
+\newcommand{\institute}{Max Planck Institute for \dots}
+\newcommand{\proposalpages}{3}  % 5 in the Human Sciences Section
+
+\begin{document}
+\include{parts/letter}
+\include{parts/cv}
+\include{parts/publications}
+\include{parts/summary}
+\include{parts/proposal}
+\end{document}

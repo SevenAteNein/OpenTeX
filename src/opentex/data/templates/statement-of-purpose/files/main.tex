@@ -1,0 +1,96 @@
+% =====================================================================
+%  OpenTeX -- Statement of purpose
+% ---------------------------------------------------------------------
+%  A statement of purpose for a PhD program, on two pages. The comments say what each
+%  part is for. Names, projects, and publications are made up: tell your own story.
+%  Many programs limit the words or pages, or ask questions of their own. Look those up
+%  first.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- You ---------------------------------------------------------------------
+\newcommand{\applicant}{Alex Example}
+\newcommand{\program}{Computer Science, PhD, Fall 2027}
+
+% ---- The university: change these for each application -------------------------
+\newcommand{\university}{Example University}
+\newcommand{\professorone}{Prof.~Robin Sample}
+\newcommand{\professortwo}{Prof.~Kim Specimen}
+\newcommand{\professorthree}{Prof.~Sam Placeholder}
+
+\begin{document}
+
+% ---- Why graduate school, and what do you want to study? Keep it broad: the details
+%      come later. -------------------------------------------------------------
+I want to build computer systems that stay fast when they grow, and that people can still
+understand when they fail. Two years as a master's student at \textbf{Sample Institute of
+Technology}, and two more as a research engineer in the systems group of \textbf{Example
+Labs}, have shown me that these two wishes belong together. My interests are
+\textbf{distributed systems} and \textbf{infrastructure for machine learning}, and my work
+has been published at \textbf{Example Systems Conference} \pub{p:relay} and \textbf{Sample
+Data Conference} \pub{p:strata}. A PhD at \university{} is the next step toward a life in
+research.
+
+% ---- Two or three projects, with 10 to 12 lines each: the problem, your idea, what you did,
+%      what came of it, and what happens now. ------------------------------------
+% Project 1: the strongest one
+Training a model on many machines often means that most of them wait. At Example Labs, I
+asked where the time goes, and found that in our cluster a third of it was spent moving data
+that had not changed. With \textbf{Jo Mentor}, I designed \textbf{Relay} \pub{p:relay}, which
+lets machines pass on only what is new, and decides by itself when it is cheaper to compute a
+value again than to send it. I wrote the scheduler, and led the evaluation on 128~machines, in
+which training took 40\,\% less time. What I learned goes beyond the numbers: our first design
+was faster, but nobody could explain its behavior, so we gave it up. Relay was presented at
+\textbf{Example Systems Conference 2025}, and two teams use it every day.
+
+% Project 2: what you are working on now
+This made me curious about the other half of the problem, \textbf{serving models} once they
+are trained. Requests differ in difficulty, but systems treat them alike. In our current
+project, \textbf{Ladder} \pub{p:ladder}, easy requests leave the model early, and those that
+remain are gathered into new groups, so that the hardware stays busy. I have built the
+prototype, and am now measuring for which kinds of requests it helps, and for which it does
+not.
+
+% Project 3: where you come from
+My path into research began with my master's thesis at Sample Institute of Technology, advised
+by \textbf{Prof.~Chris Advisor}. Records that change over time, such as maps or networks, are
+usually stored as a copy for each day, and each question is answered again for each copy.
+\textbf{Strata} \pub{p:strata} stores the changes instead, and computes only what they affect.
+It was published at \textbf{Sample Data Conference 2023}, and a public transport agency uses it
+to plan its timetables. An early version won the second prize in a \textbf{student research
+competition}.
+
+% ---- What you did besides research: grades, teaching, service, work --------------
+Research needs a foundation, and people who share it. I finished my master's degree at the top
+of my class, and was a teaching assistant for two courses, where I rewrote the exercises on
+concurrency after seeing the same misunderstanding for the third time. I have served on two
+\textbf{artifact evaluation committees}. Trying to repeat the results of others taught me what
+a paper has to say so that somebody can. From my time in industry, I bring the habit of
+finishing things, and of writing them down for whoever comes next.
+
+% ---- Why this university? With whom would you like to work, and why? --------------
+At \university, I would like to work on systems that adapt to what they are asked to do, and
+can explain what they did. \textbf{\professorone}'s work on scheduling asks the question that I
+met in Relay, and answers it more generally. \textbf{\professortwo}'s group builds the tools for
+understanding slow systems that I wished for. With \textbf{\professorthree}, I would like to find
+out how far the ideas of Strata carry in learning on graphs. Name here what you have read of
+theirs, and what you would ask them. This is the paragraph that nobody else can write for you.
+
+% ---- Summary: three or four lines -------------------------------------------------
+I bring experience in research, the craft of building systems that others rely on, and
+questions that I cannot leave alone. I would be glad to work on them at \university.
+
+% ---- Publications ---------------------------------------------------------------
+\bigskip
+\begin{publications}
+  \item\label{p:relay} \underline{Alex Example}, Jo Mentor. ``Relay: Sending Only What Is New.''
+    \textbf{Example Systems Conference}, July 2025. \url{https://example.org/relay.pdf}
+  \item\label{p:ladder} \underline{Alex Example}, Jo Mentor. ``Ladder: Serving Models That Stop
+    Early.'' \textbf{Work in progress}
+  \item\label{p:strata} \underline{Alex Example}, Chris Advisor. ``Strata: Computing on Change.''
+    \textbf{Sample Data Conference}, April 2023. \url{https://example.org/strata.pdf}
+\end{publications}
+
+\end{document}

@@ -1,0 +1,22 @@
+{
+  "id": "formal-letter",
+  "name": "Formal letter",
+  "description": "A formal letter with sender, recipient, reference, subject line, signature, enclosures, and copies, for authorities, companies, and institutions.",
+  "category": "letter",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "letter",
+    "formal",
+    "business",
+    "correspondence"
+  ],
+  "colors": [
+    "#fb923c",
+    "#9a3412"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "grant-erc",
+  "name": "ERC Starting Grant",
+  "description": "A proposal for a Starting or Consolidator Grant of the European Research Council: part B1 with synopsis and track record, and part B2 with the implementation.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "erc",
+    "european union",
+    "funding",
+    "horizon"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#eab308"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "b1/cover.tex",
+    "b1/proposal.tex",
+    "b1/cv.tex",
+    "b2/proposal.tex",
+    "b2/funding.tex",
+    "references.bib"
+  ]
+}

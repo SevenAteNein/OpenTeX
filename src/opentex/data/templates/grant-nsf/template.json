@@ -1,0 +1,31 @@
+{
+  "id": "grant-nsf",
+  "name": "NSF proposal",
+  "description": "A research proposal to the US National Science Foundation: project summary, 15-page description, references, budget justification, facilities, and plans.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "nsf",
+    "funding",
+    "proposal",
+    "usa"
+  ],
+  "colors": [
+    "#1d4ed8",
+    "#0f766e"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "parts/summary.tex",
+    "parts/description.tex",
+    "parts/references.tex",
+    "parts/budget.tex",
+    "parts/facilities.tex",
+    "parts/data.tex",
+    "parts/mentoring.tex",
+    "references.bib"
+  ]
+}

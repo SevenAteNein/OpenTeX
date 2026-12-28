@@ -1,0 +1,47 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What NEH asks for (program announcement of 2026) ------------------------
+% A readable font such as Times New Roman of 11 points or more, single-spaced,
+% letter paper, margins of at least one inch, and no headers in the narrative.
+\usepackage{iftex}
+\iftutex  % XeLaTeX and LuaLaTeX: the real Times New Roman, if it is installed
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\else     % pdfLaTeX: TeX Gyre Termes, which is as wide and as high
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{tgtermes}
+\fi
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{empty}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.3em}
+\titleformat{\section}{\normalfont\bfseries}{\alph{section}.}{0.4em}{}
+\titlespacing{\section}{0pt}{8pt}{2pt}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titlespacing{\subsection}{0pt}{7pt}{2pt}
+
+\newcommand{\parttitle}[1]{{\noindent\large\bfseries #1\par}\vspace{4pt}}
+\renewcommand{\bibsection}{}  % the part has its own title
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}

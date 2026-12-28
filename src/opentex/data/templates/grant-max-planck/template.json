@@ -1,0 +1,28 @@
+{
+  "id": "grant-max-planck",
+  "name": "Max Planck Research Group",
+  "description": "An application to lead a Max Planck Research Group: cover letter, curriculum vitae, publications, research summary, and research proposal in the required format.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "max planck",
+    "mpg",
+    "research group",
+    "germany"
+  ],
+  "colors": [
+    "#047857",
+    "#334155"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "parts/letter.tex",
+    "parts/cv.tex",
+    "parts/publications.tex",
+    "parts/summary.tex",
+    "parts/proposal.tex"
+  ]
+}

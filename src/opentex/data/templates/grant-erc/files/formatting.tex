@@ -1,0 +1,59 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What the ERC asks for (Information for Applicants, version 11.0) ----------
+% A4, Times New Roman, Arial, or similar of 11 points or more, single-spaced, margins of
+% 2 cm at the sides and 1.5 cm at the bottom, and a header on every page with the last
+% name of the Principal Investigator, the acronym, and the part.
+\usepackage{iftex}
+\iftutex  % XeLaTeX and LuaLaTeX: the real Times New Roman, if it is installed
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\else     % pdfLaTeX: TeX Gyre Termes, which is as wide and as high
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{tgtermes}
+\fi
+\usepackage{microtype}
+\usepackage[a4paper,hmargin=2cm,top=2.2cm,bottom=1.5cm,headheight=14pt,headsep=12pt,footskip=0.8cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks,pageanchor=false]{hyperref}  % B1 and B2 both begin with page 1
+
+\newcommand{\proposalpart}{Part B1}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small \piname}
+\fancyhead[C]{\small \proposalpart}
+\fancyhead[R]{\small \acronym}
+\fancyfoot[C]{\small \thepage}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\setcounter{secnumdepth}{0}
+\titleformat{\section}{\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing{\section}{0pt}{9pt}{2pt}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titlespacing{\subsection}{0pt}{7pt}{1pt}
+
+\newcommand{\parttitle}[1]{{\centering\Large\bfseries #1\par}\vspace{6pt}}
+\renewcommand{\bibsection}{\section{References}}
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}

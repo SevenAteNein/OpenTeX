@@ -1,0 +1,30 @@
+% =====================================================================
+%  OpenTeX -- NIH research plan
+% ---------------------------------------------------------------------
+%  The attachments of a research application (R01) to the US National Institutes
+%  of Health, after its application guide (SF424 R&R, forms version I), "Format
+%  Attachments", and "Page Limits" (September 2026).
+%
+%  Each part is a file in parts/, and is uploaded as a PDF of its own. For the
+%  PDF of one part alone, name it after \input{formatting}:
+%       \includeonly{parts/strategy}
+%  TeX warns when a part is longer than it may be. The Research Strategy has 12
+%  pages for an R01, and 6 for an R03 or R21: change it in parts/strategy.tex.
+%
+%  What the funding opportunity (NOFO) says goes before the guide. CDC's research
+%  grants use these forms too, with page limits of their own.
+%  The project, people, and works in this template are made up.
+%  Engine: pdfLaTeX, with BibTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{parts/strategy}
+
+\begin{document}
+\include{parts/aims}
+\include{parts/strategy}
+\include{parts/references}
+\include{parts/summary}
+\include{parts/narrative}
+\include{parts/data}
+\end{document}

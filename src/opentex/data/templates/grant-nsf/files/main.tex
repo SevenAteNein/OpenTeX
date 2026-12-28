@@ -1,0 +1,31 @@
+% =====================================================================
+%  OpenTeX -- NSF proposal
+% ---------------------------------------------------------------------
+%  A research proposal to the US National Science Foundation, after chapter II
+%  of its Proposal & Award Policies & Procedures Guide (PAPPG, NSF 24-1).
+%
+%  Each part is a file in parts/, and Research.gov takes each by itself. For
+%  the PDF of one part alone, name it after \input{formatting}:
+%       \includeonly{parts/description}
+%  TeX warns when a part is longer than it may be.
+%
+%  NSF plans to replace this guide in early 2027, and the solicitation goes
+%  before the guide in any case: read both before you submit.
+%  The project, people, and works in this template are made up.
+%  Engine: pdfLaTeX, with BibTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{parts/description}
+
+\newcommand{\projecttitle}{Listening to Small Rivers: A Low-Cost Acoustic Network for Flash Floods}
+
+\begin{document}
+\include{parts/summary}
+\include{parts/description}
+\include{parts/references}
+\include{parts/budget}
+\include{parts/facilities}
+\include{parts/data}
+\include{parts/mentoring}  % only if you ask for money for postdocs or graduate students
+\end{document}

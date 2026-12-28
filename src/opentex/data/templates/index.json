@@ -9,7 +9,9 @@
     "poster",
     "cv",
     "cv-xelatex",
+    "formal-letter",
     "cover-letter",
+    "statement-of-purpose",
     "book",
     "homework",
     "lab-report",
@@ -24,6 +26,14 @@
     "bill-texas-house",
     "bill-bundestag",
     "bill-bundesrat",
+    "grant-nsf",
+    "grant-nih",
+    "grant-cdc",
+    "grant-neh",
+    "grant-wenner-gren",
+    "grant-max-planck",
+    "grant-dfg",
+    "grant-erc",
     "journal-ieee",
     "journal-nature",
     "journal-elsevier",
@@ -94,6 +104,20 @@
       "id": "parliamentary",
       "label": "Parliamentary",
       "parent": "legal"
+    },
+    {
+      "id": "grant",
+      "label": "Grants"
+    },
+    {
+      "id": "grant-application",
+      "label": "Grant applications",
+      "parent": "grant"
+    },
+    {
+      "id": "statement",
+      "label": "Cover letters and declarative statements",
+      "parent": "grant"
     },
     {
       "id": "other",

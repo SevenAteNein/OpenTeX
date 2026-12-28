@@ -1,0 +1,31 @@
+% =====================================================================
+%  OpenTeX -- NEH fellowship
+% ---------------------------------------------------------------------
+%  An application for a fellowship of the US National Endowment for the
+%  Humanities, after its program announcement of 2026.
+%
+%  Each part is a file in parts/, and is uploaded as a PDF of its own, with the
+%  name that it has here: narrative.pdf, workplan.pdf, bibliography.pdf, and
+%  resume.pdf. For the PDF of one part alone, name it after \input{formatting}:
+%       \includeonly{parts/narrative}
+%  TeX warns when a part is longer than it may be. Citations count too.
+%
+%  In 2026, NEH accepted only projects on American history and culture, and on
+%  Western civilization. Read the announcement of your year before you begin.
+%  Text that an AI has written has to be marked as such, by a footnote for
+%  example.
+%  The project, people, and works in this template are made up.
+%  Engine: pdfLaTeX, with BibTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{parts/narrative}
+
+\newcommand{\applicant}{Alex Example}
+
+\begin{document}
+\include{parts/narrative}
+\include{parts/workplan}
+\include{parts/bibliography}
+\include{parts/resume}
+\end{document}

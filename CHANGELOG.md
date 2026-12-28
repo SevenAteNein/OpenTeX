@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+
+- Ten new templates. *Grants → Grant applications* has the National Science Foundation, the National Institutes of Health, the Centers for Disease Control and Prevention, the National Endowment for the Humanities, the Wenner-Gren Foundation, the Max Planck Society, the Deutsche Forschungsgemeinschaft, and the European Research Council, each after its own guide.
+- Where a funder limits the pages of a part, TeX warns when it is longer.
+- *Grants → Cover letters and declarative statements* has a statement of purpose for a PhD program, and the cover letter, which was in *Letters*. In its place there is a formal letter.
+
 ## 0.24.0
 
 - The outline has two tabs: *CONTENTS*, and *TO-DOs* with what is after `#TODO` or `#TO-DO` in the source, below the grayed titles of its sections. A double click, or a click on the page and line, goes there.

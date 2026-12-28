@@ -2,7 +2,7 @@
   "id": "cover-letter",
   "name": "Cover letter",
   "description": "A one-page cover letter with a letterhead that matches the Modern CV template.",
-  "category": "letter",
+  "category": "statement",
   "engine": "pdflatex",
   "main": "main.tex",
   "tags": [

@@ -1,0 +1,28 @@
+{
+  "id": "grant-neh",
+  "name": "NEH fellowship",
+  "description": "An application for a fellowship of the US National Endowment for the Humanities: three-page narrative, work plan, bibliography, and résumé.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "neh",
+    "fellowship",
+    "humanities",
+    "usa"
+  ],
+  "colors": [
+    "#9f1239",
+    "#1e3a8a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "parts/narrative.tex",
+    "parts/workplan.tex",
+    "parts/bibliography.tex",
+    "parts/resume.tex",
+    "references.bib"
+  ]
+}

@@ -1,0 +1,32 @@
+% =====================================================================
+%  OpenTeX -- CDC application
+% ---------------------------------------------------------------------
+%  An application for a non-research grant or cooperative agreement of the US
+%  Centers for Disease Control and Prevention.
+%
+%  CDC sets the headings, their order, and the pages in each notice of funding
+%  opportunity (NOFO), and wants them exactly so. These are from a notice of 2026
+%  (CDC-RFA-DP-26-0233), and the cost categories are also from CDC's Budget
+%  Preparation Guidelines (September 2025). Compare them with your notice first.
+%  For research, CDC uses the forms of NIH: see the "NIH research plan" template.
+%
+%  Each part is a file in parts/, and is uploaded as a PDF of its own. For the
+%  PDF of one part alone, name it after \input{formatting}:
+%       \includeonly{parts/narrative}
+%  TeX warns when a part is longer than it may be: pages beyond that are not read.
+%  The organization, people, places, and amounts in this template are made up.
+%  Engine: pdfLaTeX. With XeLaTeX or LuaLaTeX, the font is Times New Roman itself.
+% =====================================================================
+\documentclass[12pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{parts/narrative}
+
+\newcommand{\projecttitle}{Cool Together: Preventing Heat Illness in Example County}
+\newcommand{\organization}{Example County Health Department}
+\newcommand{\opportunity}{CDC-RFA-XX-00-0000}
+
+\begin{document}
+\include{parts/abstract}
+\include{parts/narrative}
+\include{parts/budget}
+\end{document}

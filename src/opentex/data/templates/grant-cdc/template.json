@@ -1,0 +1,26 @@
+{
+  "id": "grant-cdc",
+  "name": "CDC application",
+  "description": "An application for a non-research award of the US Centers for Disease Control and Prevention: abstract, 20-page project narrative with work plan, and budget narrative.",
+  "category": "grant-application",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "grant",
+    "cdc",
+    "funding",
+    "public health",
+    "usa"
+  ],
+  "colors": [
+    "#075985",
+    "#ca8a04"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex",
+    "parts/abstract.tex",
+    "parts/narrative.tex",
+    "parts/budget.tex"
+  ]
+}

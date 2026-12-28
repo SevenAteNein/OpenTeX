@@ -1,0 +1,45 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What NSF asks for (PAPPG, NSF 24-1, chapter II.C.2) ---------------------
+% Computer Modern or Times New Roman of 11 points or more, or Arial, Courier
+% New, or Palatino Linotype of 10 or more; no more than six lines in an inch;
+% margins of at least one inch, with nothing in them. Research.gov adds the
+% page numbers, so the files have none.
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{url}
+
+\pagestyle{empty}
+\setlist{itemsep=2pt,topsep=4pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing{\section}{0pt}{10pt}{4pt}
+\titleformat{\subsection}{\normalfont\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing{\subsection}{0pt}{8pt}{3pt}
+
+\newcommand{\parttitle}[1]{{\centering\Large\bfseries #1\par}\vspace{8pt}}
+\renewcommand{\bibsection}{}  % the part has its own title
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}

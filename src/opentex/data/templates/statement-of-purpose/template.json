@@ -1,0 +1,23 @@
+{
+  "id": "statement-of-purpose",
+  "name": "Statement of purpose",
+  "description": "A statement of purpose for a PhD program: motivation, past projects, accomplishments, why this university, and numbered publications.",
+  "category": "statement",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "statement",
+    "phd",
+    "application",
+    "graduate school",
+    "letter"
+  ],
+  "colors": [
+    "#6d28d9",
+    "#0e7490"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

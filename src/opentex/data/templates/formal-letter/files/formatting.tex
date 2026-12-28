@@ -1,0 +1,44 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgpagella}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}  % letterpaper in North America
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+\raggedbottom
+
+% ---- The parts of the letter. What is empty in main.tex is left out. ----------
+\makeatletter
+\newcommand{\ifgiven}[2]{\begingroup\edef\x{\detokenize\expandafter{#1}}\ifx\x\@empty\endgroup\else\endgroup#2\fi}
+\makeatother
+\newcommand{\opening}[1]{%
+  \begin{flushright}\begin{tabular}{@{}l@{}}
+    \textbf{\sendername}\\ \senderaddress\\ \sendercontact
+  \end{tabular}\end{flushright}
+  \vspace{1.2em}
+  \begin{tabular}{@{}l@{}}\recipient\end{tabular}\par
+  \vspace{1.6em}
+  \letterdate\par
+  \ifgiven{\yourreference}{Your reference: \yourreference\par}%
+  \ifgiven{\ourreference}{My reference: \ourreference\par}%
+  \vspace{0.8em}
+  {\bfseries\raggedright \subject\par}
+  \vspace{0.4em}
+  #1\par}
+\newcommand{\closing}[1]{%
+  \par\vspace{0.4em}\begin{minipage}{\textwidth}\setlength{\parskip}{8pt}%
+  #1\par\vspace{3.2em}\sendername\par
+  \vspace{1em}\small
+  \ifgiven{\enclosures}{Enclosures: \enclosures\par}%
+  \ifgiven{\copies}{Copy to: \copies\par}%
+  \end{minipage}}

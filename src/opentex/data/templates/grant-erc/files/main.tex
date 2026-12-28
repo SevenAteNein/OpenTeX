@@ -1,0 +1,38 @@
+% =====================================================================
+%  OpenTeX -- ERC Starting Grant
+% ---------------------------------------------------------------------
+%  A proposal for a Starting or Consolidator Grant of the European Research Council,
+%  after its Information for Applicants to the calls of 2027 (version 11.0, July 2026).
+%
+%  Part B1: a cover page, Part I of the scientific proposal (5 pages), and curriculum
+%           vitae and track record (4 pages). The first step of the evaluation reads
+%           only this.
+%  Part B2: Part II of the scientific proposal (7 pages), and the funding ID.
+%  References and the funding ID do not count. TeX warns when a part is too long.
+%
+%  B1 and B2 are uploaded as two PDFs. For one of them, activate its line below.
+%  The ERC has templates of its own in the submission system, and wants them used:
+%  compare the result with them before you submit. The budget is a form there.
+%  The project, people, and works in this template are made up.
+%  Engine: pdfLaTeX, with BibTeX. With XeLaTeX or LuaLaTeX, the font is Times New
+%  Roman itself.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+%\includeonly{b1/cover,b1/proposal,b1/cv}
+%\includeonly{b2/proposal,b2/funding}
+
+\newcommand{\piname}{Example}                      % last name, for the header
+\newcommand{\pifullname}{Alex Example}
+\newcommand{\hostinstitution}{Example University}
+\newcommand{\acronym}{HARBORS}
+\newcommand{\projecttitle}{Harbors Without Ships: How Coastal Towns Outlived Their Trade}
+\newcommand{\duration}{60}                         % months
+
+\begin{document}
+\include{b1/cover}
+\include{b1/proposal}
+\include{b1/cv}
+\include{b2/proposal}
+\include{b2/funding}
+\end{document}

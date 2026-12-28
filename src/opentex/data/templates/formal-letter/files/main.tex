@@ -1,0 +1,49 @@
+% =====================================================================
+%  OpenTeX -- Formal letter
+% ---------------------------------------------------------------------
+%  A letter to an authority, a company, or an institution. Fill in what is below, and
+%  leave the braces empty where something does not apply: it is then left out.
+%  For applications, see the templates in "Cover letters and declarative statements".
+%  Names and addresses are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+% ---- Sender ------------------------------------------------------------------
+\newcommand{\sendername}{Alex Example}
+\newcommand{\senderaddress}{1 Example Street\\ 00000 Example City}
+\newcommand{\sendercontact}{alex@example.com}
+
+% ---- Recipient ---------------------------------------------------------------
+\newcommand{\recipient}{Robin Sample\\ Office of Public Records\\ Sample City Hall\\ 200 Sample Square\\ 00000 Sample City}
+
+% ---- The letter --------------------------------------------------------------
+\newcommand{\letterdate}{\today}
+\newcommand{\yourreference}{PR-2026-0118}
+\newcommand{\ourreference}{}
+\newcommand{\subject}{Request for access to the building records of the old market hall}
+\newcommand{\enclosures}{copy of the letter of November~12, 2026; list of the records}
+\newcommand{\copies}{}
+
+\begin{document}
+\opening{Dear Robin Sample,}
+
+I am writing about the building records of the old market hall, which your office keeps
+under the reference above. I would like to consult them for a history of the building that
+the Example Historical Society will publish next year.
+
+In your letter of November~12, you asked which records I need. They are the plans of the
+original building, the permits for the alterations of 1926 and 1958, and the photographs
+that were taken before the restoration. A list with their numbers is enclosed.
+
+I can visit your office on any weekday in the second half of January, and would need about
+three hours. If some of the records cannot be shown, please let me know which ones, and for
+what reason. Copies would be welcome where the originals are too fragile, and I will gladly
+pay the usual fees.
+
+Thank you for your help. I look forward to hearing from you.
+
+\closing{Yours sincerely,}
+
+\end{document}

@@ -1,0 +1,58 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+% ---- What DFG asks for (form 54.01, 09/26) -----------------------------------
+% Not smaller than Arial of 11 points, with a line spacing of 1.2 or more. In the list
+% of publications, not smaller than 9 points.
+\usepackage{iftex}
+\iftutex  % XeLaTeX and LuaLaTeX: the real Arial, if it is installed
+  \usepackage{fontspec}
+  \IfFontExistsTF{Arial}{\setmainfont{Arial}}{\setmainfont{TeX Gyre Heros}}
+\else     % pdfLaTeX: TeX Gyre Heros, which is as wide and as high
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{tgheros}
+  \renewcommand{\familydefault}{\sfdefault}
+\fi
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\linespread{1.06}  % of 13.6 points: 1.3 times the size of the font
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\setcounter{secnumdepth}{5}
+\newcommand{\headingstyle}{\normalfont\bfseries\raggedright}
+\titleformat{\section}{\headingstyle\large}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\headingstyle}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\headingstyle\small}{\thesubsubsection}{0.7em}{}
+\titleformat{\paragraph}{\headingstyle\small}{\theparagraph}{0.7em}{}
+\titlespacing{\section}{0pt}{12pt}{3pt}
+\titlespacing{\subsection}{0pt}{8pt}{2pt}
+\titlespacing{\subsubsection}{0pt}{6pt}{1pt}
+\titlespacing{\paragraph}{0pt}{6pt}{1pt}
+
+\renewcommand{\bibsection}{}
+\renewcommand{\bibfont}{\footnotesize}  % 9 points
+
+% ---- One part of the application, with the pages that it may have -----------
+% \begin{upload}{Project Description}{15} ... \end{upload}
+% It begins on a page of its own. TeX warns when it is longer than allowed.
+\newcounter{firstpage}
+\newenvironment{upload}[2]
+  {\clearpage\def\uploadname{#1}\def\uploadlimit{#2}\setcounter{firstpage}{\value{page}}}
+  {\clearpage
+   \ifnum\numexpr\value{page}-\value{firstpage}\relax>\uploadlimit\relax
+     \PackageWarning{limits}{\uploadname: \the\numexpr\value{page}-\value{firstpage}\relax\space pages, but \uploadlimit\space allowed}%
+   \fi}
