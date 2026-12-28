@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- The outline has two tabs: *CONTENTS*, and *TO-DOs* with what is after `#TODO` or `#TO-DO` in the source, below the grayed titles of its sections. A double click, or a click on the page and line, goes there.
+- A click on a to-do opens a box to comment on it. What is said there is an ordinary comment, and also in *Comments and chat*.
+- A line that begins with `#TODO`, without a `%`, no longer stops TeX.
+- Pressing Shift, or another key that types nothing, at the end of a line no longer moves the cursor to the next line.
+
 ## 0.23.0
 
 - *Settings → Appearance → Accent colour* replaces the purple with any other colour. They are in bins of OKLCH: scroll, or press the chevrons, for lighter and darker ones.

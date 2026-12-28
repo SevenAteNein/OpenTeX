@@ -543,6 +543,20 @@ ignores. Copying the whole folder copies both.
 
 While co-working there is also a chat below the comments. It is gone when the session ends.
 
+### To-dos
+
+Write `#TODO` or `#TO-DO` in a source, and what is to be done after it on the same line:
+
+```latex
+% #TODO: ask the archive for the second volume
+```
+
+The outline in the sidebar has two tabs, *CONTENTS* and *TO-DOs*. The second one shows the open file's to-dos below the sections that they are in. A double click on
+a to-do goes to it, and so does a single click on its page and line. A single click on its text opens a box with what people say about it. These are ordinary
+comments, so the same entry is in *Comments and chat*, and the people you co-work with see it, too.
+
+In TeX documents, a line that begins with `#TODO` needs no `%`: TeX gets a copy that has one, and your file stays as it is. In Typst, put it in a comment (`//`).
+
 ## Colours
 
 Settings → Appearance chooses **Dark**, **Light**, or **Follow the system**, and where the colours come from:
@@ -705,7 +719,7 @@ Texifier features that OpenTeX does not have yet (Texifier Connect aside):
   - File encodings: reopen with another encoding, convert line endings.
   - Inserting images from a browser of the project's images.
 - **Outline and search**
-  - TODO markers and other marker sets (labels, citations, figures, tables) in the outline, with tag search and
+  - More marker sets (labels, citations, figures, tables) in the outline, with tag search and
     options for how deep the outline goes.
   - Project-wide search and replace with regular expressions, and a quick jump to any file, label, citation, section
     or line.

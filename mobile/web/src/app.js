@@ -27,6 +27,7 @@ import { AROUND, lacks, load, preambleEnd, surround } from "./macros.js";
 import * as N from "./notes.js";
 import * as ot from "./ot.js";
 import { outline } from "./outline.js";
+import { commentOutTodos, findTodos } from "./todos.js";
 import { cogs } from "./cogs.js";
 import * as P from "./project.js";
 import { asTex, hasR, knit, stop as stopR } from "./r.js";
@@ -101,9 +102,15 @@ function choose(options, from, beside = false, more = null) {
   const edge = from.closest("dialog")?.getBoundingClientRect().right ?? innerWidth;
   const x = Math.max(12, Math.min(middle - wide / 2, edge - 12 - wide));
   if (beside === "below") {
-    const y = Math.min(b.bottom + 12, innerHeight - 12 - menu.offsetHeight);
-    menu.style = `left: ${x}px; top: ${y}px; --at: ${middle - x}px`;
-    return;
+    // Above it only where there is more room; again as the menu grows.
+    choose.settle = () => {
+      const high = menu.offsetHeight;
+      const under = b.bottom + 24 + high <= innerHeight || b.top < innerHeight - b.bottom;
+      menu.classList.toggle("below", under);
+      menu.classList.toggle("above", !under);
+      menu.style = `left: ${x}px; ${under ? `top: ${Math.min(b.bottom + 12, innerHeight - 12 - high)}px` : `bottom: ${Math.min(innerHeight - b.top + 12, innerHeight - 12 - high)}px`}; --at: ${middle - x}px`;
+    };
+    return choose.settle();
   }
   menu.style = `left: ${x}px; bottom: ${innerHeight - b.top + 12}px; --at: ${middle - x}px`;
 }
@@ -416,7 +423,7 @@ async function compiled(quiet) {
     for (const f of open.names) {
       const contents = await (P.isText(f) ? files.text : files.read)(`${id}/${f}`);
       if (typeof contents === "string") texts.set(f, contents);
-      sources.push({ path: f, contents: typeof contents === "string" && /\.(tex|Rnw|Rtex)$/.test(f) ? P.commentOutMagic(contents) : contents });
+      sources.push({ path: f, contents: typeof contents === "string" && /\.(tex|Rnw|Rtex)$/.test(f) ? commentOutTodos(P.commentOutMagic(contents)) : contents });
     }
     const start = performance.now();
     const isTypst = P.isTypst(meta.main);
@@ -1209,18 +1216,53 @@ function pageOf(line) {
   if (!paged.at.has(key)) paged.at.set(key, find(open.places, asTex(open.file), line)[0]?.page ?? 0);
   return paged.at.get(key);
 }
+let withTodos = false;
+for (const [i, b] of [...$("outline-tabs").children].entries())
+  b.onclick = () => {
+    withTodos = i === 1;
+    contentsList();
+  };
+let tapped = null; // the to-do that was tapped once, which may become twice
+let asking = null; // the box about a to-do, while it is open
 function contentsList() {
+  $("outline-tabs").style.setProperty("--at", Number(withTodos));
+  for (const [i, b] of [...$("outline-tabs").children].entries()) {
+    b.classList.toggle("on", withTodos === (i === 1));
+    b.ariaSelected = String(withTodos === (i === 1));
+  }
+  $("outline").classList.toggle("todos", withTodos);
   const items = open?.file ? outline(open.text, open.file) : [];
   const top = Math.min(...items.map((i) => i.level));
+  const todos = withTodos && open?.file ? findTodos(open.text) : [];
+  if (todos.length) {
+    const all = [...items, ...todos.map((todo) => ({ todo, line: todo.line, title: todo.text || "To-do" }))].sort((a, b) => a.line - b.line);
+    let above = top - 1;
+    for (const i of all) i.todo ? (i.level = above + 1) : (above = i.level);
+    items.splice(0, items.length, ...all);
+  }
+  const base = items.length ? Math.min(...items.map((i) => i.level)) : 0;
   $("outline").replaceChildren(
     ...items.map((i) => {
       const page = pageOf(i.line);
       const b = el("button", { onclick: guard(() => edit(open.file, i.line)) }, el("span", { textContent: i.title }), el("i"), el("small", { textContent: `${page || ""} (ln. ${i.line})`.trim() }));
       b.ariaLabel = `${i.title}, ${page ? `page ${page}, ` : ""}line ${i.line}`;
-      b.style.paddingLeft = `${8 + 14 * (i.level - top)}px`;
+      b.style.paddingLeft = `${8 + 14 * (i.level - base)}px`;
+      if (i.todo) {
+        const go = b.onclick;
+        b.className = "todo";
+        b.onclick = (e) => {
+          const again = tapped?.line === i.line;
+          clearTimeout(tapped?.timer);
+          tapped = null;
+          // The dots end where the page and the line begin. A press of a key has no place, and opens the box.
+          if (again || (e.detail && e.clientX >= b.querySelector("small").getBoundingClientRect().left - 6)) return go(e);
+          tapped = { line: i.line, timer: setTimeout(() => ((tapped = null), aboutTodo(i.todo, b)), 300) };
+        };
+      }
       return el("li", {}, b);
     }),
-    ...(items.length ? [] : [el("li", {}, el("p", { textContent: "This file has no sections yet." }))]),
+    ...(withTodos && !todos.length ? [el("li", {}, el("p", { textContent: "Write #TODO or #TO-DO in a comment, and what is to be done after it." }))] : []),
+    ...(withTodos || items.length ? [] : [el("li", {}, el("p", { textContent: "This file has no sections yet." }))]),
   );
 }
 
@@ -1496,6 +1538,60 @@ function people() {
 }
 
 // ── comments and chat ──
+const drafts = new Map(); // what was typed about a to-do and not sent
+/** What people say about a to-do: the comments on its passage, which are those in the speech bubble's column. */
+function aboutTodo(todo, row_) {
+  const { file, text, notes: kept } = open;
+  const quote = text.slice(todo.start, todo.end);
+  const key = `${file}\n${quote}`;
+  const about = () => {
+    const now = open?.file === file ? open.text : text;
+    const same = findTodos(now).filter((t) => now.slice(t.start, t.end) === quote);
+    if (!same.length) return [];
+    const t = same.reduce((a, b) => (Math.abs(b.start - todo.start) < Math.abs(a.start - todo.start) ? b : a));
+    const [begins, start, end] = [now.lastIndexOf("\n", t.start - 1) + 1, t.start, t.end].map((i) => ot.point(now, i)); // a comment may be about the whole line
+    return [...kept.all.values()].filter((c) => c.file === file && c.quote && c.start >= begins && c.start < end && c.end > start).sort((a, b) => a.start - b.start || a.created - b.created);
+  };
+  const cards = el("div", { className: "talk" });
+  const field = el("textarea", { value: drafts.get(key) ?? "" });
+  drafts.delete(key);
+  const own = el("input", { type: "checkbox" });
+  const onlyMe = el("label", {}, own, "Only for me");
+  const all = el("button", { type: "button", className: "all", textContent: "Comments and chat", onclick: () => ($("menu").close(), tab("notes", true)) });
+  const ok = el("button", { type: "button", className: "primary" });
+  let now = [];
+  const draw = () => {
+    now = about();
+    const when = (t) => new Date(t * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+    const by = (x, more = []) => el("small", { textContent: [x.author || "You", ...more, when(x.created)].join(" · ") });
+    cards.replaceChildren(...now.map((c) => el("div", { className: `note${c.resolved ? " done" : ""}` },
+      el("div", { textContent: c.text }), by(c, c.private ? ["only for me"] : []),
+      ...c.replies.map((r) => el("div", { className: "reply" }, el("div", { textContent: r.text }), by(r))),
+      el("nav", {}, el("button", { type: "button", textContent: c.resolved ? "Reopen" : "Resolve", onclick: () => act({ do: "resolve", id: c.id, on: !c.resolved }) })),
+    )));
+    onlyMe.hidden = !!now.length;
+    all.hidden = !now.length;
+    ok.textContent = now.length ? "Reply" : "Comment";
+    field.placeholder = field.ariaLabel = now.length ? "Reply" : "Comment on this to-do";
+    cards.scrollTop = cards.scrollHeight;
+  };
+  ok.onclick = guard(() => {
+    const said = field.value.trim();
+    if (!said) return field.focus();
+    field.value = "";
+    if (now.length) return act(N.answer(now.at(-1).id, said, myName()));
+    const source = open.text;
+    const at = N.locate(source, ot.point(text, todo.start), quote) ?? [0, 0];
+    act(N.add(file, ...at, source, said, myName(), own.checked));
+  });
+  draw();
+  asking = () => (draw(), choose.settle());
+  choose([], row_, "below", el("div", { className: "said-about" }, el("div", { textContent: short(todo.text || quote) }), cards, field, onlyMe, el("footer", {}, all, ok)));
+  $("menu").addEventListener("close", () => {
+    asking = null;
+    if (field.value.trim()) drafts.set(key, field.value);
+  }, { once: true });
+}
 let showDone = false;
 const myName = () => live?.name ?? settings.name;
 function act(a) {
@@ -1536,6 +1632,7 @@ function comment() {
 }
 function notes() {
   if (!open) return;
+  asking?.();
   remark();
   const all = [...open.notes.all.values()].sort((a, b) => (b.file === open.file) - (a.file === open.file) || a.file.localeCompare(b.file) || a.start - b.start || a.created - b.created);
   const done = all.filter((c) => c.resolved).length;

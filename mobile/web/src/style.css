@@ -329,6 +329,29 @@ dialog::backdrop { background: #0008; }
 #tabs .news::after { content: ""; position: absolute; top: 7px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 aside section:not(.on, .leaves) { display: none; }
 aside .leaves { position: absolute; left: 8px; right: 8px; pointer-events: none; }
+/* its two tabs between two lines that fade out */
+section[data-page="outline"] hr { width: 100%; height: 1px; margin: 5px 0; border: 0; background: linear-gradient(90deg, transparent, var(--muted), transparent); }
+#outline-tabs { width: max-content; margin: 0 auto; background: none; }
+#outline-tabs::before { width: 50%; }
+#outline-tabs button { width: 104px; min-height: 34px; height: 34px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; text-align: center; }
+#outline-tabs .on { color: var(--text); }
+#outline + p { text-align: center; }
+#outline span { transition: color 0.22s; }
+#outline.todos button:not(.todo) span { color: var(--muted); }
+#outline button { touch-action: manipulation; }
+#outline .todo { animation: appear 0.22s ease-out; }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #outline .todo { animation: none; } #outline span { transition: none; } }
+/* what people say about a to-do */
+.said-about { display: flex; flex-direction: column; gap: 8px; width: min(320px, 100vw - 60px); padding: 4px 6px; }
+.said-about .talk { display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow-y: auto; }
+.said-about .talk:empty { display: none; }
+.said-about .note { margin: 0; }
+#menu .said-about textarea { min-height: 72px; resize: none; }
+.said-about label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.said-about footer { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0; }
+#menu .said-about nav button, #menu .said-about .all { width: auto; color: var(--accent); }
+#menu .said-about .primary { width: auto; margin: 0 0 0 auto; background: var(--accent); color: var(--on-accent); text-align: center; }
 /* as a table of contents: gray dots from the title to its page and its line */
 #outline button { display: flex; align-items: flex-end; gap: 6px; }
 #outline span { min-width: 0; }
@@ -372,7 +395,7 @@ aside .primary, aside .wide { width: 100%; margin-top: 8px; }
 .note nav button { min-height: 34px; padding: 0 6px; border: 0; background: none; color: var(--accent); font-size: 13px; }
 .said { margin: 6px 0; padding: 0 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .said b { color: var(--peer, var(--text)); }
-#panel textarea { width: 100%; min-height: 120px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; resize: vertical; user-select: text; -webkit-user-select: text; }
+#panel textarea, .said-about textarea { width: 100%; min-height: 120px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; resize: vertical; user-select: text; -webkit-user-select: text; }
 #panel q { display: block; margin-bottom: 10px; color: var(--muted); quotes: none; }
 .cm-note { background: color-mix(in srgb, var(--accent), transparent 76%); border-bottom: 1px solid var(--accent); }
 .cm-peer { position: relative; border-left: 2px solid var(--peer); margin-left: -1px; margin-right: -1px; }

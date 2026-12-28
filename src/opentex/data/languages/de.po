@@ -5365,3 +5365,31 @@ msgstr "Dunkler"
 #: src/opentex/gui/dialogs.py
 msgid "Accent colour"
 msgstr "Akzentfarbe"
+
+#: src/opentex/gui/outlinetree.py
+msgid "Write #TODO or #TO-DO in a comment, and what is to be done after it."
+msgstr "Schreib #TODO oder #TO-DO in einen Kommentar, und dahinter, was zu tun ist."
+
+#: src/opentex/gui/outlinetree.py
+msgid "CONTENTS"
+msgstr "INHALT"
+
+#: src/opentex/gui/outlinetree.py
+msgid "TO-DOs"
+msgstr "TO-DOs"
+
+#: src/opentex/gui/outlinetree.py
+msgid "To-do"
+msgstr "To-do"
+
+#: src/opentex/gui/todobox.py
+msgid "Comment"
+msgstr "Kommentieren"
+
+#: src/opentex/gui/todobox.py
+msgid "Comment on this to-do"
+msgstr "Kommentar zu diesem To-do"
+
+#: src/opentex/gui/todobox.py
+msgid "resolved"
+msgstr "erledigt"

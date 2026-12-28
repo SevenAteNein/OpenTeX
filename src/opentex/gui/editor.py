@@ -966,7 +966,7 @@ class CodeEditor(QPlainTextEdit):
                 self.setTextCursor(cur)
                 self._maybe_complete(text)
                 return
-        if self.auto_close and text in ")]}":
+        if self.auto_close and text and text in ")]}":  # Shift alone has no text, which is "in" everything
             cur = self.textCursor()
             nxt = cur.block().text()[cur.positionInBlock() : cur.positionInBlock() + 1]
             if nxt == text:

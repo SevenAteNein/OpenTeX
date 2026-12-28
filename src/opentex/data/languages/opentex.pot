@@ -577,6 +577,7 @@ msgstr ""
 #: src/opentex/gui/history.py
 #: src/opentex/gui/notes_panel.py
 #: src/opentex/gui/position.py
+#: src/opentex/gui/todobox.py
 msgid "You"
 msgstr ""
 
@@ -3885,10 +3886,12 @@ msgid "Ctrl+Alt+M. With nothing selected, the comment is about the caret's line.
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "Only for me"
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "Never sent to the people you co-work with, and left out of git"
 msgstr ""
 
@@ -3902,6 +3905,7 @@ msgid "Reply to “{text}”"
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "Reply"
 msgstr ""
 
@@ -3938,6 +3942,7 @@ msgid "Comments stay with the project and never show up in the PDF. Select a pas
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "only for me"
 msgstr ""
 
@@ -3951,10 +3956,12 @@ msgid "This passage was deleted."
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "Reopen"
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#: src/opentex/gui/todobox.py
 msgid "Resolve"
 msgstr ""
 
@@ -3969,6 +3976,33 @@ msgstr ""
 #: src/opentex/gui/outlinetree.py
 #, python-brace-format
 msgid "(ln. {line})"
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+#: src/opentex/gui/workspace.py
+msgid "Outline"
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+msgid "Write #TODO or #TO-DO in a comment, and what is to be done after it."
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "line {n}"
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+msgid "CONTENTS"
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+msgid "TO-DOs"
+msgstr ""
+
+#: src/opentex/gui/outlinetree.py
+msgid "To-do"
 msgstr ""
 
 #: src/opentex/gui/pdfview.py
@@ -4362,6 +4396,23 @@ msgstr ""
 msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."
 msgstr ""
 
+#: src/opentex/gui/todobox.py
+#: src/opentex/gui/workspace.py
+msgid "Comments and chat"
+msgstr ""
+
+#: src/opentex/gui/todobox.py
+msgid "Comment"
+msgstr ""
+
+#: src/opentex/gui/todobox.py
+msgid "Comment on this to-do"
+msgstr ""
+
+#: src/opentex/gui/todobox.py
+msgid "resolved"
+msgstr ""
+
 #: src/opentex/gui/trouble.py
 msgid "The drive did not send a file in time. If the folder is in OneDrive, iCloud Drive, or the like, check the connection, and try again."
 msgstr ""
@@ -4713,15 +4764,7 @@ msgid "Console at {size} pt"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-msgid "Outline"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
 msgid "Issues"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-msgid "Comments and chat"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -4789,11 +4832,6 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "defined in {rel}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "line {n}"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

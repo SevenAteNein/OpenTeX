@@ -49,7 +49,6 @@ from PySide6.QtWidgets import (
     QTabBar,
     QTextBrowser,
     QToolButton,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -67,6 +66,7 @@ from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES
 from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import LIVE, Settings
 from opentex.core.texmacs_words import count_texmacs
+from opentex.core.todos import Todo, find_todos
 from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
 
 from . import motion, native
@@ -81,13 +81,14 @@ from .linked import Linked
 from .logview import Light, LogView
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
-from .outlinetree import Outline
+from .outlinetree import OutlinePage
 from .pdfview import PdfView
 from .popover import SideMenu
 from .position import Position
 from .signal_bars import LOST, SignalBadge, said
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
+from .todobox import TodoBox
 from .widgets import Segmented, icon
 
 LINK = "<a href='issues'"  # in a status message
@@ -282,10 +283,14 @@ class Workspace(QWidget):
         self.fs.directoryLoaded.connect(lambda _p: self._fit_timer.start())
         self.fs.setReadOnly(False)
 
-        self.outline = Outline()
-        self.outline.set_colours(colors.text, colors.muted)
-        self.outline.itemActivated.connect(self._outline_go)
-        self.outline.itemClicked.connect(self._outline_go)
+        self.outline_page = OutlinePage()
+        self.outline_page.set_colours(colors.text, colors.muted)
+        self.outline_page.turned.connect(self._outline_pages)
+        self.outline = self.outline_page.tree
+        self.outline.go.connect(self._outline_go)
+        self.outline.asked.connect(self._open_todo)
+        self._todo_box: TodoBox | None = None
+        self._todo_drafts: dict[tuple[str, str], str] = {}  # what was typed into a box and not sent
 
         # Issues (compile problems), in the sidebar as in Texifier: a short
         # report whose entries wrap and link to their source line.
@@ -322,7 +327,7 @@ class Workspace(QWidget):
         self.notes_panel.go_to.connect(self._go_to_comment)
         self.notes_panel.said.connect(lambda text: self.session and self.session.say(text))
         self._about: tuple[str, int, int, str] | None = None  # what the comment being written is about
-        for w in (self.files_page, self.outline, self.issues, self.collab_panel, self.notes_panel):
+        for w in (self.files_page, self.outline_page, self.issues, self.collab_panel, self.notes_panel):
             self.side_stack.addWidget(w)
         self.side_tabs = Segmented(
             [
@@ -1035,7 +1040,7 @@ class Workspace(QWidget):
 
     def _refresh_analysis(self):
         ed = self.current_editor()
-        self.outline.clear()
+        self._todos = find_todos(ed.text()) if ed else []
         if ed and ed.typst:
             self._typst_outline(ed.text())
             self._apply_diagnostics(ed)
@@ -1046,6 +1051,7 @@ class Workspace(QWidget):
             self._apply_diagnostics(ed)
             return
         if not ed or not str(ed.path).endswith(".tex"):
+            self._heads_outline([])
             return
         a = analyze_latex(text)
         self._heads_outline([(o.level, o.line, o.title or f"({o.kind})", tr("{kind} · line {line}", kind=o.kind, line=o.line)) for o in a.outline])
@@ -1064,7 +1070,7 @@ class Workspace(QWidget):
 
     def _heads_outline(self, heads: list[tuple]) -> None:
         """Of (level, line, title), and what else to say about it."""
-        self.outline.fill([(h[0], h[1], h[2], h[3] if len(h) > 3 else tr("line {n}", n=h[1])) for h in heads])
+        self.outline_page.fill([(h[0], h[1], h[2], h[3] if len(h) > 3 else tr("line {n}", n=h[1])) for h in heads], self._todos)
         self._outline_pages()
 
     def _outline_pages(self) -> None:
@@ -1073,10 +1079,44 @@ class Workspace(QWidget):
         known = ed and ed.path and self._syncdata and self.pdf.pages
         self.outline.set_pages((lambda line: self.linked.page_of(ed, line)) if known else (lambda _line: None))
 
-    def _outline_go(self, item: QTreeWidgetItem):
+    def _outline_go(self, line: int) -> None:
         ed = self.current_editor()
         if ed:
-            ed.go_to_line(item.data(0, Qt.UserRole))
+            ed.go_to_line(line)
+
+    def _open_todo(self, todo: Todo) -> None:
+        """What people say about a to-do. It is the same comments as in the speech bubble's column."""
+        ed, row = self.current_editor(), self.outline.row_of(todo)
+        if not ed or not ed.path or not row:
+            return
+        self.track_comments()
+        rel, quote = self.rel(ed.path), ed.text()[todo.start : todo.end]
+        box = TodoBox(
+            self.colors, todo.text or quote, lambda: self._said_about(rel, quote, todo.start), self._todo_drafts.pop((rel, quote), ""),
+            self.outline.visualItemRect(row), self.outline.viewport(),
+        )  # fmt: skip
+        box.said.connect(lambda text, own: self._comment(Comments.add(rel, todo.start, todo.end, quote, self._my_name(), text, own)))
+        box.replied.connect(lambda cid, text: self._comment(Comments.reply(cid, self._my_name(), text)))
+        box.resolved.connect(lambda cid, on: self._comment(Comments.resolve(cid, on)))
+        box.show_all.connect(lambda cid: (self.show_notes(), self._go_to_comment(cid)))
+        box.closed.connect(lambda text: self._todo_closed(rel, quote, text))
+        self._todo_box = box
+        box.open()
+
+    def _todo_closed(self, rel: str, quote: str, draft: str) -> None:
+        self._todo_box = None
+        if draft.strip():
+            self._todo_drafts[rel, quote] = draft
+
+    def _said_about(self, rel: str, quote: str, start: int) -> list[Comment]:
+        """The comments on a to-do, wherever it is by now."""
+        text = self._text_of(rel) or ""
+        near = [t for t in find_todos(text) if text[t.start : t.end] == quote]
+        if not near:
+            return []
+        todo = min(near, key=lambda t: abs(t.start - start))
+        begins = text.rfind("\n", 0, todo.start) + 1  # a comment may be about the whole line
+        return [c for c in self.comments.of(rel) if c.quote and begins <= c.start < todo.end and c.end > todo.start]
 
     # ───────────────────────────── other formats ─────────────────────────────
 
@@ -1863,6 +1903,8 @@ class Workspace(QWidget):
             self._show_in_texmacs(page)
             self._read_texmacs(page)
         self.notes_panel.refresh()
+        if self._todo_box:
+            self._todo_box.refresh()
 
     def show_notes(self) -> None:
         self.left.show()
@@ -2084,7 +2126,7 @@ class Workspace(QWidget):
         self.b_log.setIcon(icon("log", colors.muted, 16))
         for log in (self.output, self.rawlog):
             log.set_colour(colors.faint)
-        self.outline.set_colours(colors.text, colors.muted)
+        self.outline_page.set_colours(colors.text, colors.muted)
         self.notes_panel.set_colors(colors)
         self.collab_panel.set_colors(colors)
         self.show_signal()

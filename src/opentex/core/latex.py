@@ -447,7 +447,9 @@ _MATH_ENVS = r"(?:equation|align|gather|multline|flalign|eqnarray|displaymath|ma
 
 def count_words(source: str) -> WordCount:
     """Approximate texcount-style word count of the document body."""
-    s = mask_latex(source)
+    from .todos import comment_out_todos
+
+    s = mask_latex(comment_out_todos(source))
     b = s.find("\\begin{document}")
     if b != -1:
         s = s[b + len("\\begin{document}") :]

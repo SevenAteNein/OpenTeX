@@ -8,6 +8,8 @@ import { choices, completion, context, defined, entries, index } from "../src/co
 import * as F from "../src/formula.js";
 import * as T from "../src/formula-typst.js";
 import { CHROMAS, contrast, gradient, nearest, readable, tint } from "../src/oklch.js";
+import * as ot from "../src/ot.js";
+import { commentOutTodos, findTodos } from "../src/todos.js";
 import { facts, find, prose } from "../src/roles.js";
 import { Formula } from "../src/formula-edit.js";
 import { archived, inTypst, keep, LOGIC, NAMES, PALETTES, search, toKeep } from "../src/formula-panel.js";
@@ -125,6 +127,11 @@ test("notes beside the files that a branch reads are no text of its own", () => 
   const lines = Array.from({ length: 18 }, (_, i) => `\\input{livres/charte/section${i}}  % Of the name and purposes, and of its arms`);
   assert.equal(prose(lines.join("\n")), 0);
   assert.equal(prose("\\section{Of the name} The \\emph{Art} costs 5\\% more."), 6);
+});
+test("to-dos, as the desktop app finds them", () => {
+  const cases = JSON.parse(readFileSync(new URL("../../../tests/todos.json", import.meta.url), "utf8"));
+  for (const { text, want } of cases.find) assert.deepEqual(findTodos(text).map((t) => [t.line, ot.point(text, t.start), ot.point(text, t.end), t.text]), want);
+  for (const [source, want] of cases.comment_out) assert.equal(commentOutTodos(source), want);
 });
 test("accents, as the desktop app says", () => {
   const cases = JSON.parse(readFileSync(new URL("../../../tests/oklch.json", import.meta.url), "utf8"));

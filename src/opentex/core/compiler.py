@@ -43,6 +43,7 @@ from .places import Finder
 from .project import SOURCE_SUFFIXES, TMP_DIR, Project, is_text_file
 from .scripts import find_scripts, scripts_supported
 from .settings import Settings
+from .todos import comment_out_todos
 
 BACKENDS = ("auto", "latexmk", "tectonic", "engine")
 TOOLS = (
@@ -445,7 +446,7 @@ class Compiler:
         self._knit_dir = out
 
     def _hide_magic(self) -> None:
-        """A document that begins with `!TEX program = …`, without a %: TeX gets a copy that has one."""
+        """Lines such as `!TEX program = …` at the beginning, or `#TODO …`, without a %: TeX gets a copy that has one."""
         ours = self._knit_dir is None
         out = self.project.root / TMP_DIR / "magic" if ours else self._knit_dir
         for rel in self.project.files():
@@ -453,7 +454,7 @@ class Compiler:
                 continue
             dest = out / Path(rel).with_suffix(".tex")
             text = self._read(dest if not ours and dest.is_file() else self.project.root / rel)
-            fixed = comment_out_magic(text)
+            fixed = comment_out_todos(comment_out_magic(text))
             if fixed != text:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(fixed, encoding="utf-8", newline="")

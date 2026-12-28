@@ -1,11 +1,13 @@
 // Lines, words, and size of a project: what the desktop app shows at the bottom right (core/latex.py, count_words).
+import { commentOutTodos } from "./todos.js";
+
 const VERBATIM = "verbatim|Verbatim|BVerbatim|LVerbatim|SaveVerbatim|VerbatimOut|spverbatim|lstlisting|minted|comment|filecontents|luacode|pycode|pyblock|pyverbatim|pyconsole|sageblock|sagesilent|sageverbatim|sagecommandline|asy|asydef|gnuplot|tcblisting|markdown|codeblock|dot2tex|verbatimtab|listingcont|boxedverbatim|framedverbatim";
-const MASKED = new RegExp(`\\\\begin\\s*\\{((?:${VERBATIM})\\*?)\\}[^]*?(?:\\\\end\\{\\1\\}|(?![^]))|\\\\(?:spverb|[vV]erb)\\*?([^\\sA-Za-z*]).*?(?:\\2|$)|\\\\(?:url|nolinkurl|path|href)\\s*\\{[^{}]*\\}|\\\\[^]|%.*`, "gm");
+export const MASKED = new RegExp(`\\\\begin\\s*\\{((?:${VERBATIM})\\*?)\\}[^]*?(?:\\\\end\\{\\1\\}|(?![^]))|\\\\(?:spverb|[vV]erb)\\*?([^\\sA-Za-z*]).*?(?:\\2|$)|\\\\(?:url|nolinkurl|path|href)\\s*\\{[^{}]*\\}|\\\\[^]|%.*`, "gm");
 const MATH = "(?:equation|align|gather|multline|flalign|eqnarray|displaymath|math)\\*?";
 const DISPLAY = new RegExp(`\\\\\\[[^]*?\\\\\\]|\\$\\$[^]*?\\$\\$|\\\\begin\\{(${MATH})\\}[^]*?\\\\end\\{\\1\\}`, "g");
 
 export function words(source) {
-  let s = source.replace(MASKED, (m, env) => (m[0] === "%" || env || /^\\(?:sp)?[vV]erb|^\\(?:url|nolinkurl|path|href)\s*\{/.test(m) ? " " : m));
+  let s = commentOutTodos(source).replace(MASKED, (m, env) => (m[0] === "%" || env || /^\\(?:sp)?[vV]erb|^\\(?:url|nolinkurl|path|href)\s*\{/.test(m) ? " " : m));
   const begin = s.indexOf("\\begin{document}");
   if (begin >= 0) s = s.slice(begin + 16);
   const end = s.indexOf("\\end{document}");
