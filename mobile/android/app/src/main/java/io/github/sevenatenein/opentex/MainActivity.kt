@@ -2,6 +2,7 @@ package io.github.sevenatenein.opentex
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.ColorMatrixColorFilter
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -99,7 +100,11 @@ class MainActivity : ComponentActivity() {
 
     /** The first moment of the pages' own start (splash.js), until they show it: a sheet, and the logo in the corner of a page of 768 by 1056. */
     private fun cover(): View = FrameLayout(this).apply {
-        setBackgroundResource(R.drawable.sheet)
+        background = getDrawable(R.drawable.sheet)?.mutate()?.apply {
+            // The colours that go with another accent (mobile/web/src/oklch.js): nine factors, row by row
+            val m = getSharedPreferences("start", 0).getString("tint", "").orEmpty().split(",").mapNotNull { it.toFloatOrNull() }
+            if (m.size == 9) colorFilter = ColorMatrixColorFilter(floatArrayOf(m[0], m[1], m[2], 0f, 0f, m[3], m[4], m[5], 0f, 0f, m[6], m[7], m[8], 0f, 0f, 0f, 0f, 0f, 1f, 0f))
+        }
         val logo = ImageView(context).apply { setImageResource(R.drawable.logo) }
         addView(logo, FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM or Gravity.RIGHT))
         fun fit(bars: Insets) {

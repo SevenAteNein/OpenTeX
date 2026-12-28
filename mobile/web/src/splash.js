@@ -24,7 +24,32 @@
         globalThis.opentexAndroid?.call(0, JSON.stringify(what));
       }),
     );
-  const still = () => {
+  // The accent's colours, if somebody has chosen another (oklch.js): nine factors for every colour of the sheet
+  let tint = null;
+  try {
+    tint = JSON.parse(localStorage.getItem("opentex"))?.tint ?? null;
+  } catch {
+    // the original
+  }
+  if (tint?.length !== 9 || !tint.every(Number.isFinite)) tint = null;
+  /** The still picture in the accent's colours */
+  const recoloured = async () => {
+    const sheet = new Image();
+    sheet.src = "sheet.png";
+    await sheet.decode();
+    const c = Object.assign(document.createElement("canvas"), { width: 139, height: 199 });
+    const p = c.getContext("2d");
+    p.drawImage(sheet, 0, 0, c.width, c.height);
+    const all = p.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < all.data.length; i += 4) {
+      const [r, g, b] = all.data.subarray(i, i + 3);
+      for (let k = 0; k < 3; k++) all.data[i + k] = tint[3 * k] * r + tint[3 * k + 1] * g + tint[3 * k + 2] * b;
+    }
+    p.putImageData(all, 0, 0);
+    box.style.backgroundImage = `url(splash.svg), url(${c.toDataURL()})`;
+  };
+  const still = async () => {
+    if (tint) await recoloured().catch(() => {});
     shown();
     box.className = "still";
     sink = () => {
@@ -69,6 +94,7 @@ precision highp float;
 uniform vec2 size;
 uniform float time, level; // level: how much of the window the sheet covers, 0 to 1
 uniform sampler2D logo;
+uniform mat3 tint;
 varying vec3 at;
 float some(vec2 n) { return fract(sin(dot(n, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -80,6 +106,7 @@ void main() {
   const vec3 purple = vec3(0.443, 0.275, 0.898), blue = vec3(0.361, 0.820, 0.965), deep = vec3(0.14, 0.05, 0.46);
   vec3 colour = mix(blue, purple, smoothstep(-3.0, 3.0, at.x));
   colour = mix(colour, deep, clamp(at.z, -0.25, 0.9));
+  colour = clamp(tint * colour, 0.0, 1.0);
   colour += (some(gl_FragCoord.xy) - 0.5) / 255.0;
   // The lower right corner of a page of 768 by 1056, as large as fits.
   float scale = min(size.x / 768.0, size.y / 1056.0);
@@ -115,6 +142,8 @@ void main() {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const [size, time, level] = ["size", "time", "level"].map((n) => gl.getUniformLocation(program, n));
+
+  gl.uniformMatrix3fv(gl.getUniformLocation(program, "tint"), false, tint ? [0, 3, 6, 1, 4, 7, 2, 5, 8].map((i) => tint[i]) : [1, 0, 0, 0, 1, 0, 0, 0, 1]); // column by column
 
   let now = 0; // seconds of the animation: it waits when the app keeps the tablet busy, rather than jump
   let before = null;

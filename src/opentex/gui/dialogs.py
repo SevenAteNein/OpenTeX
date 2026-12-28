@@ -49,11 +49,12 @@ from opentex.core.templates import ENGINES
 
 from . import motion, updates
 from .about_tools import Explain
+from .accent import AccentButton
 from .help import FEEDBACK, REPOSITORY, WEBLATE
 from .motion import SmoothTabs
 from .net import relay_host
 from .texsetup import has_tex
-from .theme import default_font, families, mono_family, title_family
+from .theme import colors_for, colors_from_roles, default_font, families, mono_family, resolve, title_family
 from .updates import Updater
 from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, Stepper, soft
 
@@ -344,6 +345,11 @@ class SettingsForm(QWidget):
             self.appearance.setItemText(i, label)
         self.appearance.currentIndexChanged.connect(lambda _i: self._fill_palettes())
         f2.addRow(tr("Appearance"), self.appearance)
+        self.accent = AccentButton(settings.accent, self._own_accent, colours or colors_for(True))
+        row = QHBoxLayout()
+        row.addWidget(self.accent)
+        row.addStretch(1)
+        f2.addRow(tr("Accent colour"), row)
         self.still = TextCheck(tr("Minimize animations"), checked=not settings.animations)
         f2.addRow(tr("Motion"), self.still)
         self.shadows = TextCheck(tr("Show where the source and the PDF go on above and below"), checked=settings.scroll_shadows)
@@ -388,6 +394,8 @@ class SettingsForm(QWidget):
         row2.addWidget(self.b_download)
         al.addLayout(row2)
         self._fill_palettes()
+        self.palettes.currentItemChanged.connect(lambda *_: self.accent.show_accent())
+        self.accent.show_accent()
         tabs.addTab(_Page(ap), tr("Appearance"))
 
         # Compiler
@@ -540,6 +548,12 @@ class SettingsForm(QWidget):
         for form in self.findChildren(QFormLayout):
             form.setRowWrapPolicy(QFormLayout.WrapAllRows if narrow else QFormLayout.DontWrapRows)
             form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+
+    def _own_accent(self) -> str:
+        """The accent of the palette that is chosen here."""
+        it = self.palettes.currentItem() if hasattr(self, "palettes") else None
+        roles, dark, name = resolve(it.data(Qt.UserRole) if it else self.s.theme_source, self.appearance.currentData())
+        return colors_from_roles(roles, dark, name).accent
 
     def _fill_palettes(self) -> None:
         self.palettes.clear()
@@ -789,6 +803,7 @@ class SettingsForm(QWidget):
         s.autosaves_kept = self.kept.value()
         s.language = self.language.currentData()
         s.appearance = self.appearance.currentData()
+        s.accent = self.accent.accent
         s.animations = not self.still.isChecked()
         s.scroll_shadows = self.shadows.isChecked()
         it = self.palettes.currentItem()

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 from opentex import APP_NAME, __version__
 from opentex.core import access, cloud, history, opening, relaunch, templates
 from opentex.core.compiler import resolve_backend
-from opentex.core.desktop import DESKTOP_ID, ensure_desktop_entry
+from opentex.core.desktop import DESKTOP_ID, colour_icon, ensure_desktop_entry
 from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
 from opentex.core.i18n import ntr, tr
 from opentex.core.macapp import ensure_app
@@ -46,6 +46,7 @@ from opentex.core.zipio import import_zip
 from opentex.plugins import Registry, load_plugins
 
 from . import language, motion, native, shade, trouble
+from .accent import app_icon, icon_svg
 from .ai_panel import AIPanel
 from .autostatus import AutoStatus
 from .bubble import Tips
@@ -676,16 +677,22 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(text, ms)
             QTimer.singleShot(ms + 50, lambda: self.workspace is None and not self.statusBar().currentMessage() and self.statusBar().hide())
 
+    _icon_of = ""  # the accent that the icon goes with
+
     def _apply_theme(self):
         s = self.settings
         follows = s.theme_source == "desktop" or s.appearance == "system"
         if follows:
             native.match_buttons(self.app, None)  # first: the theme asks the system what it is
-        colors = apply_theme(self.app, s.theme_source, s.appearance)
+        colors = apply_theme(self.app, s.theme_source, s.appearance, s.accent)
         tips = self.app.findChild(Tips) or Tips(self.app, colors)
         tips.colours = colors
         if not follows:
             native.match_buttons(self.app, colors.dark)
+        if s.accent != self._icon_of:
+            self._icon_of = s.accent
+            self.app.setWindowIcon(app_icon(s.accent))
+            colour_icon(icon_svg(s.accent))
         return colors
 
     def _use_fonts(self) -> None:
@@ -1752,10 +1759,8 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     native.name_app(APP_NAME)
     trouble.listen()
     app = QApplication.instance() or Application(argv)
-    icon = Path(__file__).resolve().parent.parent / "data" / "icon.svg"
-    if icon.is_file():
-        app.setWindowIcon(QIcon(str(icon)))
     settings = Settings.load()
+    app.setWindowIcon(app_icon(settings.accent))
     language.apply(settings.language)
     updates = Updater(settings, app)
     if settings.check_updates:

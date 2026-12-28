@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- *Settings → Appearance → Accent colour* replaces the purple with any other colour. They are in bins of OKLCH: scroll, or press the chevrons, for lighter and darker ones.
+- OpenTeX's icon while it runs, and the picture that tablets show at the start, take on a gradient that goes with the accent.
+- On tablets, a file that only reads the files of a branch is recognized as its *BRANCH CONFIG* also when there are notes beside their names.
+
 ## 0.22.1
 
 - While a co-working connection is being built, the accent's colour runs from the smallest bar to the biggest and back. With animations minimized, all three bars have it. On tablets too.

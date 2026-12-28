@@ -28,6 +28,7 @@ class Settings:
     #   "opentex:<name>" (built in) or "community:<name>" (downloaded palette)
     theme_source: str = "opentex:OpenTeX"
     appearance: str = "dark"  # dark | light | system (ignored by "desktop": it follows the desktop)
+    accent: str = ""  # "#rrggbb" in place of the palette's own accent
     version: int = 0  # 5 once the font settings of 0.10 have been applied
     # Fonts; empty = the ones OpenTeX prefers, if they are installed
     display_font: str = ""  # titles

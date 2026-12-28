@@ -27,6 +27,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         case "shown":
             shown?()
             reply(nil, nil)
+        case "tint": // the accent's colours, for the first picture of the next start
+            Tint.keep(path)
+            reply(nil, nil)
         case "pick": pick(.zip, reply)
         case "folder": pick(.folder, reply)
         case "visit":

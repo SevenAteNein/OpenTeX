@@ -80,6 +80,16 @@ def install_desktop_entry(force: bool = False) -> Path:
     return f
 
 
+def colour_icon(svg: bytes) -> None:
+    """The launcher's icon in other colours, if it is the one that OpenTeX put in the user's folder. Never raises."""
+    f = _data_home() / "icons" / "hicolor" / "scalable" / "apps" / f"{DESKTOP_ID}.svg"
+    try:
+        if sys.platform not in ("darwin", "win32") and f.is_file() and not f.is_symlink() and f.read_bytes() != svg:
+            f.write_bytes(svg)
+    except OSError:
+        pass
+
+
 def ensure_desktop_entry() -> Path | None:
     """On Linux/BSD, install the launcher once if nothing provides one. Never raises."""
     if sys.platform in ("darwin", "win32") or os.environ.get("OPENTEX_NO_DESKTOP_ENTRY"):

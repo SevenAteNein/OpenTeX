@@ -15,7 +15,7 @@ test("which files have R code", () => {
 });
 
 test("permission to run code does not pass on to another project of the same name", async () => {
-  globalThis.document ??= { documentElement: { dataset: {} }, body: { style: { setProperty() {} } } };
+  globalThis.document ??= { documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, body: { style: { setProperty() {} } } };
   allow("Paper", true);
   assert.ok(mayRun("Paper"));
   assert.equal(await free("Paper"), "Paper"); // the old one was deleted

@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import WebKit
 
@@ -119,6 +120,7 @@ final class Page: WKWebView {
     func cover() {
         guard let same = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController(), let picture = same.view else { return }
         launch = same
+        if let sheet = picture.subviews.first as? UIImageView, let image = sheet.image { sheet.image = Tint.recoloured(image) }
         picture.frame = bounds
         picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(picture)
@@ -203,4 +205,34 @@ final class Bundled: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_: WKWebView, stop task: WKURLSchemeTask) { running.remove(ObjectIdentifier(task)) }
+}
+
+/// The colours that go with another accent (mobile/web/src/oklch.js): nine factors, row by row, for those of the launch
+/// screen. The launch screen itself is always the original: iPadOS draws it before the app runs.
+enum Tint {
+    private static let file = URL.applicationSupportDirectory.appending(path: "tint")
+
+    static func keep(_ factors: String) {
+        guard numbers(factors) != nil else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try? Data(factors.utf8).write(to: file)
+    }
+
+    private static func numbers(_ factors: String) -> [CGFloat]? {
+        let all = factors.split(separator: ",").compactMap { Double($0) }.filter(\.isFinite).map { CGFloat($0) }
+        return all.count == 9 ? all : nil
+    }
+
+    static func recoloured(_ image: UIImage) -> UIImage {
+        guard let data = try? Data(contentsOf: file), let m = numbers(String(decoding: data, as: UTF8.self)), let picture = image.cgImage else { return image }
+        let row = { (i: Int) in CIVector(x: m[i], y: m[i + 1], z: m[i + 2], w: 0) }
+        let before = CIImage(cgImage: picture)
+        let after = before.applyingFilter("CIColorMatrix", parameters: ["inputRVector": row(0), "inputGVector": row(3), "inputBVector": row(6)])
+        // Without a working space: the factors are for the colours as they are written.
+        guard let done = CIContext(options: [.workingColorSpace: NSNull()]).createCGImage(after, from: before.extent) else { return image }
+        return UIImage(cgImage: done)
+    }
 }

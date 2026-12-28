@@ -526,6 +526,27 @@ msgstr ""
 msgid "About: {what}"
 msgstr ""
 
+#: src/opentex/gui/accent.py
+#, python-brace-format
+msgid "Lightness: {n} %"
+msgstr ""
+
+#: src/opentex/gui/accent.py
+msgid "Colours of one lightness"
+msgstr ""
+
+#: src/opentex/gui/accent.py
+msgid "The palette's own"
+msgstr ""
+
+#: src/opentex/gui/accent.py
+msgid "Lighter"
+msgstr ""
+
+#: src/opentex/gui/accent.py
+msgid "Darker"
+msgstr ""
+
 #: src/opentex/gui/ai_panel.py
 msgid "Ask about this document… (Ctrl+Enter to send)"
 msgstr ""
@@ -1661,6 +1682,10 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Appearance"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
+msgid "Accent colour"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py

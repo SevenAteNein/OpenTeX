@@ -288,8 +288,27 @@ dialog::backdrop { background: #0008; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { #menu.above, #menu.beside { animation: none; } }
 #menu-items { outline: none; }
+#menu.below { position: fixed; inset: auto; margin: 0; min-width: 0; max-width: none; overflow: visible; box-shadow: 0 10px 36px #0008; transform-origin: var(--at) -8px; animation: rise 0.16s ease-out; }
+#menu.below::backdrop { background: none; }
+#menu.below::after { content: ""; position: absolute; left: var(--at); top: -8px; width: 15px; height: 15px; margin-left: -7.5px; border: 1px solid var(--line); border-width: 1px 0 0 1px; border-radius: 3px 0 0; background: var(--side); transform: rotate(45deg); }
 #menu button { display: block; width: 100%; border: 0; background: none; text-align: left; }
 #menu .danger { color: var(--error); }
+/* the accent's bins */
+.accent { display: flex; flex: none; align-items: center; gap: 8px; white-space: nowrap; }
+.accent .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
+.accents { --bin: min(24px, (100vw - 80px) / 24); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 6px 4px; }
+.bins { display: grid; grid-template-columns: repeat(24, var(--bin)); touch-action: none; }
+#menu .bins button { width: auto; min-height: 0; height: var(--bin); padding: 0; border: 1.5px solid var(--side); border-radius: 6px; transition: background 0.15s; }
+#menu .bins .gray { grid-column: 1 / -1; }
+#menu .bins button:disabled { opacity: 1; background: radial-gradient(circle, var(--line) 1.3px, transparent 1.8px); }
+#menu .bins .on { box-shadow: inset 0 0 0 2px var(--side), inset 0 0 0 4px var(--text); }
+#menu .chevron { position: relative; width: 72px; min-height: 32px; height: 32px; }
+#menu .chevron::before { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border: solid var(--text); border-width: 0 1.8px 1.8px 0; border-radius: 1px; transform: translate(-50%, -75%) rotate(45deg); }
+#menu .chevron.up::before { transform: translate(-50%, -25%) rotate(-135deg); }
+.accents footer { display: flex; margin: 0; padding: 0; align-items: center; justify-content: space-between; align-self: stretch; gap: 12px; }
+.accents footer small { color: var(--muted); }
+#menu .accents .own { width: auto; border: 1px solid var(--line); background: var(--card); }
+@media (prefers-reduced-motion: reduce) { #menu .bins button { transition: none; } #menu.below { animation: none; } }
 #title { flex: 0 1 auto; }
 #bar { flex: none; gap: 14px; min-height: 32px; padding: 0 16px max(0px, env(safe-area-inset-bottom) - 12px); border-top: 1px solid var(--line); background: var(--side); color: var(--muted); }
 #status { font-size: 13px; }

@@ -5340,3 +5340,28 @@ msgstr "Verbindung fehlgeschlagen"
 #: src/opentex/gui/workspace.py
 msgid "connecting…"
 msgstr "Verbindung wird aufgebaut …"
+
+#: src/opentex/gui/accent.py
+#, python-brace-format
+msgid "Lightness: {n} %"
+msgstr "Helligkeit: {n} %"
+
+#: src/opentex/gui/accent.py
+msgid "Colours of one lightness"
+msgstr "Farben einer Helligkeit"
+
+#: src/opentex/gui/accent.py
+msgid "The palette's own"
+msgstr "Die der Palette"
+
+#: src/opentex/gui/accent.py
+msgid "Lighter"
+msgstr "Heller"
+
+#: src/opentex/gui/accent.py
+msgid "Darker"
+msgstr "Dunkler"
+
+#: src/opentex/gui/dialogs.py
+msgid "Accent colour"
+msgstr "Akzentfarbe"

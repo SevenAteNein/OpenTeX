@@ -32,6 +32,7 @@ function browser({ op, path, to, data }) {
       const a = Object.assign(document.createElement("a"), { href: "data:application/octet-stream;base64," + data, download: path });
       return a.click();
     }
+    case "tint":
     case "awake":
     case "incoming":
       return null;
@@ -102,6 +103,8 @@ export async function incoming() {
 }
 /** Whether the screen stays on: a tablet that sleeps drops out of co-working. */
 export const stayAwake = (on) => call("awake", { path: on ? "yes" : "" });
+/** The nine factors that recolour the first picture (oklch.js), or null for the original */
+export const tinted = (by) => call("tint", { path: by?.join(",") ?? "" });
 /** Shows a project's folder in the Files app. Android keeps the files of an app to itself, and so does a browser. */
 export const reveal = ios && ((path) => call("reveal", { path }));
 export const visit = (address) => call("visit", { path: address });

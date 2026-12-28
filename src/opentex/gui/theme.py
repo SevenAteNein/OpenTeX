@@ -8,6 +8,7 @@ so community palettes and the desktop's own colours restyle everything.
 
 from __future__ import annotations
 
+import re
 import sys
 from dataclasses import dataclass
 from importlib import resources
@@ -106,6 +107,14 @@ def resolve(source: str, appearance: str) -> tuple[dict[str, str], bool, str]:
         return roles, dark, tr("Desktop")
     pal = P.find(source) or P.builtin()
     return pal.variant(want_dark), want_dark, pal.name
+
+
+def with_accent(roles: dict[str, str], accent: str) -> dict[str, str]:
+    """The palette with another accent, a little lighter or darker where it could hardly be seen."""
+    if not re.fullmatch("#[0-9a-fA-F]{6}", accent):
+        return roles
+    accent = P.readable(accent, roles["surface"], 2.6)
+    return {**roles, "primary": accent, "hover": accent, "on_primary": "#ffffff" if P.contrast("#ffffff", accent) >= 3 else "#000000"}
 
 
 def colors_from_roles(r: dict[str, str], dark: bool, name: str = "") -> Colors:
@@ -230,9 +239,9 @@ def ui_font() -> QFont:
     return f
 
 
-def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: str = "dark") -> Colors:
+def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: str = "dark", accent: str = "") -> Colors:
     roles, dark, name = resolve(source, appearance)
-    c = colors_from_roles(roles, dark, name)
+    c = colors_from_roles(with_accent(roles, accent), dark, name)
     app.setStyle("Fusion")
     app.setFont(ui_font())
     pal = QPalette()

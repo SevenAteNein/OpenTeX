@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { choices, completion, context, defined, entries, index } from "../src/complete.js";
 import * as F from "../src/formula.js";
 import * as T from "../src/formula-typst.js";
-import { facts, find } from "../src/roles.js";
+import { CHROMAS, contrast, gradient, nearest, readable, tint } from "../src/oklch.js";
+import { facts, find, prose } from "../src/roles.js";
 import { Formula } from "../src/formula-edit.js";
 import { archived, inTypst, keep, LOGIC, NAMES, PALETTES, search, toKeep } from "../src/formula-panel.js";
 import { AROUND, lacks, load, preambleEnd } from "../src/macros.js";
@@ -118,6 +119,26 @@ test("what the files are for, as the desktop app says", () => {
     const roles = find([...Object.keys(c.texts), ...c.others], c.main, known);
     assert.deepEqual(Object.fromEntries([...roles].sort()), Object.fromEntries(Object.entries(c.roles).sort()));
   }
+});
+
+test("notes beside the files that a branch reads are no text of its own", () => {
+  const lines = Array.from({ length: 18 }, (_, i) => `\\input{livres/charte/section${i}}  % Of the name and purposes, and of its arms`);
+  assert.equal(prose(lines.join("\n")), 0);
+  assert.equal(prose("\\section{Of the name} The \\emph{Art} costs 5\\% more."), 6);
+});
+test("accents, as the desktop app says", () => {
+  const cases = JSON.parse(readFileSync(new URL("../../../tests/oklch.json", import.meta.url), "utf8"));
+  const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (const [accent, want] of Object.entries(cases)) {
+    assert.deepEqual({ bin: nearest(accent), gradient: gradient(accent) }, want, accent);
+    const m = tint(accent);
+    ["#5cd1f6", "#7146e5", "#240d75"].forEach((of, i) => {
+      const now = [0, 1, 2].map((k) => Math.abs(Math.round(m.slice(3 * k, 3 * k + 3).reduce((sum, x, j) => sum + x * parts(of)[j], 0))));
+      assert.deepEqual(now, parts(want.gradient[i]), accent);
+    });
+    for (const ground of ["#ffffff", "#1c1c1e"]) assert.ok(contrast(readable(accent, ground), ground) >= 2.6);
+  }
+  assert.equal(CHROMAS.length, 7);
 });
 
 test("every formula can be drawn, and each piece is somewhere", () => {

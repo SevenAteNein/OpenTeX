@@ -43,6 +43,10 @@ class Bridge(private val activity: ComponentActivity) {
         val what = JSONObject(text)
         when (what.getString("op")) {
             "shown" -> activity.runOnUiThread { shown?.invoke() }
+            "tint" -> { // the accent's colours, for the first picture of the next start
+                activity.getSharedPreferences("start", 0).edit().putString("tint", what.getString("path")).apply()
+                answer(id) { null }
+            }
             "pick" -> activity.runOnUiThread {
                 picking = id
                 picker.launch(arrayOf("application/zip", "application/x-zip-compressed"))

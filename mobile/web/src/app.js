@@ -18,7 +18,7 @@ import { closeEnvironment, completion, index } from "./complete.js";
 import { $, el } from "./dom.js";
 import { openGallery } from "./gallery.js";
 import { tree } from "./filelist.js";
-import { facts, find as rolesOf } from "./roles.js";
+import { facts, find as rolesOf, prose } from "./roles.js";
 import * as TeXFormulas from "./formula.js";
 import * as TypstFormulas from "./formula-typst.js";
 import { openFormula } from "./formula-panel.js";
@@ -30,7 +30,8 @@ import { outline } from "./outline.js";
 import { cogs } from "./cogs.js";
 import * as P from "./project.js";
 import { asTex, hasR, knit, stop as stopR } from "./r.js";
-import { allow, apply, choose as set, mayRun, settings } from "./settings.js";
+import { CHROMAS, HUES, LEVELS, nearest, shown as exists, toHex } from "./oklch.js";
+import { allow, apply, choose as set, mayRun, paint as setAccent, settings } from "./settings.js";
 import { shade } from "./shade.js";
 import { find, parse, source as sourceOf } from "./synctex.js";
 import { compile, stop as stopTex } from "./tex.js";
@@ -76,19 +77,21 @@ function explain(e) {
   $("trouble").showModal();
 }
 /** A list to choose from; with a button as `from`, right above that one and pointing at it, or on its right. */
-function choose(options, from, beside = false) {
+/** `beside`: true to the right of `from`, "below" under it, else above; `more`: what the menu has in place of options */
+function choose(options, from, beside = false, more = null) {
   const menu = $("menu");
   // Closed by hand: iPadOS doesn't submit a form of buttons made just now.
   const button = ([text, do_, danger]) =>
     el("button", { type: "button", textContent: text, className: danger ? "danger" : "", onclick: () => (menu.close(), guard(do_)()) });
-  $("menu-items").replaceChildren(...options.map(button));
+  $("menu-items").replaceChildren(...(more ? [more] : options.map(button)));
   menu.classList.toggle("above", !!from && !beside);
-  menu.classList.toggle("beside", beside);
+  menu.classList.toggle("beside", beside === true);
+  menu.classList.toggle("below", beside === "below");
   menu.style = "";
   menu.showModal();
   if (!from) return;
   const [b, wide] = [from.getBoundingClientRect(), menu.offsetWidth];
-  if (beside) {
+  if (beside === true) {
     const [mid, high] = [b.top + b.height / 2, menu.offsetHeight];
     const y = Math.max(12, Math.min(mid - high / 2, innerHeight - 12 - high));
     menu.style = `left: ${Math.min(b.right + 8, innerWidth - 12 - wide)}px; top: ${y}px; --at: ${Math.max(20, Math.min(mid - y, high - 20))}px`;
@@ -97,6 +100,11 @@ function choose(options, from, beside = false) {
   const middle = b.left + b.width / 2;
   const edge = from.closest("dialog")?.getBoundingClientRect().right ?? innerWidth;
   const x = Math.max(12, Math.min(middle - wide / 2, edge - 12 - wide));
+  if (beside === "below") {
+    const y = Math.min(b.bottom + 12, innerHeight - 12 - menu.offsetHeight);
+    menu.style = `left: ${x}px; top: ${y}px; --at: ${middle - x}px`;
+    return;
+  }
   menu.style = `left: ${x}px; bottom: ${innerHeight - b.top + 12}px; --at: ${middle - x}px`;
 }
 $("menu").onclick = (e) => void (e.target === $("menu") && $("menu").close()); // void: a handler that returns false undoes the tap, on a checkbox too
@@ -239,10 +247,9 @@ function list() {
 /** What the sources' texts tell about their part in the document (roles.js) */
 async function learned() {
   const { id, names } = open;
-  const words = (t) => t.match(/(?<![\\\p{L}])\p{L}{2,}/gu)?.length ?? 0;
   const read = async (n) => {
     const text = await files.text(`${id}/${n}`);
-    return [n, facts(n, text, words(text))];
+    return [n, facts(n, text, prose(text))];
   };
   return new Map(await Promise.all(names.filter((n) => /\.(tex|typ|Rnw|Rtex)$/i.test(n)).map(read)));
 }
@@ -1022,6 +1029,72 @@ function automatic(auto) {
   if (open && auto) open.stuck = false;
   soon();
 }
+/** The accent's button, which opens bins of colours of one lightness. Scrolling, dragging, and the chevrons go to a lighter or darker one. */
+function accent() {
+  const own = () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  const dot = el("i", { className: "dot" });
+  const name = el("span");
+  const b = el("button", { type: "button", className: "accent" }, dot, name);
+  const tell = () => (name.textContent = settings.accent || "OpenTeX's own");
+  tell();
+  b.onclick = () => {
+    let [level, row, col] = nearest(settings.accent || own());
+    let at = settings.accent ? level : -1;
+    const told = el("small");
+    const chevron = (up) => el("button", { type: "button", className: up ? "chevron up" : "chevron", ariaLabel: up ? "Lighter" : "Darker", onclick: () => go(up ? 1 : -1) });
+    const [up, down] = [chevron(true), chevron(false)];
+    const bins = [...CHROMAS.keys(), CHROMAS.length].flatMap((r) => (r === CHROMAS.length ? [0] : [...HUES.keys()]).map((c) => {
+      const bin = el("button", { type: "button", className: r === CHROMAS.length ? "gray" : "" });
+      bin.onclick = () => {
+        if (moved) return;
+        [at, row, col] = [level, r, c];
+        setAccent(toHex(LEVELS[level], CHROMAS[r] ?? 0, HUES[c]));
+        draw();
+      };
+      return { bin, r, c };
+    }));
+    const draw = () => {
+      for (const { bin, r, c } of bins) {
+        const there = exists(LEVELS[level], CHROMAS[r] ?? 0, HUES[c]);
+        const colour = there ? toHex(LEVELS[level], CHROMAS[r] ?? 0, HUES[c]) : "";
+        bin.disabled = !there;
+        bin.style.background = colour;
+        bin.ariaLabel = colour;
+        bin.classList.toggle("on", there && level === at && r === row && c === col);
+      }
+      [up.disabled, down.disabled] = [level === LEVELS.length - 1, level === 0];
+      told.textContent = `Lightness: ${Math.round(100 * LEVELS[level])} %${settings.accent ? ` • ${settings.accent}` : ""}`;
+      tell();
+    };
+    const go = (by) => {
+      level = Math.min(LEVELS.length - 1, Math.max(0, level + by));
+      draw();
+    };
+    const grid = el("div", { className: "bins" }, ...bins.map((x) => x.bin));
+    let turned = 0;
+    const turn = (by, step) => {
+      turned += by;
+      const steps = Math.trunc(turned / step);
+      turned -= steps * step;
+      if (steps) go(steps);
+      return steps;
+    };
+    grid.addEventListener("wheel", (e) => (e.preventDefault(), turn(-e.deltaY, 60)), { passive: false });
+    let from = null;
+    let moved = false;
+    grid.onpointerdown = (e) => ([from, moved, turned] = [e.clientY, false, 0]);
+    grid.onpointermove = (e) => {
+      if (from === null || !e.buttons) return;
+      if (turn(from - e.clientY, 28)) moved = true;
+      from = e.clientY;
+    };
+    grid.onpointerup = grid.onpointercancel = () => (from = null);
+    const reset = el("button", { type: "button", className: "own", textContent: "OpenTeX's own", onclick: () => (setAccent(""), $("menu").close(), tell()) });
+    draw();
+    choose([], b, "below", el("div", { className: "accents" }, up, grid, down, el("footer", {}, told, reset)));
+  };
+  return b;
+}
 function preferences() {
   const auto = el("input", { type: "checkbox", checked: settings.auto });
   auto.onchange = () => automatic(auto.checked);
@@ -1033,6 +1106,7 @@ function preferences() {
     "Settings",
     row("Text size", "In the source", select([12, 13, 14, 15, 16, 18, 20, 24].map((n) => [n, `${n} pt`]), settings.size, (size) => (set({ size: Number(size) }), editor?.requestMeasure()))),
     row("Appearance", "", select([["system", "As the tablet"], ["light", "Light"], ["dark", "Dark"]], settings.look, (look) => set({ look }))),
+    row("Accent colour", "Of buttons and chosen things. The picture while OpenTeX starts goes with it.", accent()),
     row("Shadows", "Show where the source and the PDF go on above and below.", shades),
     row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
     row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),

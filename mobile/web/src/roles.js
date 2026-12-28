@@ -37,6 +37,8 @@ function mostlyDefinitions(text) {
   }
   return defines > 0 && 2 * defines > lines;
 }
+/** How many words a source has of its own, without comments, commands, and what files they name */
+export const prose = (said) => said.replace(/(?<!\\)%.*|\\[A-Za-z@]+\*?(?:\s*\[[^\]]*\])*(?:\s*\{[^{}\s]*\})*/g, " ").match(/\p{L}{2,}/gu)?.length ?? 0;
 /** What a source's text tells, whoever reads it: { reads, kind: "macros", "format", or "", words } */
 export function facts(name, said, words = 0) {
   if (/\.typ$/i.test(name)) {

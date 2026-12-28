@@ -554,6 +554,11 @@ Settings → Appearance chooses **Dark**, **Light**, or **Follow the system**, a
   [noctalia-dev/community-palettes](https://github.com/noctalia-dev/community-palettes) once and keeps a copy; it is
   not bundled with OpenTeX.
 
+*Accent colour* puts another colour in place of the palette's own accent. The colours are in bins of [OKLCH](https://oklch.com), which goes by
+what the eye sees: every bin that is shown together is equally light. Scroll, or press the chevrons, for lighter and darker ones; where there is only a dot,
+no screen has such a colour. OpenTeX makes the accent a little lighter or darker where it would be hard to see. Its icon goes with the accent while
+it runs, and so does the picture that tablets show at the start. Icons in Finder, in Explorer, and on a tablet's Home Screen stay as they are.
+
 The fonts of the titles, menus, and code are chosen there too. Titles and menus are in ABC Arizona Flare if you have it, else in
 [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), which comes with OpenTeX.
 
