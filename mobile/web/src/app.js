@@ -8,7 +8,7 @@ import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/
 import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
-import { Guest, Host, normal, parseInvitation } from "./cowork.js";
+import { bars, Guest, Host, LOST, normal, parseInvitation, pinged } from "./cowork.js";
 import { files, incoming, pick, pickFolder, reveal, share, stayAwake, visit, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import { barred } from "./bar.js";
@@ -17,7 +17,8 @@ import { convert, EXPORTS } from "./convert.js";
 import { closeEnvironment, completion, index } from "./complete.js";
 import { $, el } from "./dom.js";
 import { openGallery } from "./gallery.js";
-import { roleOf, tree } from "./filelist.js";
+import { tree } from "./filelist.js";
+import { facts, find as rolesOf } from "./roles.js";
 import * as TeXFormulas from "./formula.js";
 import * as TypstFormulas from "./formula-typst.js";
 import { openFormula } from "./formula-panel.js";
@@ -171,7 +172,7 @@ async function show(id) {
   const names = await P.contents(id);
   const kept = await new N.Comments(id).load(new Set((await files.list()).map((f) => f.path)));
   open = { id, names, meta: await P.about(id, names), notes: kept, file: null, text: "", pdf: null, shut: new Set() };
-  open.formats = await formats();
+  open.facts = await learned();
   $("home").hidden = true;
   $("work").hidden = false;
   $("title").textContent = open.meta.name;
@@ -194,10 +195,11 @@ async function show(id) {
 }
 function list() {
   const pdf = open.pdf && el("button", { onclick: () => view($("panes").dataset.view === "source" ? "split" : "pdf") });
+  const roles = rolesOf(open.names, open.meta.main, open.facts);
   tree($("files"), {
     names: open.names,
     pdf: pdf && [open.meta.main.split("/").pop().replace(/\.[^.]*$/, ".pdf"), pdf],
-    role: (n) => roleOf(n, open.meta.main, open.formats),
+    role: (n) => roles.get(n),
     shut: open.shut,
     reveal: reveal && guard(() => reveal(open.id)),
     button(n) {
@@ -234,15 +236,19 @@ function list() {
     },
   });
 }
-/** The files that load packages and have no document of their own */
-async function formats() {
+/** What the sources' texts tell about their part in the document (roles.js) */
+async function learned() {
   const { id, names } = open;
-  const texts = await Promise.all(names.filter((n) => /\.(tex|ltx|latex)$/i.test(n)).map(async (n) => [n, await files.text(`${id}/${n}`)]));
-  return new Set(texts.filter(([, t]) => !t.includes("\\begin{document}") && /\\(usepackage|RequirePackage)(?![A-Za-z])/.test(t)).map(([n]) => n));
+  const words = (t) => t.match(/(?<![\\\p{L}])\p{L}{2,}/gu)?.length ?? 0;
+  const read = async (n) => {
+    const text = await files.text(`${id}/${n}`);
+    return [n, facts(n, text, words(text))];
+  };
+  return new Map(await Promise.all(names.filter((n) => /\.(tex|typ|Rnw|Rtex)$/i.test(n)).map(read)));
 }
 async function again(file) {
   open.names = await P.contents(open.id);
-  open.formats = await formats();
+  open.facts = await learned();
   offered = null;
   await live?.scan(open.file);
   await edit(open.names.includes(file) ? file : open.names.find(P.isText));
@@ -1096,6 +1102,10 @@ function tab(name, showIt) {
   for (const s of document.querySelectorAll("aside section")) s.classList.toggle("on", s.dataset.page === name);
   if (showIt && $("panes").classList.contains("no-side")) $("side").click();
   if (name === "outline") contentsList();
+  if (name === "people" && !live && cutOff) {
+    cutOff = false;
+    connection();
+  }
   if (from >= 0 && from !== to) slide(pages[from], name, Math.sign(to - from));
 }
 /** One page of the sidebar leaves to one side, and the other comes from the other side. */
@@ -1211,6 +1221,7 @@ const listener = (mine) => ({
     sums();
   })(),
   people: () => mine() && (people(), remark()),
+  pings: () => mine() && people(),
   noted(a) {
     if (!mine() || !open.notes.apply(a)) return;
     open.notes.later();
@@ -1220,6 +1231,7 @@ const listener = (mine) => ({
   said: () => mine() && (chat(), live.chat.at(-1).colour && news("notes")),
   ended(why) {
     if (!mine()) return;
+    cutOff = Boolean(live.failed);
     live = null;
     stayAwake(false);
     people();
@@ -1251,6 +1263,7 @@ async function host() {
   s.project = id;
   await s.start();
   live = s;
+  cutOff = false;
   began("Anyone with the invitation can join");
 }
 async function join(text) {
@@ -1283,6 +1296,7 @@ async function join(text) {
     if (s.over) throw new Error("The connection was closed.");
     if (live) await stop();
     live = s;
+    cutOff = false;
     await show(id);
     began("Joined");
     if (!["latex", "amslatex", "revtex"].includes(s.info.format)) tell("This is not a LaTeX project. You can edit it here, but compile it only in the desktop app so far.");
@@ -1339,8 +1353,24 @@ const working = (b, do_) => guard(async () => {
     b.disabled = false;
   }
 });
+let cutOff = false; // the last session ended because the connection failed: shown until somebody looks there, or tries again
+/** Three bars that say how good a connection is, as in the desktop app's gui/signal_bars.py */
+function signal(ms) {
+  const n = bars(ms);
+  const box = el("i", { className: `signal${n === null ? "" : ` b${n}`}`, title: pinged(ms), role: "img", ariaLabel: pinged(ms) });
+  box.innerHTML = '<svg viewBox="0 0 13 11" width="13" height="11"><rect x="1.5" y="7" width="2.5" height="3" rx=".8"/><rect x="5" y="4" width="2.5" height="6" rx=".8"/><rect x="8.5" y="1" width="2.5" height="9" rx=".8"/><path d="M2.5 2l8 7.5M10.5 2l-8 7.5"/></svg>';
+  return box;
+}
+function connection() {
+  const b = $("tabs").querySelector('[data-tab="people"]');
+  b.querySelector(".signal")?.remove();
+  const ms = live?.others.size ? live.ping : !live && cutOff ? LOST : undefined;
+  b.ariaLabel = b.title = ms === undefined ? "Co-working" : `Co-working: ${live ? pinged(ms) : "the connection failed"}`;
+  if (ms !== undefined) b.append(signal(ms));
+}
 function people() {
   if (!open) return;
+  connection();
   if (!live) {
     if ($("people").dataset.live === "no" && $("people").contains(document.activeElement)) return;
     $("people").dataset.live = "no";
@@ -1358,7 +1388,7 @@ function people() {
   }
   $("people").dataset.live = "yes";
   const others = [...live.others.values()].map((p) => {
-    const b = el("button", { className: "person", onclick: guard(() => p.file && open.names.includes(p.file) && edit(p.file, p.line)) }, el("span", {}, p.name, el("br"), el("small", { textContent: p.file ? `${p.file}, line ${p.line}` : "no file open" })));
+    const b = el("button", { className: "person", onclick: guard(() => p.file && open.names.includes(p.file) && edit(p.file, p.line)) }, el("span", {}, p.name, ...(p.ms === null ? [] : [signal(p.ms)]), el("br"), el("small", { textContent: p.file ? `${p.file}, line ${p.line}` : "no file open" }), ...(p.ms === null ? [] : [el("br"), el("small", { textContent: pinged(p.ms) })])));
     b.style.setProperty("--peer", p.colour);
     return b;
   });

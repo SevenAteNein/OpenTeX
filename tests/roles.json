@@ -1,0 +1,41 @@
+[
+  {
+    "main": "charter.tex",
+    "texts": {
+      "charter.tex": "\\documentclass{book}\\usepackage{charter}\n\\input{aliases}\n\\begin{document}\n\\input{livres/charte}\n\\end{document}",
+      "aliases.tex": "% short names\n\\newcommand{\\a}{%\n  b\n}\n\\def\\c{d}\n\\let\\e\\f\n",
+      "livres/charte.tex": "\\chapter{Charte}\n\\input{livres/charte/intro}\n%\\input{livres/charte/old}\n\\input livres/charte/section01.tex\n",
+      "livres/charte/intro.tex": "Text.",
+      "livres/charte/section01.tex": "\\section{One}",
+      "livres/charte/old.tex": "Not read."
+    },
+    "others": ["charter.sty", "charter.slnc", "Makefile", "mt-EBGaramond.cfg", "lettrine.cfg", "fonts/a.otf", "fonts/b.otf", "images/x/y.PNG", "data/a.csv"],
+    "roles": {
+      "charter.tex": "root", "aliases.tex": "macros", "charter.sty": "format", "Makefile": "makefile", "mt-EBGaramond.cfg": "pidgin",
+      "livres": "branch", "livres/charte": "branch", "livres/charte.tex": "config", "livres/charte/intro.tex": "leaf", "livres/charte/section01.tex": "leaf",
+      "fonts": "embeds", "images": "embeds", "images/x": "embeds"
+    }
+  },
+  {
+    "main": "src/main.tex",
+    "texts": {
+      "src/main.tex": "\\newcommand\\chap[1]{\\input{chapters/#1}}\\begin{document}\\chap{one}\\import{../parts/}{p}\\mine{../own/o.tex}\\include{\\jobname}",
+      "src/chapters/one.tex": "x",
+      "parts/p.tex": "\\subfile{q}",
+      "parts/q.tex": "\\input{p}",
+      "setup.tex": "\\usepackage{xcolor}",
+      "words.tex": "Nobody reads this."
+    },
+    "others": ["own.sty", "a/b.CLS", "refs.bib"],
+    "roles": {
+      "src/main.tex": "root", "src/chapters/one.tex": "leaf", "parts/p.tex": "config", "parts/q.tex": "config", "src": "branch", "src/chapters": "branch",
+      "parts": "branch", "setup.tex": "format", "own.sty": "package", "a/b.CLS": "package", "refs.bib": "bib"
+    }
+  },
+  {
+    "main": "main.typ",
+    "texts": {"main.typ": "#import \"lib.typ\"\n// include \"no.typ\"\n#include \"ch/a.typ\"", "ch/a.typ": "= A", "lib.typ": "", "no.typ": "", "formatting.typ": ""},
+    "others": [],
+    "roles": {"main.typ": "root", "ch/a.typ": "leaf", "ch": "branch", "formatting.typ": "format"}
+  }
+]

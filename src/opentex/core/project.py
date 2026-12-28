@@ -83,7 +83,7 @@ OTHER_FORMATS = {".typ": "typst", ".tm": "texmacs", **dict.fromkeys(CONTEXT_SUFF
 GENERATED_SUFFIXES = (
     ".aux", ".log", ".out", ".toc", ".lof", ".lot", ".lol", ".bbl", ".blg", ".bcf", ".run.xml", "-blx.bib", ".fls", ".fdb_latexmk",
     ".synctex.gz", ".synctex", ".synctex(busy)", ".idx", ".ind", ".ilg", ".nav", ".snm", ".vrb", ".xdv", ".dvi", ".thm", ".glo", ".gls",
-    ".glg", ".ist", ".acn", ".acr", ".alg", ".nlo", ".nls", ".tuc", ".pytxcode", "-error.log",
+    ".glg", ".ist", ".acn", ".acr", ".alg", ".nlo", ".nls", ".slnc", ".tuc", ".pytxcode", "-error.log",
 )  # fmt: skip
 
 
@@ -246,7 +246,13 @@ class Project:
         built = self._built(files)
         if self.meta.hide_temp:  # another program put them there; a .bbl may well be handed in with the sources
             built = {f for f in built if not f.endswith((".bbl", ".ist"))}
-        return sorted(built | extra)
+        return sorted(built | extra | self._orphans(files))
+
+    def _orphans(self, files: list[str]) -> set[str]:
+        """What TeX wrote for a document that is not here any more, or that had another name: an .aux and what is called like it."""
+        stems = {f[: -len(".aux")] for f in files if f.endswith(".aux")}
+        kinds = [s for s in GENERATED_SUFFIXES if s not in (".bbl", ".ist", "-blx.bib")]
+        return {f for f in files for s in kinds if f.endswith(s) and f[: -len(s)] in stems}
 
     def _recorded(self) -> list[str]:
         try:

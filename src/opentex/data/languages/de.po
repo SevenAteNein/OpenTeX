@@ -5263,3 +5263,76 @@ msgstr "Sobald er aktiv ist, bittet ihn sein Symbol neben jedem Problem um eine 
 #: src/opentex/gui/issues.py
 msgid "Ask for an explanation from your AI Assistant?"
 msgstr "Deinen KI-Assistenten um eine Erklärung bitten?"
+
+#: src/opentex/gui/filetree.py
+msgid "ALIASES & MACROS"
+msgstr "KÜRZEL & MAKROS"
+
+#: src/opentex/gui/filetree.py
+msgid "Short names and commands that the document defines for itself"
+msgstr "Kurznamen und Befehle, die das Dokument für sich selbst festlegt"
+
+#: src/opentex/gui/filetree.py
+msgid "BRANCH"
+msgstr "AST"
+
+#: src/opentex/gui/filetree.py
+msgid "A folder with a part of the document"
+msgstr "Ein Ordner mit einem Teil des Dokuments"
+
+#: src/opentex/gui/filetree.py
+msgid "BRANCH CONFIG"
+msgstr "AST-KONFIG."
+
+#: src/opentex/gui/filetree.py
+msgid "Sets up a part of the document, and reads the files that it consists of"
+msgstr "Richtet einen Teil des Dokuments ein und liest die Dateien, aus denen er besteht"
+
+#: src/opentex/gui/filetree.py
+msgid "LEAF"
+msgstr "BLATT"
+
+#: src/opentex/gui/filetree.py
+msgid "Text of the document: the main document reads it, or a branch does"
+msgstr "Text des Dokuments: Das Hauptdokument oder ein Ast liest ihn ein"
+
+#: src/opentex/gui/filetree.py
+msgid "GRAPHIC EMBEDS"
+msgstr "EINBETTUNGEN"
+
+#: src/opentex/gui/filetree.py
+msgid "Pictures or fonts that go into the document"
+msgstr "Bilder oder Schriften, die in das Dokument kommen"
+
+#: src/opentex/gui/filetree.py
+msgid "MAKEFILE"
+msgstr "MAKEFILE"
+
+#: src/opentex/gui/filetree.py
+msgid "Instructions for make, which can build the document"
+msgstr "Anweisungen für make, womit sich das Dokument erstellen lässt"
+
+#: src/opentex/gui/filetree.py
+msgid "PIDGIN CONFIG"
+msgstr "PIDGIN-KONFIG."
+
+#: src/opentex/gui/filetree.py
+msgid "How microtype sets one font: protrusion, expansion, and spacing"
+msgstr "Wie microtype eine Schrift setzt: Randausgleich, Dehnung, und Abstände"
+
+#: src/opentex/gui/signal_bars.py
+msgid "measuring the connection…"
+msgstr "Verbindung wird gemessen …"
+
+#: src/opentex/gui/signal_bars.py
+msgid "no answer"
+msgstr "keine Antwort"
+
+#: src/opentex/gui/signal_bars.py
+#, python-brace-format
+msgid "ping: {n} ms"
+msgstr "Ping: {n} ms"
+
+#: src/opentex/gui/workspace.py
+msgid "the connection failed"
+msgstr "Verbindung fehlgeschlagen"

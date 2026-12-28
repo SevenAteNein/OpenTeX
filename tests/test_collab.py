@@ -235,6 +235,48 @@ def test_symlinks_do_not_lead_out(tmp_path):
     assert collab.inside(root, "link/x.tex") is None and collab.inside(root, "x.tex")
 
 
+def test_how_good_the_connections_are(host, tmp_path, monkeypatch):
+    from opentex.gui.signal_bars import LOST, bars
+
+    a, b = _join(host, tmp_path, 1), _join(host, tmp_path, 2)
+    assert _until(lambda: len(a.others) == 2 and a.ping() is not None and all(p.ms is not None for p in host.others.values()))
+    assert _until(lambda: len(a.link._took) == 3)
+    assert a.ping() >= 0 and a.others[0].ms == a.ping() and host.ping() >= 0
+    other = next(p for i, p in a.others.items() if i)
+    assert other.ms is None  # only the host knows
+    host._tell_pings()
+    assert _until(lambda: other.ms is not None and other.ms >= 0)
+    host._tell_peers()  # somebody comes or goes: what is known stays
+    assert _until(lambda: a.others[other.id] is not other) and a.others[other.id].ms == other.ms
+    assert [bars(ms) for ms in (None, LOST, 150, 400, 401)] == [None, 0, 3, 2, 1]
+    # No sign of life, then one again.
+    heard = []
+    a.measured.connect(lambda: heard.append(a.ping()))
+    a.link._silent = collab.QUIET
+    assert a.ping() == LOST
+    host._guests[0].link.measure()
+    assert _until(lambda: heard and heard[-1] >= 0)
+    # An OpenTeX that does not know these pings: connected, and nothing to tell.
+    link = host._guests[0].link
+    monkeypatch.setattr(link, "_answered", lambda n: None)
+    link._took = []
+    link.measure()
+    assert link.ping() is None and bars(link.ping()) is None
+    # Leaving is not failing; a connection that breaks is.
+    b.leave()
+    ended = []
+    a.ended.connect(ended.append)
+    host._guests[0].link.wire.sock.abort()
+    assert _until(lambda: ended) and a.failed and not b.failed
+
+
+def test_the_host_says_goodbye(tmp_path, host):
+    a, ended = _join(host, tmp_path, 1), []
+    a.ended.connect(ended.append)
+    host.leave()
+    assert _until(lambda: ended) and not a.failed
+
+
 def test_two_windows(tmp_path):
     from opentex.core.compiler import Compiler
     from opentex.core.settings import Settings
@@ -260,6 +302,12 @@ def test_two_windows(tmp_path):
     guest = two.workspace
     assert guest.project.root.name == "Paper - shared" and guest.project.meta.engine == "xelatex"
     assert _until(lambda: "co-working with 1 other" in one._subtitle() and "co-working with 1 other" in two._subtitle())
+
+    # The bars at the Co-working symbol, and beside every name.
+    assert _until(lambda: all(ws.signal.ms is not None and not ws.signal.isHidden() for ws in (host, guest)))
+    for ws in (host, guest):
+        assert ws.side_tabs.buttons[3].toolTip().startswith("Co-working • ping: ") and "<img src='signal:" in ws.collab_panel._page
+        ws.left.grab()
 
     a, b = host.current_editor(), guest.current_editor()
     a.go_to_line(3)
@@ -319,10 +367,34 @@ def test_two_windows(tmp_path):
     assert _until(lambda: host.session.chat) and "Hello there" in host.notes_panel.talk.toPlainText()
 
     one.close_project()  # ends the session for everybody
-    assert _until(lambda: guest.session is None)
+    assert _until(lambda: guest.session is None) and guest.signal.isHidden()  # that was no failure
     assert "from the host" in guest.editors["main.tex"].text()
     assert Compiler(guest.project).permits == set()
     _until(lambda: not guest.compiling, 60000)
     two.close_project()
     one.close()
     two.close()
+
+
+def test_a_broken_connection_shows(host, tmp_path):
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow(Settings(projects_dir=str(tmp_path / "mine"), collab_name="Grace", auto_compile=False), app)
+    w.offer_tex = lambda *_: None
+    w.join(host.invitation)
+    assert _until(lambda: w.workspace is not None and w.workspace.session is not None)
+    ws = w.workspace
+    ws.compile = lambda *_a, **_k: None
+    try:
+        assert _until(lambda: ws.signal.ms is not None and ws.signal.ms >= 0)
+        host._guests[0].link.wire.sock.abort()
+        assert _until(lambda: ws.session is None) and ws.signal.ms == -1 and not ws.signal.isHidden()
+        button = ws.side_tabs.buttons[3]
+        assert button.toolTip() == "Co-working • the connection failed"
+        ws.side_stack.setCurrentIndex(3)  # somebody looks there
+        assert ws.signal.isHidden() and button.toolTip() == "Co-working"
+    finally:
+        w.close_project()
+        w.close()

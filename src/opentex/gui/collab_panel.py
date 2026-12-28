@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import html
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QGuiApplication, QTextDocument
 from PySide6.QtWidgets import QComboBox, QLabel, QLineEdit, QPushButton, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget
 
 from opentex.core.i18n import tr
 from opentex.core.settings import Settings
 
 from .collab import addresses
-from .theme import mono_family
+from .signal_bars import LOST, SIZE, bars, picture, said
+from .theme import Colors, mono_family
 from .widgets import Dropdown
 
 
@@ -99,6 +100,7 @@ class CollabPanel(QWidget):
         out.setContentsMargins(0, 0, 0, 0)
         out.addWidget(self.pages)
         self._page = ""
+        self.colours: Colors | None = None
         self._routes = QTimer(
             self, interval=3000, timeout=lambda: self.isVisible() and self.refresh()
         )  # a relayed connection may become direct
@@ -143,6 +145,13 @@ class CollabPanel(QWidget):
         else:
             self._routes.stop()
 
+    def set_colors(self, colours: Colors) -> None:
+        self.colours = colours
+        for ms in (None, LOST, 0, 300, 1000):  # one for each number of bars
+            self.people.document().addResource(QTextDocument.ImageResource, QUrl(f"signal:{bars(ms)}"), picture(ms, colours))
+        if self._page:
+            self.people.setHtml(self._page)
+
     def refresh(self) -> None:
         if not self.session:
             return
@@ -161,10 +170,14 @@ class CollabPanel(QWidget):
         for p in self.session.others.values():
             place = tr("{file}, line {line}", file=html.escape(p.file), line=p.line) if p.file else tr("no file open")
             how = {"direct": tr("connected directly"), "relayed": tr("connected through a relay")}.get(self.session.route(p.id))
-            if how and (self.session.hosting or p.id == 0):  # guests are connected to the host only
+            how = how if self.session.hosting or p.id == 0 else ""  # guests are connected to the host only
+            known = p.ms is not None
+            how = " • ".join(x for x in (how, said(p.ms) if known else "") if x)
+            if how:
                 place += f"<br><span style='font-size:11px'>{how}</span>"
+            sign = f"&nbsp; <img src='signal:{bars(p.ms)}' width='{SIZE.width()}' height='{SIZE.height()}'>" if known else ""
             rows.append(
-                f"<p style='margin:0 0 8px 0'><a href='peer:{p.id}' style='text-decoration:none; color:{p.colour}'>● {html.escape(p.name)}</a>"
+                f"<p style='margin:0 0 8px 0'><a href='peer:{p.id}' style='text-decoration:none; color:{p.colour}'>● {html.escape(p.name)}</a>{sign}"
                 f"<br>{place}</p>"
             )
         page = "".join(rows) or tr("<p>Nobody else yet.</p>")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+
+- The Files column draws folders with a symbol and in italics. A closed one ends in a bar, which turns into an arrow as it opens, and what is in it hangs from its symbol.
+- Documents that are spread over folders are recognized. New capsules say which folders are branches, which files are their leaves, and which ones set a branch up. Others stand for aliases and macros, folders of pictures or fonts, makefiles, and microtype's settings for a font.
+- `.slnc` files, and working files of TeX whose source is not there, are listed with the generated files. Cleaning up leaves the latter alone.
+- While co-working, three bars over the corner of the symbol say how good the connection is, and an X that it failed. The tooltip has the ping. Everybody has the same bars beside their name. Older versions of OpenTeX can take part, but show and tell no ping.
+- All of this on tablets too.
+
 ## 0.21.1
 
 - Once the AI assistant is active, its symbol is at the bottom right of every error, warning, and note in the Issues. A click opens the assistant and begins a conversation about that entry. *Settings → AI* activates it, and so does the first answer that it gives.

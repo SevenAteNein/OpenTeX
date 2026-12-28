@@ -106,12 +106,22 @@ aside h2 .icon { position: absolute; right: 0; }
 #files button.on { background: none; color: var(--text); }
 #files button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #files button > small { flex: none; padding: 0 4.5px 0 5px; border: 1px solid var(--faint); border-radius: 5px; color: var(--faint); font: 500 9px/12px -apple-system, system-ui, Roboto, sans-serif; letter-spacing: 0.5px; }
+#files button > small.long { padding: 0 3px; font-size: 8.5px; letter-spacing: 0; }
 #files .fork { display: block; width: 40px; height: 32px; padding: 0; border: 0; background: none; }
 #files .fork:active { color: var(--text); }
 #files .other { opacity: 0.5; cursor: default; }
-#files .folder { gap: 5px; padding-left: 3px; }
-#files .folder svg { flex: none; transition: rotate 0.15s; }
-#files .folder[aria-expanded="false"] svg { rotate: -90deg; }
+#files .folder { gap: 6px; padding-left: 4px; }
+#files .folder svg { flex: none; }
+#files .folder > span { font-style: italic; }
+#files .twigend { position: absolute; left: 16px; top: calc(var(--row) / 2 - 7px); stroke-width: 2; stroke-linecap: round; transition: translate 0.16s ease-in-out; }
+#files .twigend path { transform-origin: 8px 7px; transition: transform 0.16s ease-in-out; } /* a bar when closed, an arrow when open */
+#files [aria-expanded="true"] .twigend { translate: 1px; }
+#files [aria-expanded="true"] .twigend path:first-child { transform: rotate(-48deg); }
+#files [aria-expanded="true"] .twigend path:last-child { transform: rotate(48deg); }
+#files ul ul { position: relative; padding-block: 6px; } /* it hangs from a bar below the folder's symbol */
+#files ul ul::before { content: ""; position: absolute; left: 2.5px; top: -4px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; }
+#files ul ul::after { content: ""; position: absolute; left: 8.5px; top: -3px; width: 2px; height: 9px; background: currentColor; }
+@media (prefers-reduced-motion: reduce) { #files .twigend, #files .twigend path { transition: none; } }
 li.error button { color: var(--error); }
 li.warning button { color: var(--warning); }
 #source, #paper { flex: 1 1 0; min-width: 0; overflow: auto; }
@@ -313,6 +323,17 @@ aside .primary, aside .wide { width: 100%; margin-top: 8px; }
 #people > * + h2 { margin-top: 16px; }
 .person { display: flex; gap: 8px; width: 100%; height: auto; padding: 8px; border: 0; background: none; text-align: left; font-size: 15px; }
 .person::before { content: "●"; color: var(--peer); }
+.signal { --lit: var(--ok); }
+.signal svg { display: inline-block; overflow: visible; }
+.signal rect { fill: color-mix(in srgb, var(--muted), transparent 50%); }
+.signal path { display: none; fill: none; stroke: var(--error); stroke-width: 1.7; stroke-linecap: round; }
+.signal.b3 rect, .signal.b2 rect:nth-of-type(-n + 2), .signal.b1 rect:first-of-type { fill: var(--lit); }
+.signal.b2 { --lit: #e0b000; }
+.signal.b1 { --lit: var(--error); }
+.signal.b0 path { display: inline; }
+.person .signal { margin-left: 8px; }
+#tabs .signal svg { width: 17px; height: 14.4px; }
+#tabs .signal { position: absolute; right: calc(50% - 20px); bottom: 7px; line-height: 0; filter: drop-shadow(0 0 1px var(--side)) drop-shadow(0 0 1px var(--side)); }
 .note { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .note.done { opacity: 0.6; }
 .note q { display: block; margin-bottom: 4px; padding-left: 8px; border-left: 3px solid var(--accent); color: var(--muted); font-style: italic; quotes: none; }

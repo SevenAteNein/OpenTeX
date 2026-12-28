@@ -37,7 +37,7 @@ def project(tmp_path):
 
 
 def test_capsules_say_what_a_file_is(project, tmp_path):
-    from opentex.gui.filetree import CAPSULE, role_of
+    from opentex.gui.filetree import CAPSULE
 
     pdf = project.pdf_path()
     pdf.parent.mkdir(exist_ok=True)
@@ -62,7 +62,6 @@ def test_capsules_say_what_a_file_is(project, tmp_path):
     finally:
         w.close_project()
         w.close()
-    assert role_of("a/b.CLS", "main.tex", set()) == "package" and role_of("notes.txt", "main.tex", set()) == ""
 
 
 def test_every_page_has_its_name_and_issues_their_note(project, tmp_path):
@@ -222,3 +221,44 @@ def test_the_menu_of_a_file(tmp_path, monkeypatch):
     assert asked == [ws.project.root / "main.tex"]
     w.close_project()
     w.close()
+
+
+def test_folders_open_with_an_arrow(project, tmp_path, monkeypatch):
+    from opentex.gui import motion
+    from opentex.gui.filetree import ROOM
+
+    (project.root / "parts").mkdir()
+    (project.root / "parts" / "one.tex").write_text("One.", encoding="utf-8")
+    (project.root / "zzz.txt").write_text("last", encoding="utf-8")
+    w = _window(tmp_path, project.root)
+    tree = w.workspace.tree
+    try:
+        def until(f):
+            for _ in range(150):
+                if f():
+                    return True
+                QTest.qWait(20)
+            return False
+
+        def row(name):
+            top = tree.rootIndex()
+            m = tree.model()
+            return next((i for i in (m.index(r, 0, top) for r in range(m.rowCount(top))) if i.data() == name), None)
+
+        assert until(lambda: row("parts") is not None and row("zzz.txt") is not None)
+        monkeypatch.setattr(motion, "on", lambda: True)
+        plain = tree.rowHeight(row("parts"))
+        assert tree.how_open(row("parts")) == 0 and tree.room(row("parts")) == (0, 0)
+        tree.expand(row("parts"))
+        assert tree.how_open(row("parts")) < 1  # on its way
+        assert until(lambda: tree.how_open(row("parts")) == 1 and tree.rowHeight(row("parts")) == plain + ROOM)
+        after = row("parts").sibling(row("parts").row() + 1, 0)
+        assert tree.room(after) == (ROOM, 0) and tree.line_of(after).height() == plain
+        tree.viewport().grab()
+        monkeypatch.setattr(motion, "on", lambda: False)
+        tree.collapse(row("parts"))
+        assert tree.how_open(row("parts")) == 0
+        assert until(lambda: tree.rowHeight(row("parts")) == plain)
+    finally:
+        w.close_project()
+        w.close()

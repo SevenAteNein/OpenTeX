@@ -29,6 +29,8 @@
 - **A calm, SwiftUI-style (MacOS-like) UI language!** A layout switch on the divider (source, both, both scrolling together, PDF), a
   sidebar for files, outline, issues, co-working, and comments, a bottom bar with the compile status and the project's size, and
   its own icon set. Dark by default.
+- **A file tree that knows what your files are for!** Main document, formatting, aliases and macros, bibliography, and, in documents that
+  are spread over folders, the branches, their leaves, and the files that set them up (see [The files of a project](#the-files-of-a-project)).
 - **Live co-working!** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
 - **Comments and notes!** Notes on any passage, for yourself or for the people you share with (see [Comments](#comments-and-chat)).
 - **Community-made palattes and colours!** *Desktop* follows the system's light/dark mode and accent colour, and
@@ -480,6 +482,29 @@ Only programs on your computer can reach the server, and only with the secret in
 The address stays the same from one start to the next, unless another OpenTeX is open already. What a program reads, it may send to
 the makers of its AI.
 
+## The files of a project
+
+The Files column draws the project as a tree. The capsule beside a name says what a file or folder is to the document. OpenTeX finds that out
+by following `\input`, `\include`, `\subfile`, `\import`, and Typst's `#include` from the main document, and by looking at names and contents:
+
+| Capsule | What it is |
+| --- | --- |
+| ROOT | The main document |
+| FORMAT | Loads packages and sets up the look: a preamble, or the `.sty` or `.cls` with the main document's name |
+| ALIASES & MACROS | Consists mostly of definitions (`\newcommand`, `\def`, and so on), or is called `aliases`, `macros`, or `commands` |
+| BRANCH | A folder with a part of the document in it |
+| BRANCH CONFIG | A file with next to no text of its own that reads the files of a branch |
+| LEAF | Text that the main document or a branch reads |
+| GRAPHIC EMBEDS | A folder of pictures or fonts |
+| BIB'GRAPHY | A `.bib` file |
+| PKG. SOURCE | Other packages, classes, and styles that come with the project |
+| PIDGIN CONFIG | microtype's settings for one font (`mt-….cfg`) |
+| MAKEFILE | Instructions for `make` |
+
+What compiling made is below the wave: the PDF, and TeX's working files. `.aux` is LaTeX's notebook from one run to the next (labels, page numbers,
+citations, and the table of contents), `.log` its report, and `.slnc` holds the places of margin notes set with KOMA-Script's `scrlayer-notecolumn`. They can
+be deleted, and come back with the next compilations.
+
 ## Co-working
 
 ![Co-working, with comments and chat](docs/screenshots/co-working.png)
@@ -499,6 +524,8 @@ their own machine, and keeps the copy afterwards. There are no accounts and no p
   session has its own. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
 - *Sync*, under the clock → Provenance, gives everybody the host's list of who did what since the project was first
   shared, with the texts before and after each change. That includes what was written and deleted between sessions.
+- Three bars at the co-working symbol, and beside everybody's name, say how good the connection is: green up to 150 ms there and back, yellow up to
+  400 ms, and red above. A red X means that it failed. Hold the mouse over the symbol for the ping. The host's symbol shows its best connection.
 - Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
 
 iroh is not published for Intel Macs, Windows on ARM, and 32-bit systems. OpenTeX works there, but shares and joins only

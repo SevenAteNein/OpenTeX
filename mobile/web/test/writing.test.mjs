@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { choices, completion, context, defined, entries, index } from "../src/complete.js";
 import * as F from "../src/formula.js";
 import * as T from "../src/formula-typst.js";
-import { roleOf } from "../src/filelist.js";
+import { facts, find } from "../src/roles.js";
 import { Formula } from "../src/formula-edit.js";
 import { archived, inTypst, keep, LOGIC, NAMES, PALETTES, search, toKeep } from "../src/formula-panel.js";
 import { AROUND, lacks, load, preambleEnd } from "../src/macros.js";
@@ -112,10 +112,12 @@ answer = [[at(i) for i in q[1]], [F.wrap(x, k, "typst") for x in q[2] for k in (
   assert.equal(search("oo", true).some((e) => e.tex === "\\oint_{}"), false);
   assert.equal(search("integral.cont", true)[0].tex, "\\oint_{}");
 });
-test("what the files are for", () => {
-  const formats = new Set(["look.tex"]);
-  const is = { "main.tex": "root", "look.tex": "format", "a/preamble.tex": "format", "formatting.typ": "format", "x.bib": "bib", "own.sty": "package", "a/b.tex": "", "fig.png": "" };
-  for (const [name, role] of Object.entries(is)) assert.equal(roleOf(name, "main.tex", formats), role, name);
+test("what the files are for, as the desktop app says", () => {
+  for (const c of JSON.parse(readFileSync(new URL("../../../tests/roles.json", import.meta.url), "utf8"))) {
+    const known = new Map(Object.entries(c.texts).map(([n, t]) => [n, facts(n, t, t.split(/\s+/).length)]));
+    const roles = find([...Object.keys(c.texts), ...c.others], c.main, known);
+    assert.deepEqual(Object.fromEntries([...roles].sort()), Object.fromEntries(Object.entries(c.roles).sort()));
+  }
 });
 
 test("every formula can be drawn, and each piece is somewhere", () => {

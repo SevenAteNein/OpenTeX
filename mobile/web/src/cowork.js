@@ -14,7 +14,12 @@ const MAX_GREETING = 4096; // until a peer has proved that it was invited
 const MAX_GUESTS = 16;
 const MAX_FILES = 5000;
 const MAX_SAID = 4000;
-const [PING, SILENT_PINGS, FAREWELL] = [15000, 4, 3000];
+const [PING, SILENT_PINGS, FAREWELL] = [5000, 12, 3000];
+const QUIET = 4; // pings without a sign of life: no connection, as far as anybody can tell
+export const LOST = -1; // in place of a ping: there is no answer
+/** How many bars a connection has: 3, 2, 1, or 0 for one that failed; null while nothing has been measured */
+export const bars = (ms) => (ms === null ? null : ms < 0 ? 0 : ms <= 150 ? 3 : ms <= 400 ? 2 : 1);
+export const pinged = (ms) => (ms === null ? "measuring the connection…" : ms < 0 ? "no answer" : `ping: ${ms} ms`);
 const COLOURS = ["#ff7a90", "#4cc9f0", "#f9c74f", "#80ed99", "#c77dff", "#ff9f1c"];
 const IGNORED = new Set([".opentex", ".tmp", ".git", "__pycache__", "_minted", "node_modules"]);
 
@@ -50,9 +55,13 @@ function same(a, b) {
 
 /** JSON messages over a wire: { read(), write(bytes), finish(), close() } */
 class Link {
-  constructor(wire, message, closed) {
-    Object.assign(this, { wire, message, closed, limit: MAX_GREETING, silent: 0, done: false, queue: [], writing: null });
-    this.pinging = setInterval(() => (++this.silent > SILENT_PINGS ? this.close("The other side stopped answering.") : this.send({ t: "ping" })), PING);
+  constructor(wire, message, closed, measured) {
+    Object.assign(this, { wire, message, closed, measured, limit: MAX_GREETING, silent: 0, done: false, queue: [], writing: null, sent: new Map(), pings: 0, took: [] });
+    this.pinging = setInterval(() => {
+      if (++this.silent > SILENT_PINGS) return this.close("The other side stopped answering.");
+      this.measure();
+      this.measured();
+    }, PING);
     this.read();
   }
   send(msg) {
@@ -63,6 +72,23 @@ class Link {
     frame.set(data, 4);
     this.queue.push(frame);
     this.writing ??= this.write();
+  }
+  measure() {
+    this.sent.set(++this.pings, performance.now());
+    this.sent.delete(this.pings - SILENT_PINGS);
+    this.send({ t: "ping", n: this.pings }); // who does not know `n` takes it for a sign of life, and does not answer
+  }
+  /** Milliseconds there and back; LOST without a sign of life, null if the other side does not answer pings */
+  get ping() {
+    if (this.silent >= QUIET || this.done) return LOST;
+    return this.took.length ? [...this.took].sort((a, b) => a - b)[(this.took.length - 1) >> 1] : null;
+  }
+  answered(n) {
+    if (!this.sent.has(n)) return;
+    this.took = [...this.took.slice(-2), Math.round(performance.now() - this.sent.get(n))];
+    this.sent.delete(n);
+    if (this.took.length < 3) this.measure(); // at once: whoever has just joined is busy, and the first answer is late
+    this.measured();
   }
   async write() {
     try {
@@ -78,7 +104,9 @@ class Link {
     let have = 0;
     try {
       for (let data; !this.done && (data = await this.wire.read()); ) {
+        const was = this.silent;
         this.silent = 0;
+        if (was >= QUIET) this.measured();
         this.received = (this.received ?? 0) + data.length;
         if (have + data.length > buffer.length) {
           const more = new Uint8Array(Math.max(2 * buffer.length, have + data.length));
@@ -97,7 +125,9 @@ class Link {
           try {
             const msg = JSON.parse(decoder.decode(raw));
             if (!msg || typeof msg !== "object" || Array.isArray(msg)) throw new Error("not an object");
-            if (msg.t !== "ping") this.message(msg);
+            if (msg.t === "ping") Number.isInteger(msg.n) && this.send({ t: "pong", n: msg.n });
+            else if (msg.t === "pong") this.answered(msg.n);
+            else this.message(msg);
           } catch (e) {
             console.error(e);
             return this.close("The other side sent something unreadable.");
@@ -124,7 +154,7 @@ class Link {
 
 class Peer {
   constructor(id, name) {
-    Object.assign(this, { id, name, file: "", pos: 0, line: 0, colour: COLOURS[id % COLOURS.length] });
+    Object.assign(this, { id, name, file: "", pos: 0, line: 0, ms: null, colour: COLOURS[id % COLOURS.length] });
   }
   place(m) {
     this.file = shareable(m.file) ? m.file : "";
@@ -139,7 +169,7 @@ class Peer {
 
 /** What host and guest have in common. `texts` is the agreed state of every text file.
  *  disk: { list(): [{ path, time, size }], read(path), write(path, bytes) }
- *  on: edited(file, op, before) → whether it is open here, and so will be saved, replaced(file), people(), ended(why), noted(action), said(), ready(info) */
+ *  on: edited(file, op, before) → whether it is open here, and so will be saved, replaced(file), people(), pings(), ended(why), noted(action), said(), ready(info) */
 class Session {
   constructor(name, disk, on) {
     Object.assign(this, { disk, on, texts: new Map(), others: new Map(), chat: [], over: false, stamps: new Map(), dirty: new Set() });
@@ -231,14 +261,30 @@ export class Host extends Session {
       const content = await this.content(path);
       if (content) this.texts.set(path, content.text);
     }
+    this.survey = setInterval(() => this.tellPings(), PING);
     this.node.each((wire) => {
       if (this.over || this.guests.size >= MAX_GUESTS * 2) return wire.close();
       const g = { nonce: random(16), peer: null, epochs: new Map() };
-      g.link = new Link(wire, (m) => this.message(g, m), () => this.gone(g));
+      g.link = new Link(wire, (m) => this.message(g, m), () => this.gone(g), () => this.measured(g));
       this.guests.add(g);
       setTimeout(() => g.peer || g.welcome || g.link.close(), 10000);
       g.link.send({ t: "hello", v: VERSION, nonce: g.nonce });
     });
+  }
+  measured(g) {
+    if (!g.peer || this.over) return;
+    g.peer.ms = g.link.ping;
+    this.on.pings();
+  }
+  /** Guests are connected to the host only: how good the others' connections are, it has to tell them. */
+  tellPings() {
+    for (const g of this.active) g.link.send({ t: "pings", ms: [...this.others.values()].filter((p) => p !== g.peer && p.ms !== null).map((p) => [p.id, p.ms]) });
+  }
+  /** The best of the connections tells how good this side's own is. */
+  get ping() {
+    const known = [...this.others.values()].map((p) => p.ms).filter((ms) => ms !== null);
+    const good = known.filter((ms) => ms >= 0);
+    return good.length ? Math.min(...good) : known.length ? LOST : null;
   }
   get active() {
     return [...this.guests].filter((g) => g.peer);
@@ -300,6 +346,7 @@ export class Host extends Session {
     g.peer = new Peer(this.next++, name);
     this.others.set(g.peer.id, g.peer);
     this.tellPeople();
+    g.link.measure();
   }
   sendFile(g, rel, content, by = 0) {
     if (!this.texts.has(rel)) return void (content && g.link.send({ t: "file", f: rel, by, ...content }));
@@ -378,6 +425,7 @@ export class Host extends Session {
   }
   async leave() {
     this.over = true;
+    clearInterval(this.survey);
     this.others.clear();
     await Promise.all([this.flush(), ...[...this.guests].map((g) => (g.link.send({ t: "no", why: "The host ended the session." }), g.link.close()))]);
     this.node.close();
@@ -391,10 +439,19 @@ export class Guest extends Session {
   constructor(wire, node, code, name, on) {
     super(name, null, on);
     Object.assign(this, { node, code, docs: new Map(), blobs: new Map(), info: null, comments: [], nonce: random(16), hostNonce: "" });
-    this.link = new Link(wire, (m) => this.message(m), (why) => this.end(why));
+    this.link = new Link(wire, (m) => this.message(m), (why) => this.end(why), () => this.measured());
     setTimeout(() => this.info || this.link.close("The host did not answer."), 12000);
   }
+  get ping() {
+    return this.link.ping;
+  }
+  measured() {
+    if (this.over || !this.others.has(0)) return;
+    this.others.get(0).ms = this.ping;
+    this.on.pings();
+  }
   end(why) {
+    this.failed ||= !this.over && !this.refused; // nobody wanted it to end
     super.end(why);
     setTimeout(() => this.node.close(), FAREWELL);
   }
@@ -407,6 +464,7 @@ export class Guest extends Session {
     for (const { path, time, size } of await this.files()) this.stamps.set(path, `${time}/${size}`);
   }
   message(m) {
+    if (m.t === "no") this.refused = true;
     if (m.t === "no") return void this.link.close(tidyWhy(m.why) || "The host refused.");
     if (!this.info) {
       if (m.t === "hello") {
@@ -424,15 +482,23 @@ export class Guest extends Session {
     } else if (m.t === "say") {
       const text = cleanText(m.text, MAX_SAID).trim();
       if (text) this.hear(this.others.get(m.by) ?? { name: "Somebody", colour: COLOURS[0] }, text);
-    } else if (m.t === "synced") this.on.ready(this.info);
+    } else if (m.t === "synced") {
+      this.link.measure();
+      this.on.ready(this.info);
+    } else if (m.t === "pings") {
+      for (const [id, ms] of m.ms.slice(0, MAX_GUESTS + 1)) if (id !== 0 && this.others.has(id) && Number.isFinite(ms)) this.others.get(id).ms = Math.max(LOST, Math.round(ms));
+      this.on.pings();
+    }
     else if (m.t === "file") this.file(m);
     else if (m.t === "op") this.remoteOp(m);
     else if (m.t === "ack") this.ack(m);
     else if (m.t === "peers") {
+      const before = new Map(this.others);
       this.others.clear();
       for (const d of m.peers.slice(0, MAX_GUESTS + 1)) {
         const p = new Peer(Math.max(0, Math.trunc(Number(d.id)) || 0), tidyName(d.name));
         p.place(d);
+        p.ms = before.get(p.id)?.ms ?? (p.id === 0 ? this.ping : null);
         this.others.set(p.id, p);
       }
       this.on.people();

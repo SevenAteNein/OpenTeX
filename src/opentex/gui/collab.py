@@ -27,7 +27,8 @@ import secrets
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from time import time
+from statistics import median_low
+from time import monotonic, time
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, QTcpServer, QTcpSocket
@@ -39,6 +40,7 @@ from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 from opentex.core.provenance import LARGEST, is_id
 
 from . import net
+from .signal_bars import LOST
 
 VERSION = 1
 PORT = 6969
@@ -49,7 +51,8 @@ MAX_GUESTS = 16
 MAX_FILES = 5000
 MAX_SAID, KEEP_SAID = 4000, 500  # length of a chat message, number of them kept
 ANYWHERE = "anywhere"  # the address that means iroh
-PING_MS, SILENCE_PINGS = 15000, 4
+PING_MS, SILENCE_PINGS = 5000, 12
+QUIET = 4  # pings without a sign of life: no connection, as far as anybody can tell. OpenTeX before 0.22 pings every 15 seconds
 COLOURS = ("#ff7a90", "#4cc9f0", "#f9c74f", "#80ed99", "#c77dff", "#ff9f1c")
 
 
@@ -155,6 +158,7 @@ class Link(QObject):
 
     message = Signal(dict)
     closed = Signal(str)
+    measured = Signal()  # `ping` may be another
 
     def __init__(self, wire: TcpWire | net.IrohWire, parent=None):
         super().__init__(parent)
@@ -164,6 +168,9 @@ class Link(QObject):
         self._buf = bytearray()
         self._silent = 0
         self._done = False
+        self._sent: dict[int, float] = {}  # pings on their way
+        self._count = 0
+        self._took: list[int] = []  # the last ones, in milliseconds
         wire.got.connect(self._read)
         wire.lost.connect(self.close)
         wire.start()
@@ -180,10 +187,31 @@ class Link(QObject):
         if self._silent > SILENCE_PINGS:
             self.close(tr("The other side stopped answering."))
         else:
-            self.send(t="ping")
+            self.measure()
+            self.measured.emit()
+
+    def measure(self) -> None:
+        self._count += 1
+        self._sent[self._count] = monotonic()
+        self._sent.pop(self._count - SILENCE_PINGS, None)
+        self.send(t="ping", n=self._count)  # who does not know `n` takes it for a sign of life, and does not answer
+
+    def ping(self) -> int | None:
+        """Milliseconds there and back; LOST without a sign of life, None if the other side does not answer pings."""
+        return LOST if self._silent >= QUIET or self._done else median_low(self._took) if self._took else None
+
+    def _answered(self, n) -> None:
+        began = self._sent.pop(n, None) if isinstance(n, int) else None
+        if began is not None:
+            self._took = [*self._took[-2:], round(1000 * (monotonic() - began))]
+            if len(self._took) < 3:
+                self.measure()  # at once: whoever has just joined is busy, and the first answer is late
+            self.measured.emit()
 
     def _read(self, data: bytes) -> None:
-        self._silent = 0
+        was, self._silent = self._silent, 0
+        if was >= QUIET:
+            self.measured.emit()
         if self._done:
             return
         self._buf += data
@@ -200,7 +228,12 @@ class Link(QObject):
                 msg = json.loads(raw.decode("utf-8", "surrogatepass"))
                 if not isinstance(msg, dict):
                     raise ValueError("not an object")
-                if msg.get("t") != "ping":
+                if msg.get("t") == "ping":
+                    if isinstance(msg.get("n"), int):
+                        self.send(t="pong", n=msg["n"])
+                elif msg.get("t") == "pong":
+                    self._answered(msg.get("n"))
+                else:
                     self.message.emit(msg)
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 self.close(tr("The other side sent something unreadable."))
@@ -223,6 +256,7 @@ class Peer:
     pos: int = 0
     line: int = 0
     person: str = ""  # Settings.person; the host knows it, if their OpenTeX can sync
+    ms: int | None = None  # to the host and back; see Link.ping
 
     @property
     def colour(self) -> str:
@@ -253,6 +287,7 @@ class Session(QObject):
     ended = Signal(str)
     noted = Signal(dict)  # somebody else's change to the comments (core/comments.py)
     said = Signal()  # there is a new message in `chat`
+    measured = Signal()  # the pings are new
     synced = Signal()  # everybody's provenance is here, or was sent
     reachable = Signal()  # hosting: the invitation is ready
 
@@ -271,6 +306,7 @@ class Session(QObject):
         self.node: net.Node | None = None  # with iroh
         self._stamps: dict[str, tuple] = {}
         self._over = False
+        self.failed = False  # it ended, and nobody wanted that
 
     # ── files on disk ──
 
@@ -379,6 +415,11 @@ class Session(QObject):
         """How this machine reaches that peer: "direct", "relayed", or ""."""
         return ""
 
+    def ping(self) -> int | None:
+        """How good this side's own connection is: the host has one to every guest, and the best of them tells."""
+        known = [p.ms for p in self.others.values() if p.ms is not None]
+        return min((ms for ms in known if ms >= 0), default=LOST if known else None)
+
     def _hear(self, peer: Peer | None, text: str) -> None:
         self.chat.append(Said(peer.name if peer else self.name, peer.colour if peer else "", text, time()))
         del self.chat[:-KEEP_SAID]
@@ -432,6 +473,8 @@ class Host(Session):
         self.log = lambda: []  # the provenance for the others, and the texts in it
         self.past = lambda _hash: None
         self.accept = lambda _action: False  # carry out a guest's action; whether it was in order
+        self._survey = QTimer(self, interval=PING_MS, timeout=self._tell_pings)
+        self._survey.start()
         self._sync_timer = QTimer(self, interval=300, singleShot=True, timeout=self.sync)  # two who press at once
         self.invitation = ""
         self.server: QTcpServer | None = None
@@ -495,6 +538,7 @@ class Host(Session):
         self._guests.append(g)
         g.link.message.connect(lambda m, g=g: self._message(g, m))
         g.link.closed.connect(lambda _why, g=g: self._gone(g))
+        g.link.measured.connect(lambda g=g: self._measured(g))
         QTimer.singleShot(10000, g.link, lambda g=g: g.peer or g.link.close("No greeting."))
         g.link.send(t="hello", v=VERSION, nonce=g.nonce)
 
@@ -508,6 +552,16 @@ class Host(Session):
         if g.peer:
             self.others.pop(g.peer.id, None)
             self._tell_peers()
+
+    def _measured(self, g: _Guest) -> None:
+        if g.peer and not self._over:
+            g.peer.ms = g.link.ping()
+            self.measured.emit()
+
+    def _tell_pings(self) -> None:
+        """Guests are connected to the host only: how good the others' connections are, it has to tell them."""
+        for g in self._active():
+            g.link.send(t="pings", ms=[[p.id, p.ms] for p in self.others.values() if p.id != g.peer.id and p.ms is not None])
 
     def _tell_peers(self) -> None:
         everyone = [self.me, *self.others.values()]
@@ -616,6 +670,7 @@ class Host(Session):
         self._next += 1
         self.others[g.peer.id] = g.peer
         self._tell_peers()
+        g.link.measure()
 
     def _send_file(self, g: _Guest, rel: str, content: dict | None = None, by: int = 0) -> None:
         if rel in self.texts:
@@ -691,6 +746,7 @@ class Host(Session):
 
     def leave(self) -> None:
         self._over = True
+        self._survey.stop()
         if self.server:
             self.server.close()
         for g in list(self._guests):
@@ -729,6 +785,7 @@ class Guest(Session):
         self.info: dict = {}
         self._nonce = secrets.token_hex(16)
         self._host_nonce = ""
+        self._refused = False  # the host said goodbye
         self.link: Link | None = None
         if far:
             key, via, self.code = far
@@ -759,12 +816,22 @@ class Guest(Session):
         self.link = Link(wire, self)
         self.link.message.connect(self._message)
         self.link.closed.connect(self._end)
+        self.link.measured.connect(self._measured)
+
+    def _measured(self) -> None:
+        if 0 in self.others and not self._over:
+            self.others[0].ms = self.link.ping()
+            self.measured.emit()
+
+    def ping(self) -> int | None:
+        return self.link.ping() if self.link else None
 
     def _impatient(self) -> None:
         if not self.info:
             self.link.close(tr("The host did not answer."))
 
     def _end(self, why: str) -> None:
+        self.failed = self.failed or not (self._over or self._refused)
         super()._end(why)
         if self.node:
             self.node.close()
@@ -784,6 +851,7 @@ class Guest(Session):
     def _message(self, m: dict) -> None:
         kind = m.get("t")
         if kind == "no":
+            self._refused = True
             self.link.close(tr(_name(m.get("why"))) or tr("The host refused."))
         elif not self.info:
             if kind == "hello":
@@ -826,7 +894,13 @@ class Guest(Session):
                 self.receive(str(m["h"]), data.decode("utf-8", "replace"))
         elif kind == "logged":
             self.synced.emit()
+        elif kind == "pings":
+            for i, ms in m["ms"][: MAX_GUESTS + 1]:
+                if i in self.others and i != 0:
+                    self.others[i].ms = max(LOST, int(ms))
+            self.measured.emit()
         elif kind == "synced":
+            self.link.measure()
             self.ready.emit(self.info)
         elif kind == "file":
             self._file(m)
@@ -835,10 +909,11 @@ class Guest(Session):
         elif kind == "ack":
             self._ack(m)
         elif kind == "peers":
-            self.others = {}
+            before, self.others = self.others, {}
             for d in m["peers"][: MAX_GUESTS + 1]:
                 p = Peer(int(d["id"]), _name(d["name"]))
                 self._place(p, d)
+                p.ms = before[p.id].ms if p.id in before else self.link.ping() if p.id == 0 else None
                 self.others[p.id] = p
             self.peers_changed.emit()
         elif kind == "at" and int(m["id"]) in self.others:

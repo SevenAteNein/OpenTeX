@@ -5,20 +5,39 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QModelIndex, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QByteArray,
+    QEasingCurve,
+    QModelIndex,
+    QPersistentModelIndex,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QStyledItemDelegate, QTreeView, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QScrollArea, QStyledItemDelegate, QTreeView, QWidget
 
 from opentex.core.i18n import N, tr
 
+from . import motion
 from .bubble import RIGHT
 
 INDENT = 26
 STEM = 9.5  # the trunk's x within one indent
 LINE = 2.0
 CAPSULE = Qt.UserRole + 40  # in the model: one of ROLES, or nothing
-GAP = 8  # between a name and its capsule
+FOLDS = Qt.UserRole + 41  # in the model: whether it is a folder
+FOLD = 160  # milliseconds
+ROOM = 8  # below the name of an open folder, and below what is in it
+SHIFT = 19  # a folder's symbol stands before its name
+SMALL = 0.7411  # that symbol, compared with the project's
+GAP = 4  # between a name, which has a margin of its own, and its capsule
 EDGE = 17  # between the capsules, or the end of the wave, and the edge of the column
 FOLDER = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32"><g fill="none" stroke="%s" stroke-width="37.275" \
 transform="matrix(0.05132959 0 0 0.05608603 0.81882 -36.1873)"><path d="M211.649 958.351 195.322 700.532c-.543-8.572 6.749-15.338 \
@@ -31,37 +50,38 @@ ROLES = {  # what the capsule says, and its tooltip
     "root": (N("ROOT"), N("The main document: what is compiled")),
     "output": (N("OUTPUT"), N("What the last compilation made")),
     "format": (N("FORMAT"), N("The document's formatting: its packages and settings")),
+    "macros": (N("ALIASES & MACROS"), N("Short names and commands that the document defines for itself")),
+    "branch": (N("BRANCH"), N("A folder with a part of the document")),
+    "config": (N("BRANCH CONFIG"), N("Sets up a part of the document, and reads the files that it consists of")),
+    "leaf": (N("LEAF"), N("Text of the document: the main document reads it, or a branch does")),
+    "embeds": (N("GRAPHIC EMBEDS"), N("Pictures or fonts that go into the document")),
+    "makefile": (N("MAKEFILE"), N("Instructions for make, which can build the document")),
+    "pidgin": (N("PIDGIN CONFIG"), N("How microtype sets one font: protrusion, expansion, and spacing")),
     "bib": (N("BIB'GRAPHY"), N("The entries of the bibliography")),
     "package": (N("PKG. SOURCE"), N("A package or class of the project's own")),
 }
-PACKAGES = (".sty", ".cls", ".dtx", ".ins", ".bbx", ".cbx", ".lbx", ".bst")
 
 
-def role_of(rel: str, main: str, preambles: set[str]) -> str:
-    """What a file is to the document, as a key of ROLES, or ""."""
-    p = Path(rel)
-    suffix = p.suffix.lower()
-    if rel == main:
-        return "root"
-    if suffix == ".bib":
-        return "bib"
-    if suffix in PACKAGES:
-        return "package"
-    if rel in preambles or (p.stem.lower() in ("formatting", "preamble") and suffix in (".tex", ".typ", ".ts")):
-        return "format"
-    return ""
+def _edge(w: QWidget) -> int:
+    """EDGE, of which the column's scroll bar takes a part while there is one."""
+    area = w.parentWidget()
+    while area and not isinstance(area, QScrollArea):
+        area = area.parentWidget()
+    return EDGE - (min(EDGE - 4, area.width() - area.viewport().width()) if area else 0)
 
 
 def _capsule_font(base: QFont) -> QFont:
     font = QFont(base)
     font.setPixelSize(9)
+    font.setItalic(False)
     font.setWeight(QFont.Medium)
     font.setLetterSpacing(QFont.AbsoluteSpacing, 0.5)
     return font
 
 
 def capsule_width(text: str, base: QFont) -> float:
-    return math.ceil(QFontMetricsF(_capsule_font(base)).horizontalAdvance(text)) + 10
+    wide = math.ceil(QFontMetricsF(_capsule_font(base)).horizontalAdvance(text))
+    return wide + (10 if wide < 70 else 6)
 
 
 def draw_capsule(p: QPainter, x: float, mid: float, text: str, colour: str) -> None:
@@ -80,20 +100,38 @@ def draw_capsule(p: QPainter, x: float, mid: float, text: str, colour: str) -> N
 
 
 class _Entry(QStyledItemDelegate):
-    """A name, and the capsule at the right edge."""
+    """A name, for folders with their symbol before it, and the capsule at the right edge."""
+
+    def initStyleOption(self, option, index):  # noqa: N802
+        super().initStyleOption(option, index)
+        if index.data(FOLDS):
+            option.font.setItalic(True)
+
+    def sizeHint(self, option, index):  # noqa: N802
+        above, below = self.parent().room(index)
+        return super().sizeHint(option, index) + QSize(SHIFT if index.data(FOLDS) else 0, above + below)
 
     def paint(self, p, option, index):
+        above, below = self.parent().room(index)
+        option.rect.adjust(0, above, 0, -below)
         role = index.data(CAPSULE)
+        folder = bool(index.data(FOLDS))
         if role:
             text = tr(ROLES[role][0])
             wide = capsule_width(text, option.font)
-            name = min(self.sizeHint(option, index).width(), option.rect.width() - round(wide) - GAP - EDGE)
+            name = option.rect.width() - round(wide) - GAP - _edge(self.parent())
             if name >= LEAST:
                 p.save()
                 p.setFont(option.font)
-                draw_capsule(p, option.rect.right() + 1 - EDGE - wide, option.rect.center().y() + 0.5, text, self.parent().colour)
+                draw_capsule(p, option.rect.right() + 1 - _edge(self.parent()) - wide, option.rect.center().y() + 0.5, text, self.parent().colour)
                 p.restore()
                 option.rect.setWidth(name)
+        if folder:
+            colour = QColor(index.data(Qt.ForegroundRole) or self.parent().colour).name()
+            mid = option.rect.center().y() + 0.5
+            box = QRectF(option.rect.left() - 6.2, mid - 7.35, 40 * SMALL, 32 * SMALL)
+            QSvgRenderer(QByteArray((FOLDER % colour).encode())).render(p, box)
+            option.rect.setLeft(option.rect.left() + SHIFT)
         super().paint(p, option, index)
 
 
@@ -121,6 +159,9 @@ class FileTree(QTreeView):
         self.setSelectionMode(QAbstractItemView.SingleSelection)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setItemDelegate(_Entry(self))
+        self._folding: list[tuple[QPersistentModelIndex, QVariantAnimation]] = []
+        self.expanded.connect(lambda i: self._fold(i, True))
+        self.collapsed.connect(lambda i: self._fold(i, False))
 
     def setModel(self, model):  # noqa: N802
         super().setModel(model)
@@ -132,8 +173,39 @@ class FileTree(QTreeView):
     def tip_at(self, at: QPoint) -> tuple[str, QRect]:
         """What a file is to the document. The bubble points at the end of its capsule."""
         idx = self.indexAt(at)
-        where = self.visualRect(idx).adjusted(0, 0, -EDGE, 0)
+        where = self.line_of(idx).adjusted(0, 0, -_edge(self), 0)
         return (str(idx.data(Qt.ToolTipRole) or "") if idx.isValid() and where.contains(at) else ""), where
+
+    def is_open(self, idx: QModelIndex) -> bool:
+        return idx.isValid() and self.isExpanded(idx) and self.model().hasChildren(idx)
+
+    def room(self, idx: QModelIndex) -> tuple[int, int]:
+        """What is empty above and below a row's own line."""
+        return (ROOM if idx.row() and self.is_open(idx.sibling(idx.row() - 1, 0)) else 0), (ROOM if self.is_open(idx) else 0)
+
+    def line_of(self, idx: QModelIndex) -> QRect:
+        """Where a row is, without the empty room around it."""
+        above, below = self.room(idx)
+        return self.visualRect(idx).adjusted(0, above, 0, -below)
+
+    def _fold(self, idx: QModelIndex, opens: bool) -> None:
+        """The bar at the end of a folder's twig becomes an arrow, or the other way round."""
+        self.scheduleDelayedItemsLayout()  # the room around the rows is another
+        was = self.how_open(idx, not opens)
+        self._folding = [f for f in self._folding if f[0] != QPersistentModelIndex(idx) and f[1].state() == QVariantAnimation.Running]
+        if not motion.on() or not self.isVisible():
+            return
+        run = QVariantAnimation(self, duration=FOLD, startValue=was, endValue=1.0 if opens else 0.0)
+        run.setEasingCurve(QEasingCurve.InOutCubic)
+        run.valueChanged.connect(lambda _t: self.viewport().update())
+        self._folding.append((QPersistentModelIndex(idx), run))
+        run.start()
+
+    def how_open(self, idx: QModelIndex, now: bool | None = None) -> float:
+        for at, run in self._folding:
+            if at == QPersistentModelIndex(idx) and run.state() == QVariantAnimation.Running:
+                return float(run.currentValue())
+        return float(self.isExpanded(idx) if now is None else now)
 
     def _last(self, idx: QModelIndex) -> bool:
         return idx.row() == self.model().rowCount(idx.parent()) - 1
@@ -142,7 +214,8 @@ class FileTree(QTreeView):
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(_pen(self.colour))
-        mid = rect.center().y() + 0.5
+        above, below = self.room(index)
+        mid = rect.adjusted(0, above, 0, -below).center().y() + 0.5
         depth, at = 0, index.parent()
         while at.isValid() and at != self.rootIndex():
             depth, at = depth + 1, at.parent()
@@ -166,11 +239,17 @@ class FileTree(QTreeView):
             ax = left + STEM - depth * INDENT
             p.drawLine(_f(ax, rect.top() if depth else end + 1), _f(ax, rect.bottom() + 1))
             p.setPen(_pen(self.colour))
-        if self.model().hasChildren(index):  # a folder: a fork that opens and closes
-            cx = left + INDENT - 7
-            open_ = self.isExpanded(index)
-            pts = [(cx - 4, mid - 3), (cx, mid + 2), (cx + 4, mid - 3)] if open_ else [(cx - 2, mid - 4), (cx + 3, mid), (cx - 2, mid + 4)]
-            p.drawPolyline(QPolygonF([_f(*q) for q in pts]))
+        if index.data(FOLDS):  # its twig ends at a bar, which becomes an arrow as it opens
+            t, x = self.how_open(index), left + INDENT - 3
+            pen = _pen(self.colour, ends=True)
+            pen.setJoinStyle(Qt.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline(QPolygonF([_f(x - 4.2 * t, mid - 5.7 + 1.7 * t), _f(x + 0.8 * t, mid), _f(x - 4.2 * t, mid + 5.7 - 1.7 * t)]))
+            if below:  # what is in it hangs from a bar below its symbol
+                x, y = left + INDENT + STEM, mid + 11.5
+                p.drawLine(_f(x - 6.75 * t, y), _f(x + 6.75 * t, y))
+                p.setPen(_pen(self.colour))
+                p.drawLine(_f(x, y), _f(x, rect.bottom() + 1))
         p.restore()
 
     def content_height(self) -> int:
@@ -266,7 +345,7 @@ class GeneratedFiles(QWidget):
 
     def tip_at(self, at: QPoint) -> tuple[str, QRect]:
         i, h = self._row(at.y()), self.row_height()
-        where = QRect(0, self.WAVE + max(i, 0) * h, self.width() - EDGE, h)
+        where = QRect(0, self.WAVE + max(i, 0) * h, self.width() - _edge(self), h)
         return (tr(ROLES["output"][1]) if i >= 0 and self.files[i] == self.output and where.contains(at) else ""), where
 
     def mouseReleaseEvent(self, ev):  # noqa: N802
@@ -290,7 +369,7 @@ class GeneratedFiles(QWidget):
             y = self.WAVE + rh * (i + 0.5)
             p.drawLine(_f(x, y), _f(12 + INDENT - 3, y))
         p.setPen(QPen(QColor(self.colour), 1))
-        p.drawPolyline(QPolygonF([_f(k, wave + 2.4 * math.sin((k - 18) / 17.8 * 2 * math.pi)) for k in range(18, max(19, self.width() - EDGE + 1))]))
+        p.drawPolyline(QPolygonF([_f(k, wave + 2.4 * math.sin((k - 18) / 17.8 * 2 * math.pi)) for k in range(18, max(19, self.width() - _edge(self) + 1))]))
         fm = self.fontMetrics()
         for i, f in enumerate(self.files):
             p.setPen(QColor(self.bright if f == self.current else self.colour))
@@ -299,8 +378,8 @@ class GeneratedFiles(QWidget):
             if f == self.output:
                 text = tr(ROLES["output"][0])
                 wide = capsule_width(text, self.font())
-                room = self.width() - EDGE - round(wide) - GAP - r.x()
+                room = self.width() - _edge(self) - round(wide) - GAP - r.x()
                 if room >= LEAST:
                     name = fm.elidedText(name, Qt.ElideMiddle, room)
-                    draw_capsule(p, self.width() - EDGE - wide, r.center().y() + 0.5, text, self.colour)
+                    draw_capsule(p, self.width() - _edge(self) - wide, r.center().y() + 0.5, text, self.colour)
             p.drawText(r, Qt.AlignVCenter | Qt.AlignLeft, fm.elidedText(name, Qt.ElideMiddle, r.width()))

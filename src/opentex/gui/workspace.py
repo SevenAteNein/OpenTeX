@@ -54,7 +54,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import autosave, cloud, synctex
+from opentex.core import autosave, cloud, roles, synctex
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
@@ -74,7 +74,7 @@ from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
 from .fetch import Fetcher
-from .filetree import CAPSULE, ROLES, FileTree, Fork, GeneratedFiles, role_of
+from .filetree import CAPSULE, FOLDS, ROLES, FileTree, Fork, GeneratedFiles
 from .issues import Issues
 from .launchreport import launch_report
 from .linked import Linked
@@ -85,6 +85,7 @@ from .outlinetree import Outline
 from .pdfview import PdfView
 from .popover import SideMenu
 from .position import Position
+from .signal_bars import LOST, SignalBadge, said
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
 from .widgets import Segmented, icon
@@ -92,7 +93,7 @@ from .widgets import Segmented, icon
 LINK = "<a href='issues'"  # in a status message
 TOOLS = "latexmk|tectonic|pdflatex|xelatex|lualatex|pdftex|xetex|luatex|latex|etex|aleph|context|typst|texmacs|TeXmacs"
 ALL_CLEAR = N("The most recent compilation harboured no complications. Isn't that wonderful?")
-NOTES = 4  # the comments' place among the sidebar's tabs
+PEOPLE, NOTES = 3, 4  # co-working's and the comments' places among the sidebar's tabs
 IMAGE_EXT = {"png", "jpg", "jpeg", "pdf", "eps", "svg", "gif", "bmp", "tif", "tiff", "webp"}
 
 
@@ -121,6 +122,8 @@ class _Sources(QSortFilterProxyModel):
             return None
         if role == Qt.ForegroundRole:
             return self.bright if self._rel(self.mapToSource(index)) == self.current else self.dim
+        if role == FOLDS:
+            return self.sourceModel().isDir(self.mapToSource(index))
         if role in (CAPSULE, Qt.ToolTipRole):
             what = self.role(self._rel(self.mapToSource(index)))
             return (what if role == CAPSULE else tr(ROLES[what][1])) if what else None
@@ -230,8 +233,9 @@ class Workspace(QWidget):
         self.fs.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot | QDir.Hidden)
         self.proxy = _Sources(project.root, self)
         self.proxy.setSourceModel(self.fs)
-        self._preambles: set[str] = set()  # files that load packages and have no document of their own
-        self.proxy.role = lambda rel: role_of(rel, project.meta.main, self._preambles)
+        self._facts: dict[str, roles.Facts] = {}  # what the sources' texts tell about their part in the document
+        self._roles: tuple[str, dict[str, str]] = ("", {})  # for this main document
+        self.proxy.role = self._role
         self.tree = FileTree()
         self.tree.setModel(self.proxy)
         self.tree.setRootIndex(self.proxy.mapFromSource(self.fs.index(str(project.root))))
@@ -330,6 +334,9 @@ class Workspace(QWidget):
             ]
         )
         self.side_tabs.changed.connect(self._side_page)
+        self.signal = SignalBadge(self.side_tabs.buttons[PEOPLE])
+        self._cut_off = False  # the last session ended because the connection failed
+        self.side_stack.currentChanged.connect(lambda i: i == PEOPLE and self.show_signal(cut_off=False))
         self.side_stack.currentChanged.connect(lambda i: i == NOTES and self.side_tabs.set_news(NOTES, None))
         strip = QWidget()
         strip.setObjectName("sidebarTabs")
@@ -867,7 +874,7 @@ class Workspace(QWidget):
             m.addAction(tr("Show in file manager"), lambda: native.reveal(target))
             m.addSeparator()
             m.addAction(tr("Delete…"), lambda: self.trash(target))
-        row = self.tree.visualRect(idx).center() if idx.isValid() else pos
+        row = self.tree.line_of(idx).center() if idx.isValid() else pos
         m.show_beside(self._beside(self.tree.viewport(), row.y()))
 
     def _made_menu(self, rel: str, down: int) -> None:
@@ -1544,6 +1551,18 @@ class Workspace(QWidget):
         row = self.typeset_bar.layout()
         row.setContentsMargins(12, 3, wide + 2 * row.spacing(), 3)  # the last button has as much on its right as on its left
 
+    def _role(self, rel: str) -> str:
+        """What a file or folder is to the document (core/roles.py)."""
+        main = self.project.meta.main
+        if self._roles[0] != main:
+            self._find_roles()
+        return self._roles[1].get(rel, "")
+
+    def _find_roles(self) -> None:
+        main = self.project.meta.main
+        files = [f for f in self.project.files() if f not in self.proxy.generated]
+        self._roles = (main, roles.find(files, main, self._facts.get))
+
     def refresh_totals(self) -> None:
         """Lines and words of the project's documents, and the size of all its files."""
         self._centre_line()
@@ -1573,10 +1592,12 @@ class Workspace(QWidget):
                     n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
                 elif rel.endswith(".tm"):
                     n = count_texmacs((self.project.root / rel).read_bytes()).words
-                (self._preambles.add if preamble else self._preambles.discard)(rel)
+                if rel.lower().endswith(roles.SOURCES):
+                    self._facts[rel] = roles.facts(rel, text, n)
                 self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
             lines += self._totals[rel][1]
             words += self._totals[rel][2]
+        self._find_roles()
         self.tree.viewport().update()
         amount = f"{size}B" if size < 1024 else f"{size / 1024:.0f}KiB" if size < 1024**2 else f"{size / 1024**2:.1f}MiB"
         number = QLocale().toString
@@ -1596,8 +1617,10 @@ class Workspace(QWidget):
             self.attendance.here()  # until now
             self.attendance = None
             self._visit_timer.stop()
+        failed = bool(self.session and self.session.failed)
         self.session = session
         if session:
+            session.measured.connect(self._measured)
             self._attend(session)
         self.collab_panel.set_session(session)
         self.notes_panel.set_session(session)
@@ -1619,7 +1642,31 @@ class Workspace(QWidget):
             self._presence_timer.start()
         else:
             self._scan_timer.stop()
+        self.show_signal(cut_off=failed)
         self._show_carets()
+
+    def _measured(self) -> None:
+        self.collab_panel.refresh()
+        self.show_signal()
+
+    def show_signal(self, cut_off: bool | None = None) -> None:
+        """How good the connection is, at the Co-working symbol. A failed one shows until somebody looks there or tries again."""
+        if cut_off is not None:
+            self._cut_off = cut_off
+        s, tip = self.session, tr("Co-working")
+        if s and s.others:
+            ms = s.ping()
+            self.signal.show_ping(ms, self.colors)
+            if s.hosting and len(s.others) > 1:
+                tip = "<br>".join([tip, *(f"{html.escape(p.name)}: {said(p.ms)}" for p in s.others.values())])
+            else:
+                tip += f" • {said(ms)}"
+        elif self._cut_off:
+            self.signal.show_ping(LOST, self.colors)
+            tip += " • " + tr("the connection failed")
+        else:
+            self.signal.hide()
+        self.side_tabs.buttons[PEOPLE].setToolTip(tip)
 
     def _attend(self, session: Session) -> None:
         """What syncing the provenance needs."""
@@ -1928,7 +1975,7 @@ class Workspace(QWidget):
             self.flash(f"{m.name}: {m.text if len(m.text) < 90 else m.text[:89] + '…'}")
 
     def _peers_changed(self) -> None:
-        self.collab_panel.refresh()
+        self._measured()
         self._show_carets()
         self.title_changed.emit()
 
@@ -2036,6 +2083,8 @@ class Workspace(QWidget):
             log.set_colour(colors.faint)
         self.outline.set_colours(colors.text, colors.muted)
         self.notes_panel.set_colors(colors)
+        self.collab_panel.set_colors(colors)
+        self.show_signal()
         self.pdf.apply_colors(colors)
         self.position.moved(own=False)
         for w in self.texmacs_pages():

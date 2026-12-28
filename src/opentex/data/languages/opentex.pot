@@ -2269,6 +2269,62 @@ msgid "The document's formatting: its packages and settings"
 msgstr ""
 
 #: src/opentex/gui/filetree.py
+msgid "ALIASES & MACROS"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "Short names and commands that the document defines for itself"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "BRANCH"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "A folder with a part of the document"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "BRANCH CONFIG"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "Sets up a part of the document, and reads the files that it consists of"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "LEAF"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "Text of the document: the main document reads it, or a branch does"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "GRAPHIC EMBEDS"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "Pictures or fonts that go into the document"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "MAKEFILE"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "Instructions for make, which can build the document"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "PIDGIN CONFIG"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
+msgid "How microtype sets one font: protrusion, expansion, and spacing"
+msgstr ""
+
+#: src/opentex/gui/filetree.py
 msgid "BIB'GRAPHY"
 msgstr ""
 
@@ -4065,6 +4121,19 @@ msgstr ""
 msgid "Only for TeX documents"
 msgstr ""
 
+#: src/opentex/gui/signal_bars.py
+msgid "measuring the connection…"
+msgstr ""
+
+#: src/opentex/gui/signal_bars.py
+msgid "no answer"
+msgstr ""
+
+#: src/opentex/gui/signal_bars.py
+#, python-brace-format
+msgid "ping: {n} ms"
+msgstr ""
+
 #: src/opentex/gui/texmacs_bar.py
 #, python-brace-format
 msgid "{size} pt."
@@ -4667,6 +4736,10 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "issues"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "the connection failed"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

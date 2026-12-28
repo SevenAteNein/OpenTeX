@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Guest, Host, parseInvitation, shareable } from "../src/cowork.js";
+import { bars, Guest, Host, LOST, parseInvitation, shareable } from "../src/cowork.js";
 import { Comments, add, answer, isLost } from "../src/notes.js";
 import * as ot from "../src/ot.js";
 
@@ -65,7 +65,7 @@ export function disk(start = {}) {
 const calls = (more = {}) => {
   const log = [];
   const on = {};
-  for (const k of ["edited", "replaced", "people", "ended", "noted", "said", "ready"]) on[k] = (...a) => void log.push([k, ...a]);
+  for (const k of ["edited", "replaced", "people", "pings", "ended", "noted", "said", "ready"]) on[k] = (...a) => void log.push([k, ...a]);
   return { log, ...on, ...more };
 };
 const until = async (f, ms = 4000) => {
@@ -144,6 +144,26 @@ test("three people type at once", async () => {
   await host.leave();
   assert.ok(await until(() => b.over));
   assert.equal(b.on.log.at(-1)[1], "The host ended the session.");
+});
+
+test("how good the connections are", async () => {
+  const { host, join } = await meeting({ "main.tex": "x" });
+  const [a, b] = [await join("Grace"), await join("Alan")];
+  assert.ok(await until(() => a.ping >= 0 && a.others.get(0)?.ms >= 0 && host.ping >= 0 && a.others.size === 2));
+  const other = () => [...a.others.values()].find((p) => p.name === "Alan");
+  assert.equal(other().ms, null); // only the host knows
+  assert.ok(await until(() => [...host.others.values()].every((p) => p.ms !== null)));
+  host.tellPings();
+  assert.ok(await until(() => other().ms >= 0));
+  const was = other();
+  host.tellPeople(); // what is known stays
+  assert.ok(await until(() => other() !== was) && other().ms === was.ms);
+  a.link.silent = 4;
+  assert.equal(a.ping, LOST);
+  assert.deepEqual([null, LOST, 150, 400, 401].map(bars), [null, 0, 3, 2, 1]);
+  await b.link.close("The connection was closed.");
+  await host.leave();
+  assert.ok((await until(() => a.over)) && !a.failed && b.failed);
 });
 
 test("a wrong code gets nothing", async () => {

@@ -1324,6 +1324,8 @@ class MainWindow(QMainWindow):
 
     def _hosting_failed(self, why: str):
         self.stop_collab()
+        if self.workspace:
+            self.workspace.show_signal(cut_off=True)
         QMessageBox.warning(
             self,
             tr("Co-working"),
@@ -1379,12 +1381,15 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(300, self.workspace, self.workspace.compile)
 
     def _session_ended(self, why: str):
+        failed = self.guest is not None and self.guest.failed
         self.guest = None
         if self.workspace and self.workspace.session and not self.workspace.session.hosting:
             self.workspace.set_session(None)
             self._sync_ui()
             self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
         else:
+            if self.workspace and not self.workspace.session:
+                self.workspace.show_signal(cut_off=failed)
             QMessageBox.information(
                 self, tr("Co-working"), tr("Could not join. {why}\n\nHelp → {coworking} may know more.", why=why, coworking=tr(COWORKING))
             )
