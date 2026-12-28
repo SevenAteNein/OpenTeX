@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1
+
+- While a co-working connection is being built, the accent's colour runs from the smallest bar to the biggest and back. With animations minimized, all three bars have it. On tablets too.
+
 ## 0.22.0
 
 - The Files column draws folders with a symbol and in italics. A closed one ends in a bar, which turns into an arrow as it opens, and what is in it hangs from its symbol.

@@ -331,6 +331,15 @@ aside .primary, aside .wide { width: 100%; margin-top: 8px; }
 .signal.b2 { --lit: #e0b000; }
 .signal.b1 { --lit: var(--error); }
 .signal.b0 path { display: inline; }
+.signal.builds { --lit: color-mix(in srgb, var(--accent), transparent 0%); --dim: color-mix(in srgb, var(--muted), transparent 50%); } /* both written alike, or browsers mix them wrongly */
+.signal.builds rect { animation: up 0.65s linear infinite alternate; } /* up and down the bars while the connection is being built */
+.signal.builds rect:nth-of-type(2) { animation-name: middle; }
+.signal.builds rect:nth-of-type(3) { animation-name: top; }
+.signal.measures rect { animation-iteration-count: 16; } /* an OpenTeX before 0.22 never answers a ping */
+@keyframes up { from { fill: var(--lit); } 50% { fill: var(--dim); } }
+@keyframes middle { 50% { fill: var(--lit); } }
+@keyframes top { 50% { fill: var(--dim); } to { fill: var(--lit); } }
+@media (prefers-reduced-motion: reduce) { .signal.builds rect { animation: none; fill: var(--accent); } }
 .person .signal { margin-left: 8px; }
 #tabs .signal svg { width: 17px; height: 14.4px; }
 #tabs .signal { position: absolute; right: calc(50% - 20px); bottom: 7px; line-height: 0; filter: drop-shadow(0 0 1px var(--side)) drop-shadow(0 0 1px var(--side)); }

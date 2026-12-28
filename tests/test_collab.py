@@ -398,3 +398,44 @@ def test_a_broken_connection_shows(host, tmp_path):
     finally:
         w.close_project()
         w.close()
+
+
+def test_the_bars_run_while_a_connection_is_built(monkeypatch):
+    from PySide6.QtWidgets import QToolButton
+
+    from opentex.gui import motion, signal_bars
+    from opentex.gui.theme import apply_theme
+
+    app = QApplication.instance() or QApplication([])
+    c, button = apply_theme(app, "opentex", "dark"), QToolButton()
+    button.setCheckable(True)
+    button.show()
+    badge, now = signal_bars.SignalBadge(button), [100.0]
+    monkeypatch.setattr(signal_bars, "monotonic", lambda: now[0])
+    monkeypatch.setattr(motion, "on", lambda: True)
+    badge.show_building(c)
+    seen = []
+    for part in (0, 0.25, 0.5, 0.75):  # smallest, middle, biggest, middle
+        now[0] = 100 + part * badge.RUN
+        seen.append([round(x) for x in badge.glow()])
+    assert seen == [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0]] and badge._running.isActive()
+    badge.grab()
+    now[0] = 1000
+    badge._run()
+    assert badge.building  # that may take long
+    badge.show_ping(None, c)  # connected, and not measured yet
+    now[0] += badge.PATIENCE - 1
+    badge.show_ping(None, c)
+    badge._run()
+    assert badge.building
+    now[0] += 2
+    badge._run()  # an old OpenTeX does not answer
+    badge.show_ping(None, c)
+    assert not badge.building and not badge._running.isActive() and not badge.isHidden()
+    badge.show_building(c)
+    monkeypatch.setattr(motion, "on", lambda: False)
+    assert badge.glow() == (1, 1, 1)
+    badge.show_ping(20, c)
+    assert not badge.building and badge.glow() == ()
+    badge.gone()
+    assert badge.isHidden()

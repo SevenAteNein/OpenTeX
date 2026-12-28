@@ -1352,6 +1352,8 @@ class MainWindow(QMainWindow):
         self.guest.ready.connect(self._joined)
         self.guest.ended.connect(self._session_ended)
         self.flash(tr("Joining…"), 12000)
+        if self.workspace:
+            self.workspace.show_signal(cut_off=False, joining=True)
 
     def _joined(self, info: dict):
         guest, self.guest = self.guest, None
@@ -1371,6 +1373,8 @@ class MainWindow(QMainWindow):
             project.save_meta()
         except OSError as e:
             guest.leave()
+            if self.workspace:
+                self.workspace.show_signal()
             QMessageBox.warning(self, tr("Co-working"), tr("Could not store the shared project:\n{error}", error=e))
             return
         self.open_project(str(root))
@@ -1388,8 +1392,8 @@ class MainWindow(QMainWindow):
             self._sync_ui()
             self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
         else:
-            if self.workspace and not self.workspace.session:
-                self.workspace.show_signal(cut_off=failed)
+            if self.workspace:
+                self.workspace.show_signal(cut_off=failed and not self.workspace.session)
             QMessageBox.information(
                 self, tr("Co-working"), tr("Could not join. {why}\n\nHelp → {coworking} may know more.", why=why, coworking=tr(COWORKING))
             )

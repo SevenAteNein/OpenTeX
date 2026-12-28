@@ -5336,3 +5336,7 @@ msgstr "Ping: {n} ms"
 #: src/opentex/gui/workspace.py
 msgid "the connection failed"
 msgstr "Verbindung fehlgeschlagen"
+
+#: src/opentex/gui/workspace.py
+msgid "connecting…"
+msgstr "Verbindung wird aufgebaut …"

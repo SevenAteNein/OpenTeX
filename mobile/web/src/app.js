@@ -1245,7 +1245,7 @@ async function host() {
   await save();
   state("Getting an address…");
   const { id, meta } = open;
-  const node = await listen().catch((e) => (state("Not shared", "error"), Promise.reject(e)));
+  const node = await built(listen).catch((e) => (state("Not shared", "error"), Promise.reject(e)));
   if (open?.id !== id || live) return node.close();
   const about = { ...meta, engine: engine() };
   const kept = {
@@ -1266,7 +1266,8 @@ async function host() {
   cutOff = false;
   began("Anyone with the invitation can join");
 }
-async function join(text) {
+const join = (text) => built(() => joining(text));
+async function joining(text) {
   const to = parseInvitation(text);
   await save();
   state("Connecting…");
@@ -1361,12 +1362,28 @@ function signal(ms) {
   box.innerHTML = '<svg viewBox="0 0 13 11" width="13" height="11"><rect x="1.5" y="7" width="2.5" height="3" rx=".8"/><rect x="5" y="4" width="2.5" height="6" rx=".8"/><rect x="8.5" y="1" width="2.5" height="9" rx=".8"/><path d="M2.5 2l8 7.5M10.5 2l-8 7.5"/></svg>';
   return box;
 }
+let building = 0; // connections on their way
+async function built(f) {
+  building++;
+  connection();
+  try {
+    return await f();
+  } finally {
+    building--;
+    connection();
+  }
+}
 function connection() {
   const b = $("tabs").querySelector('[data-tab="people"]');
-  b.querySelector(".signal")?.remove();
-  const ms = live?.others.size ? live.ping : !live && cutOff ? LOST : undefined;
-  b.ariaLabel = b.title = ms === undefined ? "Co-working" : `Co-working: ${live ? pinged(ms) : "the connection failed"}`;
-  if (ms !== undefined) b.append(signal(ms));
+  const was = b.querySelector(".signal");
+  const [ms, said] = live?.others.size ? [live.ping, pinged(live.ping)] : building ? [null, "connecting…"] : !live && cutOff ? [LOST, "the connection failed"] : [];
+  b.ariaLabel = b.title = ms === undefined ? "Co-working" : `Co-working: ${said}`;
+  if (ms === null && was?.classList.contains("builds")) return void was.classList.toggle("measures", !building); // it goes on running
+  was?.remove();
+  if (ms === undefined) return;
+  const box = signal(ms);
+  if (ms === null) box.classList.add("builds", ...(building ? [] : ["measures"]));
+  b.append(box);
 }
 function people() {
   if (!open) return;

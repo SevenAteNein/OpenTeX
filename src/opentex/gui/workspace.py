@@ -1627,7 +1627,7 @@ class Workspace(QWidget):
         if session:
             session.noted.connect(self._peer_comment)
             session.said.connect(self._heard)
-            session.reachable.connect(self.collab_panel.refresh)
+            session.reachable.connect(self._measured)
             if session.hosting:
                 session.comments = self._comments_to_share
                 session.author_of = self._author_of
@@ -1649,7 +1649,7 @@ class Workspace(QWidget):
         self.collab_panel.refresh()
         self.show_signal()
 
-    def show_signal(self, cut_off: bool | None = None) -> None:
+    def show_signal(self, cut_off: bool | None = None, joining: bool = False) -> None:
         """How good the connection is, at the Co-working symbol. A failed one shows until somebody looks there or tries again."""
         if cut_off is not None:
             self._cut_off = cut_off
@@ -1661,11 +1661,14 @@ class Workspace(QWidget):
                 tip = "<br>".join([tip, *(f"{html.escape(p.name)}: {said(p.ms)}" for p in s.others.values())])
             else:
                 tip += f" • {said(ms)}"
+        elif joining or (s and s.hosting and not s.invitation):
+            self.signal.show_building(self.colors)
+            tip += " • " + tr("connecting…")
         elif self._cut_off:
             self.signal.show_ping(LOST, self.colors)
             tip += " • " + tr("the connection failed")
         else:
-            self.signal.hide()
+            self.signal.gone()
         self.side_tabs.buttons[PEOPLE].setToolTip(tip)
 
     def _attend(self, session: Session) -> None:

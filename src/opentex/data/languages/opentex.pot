@@ -4739,7 +4739,7 @@ msgid "issues"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-msgid "the connection failed"
+msgid "connecting…"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -4769,6 +4769,10 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "line {n}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "the connection failed"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
