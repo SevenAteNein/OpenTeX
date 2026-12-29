@@ -99,6 +99,17 @@ def test_history_save_diff_restore(tmp_path):
     assert [v.label for v in history.list_versions(p)][-1] == "first"
 
 
+def test_versions_of_the_same_moment(tmp_path, monkeypatch):
+    p = create_project(tmp_path, "h", "blank")
+    monkeypatch.setattr(history.time, "time", lambda: 1_800_000_000.5)
+    v1 = history.save_version(p, "first")
+    p.write_text("main.tex", "changed\n")
+    backup = history.restore_version(p, v1)
+    assert backup.path != v1.path and len(history.list_versions(p)) == 2
+    assert "documentclass" in p.read_text("main.tex") and history.version_text(backup, "main.tex") == "changed\n"
+    assert [v.label for v in history.list_versions(p)][-1] == "first"
+
+
 def test_unknown_template(tmp_path):
     with pytest.raises(KeyError):
         create_project(tmp_path, "x", "nope")

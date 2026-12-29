@@ -5,6 +5,7 @@
 - While OpenTeX sets up TeX, a line below says why, and that compiling has to wait until it is done.
 - *CATEGORIES* is centered above its column in *New Project*. On tablets too.
 - *Cover letters and declarative statements* is a category of its own, and no longer below *Grants*.
+- Two versions of a project from the same millisecond no longer replace each other, for instance when one is restored right after it was saved.
 
 ## 0.26.1
 

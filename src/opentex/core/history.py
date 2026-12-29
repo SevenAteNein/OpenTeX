@@ -30,8 +30,12 @@ def _safe_label(label: str) -> str:
 def save_version(project: Project, label: str = "") -> Version:
     project.history_dir.mkdir(parents=True, exist_ok=True)
     created = time.time()
-    vid = time.strftime("%Y%m%d-%H%M%S", time.localtime(created)) + f"-{int(created * 1000) % 1000:03d}"
-    path = project.history_dir / f"{vid}.zip"
+    while True:
+        vid = time.strftime("%Y%m%d-%H%M%S", time.localtime(created)) + f"-{int(created * 1000) % 1000:03d}"
+        path = project.history_dir / f"{vid}.zip"
+        if not path.exists():
+            break
+        created += 0.001  # another one from the same moment: it must not be replaced
     files = project.files()
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for rel in files:

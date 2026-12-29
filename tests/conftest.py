@@ -33,6 +33,9 @@ def no_windows_left():
         return
     from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
+    qt = tuple(int(n) for n in sys.modules[widgets.__package__].__version__.split(".")[:3])
+    if (6, 10) <= qt < (6, 11, 3):
+        return  # they sometimes crash after a dialog that had another one is deleted, which OpenTeX itself never does
     for w in app.topLevelWidgets():
         # A popup goes with its owner. Qt crashes if a completer's list is gone before the completer.
         if w.windowType() in (Qt.Window, Qt.Dialog, Qt.Sheet, Qt.Widget):
