@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.0
+
+- OpenTeX for tablets is also a web page, which a computer of yours serves: no Mac and no signature needed. It keeps projects, works without a connection, and renews itself when it is opened.
+- For NixOS there is a module that serves the page to the devices of your tailnet. *mobile/README.md* says how.
+
 ## 0.26.2
 
 - While OpenTeX sets up TeX, a line below says why, and that compiling has to wait until it is done.
