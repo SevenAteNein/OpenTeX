@@ -87,8 +87,8 @@ imports from <tt>@preview</tt> when it needs them.</p>
 _COWORKING = N("""
 <p><b>On this computer:</b> {iroh}</p>
 <h3>Computers that cannot share “anywhere”</h3>
-<p>That option uses <a href="https://www.iroh.computer/">iroh</a>, whose makers do not publish it for <b>Intel Macs</b>,
-<b>Windows on ARM</b>, and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over
+<p>That option uses <a href="https://www.iroh.computer/">iroh</a>, whose makers do not publish it for
+<b>Windows on ARM</b> and <b>32-bit systems</b>. OpenTeX works there, but can only share and join over
 Tailscale or within a local network. The host has to choose one of those addresses, too: an “anywhere” invitation cannot be
 opened on such a computer.</p>
 <h3>“The host cannot be reached”</h3>

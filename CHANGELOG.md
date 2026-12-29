@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0
+
+- Intel Macs co-work with anyone, anywhere, like all others. The prebuilt app has everything in it, and runs from macOS 12.
+- When the host ends a session, guests on Windows no longer take it for a broken connection now and then.
+
 ## 0.25.0
 
 - Ten new templates. *Grants → Grant applications* has the National Science Foundation, the National Institutes of Health, the Centers for Disease Control and Prevention, the National Endowment for the Humanities, the Wenner-Gren Foundation, the Max Planck Society, the Deutsche Forschungsgemeinschaft, and the European Research Council, each after its own guide.

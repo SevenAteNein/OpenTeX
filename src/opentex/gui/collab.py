@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import hashlib
 import hmac
 import ipaddress
@@ -52,6 +53,7 @@ MAX_FILES = 5000
 MAX_SAID, KEEP_SAID = 4000, 500  # length of a chat message, number of them kept
 ANYWHERE = "anywhere"  # the address that means iroh
 PING_MS, SILENCE_PINGS = 5000, 12
+FAREWELL_MS = 2000  # as long may the other side take to read our last message
 QUIET = 4  # pings without a sign of life: no connection, as far as anybody can tell. OpenTeX before 0.22 pings every 15 seconds
 COLOURS = ("#ff7a90", "#4cc9f0", "#f9c74f", "#80ed99", "#c77dff", "#ff9f1c")
 
@@ -127,6 +129,9 @@ class TcpWire(QObject):
 
     def __init__(self, sock: QTcpSocket, parent=None):
         super().__init__(parent)
+        # Let the other side hang up once it has read the last message. Windows throws away what it has not read yet
+        # when we close while something of theirs is still on its way.
+        self.patient = False
         self.sock = sock
         sock.setParent(self)
         sock.readyRead.connect(self._read)
@@ -147,7 +152,15 @@ class TcpWire(QObject):
 
     def end(self) -> None:
         self.sock.flush()
-        self.sock.disconnectFromHost()
+        if not self.patient:
+            self.sock.disconnectFromHost()
+            return
+
+        def hang_up(sock=self.sock) -> None:
+            with contextlib.suppress(RuntimeError):  # Qt has deleted it already
+                sock.disconnectFromHost()
+
+        QTimer.singleShot(FAREWELL_MS, hang_up)
 
     def route(self) -> str:
         return ""
@@ -751,6 +764,7 @@ class Host(Session):
             self.server.close()
         for g in list(self._guests):
             g.link.send(t="no", why=tr("The host ended the session."))
+            g.link.wire.patient = True
             g.link.close()
         if self.node:
             self.node.close()

@@ -1,4 +1,5 @@
 # PyInstaller spec: `pyinstaller --noconfirm packaging/opentex.spec`
+import platform
 import sys
 from importlib.util import find_spec
 from pathlib import Path
@@ -53,6 +54,8 @@ if sys.platform == "darwin":
             "CFBundleShortVersionString": __version__,
             "CFBundleVersion": str(__commit__),
             "NSHighResolutionCapable": True,
+            # Older ones get a message instead of a crash. packaging/oldest_macos.py checks that it is true.
+            **({"LSMinimumSystemVersion": "12.0"} if platform.machine() == "x86_64" else {}),
             **DOCUMENTS,
             **USAGE,
         },

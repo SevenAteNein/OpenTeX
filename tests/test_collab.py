@@ -10,7 +10,7 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
-from PySide6.QtNetwork import QTcpSocket  # noqa: E402
+from PySide6.QtNetwork import QAbstractSocket, QTcpSocket  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from opentex.core.project import Project, create_project  # noqa: E402
@@ -273,8 +273,12 @@ def test_how_good_the_connections_are(host, tmp_path, monkeypatch):
 def test_the_host_says_goodbye(tmp_path, host):
     a, ended = _join(host, tmp_path, 1), []
     a.ended.connect(ended.append)
+    sock = host._guests[0].link.wire.sock
     host.leave()
+    # Hanging up first could take the goodbye with it, on Windows: that is for the guest to do.
+    assert sock.state() == QAbstractSocket.ConnectedState
     assert _until(lambda: ended) and not a.failed
+    assert _until(lambda: sock.state() == QAbstractSocket.UnconnectedState, 1500)
 
 
 def test_two_windows(tmp_path):

@@ -20,7 +20,8 @@ jobs:
         include:
           - { os: ubuntu-22.04, name: linux-x86_64 }
           - { os: macos-15, name: macos-arm64 }
-          - { os: macos-15-intel, name: macos-x86_64 }
+          # Qt 6.9 is the last for macOS 12, where many Intel Macs end.
+          - { os: macos-15-intel, name: macos-x86_64, also: '"PySide6-Essentials<6.10"' }
           - { os: windows-latest, name: windows-x64 }
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +32,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
       - name: Install
-        run: python -m pip install ".[all]" pyinstaller
+        run: python -m pip install ".[all]" pyinstaller ${{ matrix.also }}
       - name: Icons
         run: python packaging/make_icons.py
         env:
@@ -40,6 +41,12 @@ jobs:
         run: python packaging/make_tinytex.py
       - name: Build
         run: pyinstaller --noconfirm packaging/opentex.spec
+      - name: Can it co-work with anywhere?
+        shell: bash
+        run: test -n "$(find dist -name '*iroh_ffi*' -print | tee /dev/stderr)"
+      - name: Would macOS 12 load it?
+        if: matrix.name == 'macos-x86_64'
+        run: python packaging/oldest_macos.py dist/OpenTeX.app 12.0
       # As on a computer without TeX, and without fetching anything.
       - name: Try it
         shell: bash

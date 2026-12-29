@@ -285,7 +285,7 @@ shows what it found.
 ### Prebuilt apps
 
 The [Desktop builds](.github/workflows/release.yml) workflow makes apps that need nothing else, not even Python, for
-Linux (x86-64), macOS (Apple Silicon and Intel), and Windows (x64). TinyTeX is in them, with the packages of all templates,
+Linux (x86-64), macOS (Apple Silicon, and Intel from macOS 12), and Windows (x64). TinyTeX is in them, with the packages of all templates,
 so the first document compiles without a download. The apps are not signed: on macOS right-click → Open the first time; on
 Windows choose *More info → Run anyway*.
 
@@ -528,8 +528,9 @@ their own machine, and keeps the copy afterwards. There are no accounts and no p
   400 ms, and red above. A red X means that it failed. Hold the mouse over the symbol for the ping. The host's symbol shows its best connection.
 - Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
 
-iroh is not published for Intel Macs, Windows on ARM, and 32-bit systems. OpenTeX works there, but shares and joins only
-within a network or Tailscale.
+iroh is not published for Windows on ARM and 32-bit systems. OpenTeX works there, but shares and joins only within a
+network or Tailscale. Its makers no longer publish it for Intel Macs either: OpenTeX brings
+[its own build](.github/workflows/iroh.yml) of their source for those.
 
 ## Comments and chat
 
