@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.1
+
+- OpenTeX opens on Intel Macs. It crashed there when its window was about to appear.
+
 ## 0.26.0
 
 - Intel Macs co-work with anyone, anywhere, like all others. The prebuilt app has everything in it, and runs from macOS 12.

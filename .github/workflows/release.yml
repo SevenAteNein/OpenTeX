@@ -61,6 +61,23 @@ jobs:
           "$app" new fetch -t blank -d "$RUNNER_TEMP"
           cp packaging/fetch.tex "$RUNNER_TEMP/fetch/main.tex"
           "$app" compile "$RUNNER_TEMP/fetch"; echo "RESULT fetch ok"
+      # A real window, which the tests never have: it has to be there still after a while.
+      - name: Open it
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in macOS) app=dist/OpenTeX.app/Contents/MacOS/OpenTeX;; *) app=dist/OpenTeX/OpenTeX.exe;; esac
+          for what in "" "$RUNNER_TEMP/article"; do
+            "$app" ${what:+"$what"} & pid=$!
+            sleep 25
+            if ! kill -0 $pid; then
+              sleep 10; cat ~/Library/Logs/DiagnosticReports/OpenTeX* 2>/dev/null | head -c 6000; exit 1
+            fi
+            if [ "$RUNNER_OS" = macOS ]; then
+              echo "WINDOWS $(swift -e "import CoreGraphics; print((CGWindowListCopyWindowInfo(.optionAll, 0) as! [[String: Any]]).filter { \$0[\"kCGWindowOwnerPID\"] as? Int == $pid && \$0[\"kCGWindowLayer\"] as? Int == 0 }.map { \$0[\"kCGWindowBounds\"]! })")"
+            fi
+            kill $pid; wait $pid || true
+          done
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar -C dist -czf OpenTeX-${{ matrix.name }}.tar.gz OpenTeX

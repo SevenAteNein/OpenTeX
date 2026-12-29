@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import platform
 import subprocess
 import sys
 from ctypes import c_bool, c_char_p, c_long, c_ulong, c_void_p
@@ -44,9 +45,16 @@ def _objc():
     return lib
 
 
+def _entry(returns, machine: str) -> str:
+    """Intel Macs have a function of its own for answers that do not fit into two registers, such as a rectangle.
+    With the usual one, the program crashes."""
+    large = isinstance(returns, type) and issubclass(returns, ctypes.Structure) and ctypes.sizeof(returns) > 16
+    return "objc_msgSend_stret" if large and machine == "x86_64" else "objc_msgSend"
+
+
 def _send(obj, selector: str, *args, types=(), returns=c_void_p):
     lib = _objc()
-    call = ctypes.CFUNCTYPE(returns, c_void_p, c_void_p, *types)(("objc_msgSend", lib))
+    call = ctypes.CFUNCTYPE(returns, c_void_p, c_void_p, *types)((_entry(returns, platform.machine()), lib))
     return call(obj, lib.sel_registerName(selector.encode()), *args)
 
 
