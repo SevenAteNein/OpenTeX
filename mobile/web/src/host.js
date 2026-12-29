@@ -60,8 +60,9 @@ function browser({ op, path, to, data }) {
         f.click();
       });
     case "pick":
+    case "picture":
       return new Promise((done) => {
-        const f = Object.assign(document.createElement("input"), { type: "file" });
+        const f = Object.assign(document.createElement("input"), { type: "file", ...(op === "picture" ? { accept: "image/*,.pdf,.svg" } : {}) });
         f.onchange = async () => done({ name: f.files[0].name, data: base64(new Uint8Array(await f.files[0].arrayBuffer())) });
         f.oncancel = () => done(null);
         f.click();
@@ -108,6 +109,10 @@ export const files = {
 export const share = (name, content) => call("share", { path: name, data: base64(content) });
 export async function pick() {
   const f = await call("pick");
+  return f && { name: f.name, data: bytes(f.data) };
+}
+export async function pickPicture() {
+  const f = await call("picture");
   return f && { name: f.name, data: bytes(f.data) };
 }
 /** Lets somebody choose a folder, copies it among the projects, and returns the project's id. */

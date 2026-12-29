@@ -1104,7 +1104,7 @@ msgid "Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "The Asset wizard works in LaTeX documents: open such a file first."
+msgid "The Asset wizard works in LaTeX and Typst documents: open such a file first."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1364,6 +1364,14 @@ msgstr ""
 
 #: src/opentex/gui/assets.py
 msgid "As it is in the source"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Here, in its place"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "At the top or the bottom of a page"
 msgstr ""
 
 #: src/opentex/gui/assets.py

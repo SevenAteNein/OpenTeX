@@ -58,7 +58,7 @@
   [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Accessible formula typesetting!** The Σ button opens a formula editor: put fractions, roots, sums, matrices, and symbols
   together, and watch the TeX or Typst appear, or write that and watch the formula (see [Formulas and macros](#formulas-and-macros)).
-- **Figures, tables, and ornaments at hand!** The Asset wizard beside it shows what a LaTeX document has of them and where, puts new ones in, and
+- **Figures, tables, and ornaments at hand!** The Asset wizard beside it shows what a LaTeX or Typst document has of them and where, puts new ones in, and
   changes size, place, text flow, captions, cells, and large first letters while you watch (see [The Asset wizard](#the-asset-wizard)).
 - **Embedded code processing!** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
   (see [Embedded code](#embedded-code)).
@@ -365,20 +365,25 @@ again.
 
 ### The Asset wizard
 
-The picture button beside Σ opens it, in LaTeX documents. You never need it: all it does is write into your source, and it
+The picture button beside Σ opens it, in LaTeX and Typst documents, on tablets too. You never need it: all it does is write into your source, and it
 leaves alone what it does not know.
 
 - **What is there:** on the left are the figures, tables, or ornaments of the open file, with their lines. A click goes there
   and shows what can be changed. Each change stands in the source at once, and *Undo* takes it back.
 - **Figures:** the picture, its width, crop, and rotation, a description for screen readers, caption, and label. *Position* is
   where TeX finds room, exactly here, across both columns, or on one side with the text around it. A picture from elsewhere is
-  copied into the project's `figures` folder. If you change a label, the references to it in the same file go along.
+  copied into the project's `figures` folder. Pictures side by side share one caption, or have one each: *Captions* switches
+  between the two, and takes the words along. If you change a label, the references to it in the same file go along.
 - **Tables:** write into the cells, or paste them from a spreadsheet. Rows, columns, merged cells, alignment, and lines. A
-  table with something that is not a plain grid keeps its cells to the source.
+  cell can hold a table of its own, as deep as you like: put one in, open it, work in it as in any other, or turn it back into
+  text. A table with something that is not a plain grid keeps its cells to the source.
 - **Fleurons & dingbats:** 440 of them, from the packages adforn, fourier-orns, pifont, and pgfornament, in the line or
   between paragraphs; and a large first letter for the paragraph at the cursor (lettrine), with its height, margin, and spacing.
 
-Packages that are missing go into the preamble.
+Packages that are missing go into the preamble. Typst has no packages for the ornaments: those you use go into the project's
+`ornaments` folder as small SVG pictures, and the large letter comes from the package *droplet*. Typst also has no word for
+some things, such as text around a figure or cropping, which the wizard leaves out there. On tablets, LaTeX documents have
+the ornaments of pifont and pgfornament.
 
 ### Formulas and macros
 
@@ -831,7 +836,7 @@ Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can
   - Formulas drawn and edited within the text itself, without the formula editor's window; equation arrays, theorems,
     algorithms, and your own math macros the same way.
   - Tables edited in place: merged and multi-row cells, borders, long tables, column types.
-  - Settings that several figures share, and captions for each of the pictures side by side, in the Asset wizard.
+  - Settings that several figures share, in the Asset wizard.
   - Formulas passed to a computer algebra system (Maxima, Octave, Maple, Mathematica) and back.
 - **Structure**
   - Modules that add to any document class: endnotes, linguistic glosses, theorem styles, LilyPond music, noweb.

@@ -313,3 +313,13 @@ def test_tex_takes_what_is_written(tmp_path):
     p.write_text("main.tex", "\\documentclass{article}\n" + "".join(f"\\usepackage{{{n}}}\n" for n in need) + "\\begin{document}\n" + body + "\n\\end{document}\n")
     r = compile_project(p, backend="engine")
     assert r.ok and not [d for d in r.diagnostics if d.severity == "error"], [d.message for d in r.diagnostics]
+
+
+def test_a_new_one_never_goes_into_another():
+    all_ = found(DOC)
+    one, end = DOC.index("\\begin{figure}"), DOC.index("\\end{figure}") + len("\\end{figure}")
+    for caret in (one, one + 3, DOC.index("A \\emph")):
+        assert A.room(all_, DOC, caret, False) == end
+    assert A.room(all_, DOC, one, True) == end and A.room(all_, DOC, one + 40, True) == one + 40  # in a caption, for instance
+    free = DOC.index("See Fig")
+    assert A.room(all_, DOC, free, False) == free

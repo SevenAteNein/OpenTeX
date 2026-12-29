@@ -51,6 +51,10 @@ class Bridge(private val activity: ComponentActivity) {
                 picking = id
                 picker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
             }
+            "picture" -> activity.runOnUiThread {
+                picking = id
+                picker.launch(arrayOf("image/*", "application/pdf"))
+            }
             "folder" -> activity.runOnUiThread {
                 picking = id
                 folderPicker.launch(null)

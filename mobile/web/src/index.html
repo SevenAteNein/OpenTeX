@@ -50,6 +50,7 @@
         <button id="redo" class="icon" style="--i: url(icons/redo.svg)" aria-label="Redo"></button>
         <i class="line"></i>
         <button id="sigma" class="icon" style="--i: url(icons/sigma.svg)" aria-label="Formula editor"></button>
+        <button id="wizard" class="icon" style="--i: url(icons/assets.svg)" aria-label="Asset wizard"></button>
         <strong id="title"></strong>
         <span class="grow"></span>
         <div id="view" class="segments" role="group" aria-label="Layout">
@@ -132,6 +133,23 @@
         <button id="panel-close" type="button" class="icon" style="--i: url(icons/close.svg)" aria-label="Close"></button>
       </header>
       <div id="panel-body"></div>
+    </dialog>
+    <dialog id="assets" aria-label="Asset wizard">
+      <header>
+        <div id="assets-tabs" role="tablist"></div>
+        <span class="grow"></span>
+        <button id="assets-close" type="button">Close</button>
+      </header>
+      <div id="assets-body">
+        <nav aria-label="In this file"><h2>In this file</h2><div id="assets-list"></div></nav>
+        <div id="assets-form"></div>
+      </div>
+      <footer>
+        <small id="assets-note" class="muted" role="status"></small>
+        <span class="grow"></span>
+        <button id="assets-remove" type="button">Remove</button>
+        <button id="assets-ok" type="button" class="primary">Insert</button>
+      </footer>
     </dialog>
     <dialog id="formula" aria-labelledby="formula-title">
       <i id="formula-tip" class="tip" hidden></i>

@@ -9,10 +9,11 @@ import csv
 import io
 import re
 from dataclasses import dataclass, field
+from typing import Tuple  # noqa: UP035 - Python 3.8 has no tuple[…]
 
 from .latex import mask_latex
 
-Edit = tuple[int, int, str]
+Edit = Tuple[int, int, str]  # noqa: UP006
 
 PLACES = ("float", "here", "left", "right", "wide", "inline")
 SPREAD = True  # a figure may stand on the left, in the middle, or on the right
@@ -1010,6 +1011,16 @@ def where(text: str, a: Asset) -> str:
 
 def draft(g: Grid) -> str:
     return grid_whole(g)
+
+
+def room(all_: list[Asset], text: str, caret: int, in_line: bool) -> int:
+    """Where a new one can go: a figure within a figure stops TeX. In a line, only the very beginning of a figure or table
+    is no place, where the wizard itself puts the cursor when somebody looks at it."""
+    for a in all_:
+        begin = text.rfind("\n", 0, a.start) + 1
+        if a.kind != "ornament" and (a.env or a.kind == "table") and (caret == a.start if in_line else begin <= caret <= a.end):
+            return a.end
+    return caret
 
 
 def of(dialect: str):

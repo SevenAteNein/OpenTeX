@@ -8,7 +8,7 @@ import { zipSync } from "fflate";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "dist");
 const data = join(here, "../../src/opentex/data");
-const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "follow", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble", "info", "sigma", "trash", "chevron-left", "chevron-right"];
+const ICONS = ["back", "doc", "play", "plus", "export", "import", "sidebar-left", "layout-source", "layout-split", "layout-pdf", "warning", "close", "folder", "undo", "redo", "follow", "clock", "sliders", "sparkles", "command", "tools", "files", "outline", "people", "bubble", "info", "sigma", "assets", "trash", "chevron-left", "chevron-right"];
 
 await mkdir(dist, { recursive: true });
 await build({
@@ -30,7 +30,7 @@ await build({
   target: ["safari17", "chrome111"],
 });
 await build({
-  entryPoints: { worker: join(here, "src/python-worker.js") },
+  entryPoints: { worker: join(here, "src/python-worker.js"), assets: join(here, "src/assets-worker.js") },
   outdir: join(dist, "python"),
   bundle: true,
   format: "esm",
@@ -43,6 +43,7 @@ for (const f of ["index.html", "style.css", "splash.js", "splash.svg", "sheet.pn
 await cp(join(data, "fonts"), join(dist, "fonts"), { recursive: true });
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));
+await cp(join(data, "ornaments.json"), join(dist, "ornaments.json")); // the pictures in the Asset wizard
 await cp(join(data, "text_logo.svg"), join(dist, "logo.svg"));
 await mkdir(join(dist, "icons"), { recursive: true });
 for (const i of ICONS) await cp(join(data, "icons", `${i}.svg`), join(dist, "icons", `${i}.svg`));

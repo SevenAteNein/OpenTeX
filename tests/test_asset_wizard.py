@@ -135,6 +135,17 @@ def test_a_new_figure(window, tmp_path, monkeypatch):
     assert ed.text() == BODY
 
 
+def test_a_new_figure_after_the_one_that_was_looked_at(window):
+    ed, z = _open(window, "It was")
+    z.list.setCurrentRow(1)
+    z.list.setCurrentRow(0)
+    z.new_files = ["a.png"]
+    z._fill()
+    z.b_ok.click()
+    assert "\\end{figure}\n\\begin{figure}[htbp]" in ed.text()
+    assert ed.text().count("label{fig:a}") == 1 and ed.text().count("One") == 1  # nothing of the other one
+
+
 def test_a_table(window):
     ed, z = _open(window, "B &")
     assert z.kind == "table" and z.cells.rowCount() == 2 and z.lines.currentData() == "own"

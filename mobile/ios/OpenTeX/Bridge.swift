@@ -30,8 +30,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         case "tint": // the accent's colours, for the first picture of the next start
             Tint.keep(path)
             reply(nil, nil)
-        case "pick": pick(.zip, reply)
-        case "folder": pick(.folder, reply)
+        case "pick": pick([.zip], reply)
+        case "picture": pick([.image, .pdf, .svg], reply)
+        case "folder": pick([.folder], reply)
         case "visit":
             if let url = URL(string: path), url.scheme == "https", ["github.com", "www.github.com", "hosted.weblate.org"].contains(url.host()) { UIApplication.shared.open(url) }
             reply(nil, nil)
@@ -170,11 +171,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, UIDocumentPickerD
         reply(nil, nil)
     }
 
-    private func pick(_ type: UTType, _ reply: @escaping (Any?, String?) -> Void) {
+    private func pick(_ types: [UTType], _ reply: @escaping (Any?, String?) -> Void) {
         picked?(nil, nil)
         picked = reply
-        wantsFolder = type == .folder
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: !wantsFolder)
+        wantsFolder = types == [.folder]
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !wantsFolder)
         picker.delegate = self
         controller?.present(picker, animated: true)
     }

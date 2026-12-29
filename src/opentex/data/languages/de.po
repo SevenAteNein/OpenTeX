@@ -5508,10 +5508,6 @@ msgstr "Medien-Assistent"
 msgid "Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)"
 msgstr "Medien-Assistent: Abbildungen, Tabellen, und Ornamente (Strg+Alt+G)"
 
-#: src/opentex/gui/app.py
-msgid "The Asset wizard works in LaTeX documents: open such a file first."
-msgstr "Der Medien-Assistent arbeitet in LaTeX-Dokumenten: Öffne zuerst eine solche Datei."
-
 #: src/opentex/gui/assets.py
 msgid "Figures"
 msgstr "Abbildungen"
@@ -5922,58 +5918,70 @@ msgstr "Ausrichtung"
 
 #: src/opentex/gui/assets.py
 msgid "Captions"
-msgstr ""
+msgstr "Beschriftungen"
 
 #: src/opentex/gui/assets.py
 msgid "Caption of this picture"
-msgstr ""
+msgstr "Beschriftung dieses Bildes"
 
 #: src/opentex/gui/assets.py
 msgid "Label of this picture"
-msgstr ""
+msgstr "Label dieses Bildes"
 
 #: src/opentex/gui/assets.py
 msgid "This picture"
-msgstr ""
+msgstr "Dieses Bild"
 
 #: src/opentex/gui/assets.py
 msgid "Put a table into this cell"
-msgstr ""
+msgstr "Eine Tabelle in diese Zelle setzen"
 
 #: src/opentex/gui/assets.py
 msgid "Open the table in this cell"
-msgstr ""
+msgstr "Die Tabelle in dieser Zelle öffnen"
 
 #: src/opentex/gui/assets.py
 msgid "Turn the table in this cell into text"
-msgstr ""
+msgstr "Die Tabelle in dieser Zelle in Text umwandeln"
 
 #: src/opentex/gui/assets.py
 msgid "In this cell"
-msgstr ""
+msgstr "In dieser Zelle"
 
 #: src/opentex/gui/assets.py
 msgid "Back"
-msgstr ""
+msgstr "Zurück"
 
 #: src/opentex/gui/assets.py
 msgid "One for all"
-msgstr ""
+msgstr "Eine für alle"
 
 #: src/opentex/gui/assets.py
 msgid "One for each"
-msgstr ""
+msgstr "Eine für jedes"
 
 #: src/opentex/gui/assets.py
 #, python-brace-format
 msgid "Row {row}, cell {cell}"
-msgstr ""
+msgstr "Zeile {row}, Zelle {cell}"
 
 #: src/opentex/gui/assets.py
 msgid "Double-click to open the table in this cell"
-msgstr ""
+msgstr "Doppelklick öffnet die Tabelle in dieser Zelle"
 
 #: src/opentex/gui/assets.py
 #, python-brace-format
 msgid "Table, {rows} × {columns}"
-msgstr ""
+msgstr "Tabelle, {rows} × {columns}"
+
+#: src/opentex/gui/app.py
+msgid "The Asset wizard works in LaTeX and Typst documents: open such a file first."
+msgstr "Der Medien-Assistent arbeitet in LaTeX- und Typst-Dokumenten: Öffne zuerst eine solche Datei."
+
+#: src/opentex/gui/assets.py
+msgid "Here, in its place"
+msgstr "Hier, an seiner Stelle"
+
+#: src/opentex/gui/assets.py
+msgid "At the top or the bottom of a page"
+msgstr "Oben oder unten auf einer Seite"

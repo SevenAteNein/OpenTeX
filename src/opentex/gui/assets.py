@@ -10,7 +10,7 @@ from functools import cache
 from importlib import resources
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -182,6 +182,12 @@ class Cells(QTableWidget):
         self.setSelectionMode(QAbstractItemView.ContiguousSelection)
         self.setTabKeyNavigation(True)
 
+    def event(self, ev):
+        if ev.type() == QEvent.ShortcutOverride and ev.matches(QKeySequence.Paste):
+            ev.accept()  # for the cells, not for the source behind them
+            return True
+        return super().event(ev)
+
     def keyPressEvent(self, ev):  # noqa: N802
         if ev.matches(QKeySequence.Paste) and (rows := A.from_spreadsheet(QGuiApplication.clipboard().text())):
             self.pasted.emit(rows)
@@ -205,6 +211,7 @@ class AssetWizard(Attached):
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.target, self.ws = target, workspace
         self.all: list[A.Asset] = []
+        self._seen: set[str] = set()  # kinds whose form shows one of the document
         self.at: int | None = None  # which of `all` is being changed; None: a new one
         self._busy = False
         self._later: dict[str, object] = {}
@@ -669,6 +676,13 @@ class AssetWizard(Attached):
             self._fill_ornament(text, a)
         else:
             w = self.fields
+            if a is None and self.kind in self._seen:  # a new one takes nothing from the one looked at before, least of all its label
+                for key in ("caption", "label", "where"):
+                    w[key].clear()
+                w["place"].setCurrentIndex(w["place"].findData(self.d.PLACES[0]))
+                w["side"].setProperty("touched", False)
+                self.how_wide.setProperty("tex", "")
+            (self._seen.add if a else self._seen.discard)(self.kind)
             _say(w["caption"], a.caption.of(text) if a and a.caption else "" if a else w["caption"].text())
             _say(w["label"], a.label.of(text) if a and a.label else "" if a else w["label"].text())
             place = self.d.position(text, a) if a else w["place"].currentData() if w["place"].currentData() != "other" else self.d.PLACES[0]
@@ -1279,13 +1293,17 @@ class AssetWizard(Attached):
             self._ornament_file(known()[bare(self.picker.property("code"))])
         ed = self.target
         cur = ed.textCursor()
-        cur.setPosition(cur.selectionEnd())
         in_line = self.how.currentData() == "line" if self.kind == "ornament" else self.fields["place"].currentData() == "inline"
+        text = ed.text()
+        cur.setPosition(cur.selectionEnd())
+        ed.setTextCursor(cur)
+        at = A.room(self.all, text, ed.caret(), in_line)
+        cur.setPosition(len(text[:at].encode("utf-16-le", "surrogatepass")) // 2)
         if not in_line:
             line = cur.block().text()
             if line.strip():  # after the line, not in the middle of a sentence
                 cur.movePosition(cur.MoveOperation.EndOfBlock)
-                code = "\n" + code.strip("\n") + "\n"
+                code = "\n" + code.strip("\n") + ("\n" if cur.block().next().text().strip() else "")
             else:
                 code = code.strip("\n")
         self._busy = True

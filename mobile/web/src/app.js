@@ -9,7 +9,7 @@ import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
 import { bars, Guest, Host, LOST, normal, parseInvitation, pinged } from "./cowork.js";
-import { files, incoming, pick, pickFolder, reveal, share, stay, stayAwake, visit, WEB, WHERE } from "./host.js";
+import { files, incoming, pick, pickFolder, pickPicture, reveal, share, stay, stayAwake, visit, WEB, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import { barred } from "./bar.js";
 import * as C from "./count.js";
@@ -22,6 +22,7 @@ import { facts, find as rolesOf, prose } from "./roles.js";
 import * as TeXFormulas from "./formula.js";
 import * as TypstFormulas from "./formula-typst.js";
 import { openFormula } from "./formula-panel.js";
+import { openAssets } from "./assets-panel.js";
 import { latex } from "./knitr-mode.js";
 import { AROUND, lacks, load, preambleEnd, surround } from "./macros.js";
 import * as N from "./notes.js";
@@ -673,6 +674,70 @@ async function formula() {
   editor.focus();
   await needs(made.packages);
 }
+// ── figures, tables, and ornaments ──
+const PICTURE = /\.(png|jpe?g|gif|webp|svg|pdf|eps)$/i;
+const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml" };
+async function wizard() {
+  if (!open.file || !(isTeX() || P.isTypst(open.file))) return;
+  const { id, file } = open;
+  const shown = new Map(); // pictures: name → an address
+  const there = () => open?.id === id && open.file === file;
+  const text = () => editor.state.doc.toString();
+  /** Only what is different, so that the cursor and the others' work stay where they are */
+  const apply = async (now, packages = [], imports = []) => {
+    if (!there()) return;
+    const old = text();
+    let a = 0;
+    while (a < old.length && old[a] === now[a]) a++;
+    let b = 0;
+    while (b < Math.min(old.length, now.length) - a && old.at(-1 - b) === now.at(-1 - b)) b++;
+    if (old !== now) editor.dispatch({ changes: { from: a, to: old.length - b, insert: now.slice(a, now.length - b) }, userEvent: "input" });
+    const missing = imports.filter((line) => !text().includes(line.split(":")[0]));
+    if (missing.length) editor.dispatch({ changes: { from: 0, insert: missing.join("") }, userEvent: "input" });
+    if (!imports.length) await needs(packages);
+  };
+  const write = async (name, data) => {
+    await files.write(`${id}/${name}`, data);
+    if (!open.names.includes(name)) await again(file);
+  };
+  await openAssets({
+    typst: P.isTypst(file),
+    text,
+    caret: () => editor.state.selection.main.head,
+    apply,
+    write: (name, data) => (open.names.includes(name) ? undefined : write(name, data)),
+    pictures: () => open.names.filter((n) => PICTURE.test(n) && !(open.pdf && n === open.meta.main.replace(/\.\w+$/, ".pdf"))),
+    show: (line) => {
+      const { from } = editor.state.doc.line(Math.min(line, editor.state.doc.lines));
+      editor.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+    },
+    insert: async (code, inLine, head) => {
+      const line = editor.state.doc.lineAt(head);
+      const at = inLine ? head : line.to;
+      const insert = inLine ? code : `${line.text.trim() ? "\n" : ""}${code}\n`;
+      editor.dispatch({ changes: { from: at, insert }, userEvent: "input" });
+      return [...text().slice(0, at + insert.indexOf(code) + 1)].length;
+    },
+    add: async () => {
+      const f = await pickPicture();
+      if (!f) return null;
+      const [, stem, end] = /^(.*?)(\.\w+)?$/.exec(f.name);
+      const clean = stem.replace(/[\s#%&{}\\~$^_/]+/g, "-").replace(/^-+|-+$/g, "") || "picture";
+      let name = `figures/${clean}${(end ?? ".png").toLowerCase()}`;
+      for (let n = 2; open.names.includes(name); n++) name = `figures/${clean}-${n}${(end ?? ".png").toLowerCase()}`;
+      await write(name, f.data);
+      return name;
+    },
+    picture: async (name) => {
+      const found = [name, ...["png", "jpg", "jpeg", "svg"].map((e) => `${name}.${e}`)].find((n) => open.names.includes(n));
+      const type = TYPES[found?.split(".").pop().toLowerCase()];
+      if (!type) return null;
+      if (!shown.has(found)) shown.set(found, URL.createObjectURL(new Blob([await files.read(`${id}/${found}`)], { type })));
+      return shown.get(found);
+    },
+  });
+  $("assets").addEventListener("close", () => (shown.forEach((u) => URL.revokeObjectURL(u)), editor.focus()), { once: true });
+}
 /** Have the document load what it needs now. */
 async function needs(names) {
   if (!names.length) return;
@@ -875,6 +940,7 @@ function more() {
     tile("sliders", "Project options", P.isTypst(open.meta.main) ? "Name, format, and main file" : "Name, format, and TeX engine", options),
     tile("sparkles", "AI assistant", "Only in the desktop app so far", () => {}, { disabled: true }),
     tile("sigma", "Formula editor", "Build a formula, or change the one at the cursor", formula, { disabled: !open.file }),
+    tile("assets", "Asset wizard", "Figures, tables, and ornaments", wizard, { disabled: !open.file }),
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
@@ -886,6 +952,7 @@ function more() {
 $("more").onclick = (e) => void (e.target === $("more") && $("more").close()); // void: a handler that returns false undoes the tap, on a checkbox too
 $("nine").onclick = more;
 $("sigma").onclick = guard(formula);
+$("wizard").onclick = guard(wizard);
 
 function panel(title, ...content) {
   $("panel-title").textContent = title;
@@ -976,6 +1043,7 @@ function commands() {
     ["Go to line", () => gotoLine(editor)],
     ["Complete what I am writing", () => (editor.focus(), startCompletion(editor))],
     ["Formula editor", formula],
+    ["Asset wizard", wizard],
     ["Macros", macros],
     ...Object.keys(AROUND.latex).map((s) => [s, () => styled(s)]),
     ...settings.macros.map((m) => [m.name, () => surround(editor, m.before, m.after)]),

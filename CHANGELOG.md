@@ -2,10 +2,11 @@
 
 ## 0.28.0
 
-- The *Asset wizard*, beside the formula editor: figures, tables, and *Fleurons & dingbats* of a LaTeX document, where they are, and new ones. What you change there stands in the source at once.
-- Figures: width, crop, rotation, position, text around them, side by side, caption, label, and a description for screen readers.
-- Tables: cells to write into or to paste from a spreadsheet, rows, columns, merged cells, alignment, and lines.
+- The *Asset wizard*, beside the formula editor: figures, tables, and *Fleurons & dingbats* of a LaTeX or Typst document, where they are, and new ones. What you change there stands in the source at once.
+- Figures: width, crop, rotation, position, text around them, side by side with one caption for all or one for each, label, and a description for screen readers.
+- Tables: cells to write into or to paste from a spreadsheet, rows, columns, merged cells, alignment, lines, and tables within tables.
 - 440 ornaments to choose from, and large first letters.
+- Tablets have the Asset wizard, too.
 
 ## 0.27.0
 
