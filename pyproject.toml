@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opentex"
-version = "0.25.0"
+version = "0.26.0"
 description = "A local-first LaTeX studio for Linux, macOS, and Windows"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -33,6 +33,8 @@ gui = [
   "PyMuPDF>=1.23; sys_platform != 'darwin' or platform_machine != 'x86_64'",
   # Co-working from anywhere. Only where its makers publish it; elsewhere OpenTeX shares within the local network.
   "iroh>=2.0,<3; (sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64'))",
+  # Its makers do not publish it for Intel Macs any more: this is ours, from .github/workflows/iroh.yml
+  "iroh @ https://github.com/SevenAteNein/OpenTeX/releases/download/iroh-2.0.0/iroh-2.0.0-py3-none-macosx_11_0_x86_64.whl#sha256=9846dedf92c54d326a3eae149871e69dac3da87509d037c46474cb5884fe9b80 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
 keyring = ["keyring>=24"]
 all = ["opentex[gui,keyring]"]
@@ -47,6 +49,9 @@ opentex = "opentex.cli:main"
 
 [project.gui-scripts]
 opentex-gui = "opentex.gui.app:run"
+
+[tool.hatch.metadata]
+allow-direct-references = true  # iroh for Intel Macs
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/opentex"]

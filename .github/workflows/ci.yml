@@ -47,6 +47,21 @@ jobs:
       - name: Test
         run: pytest -q -rs
 
+  # Installed as with pipx, with our own iroh. All tests take most of an hour there: .github/workflows/iroh.yml runs them.
+  intel-mac:
+    name: Co-working (Intel Mac)
+    runs-on: macos-15-intel
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[dev]"
+      - run: python -c "import iroh; print(iroh.SecretKey.generate().public().fmt_short())"
+      - run: python -m pytest -q -rs tests/test_collab.py tests/test_gallery.py
+
   # What the version for Windows 7 is made of, on a newer Windows: there is no other here.
   legacy:
     name: Windows 7 parts (${{ matrix.arch }})
