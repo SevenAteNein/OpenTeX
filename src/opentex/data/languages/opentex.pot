@@ -1517,6 +1517,22 @@ msgid "Width in percent of the line"
 msgstr ""
 
 #: src/opentex/gui/assets.py
+msgid "Captions"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Caption of this picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Label of this picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "This picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
 #: src/opentex/gui/gallery.py
 msgid "Description"
 msgstr ""
@@ -1539,6 +1555,26 @@ msgstr ""
 
 #: src/opentex/gui/assets.py
 msgid "Alignment of this column"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Put a table into this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Open the table in this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Turn the table in this cell into text"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Back"
 msgstr ""
 
 #: src/opentex/gui/assets.py
@@ -1587,6 +1623,10 @@ msgstr ""
 
 #: src/opentex/gui/assets.py
 msgid "Choose a picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Table"
 msgstr ""
 
 #: src/opentex/gui/assets.py
@@ -1672,6 +1712,14 @@ msgid "Needs in the preamble: {packages}"
 msgstr ""
 
 #: src/opentex/gui/assets.py
+msgid "One for all"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "One for each"
+msgstr ""
+
+#: src/opentex/gui/assets.py
 msgid "Crop on the left"
 msgstr ""
 
@@ -1716,6 +1764,11 @@ msgid "No picture yet"
 msgstr ""
 
 #: src/opentex/gui/assets.py
+#, python-brace-format
+msgid "Row {row}, cell {cell}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
 msgid "Changes go into the source at once. Undo takes them back."
 msgstr ""
 
@@ -1752,17 +1805,22 @@ msgid "Not in the project"
 msgstr ""
 
 #: src/opentex/gui/assets.py
+msgid "Double-click to open the table in this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
 #: src/opentex/gui/undo.py
 #, python-brace-format
 msgid "Line {n}"
 msgstr ""
 
 #: src/opentex/gui/assets.py
-msgid "Figure"
+#, python-brace-format
+msgid "Table, {rows} × {columns}"
 msgstr ""
 
 #: src/opentex/gui/assets.py
-msgid "Table"
+msgid "Figure"
 msgstr ""
 
 #: src/opentex/gui/assets.py

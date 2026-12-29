@@ -170,6 +170,53 @@ def test_a_new_table(window):
     assert "Grace  &" in ed.text() and "Ada" not in ed.text()
 
 
+def test_a_table_in_a_table(window):
+    ed, z = _open(window, "B &")
+    z.cells.setCurrentCell(1, 1)
+    z._inside("put")
+    assert z.within == [(1, 1)] and z.way.isVisible() and z.cells.rowCount() == 2 and z.cells.item(0, 0).text() == "2"
+    z.cells.item(1, 1).setText("deep")
+    assert "2 & \\\\" in " ".join(ed.text().split()) and "& deep" in ed.text()
+    assert z.list.currentItem().text().strip().startswith("↳")
+    z._grid("col")
+    z.b_back.click()
+    assert not z.within and "2 × 1" in z.cells.item(1, 1).text() and not z.cells.item(1, 1).flags() & Qt.ItemIsEditable
+    z.list.setCurrentRow(2)
+    assert z.within == [(1, 1)]
+    z.b_back.click()
+    z.cells.setCurrentCell(1, 1)
+    z._inside("flat")
+    assert ed.text().count("\\begin{tabular}") == 1 and z.list.count() == 2
+
+
+def test_a_new_table_with_one_in_it(window):
+    ed, z = _open(window, "It was")
+    z.tabs.setCurrentIndex(1)
+    z.cells.setCurrentCell(1, 0)
+    z._inside("put")
+    z.cells.item(0, 1).setText("inner")
+    z.b_ok.click()
+    assert ed.text().count("\\begin{tabular}") == 3 and "& inner" in ed.text()
+
+
+def test_captions_side_by_side(window, monkeypatch):
+    ed, z = _open(window, "One}")
+    monkeypatch.setattr(z, "_pick", lambda: "b.png")
+    z.b_beside.click()
+    assert z.many.isVisible() and not z.own_caption.isVisible()
+    z._each(1)
+    assert z.own_caption.isVisible() and ed.text().count("\\begin{subfigure}") == 2 and "\\usepackage{subcaption}" in ed.text()
+    z.which.setCurrentIndex(1)
+    z.which.activated.emit(1)
+    _write(z.own_caption, "Right one")
+    _write(z.own_label, "fig:r")
+    assert "\\includegraphics[width=\\linewidth]{b.png}\n    \\caption{Right one}\\label{fig:r}\n" in ed.text() and z.which.currentIndex() == 1
+    _write(z.how_wide, "30 %")
+    assert "\\begin{subfigure}{0.3\\linewidth}" in ed.text()
+    z._each(0)
+    assert "subfigure" not in ed.text() and "\\caption{One. (b) Right one}\\label{fig:a}" in ed.text()
+
+
 def test_ornaments(window):
     ed, z = _open(window, "\\ding")
     assert z.kind == "ornament" and z.group.currentData() == "leaf"
@@ -210,7 +257,7 @@ def test_it_can_be_detached_and_knows_its_documents(window):
     window.workspace.project.write_text("b.typ", "= Hello")
     window.workspace.open_file("b.typ")
     window._show_undo()
-    assert not window.b_assets.isEnabled()
+    assert window.b_assets.isEnabled()
 
 
 @needs_tex
@@ -229,3 +276,74 @@ def test_tex_likes_the_result(window):
     window.workspace.project.write_text("main.tex", ed.text().replace("\\begin{document}", "\\usepackage{pifont}\n\\begin{document}"))
     r = compile_project(window.workspace.project, backend="engine")
     assert r.ok and not r.errors, [d.message for d in r.diagnostics]
+
+
+TYPST = """= Letters
+
+Once there was a harbour.
+
+#figure(
+  image("a.png", width: 50%),
+  caption: [One],
+) <fig:a>
+
+See @fig:a.
+
+#table(columns: 2, [A], [1], [B], [2])
+
+The end.
+"""
+
+
+@pytest.fixture
+def typst_window(window):
+    project = window.workspace.project
+    project.write_text("b.typ", TYPST)
+    window.workspace.open_file("b.typ")
+    return window
+
+
+def test_typst(typst_window, monkeypatch):
+    ed, z = _open(typst_window, "One]")
+    assert z.typst and z.kind == "figure" and z.how_wide.text() == "50 %" and z.f["place"].currentData() == "here"
+    assert [z.f["place"].itemData(i) for i in range(z.f["place"].count())] == ["float", "here", "wide", "inline", "other"]
+    assert not z.f["side"].isVisible() and not z.turn.isVisible()
+    _write(z.f["caption"], "Two")
+    _write(z.f["label"], "fig:b")
+    _write(z.how_wide, "4 cm")
+    want = TYPST.replace("[One]", "[Two]").replace("fig:a", "fig:b").replace("50%", "4cm")
+    assert ed.text() == want
+    monkeypatch.setattr(z, "_pick", lambda: "b.png")
+    z.b_beside.click()
+    z._each(1)
+    assert ed.text().count("numbering: none") == 2 and z.own_caption.isVisible() and not z.own_label.isVisible()
+    z.tabs.setCurrentIndex(1)
+    z.list.setCurrentRow(1)
+    z.cells.item(1, 1).setText("7")
+    assert "[B], [7]" in ed.text()
+    z.cells.setCurrentCell(0, 1)
+    z._inside("put")
+    assert z.within == [(0, 1)] and z.cells.item(0, 0).text() == "1"
+    z.b_back.click()
+    z.lines.setCurrentIndex(z.lines.findData("booktabs"))
+    z._grid("lines")
+    assert "table.hline()" in ed.text() and z.lines.currentData() == "booktabs"
+
+
+def test_ornaments_in_typst(typst_window):
+    ed, z = _open(typst_window, "The end")
+    z.tabs.setCurrentIndex(2)
+    next(b for b in z.buttons if b.entry["code"] == "\\aldine").click()
+    z.b_ok.click()
+    root = typst_window.workspace.project.root
+    assert '#box(image("ornaments/aldine.svg", height: 0.8em))' in ed.text() and "<path" in (root / "ornaments/aldine.svg").read_text()
+    assert z.asset.env == "svg" and [b.entry["code"] for b in z.buttons if b.isChecked()] == ["\\aldine"]
+    z.buttons[0].click()
+    assert "aldine" not in ed.text() and len(list((root / "ornaments").iterdir())) == 2
+    cur = ed.textCursor()
+    cur.setPosition(ed.text().index("harbour"))
+    ed.setTextCursor(cur)
+    z.b_letter.click()
+    assert ed.text().startswith('#import "@preview/droplet:') and "#dropcap(height: 2, gap: 4pt)[Once there was a harbour.]" in ed.text()
+    z.deep.setValue(3)
+    assert "#dropcap(height: 3, gap" in ed.text()

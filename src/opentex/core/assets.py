@@ -14,6 +14,9 @@ from .latex import mask_latex
 
 Edit = tuple[int, int, str]
 
+PLACES = ("float", "here", "left", "right", "wide", "inline")
+SPREAD = True  # a figure may stand on the left, in the middle, or on the right
+
 FIGURES = ("figure", "figure*", "wrapfigure", "SCfigure", "sidewaysfigure", "sidewaysfigure*")
 TABLES = ("table", "table*", "wraptable", "sidewaystable", "sidewaystable*")
 GRIDS = ("tabular", "tabular*", "tabularx", "tabulary", "longtable")
@@ -172,6 +175,7 @@ class Image:
     end: int
     options: Options
     file: Span
+    part: Asset | None = None  # the subfigure around it, with a caption and a label of its own
 
 
 @dataclass
@@ -199,7 +203,7 @@ class Asset:
             return self.images[0].file.of(text).strip().rsplit("/", 1)[-1]
         if self.kind == "table" and self.grid:
             g = read_grid(text, self)
-            cells = [c.text for c in g.rows[0]] if g else []
+            cells = [c.text for c in g.rows[0] if not c.table] if g else []
             return " · ".join(filter(None, map(_plain, cells)))
         if self.env == "lettrine" and len(self.values) == 2:
             return self.values[0].of(text) + self.values[1].of(text)
@@ -287,6 +291,7 @@ def find_assets(text: str) -> list[Asset]:
                 if found := _command(own, name, a.inner):
                     setattr(a, name, found[2])
         a.images = _images(text, s, a.inner)
+        _parts(s, a, line)
         taken.append(Span(a.start, a.end))
         out.append(a)
     for img in _images(text, s, Span(0, len(s))):
@@ -306,6 +311,24 @@ def find_assets(text: str) -> list[Asset]:
                 values.append(v)
         out.append(Asset("ornament", name, m.start(), i, line(m.start()), Span(m.start(), i), options=o, values=tuple(values)))
     return sorted(out, key=lambda a: a.start)
+
+
+def _parts(s: str, a: Asset, line) -> None:
+    for m in re.compile(r"\\begin\s*\{subfigure\}").finditer(s, a.inner.start, a.inner.end):
+        end = _end_of(s, "subfigure", m.start(), a.inner.end)
+        if end < 0:
+            continue
+        _at, i = _optional(s, m.end())
+        wide, i = _argument(s, i)
+        part = Asset("figure", "subfigure", m.start(), end, line(m.start()), Span(i, s.rindex("\\end", 0, end)))
+        part.wrap = (Span(i, i), wide) if wide else None
+        for name in ("caption", "label"):
+            if found := _command(s, name, part.inner):
+                setattr(part, name, found[2])
+        for img in a.images:
+            if part.start < img.start < part.end:
+                img.part = part
+                part.images = [img]
 
 
 def _defines(s: str, at: int) -> bool:
@@ -473,11 +496,52 @@ def set_file(a: Asset, n: int, new: str) -> list[Edit]:
     return [(f.start, f.end, new)]
 
 
+_SHARE = r"[\d.]*\\(?:line|text|column)width"
+
+
+def each(a: Asset) -> bool:
+    """Whether each picture has a caption of its own"""
+    return any(i.part for i in a.images)
+
+
+def set_each(text: str, a: Asset, on: bool) -> list[Edit]:
+    """A caption for each of the pictures, or one for all. No words are lost: those of the pictures go into the common one."""
+    if on:
+        pad, edits = _indent(text, a), []
+        for i in a.images:
+            if i.part:
+                continue
+            wide = i.options.get("width") or f"{int(100 * 0.96 / len(a.images)) / 100:g}\\linewidth"
+            inner = apply(text[i.start : i.end], [(x - i.start, y - i.start, new) for x, y, new in i.options.change({"width": "\\linewidth"})])
+            edits.append((i.start, i.end, f"\\begin{{subfigure}}{{{wide}}}\n{pad}  {inner}\n{pad}  \\caption{{}}\n{pad}\\end{{subfigure}}"))
+        return edits
+    edits, said = [], []
+    for n, i in enumerate(a.images):
+        if not i.part:
+            continue
+        wide = i.part.wrap[1].of(text) if i.part.wrap else ""
+        change = {"width": wide} if wide and re.fullmatch(_SHARE, i.options.get("width", "\\linewidth")) else {}
+        inner = apply(text[i.start : i.end], [(x - i.start, y - i.start, new) for x, y, new in i.options.change(change)])
+        edits.append((i.part.start, i.part.end, inner))
+        if i.part.caption and (words := i.part.caption.of(text).strip()):
+            said.append((n, words))
+    if said:
+        common = a.caption.of(text).strip() if a.caption else ""
+        listed = "; ".join(f"({chr(97 + n)}) {w}" for n, w in said)
+        edits += set_caption(text, a, f"{common}{'' if common.endswith(('.', '!', '?')) else '.'} {listed}" if common else listed)
+    return edits
+
+
 def add_beside(text: str, a: Asset, file: str) -> list[Edit]:
     """Another picture to the right of the last one; all of them share the width."""
     n = len(a.images) + 1
     share = f"{int(100 * 0.96 / n) / 100:g}\\linewidth"
-    edits = [e for i in a.images if re.fullmatch(r"[\d.]*\\(?:line|text|column)width", i.options.get("width", "\\linewidth")) for e in i.options.change({"width": share})]
+    if last := a.images[-1].part:
+        pad = _indent(text, a)
+        edits = [(i.part.wrap[1].start, i.part.wrap[1].end, share) for i in a.images if i.part and i.part.wrap and re.fullmatch(_SHARE, i.part.wrap[1].of(text))]
+        new = f"\\hfill\n{pad}\\begin{{subfigure}}{{{share}}}\n{pad}  \\includegraphics[width=\\linewidth]{{{file}}}\n{pad}  \\caption{{}}\n{pad}\\end{{subfigure}}"
+        return [*edits, (last.end, last.end, new)]
+    edits = [e for i in a.images if re.fullmatch(_SHARE, i.options.get("width", "\\linewidth")) for e in i.options.change({"width": share})]
     at = a.images[-1].end
     return [*edits, (at, at, f"\\hfill\n{_indent(text, a)}\\includegraphics[width={share}]{{{file}}}")]
 
@@ -553,6 +617,7 @@ class Cell:
     span: int = 1
     align: str = ""  # of a merged one
     at: Span | None = None  # where the text is in the source
+    table: tuple[int, int] | None = None  # a table within the cell, and nothing else
 
 
 @dataclass
@@ -639,7 +704,11 @@ def read_grid(text: str, a: Asset) -> Grid | None:
     if not spec or not (columns := read_spec(spec.of(text))):
         return None
     body = Span(i, s.rindex("\\end", 0, end))
-    if re.search(r"(?<!\\)(?:\\\\)*%", s[body.start : body.end]) or re.search(r"\\begin\s*\{|\\verb|\\caption|\\label", s[body.start : body.end]):
+    # What is in an environment within a cell belongs to the cell, and a table there is read by itself.
+    for e in re.compile(r"\\begin\s*\{([A-Za-z]+\*?)\}").finditer(s, body.start, body.end):
+        if s[e.start()] == "\\" and (z := _end_of(s, e[1], e.start(), body.end)) > 0:
+            s = s[: e.start()] + "\\relax".ljust(z - e.start(), "x")[: z - e.start()] + s[z:]
+    if re.search(r"(?<!\\)(?:\\\\)*%|\\begin\s*\{|\\verb|\\caption|\\label", s[body.start : body.end]):
         return None
     g = Grid(columns, [], [], [], m[1], width.of(text) if width else "", option.of(text) if option else "", spec, body)
     at = body.start
@@ -690,8 +759,53 @@ def _cell(text: str, s: str, a: int, b: int) -> Cell:
         align, i = _argument(s, m.end())
         inside, e = _argument(s, i)
         if align and inside and e == b:
-            return Cell(inside.of(text), int(m[1]), align.of(text), inside)
-    return Cell(text[a:b], at=Span(a, b))
+            return Cell(inside.of(text), int(m[1]), align.of(text), inside, _table_in(text, inside))
+    return Cell(text[a:b], at=Span(a, b), table=_table_in(text, Span(a, b)))
+
+
+def _table_in(text: str, at: Span) -> tuple[int, int] | None:
+    raw = at.of(text)
+    a, b = at.start + len(raw) - len(raw.lstrip()), at.end - (len(raw) - len(raw.rstrip()))
+    m = re.compile(r"\\begin\s*\{([A-Za-z]+\*?)\}").match(text, a, b)
+    return (a, b) if m and m[1] in GRIDS and _end_of(mask_latex(text[a:b]), m[1], 0) == b - a else None
+
+
+def within(text: str, a: Asset, path: list[tuple[int, int]]) -> Asset | None:
+    """The table in a cell of a table, and so on: `path` has a row and a cell for each step."""
+    for r, c in path:
+        g = read_grid(text, a)
+        if not g or r >= len(g.rows) or c >= len(g.rows[r]) or not (t := g.rows[r][c].table):
+            return None
+        a = Asset("table", "", *t, a.line + text.count("\n", a.start, t[0]), Span(*t), grid=t)
+    return a
+
+
+def nested(text: str, a: Asset) -> list[list[tuple[int, int]]]:
+    """The paths of all tables within this one, each before those that are in it"""
+    out, g = [], read_grid(text, a)
+    for r, row in enumerate(g.rows if g else ()):
+        for c, cell in enumerate(row):
+            if cell.table and (inner := within(text, a, [(r, c)])):
+                out += [[(r, c)], *([(r, c), *deeper] for deeper in nested(text, inner))]
+    return out
+
+
+def put_table(text: str, a: Asset, r: int, c: int, rows: int = 2, columns: int = 2) -> list[Edit]:
+    """A table into a cell; what was there becomes its first cell."""
+    g = read_grid(text, a)
+    inner = new_grid(rows, columns, "none")
+    inner.rows[0][0].text = g.rows[r][c].text
+    inner.columns[0].before, inner.columns[-1].after = "@{}", "@{}"  # as wide as the cell
+    begin = text.rfind("\n", 0, a.grid[0]) + 1
+    return set_cell(g, r, c, grid_whole(inner, re.match(r"[ \t]*", text[begin:])[0] + "    "))
+
+
+def dissolve(text: str, a: Asset, r: int, c: int) -> list[Edit]:
+    """The words of a table within a cell, without the table"""
+    cell = read_grid(text, a).rows[r][c]
+    inner = within(text, a, [(r, c)])
+    g = read_grid(text, inner) if inner else None
+    return [(cell.at.start, cell.at.end, " ".join(x.text for row in g.rows for x in row if x.text))] if g else []
 
 
 def grid_code(g: Grid, indent: str = "") -> str:
@@ -888,3 +1002,22 @@ def ornament(code: str, how: str = "line", size: str = "") -> str:
     if how == "line":
         return f"{{{big}{code}}}" if big else code
     return f"\n\\begin{{center}}\n  {big}{code}\n\\end{{center}}\n"
+
+
+def where(text: str, a: Asset) -> str:
+    return a.placement.of(text) if a.placement else ""
+
+
+def draft(g: Grid) -> str:
+    return grid_whole(g)
+
+
+def of(dialect: str):
+    """The module for a dialect: this one, or that for Typst"""
+    if dialect == "typst":
+        from . import assets_typst
+
+        return assets_typst
+    import sys
+
+    return sys.modules[__name__]

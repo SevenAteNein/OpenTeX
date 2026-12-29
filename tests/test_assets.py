@@ -162,8 +162,74 @@ def test_percent_signs_are_not_comments():
     assert [[c.text for c in r] for r in A.read_grid(text, found(text, 0)).rows] == [["5\\%", "1"], ["2", "50\\,\\%"]]
 
 
+SIDE = r"""\begin{figure}
+  \centering
+  \includegraphics[width=0.48\linewidth,angle=3]{a}\hfill
+  \includegraphics{b}
+  \caption{Both}\label{fig:both}
+\end{figure}
+"""
+
+
+def test_a_caption_for_each_or_one_for_all():
+    a = found(SIDE, 0)
+    assert not A.each(a)
+    text = A.apply(SIDE, A.set_each(SIDE, a, True))
+    assert "  \\begin{subfigure}{0.48\\linewidth}\n    \\includegraphics[width=\\linewidth,angle=3]{a}\n    \\caption{}\n  \\end{subfigure}\\hfill\n" in text
+    a = found(text, 0)
+    assert A.each(a) and len(a.images) == 2 and a.caption.of(text) == "Both" and a.images[0].part.caption.of(text) == ""
+    for n, words in enumerate(("Left", "Right")):
+        text = A.apply(text, A.set_caption(text, found(text, 0).images[n].part, words))
+    text = A.apply(text, A.set_label(text, found(text, 0).images[1].part, "fig:right"))
+    assert "    \\caption{Right}\\label{fig:right}\n" in text and text.count("\\caption{Both}\\label{fig:both}") == 1
+    three = A.apply(text, A.add_beside(text, found(text, 0), "c"))
+    a = found(three, 0)
+    assert len(a.images) == 3 and all(i.part.wrap[1].of(three) == "0.32\\linewidth" for i in a.images)
+    back = A.apply(text, A.set_each(text, found(text, 0), False))
+    assert "subfigure" not in back and "{Both. (a) Left; (b) Right}\\label{fig:both}" in back
+    assert "\\includegraphics[width=0.48\\linewidth,angle=3]{a}\\hfill\n" in back
+    alone = text.replace("  \\caption{Both}\\label{fig:both}\n", "")
+    assert "\\caption{(a) Left; (b) Right}" in A.apply(alone, A.set_each(alone, found(alone, 0), False))
+
+
+NEST = r"""\begin{table}
+  \begin{tabular}{ll}
+    One & \begin{tabular}{@{}cc@{}}
+        a & b \\ % a note
+        c & \begin{tabular}{r} 1 \\ 2 \end{tabular}
+      \end{tabular} \\
+    Two & \begin{itemize} \item x & y \end{itemize} \\
+  \end{tabular}
+\end{table}
+"""
+
+
+def test_tables_within_tables():
+    a = found(NEST, 0)
+    g = A.read_grid(NEST, a)
+    assert [len(r) for r in g.rows] == [2, 2] and g.rows[0][1].table and not g.rows[1][1].table and len(found(NEST)) == 1
+    clean = NEST.replace(" % a note", "")
+    a = found(clean, 0)
+    assert A.nested(NEST, found(NEST, 0)) == [[(0, 1)]] and A.nested(clean, a) == [[(0, 1)], [(0, 1), (1, 1)]]
+    deep = A.within(clean, a, [(0, 1), (1, 1)])
+    assert [[c.text for c in r] for r in A.read_grid(clean, deep).rows] == [["1"], ["2"]] and deep.line == 5
+    text = A.apply(clean, A.set_cell(A.read_grid(clean, deep), 1, 0, "7"))
+    assert text == clean.replace("\\\\ 2 ", "\\\\ 7 ")
+    inner = A.within(text, found(text, 0), [(0, 1)])
+    g = A.read_grid(text, inner)
+    A.add_row(g, 0)
+    text = A.apply(text, A.write_grid(text, inner, g))
+    assert A.nested(text, found(text, 0)) == [[(0, 1)], [(0, 1), (2, 1)]]
+    flat = A.apply(text, A.dissolve(text, A.within(text, found(text, 0), [(0, 1)]), 2, 1))
+    assert "c & 1 7" in " ".join(flat.split())
+    more = A.apply(flat, A.put_table(flat, found(flat, 0), 1, 0))
+    h = A.read_grid(more, A.within(more, found(more, 0), [(1, 0)]))
+    assert h.rows[0][0].text == "Two" and len(h.rows) == len(h.columns) == 2
+    assert A.within(more, found(more, 0), [(0, 0)]) is None
+
+
 def test_what_is_left_to_the_source():
-    for inside in ("a & b \\\\% note\n", "a & b \\\\ % note\n", "\\begin{tabular}{c}x\\end{tabular} & b", "a & b & c & d & e"):
+    for inside in ("a & b \\\\% note\n", "a & b \\\\ % note\n", "a & b & c & d & e"):
         text = f"\\begin{{tabular}}{{ll}}\n{inside}\n\\end{{tabular}}"
         assert A.read_grid(text, found(text, 0)) is None, inside
     text = "\\begin{tabular}{*{3}{c}} a & b & c \\end{tabular}"
@@ -232,6 +298,7 @@ def test_tex_takes_what_is_written(tmp_path):
         A.figure(["example-image-a", "example-image-b"], position="wide"),
         A.figure(["example-image-a"], position="right", caption="Beside") + "\n" + "Words go around it. " * 60,
         A.figure(["example-image-a"], position="inline", width="1cm"),
+        NEST.replace(" % a note", "").replace("\\begin{itemize} \\item x & y \\end{itemize}", "x"),
         A.table(g, caption="Table", label="tab:x"),
         A.table(A.new_grid(2, 2, "none"), position="inline"),
         "\n\\lettrine[lines=3]{O}{nce} upon a time. " + "Words. " * 60,

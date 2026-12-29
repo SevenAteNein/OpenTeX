@@ -43,6 +43,7 @@ from .theme import Colors, mono_family
 from .widgets import Dropdown, FlowLayout, Menu, Segmented, Stepper
 
 PICTURES = (".png", ".jpg", ".jpeg", ".pdf", ".eps")
+TYPST_PICTURES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp", ".pdf")
 KINDS = ("figure", "table", "ornament")
 TABS = (N("Figures"), N("Tables"), N("Fleurons & dingbats"))
 PLACES = {
@@ -54,6 +55,7 @@ PLACES = {
     "inline": N("In the line, without a caption"),
     "other": N("As it is in the source"),
 }
+TYPST_PLACES = {"here": N("Here, in its place"), "float": N("At the top or the bottom of a page")}
 SIDES = ("left", "center", "right")
 LINES = {"booktabs": N("Above, below, and under the heading"), "lines": N("Around every cell"), "none": N("None"), "own": N("As they are in the source")}
 GROUPS = {
@@ -117,7 +119,9 @@ def picture_of(entry: dict, colour: str, size: int, dpr: float) -> QPixmap:
 
 
 def said_width(value: str) -> str:
-    """0.8\\linewidth as people say it: 80 %"""
+    """0.8\\linewidth, or 80%, as people say it: 80 %"""
+    if m := re.fullmatch(r"([\d.]+)%", value.strip()):
+        return f"{float(m[1]):g} %"
     m = re.fullmatch(r"([\d.]*)\s*\\(?:line|text|column)width", value.strip())
     return f"{float(m[1] or 1) * 100:g} %" if m else value
 
@@ -126,6 +130,8 @@ def tex_width(said: str, unit: str = "\\linewidth") -> str | None:
     said = said.strip().replace(",", ".")
     if m := re.fullmatch(r"([\d.]+)\s*%", said):
         share = float(m[1]) / 100
+        if unit == "%":
+            return f"{share * 100:g}%" if 0 < share <= 2 else None
         return (unit if share == 1 else f"{share:g}{unit}") if 0 < share <= 2 else None
     if m := re.fullmatch(r"([\d.]+)\s*(cm|mm|in|pt|em|ex|pc|bp)", said):
         return m[1] + m[2]
@@ -190,8 +196,11 @@ class Cells(QTableWidget):
 class AssetWizard(Attached):
     WIDE, HIGH = 880, 680
 
-    def __init__(self, target, workspace, colours: Colors, parent=None):
+    def __init__(self, target, workspace, colours: Colors, parent=None, dialect: str = "latex"):
         super().__init__(colours, parent)
+        self.d = A.of(dialect)  # what reads and writes the source
+        self.typst = dialect == "typst"
+        self.pictures = TYPST_PICTURES if self.typst else PICTURES
         self.setWindowTitle(tr("Asset wizard"))
         self.setAttribute(Qt.WA_DeleteOnClose, False)
         self.target, self.ws = target, workspace
@@ -199,8 +208,10 @@ class AssetWizard(Attached):
         self.at: int | None = None  # which of `all` is being changed; None: a new one
         self._busy = False
         self._later: dict[str, object] = {}
-        self.new_grid = A.new_grid(3, 3)
+        self.draft = self.d.draft(A.new_grid(3, 3))  # a new table, before it is in the document
+        self.within: list[tuple[int, int]] = []  # the way to a table in a cell of the table
         self.new_files: list[str] = []
+        self.new_own: list[str] = []  # their captions, if each has one
 
         self.tabs = SmoothTabBar((2, 4, 2, 4))
         self.tabs.setObjectName("galleryTabs")
@@ -322,7 +333,8 @@ class AssetWizard(Attached):
             "side": Segmented([("", tr("Left")), ("", tr("Middle")), ("", tr("Right"))]),
         }
         for key, name in PLACES.items():
-            w["place"].addItem(tr(name), key)
+            if key in self.d.PLACES or key == "other":
+                w["place"].addItem(tr(TYPST_PLACES.get(key, name) if self.typst else name), key)
         w["place"].setAccessibleName(tr("Position"))
         w["place"].activated.connect(lambda _i: self._place_changed())
         w["where"].setFixedWidth(76)
@@ -335,7 +347,8 @@ class AssetWizard(Attached):
         place.addWidget(w["place"], 1)
         place.addWidget(w["where"])
         form.addRow(tr("Position"), place)
-        form.addRow(tr("Alignment"), _left(w["side"]))
+        w["side_row"] = _left(w["side"])
+        form.addRow(tr("Alignment"), w["side_row"])
         form.addRow(tr("Caption"), w["caption"])
         form.addRow(tr("Label"), w["label"])
 
@@ -379,6 +392,18 @@ class AssetWizard(Attached):
         wide.addWidget(self.how_wide)
         form.addRow(tr("Width"), wide)
         self._rows(form, f)
+        self.many = Segmented([("", tr("One for all")), ("", tr("One for each"))])
+        self.many.setAccessibleName(tr("Captions"))
+        self.many.changed.connect(self._each)
+        self.many_row = _left(self.many)
+        form.insertRow(4, tr("Captions"), self.many_row)
+        self.own_caption = self._line(tr("Caption of this picture"), lambda t: self._own("caption", t), tr("None"))
+        self.own_label = self._line(tr("Label of this picture"), lambda t: self._own("label", t), "fig:…")
+        self.own_label.setMaximumWidth(170)
+        self.own_row = QHBoxLayout()
+        self.own_row.addWidget(self.own_caption, 1)
+        self.own_row.addWidget(self.own_label)
+        form.insertRow(5, tr("This picture"), self.own_row)
         self.alt = self._line(tr("Description"), lambda t: self._option("alt", t), tr("For those who cannot see the picture"))
         form.addRow(tr("Description"), self.alt)
         self.turn = Stepper(minimum=-180, maximum=180, suffix="°")
@@ -391,8 +416,9 @@ class AssetWizard(Attached):
             e.setPlaceholderText(hint)
             e.setToolTip(tr("In points (1/72 inch), or with a unit, such as 5mm"))
             crop.addWidget(e)
+        self.crop_row, self.turn_row = crop, _left(self.turn)
         form.addRow(tr("Crop"), crop)
-        form.addRow(tr("Rotation"), _left(self.turn))
+        form.addRow(tr("Rotation"), self.turn_row)
         return page
 
     def _table_page(self) -> QWidget:
@@ -429,9 +455,30 @@ class AssetWizard(Attached):
         self.column.changed.connect(lambda i: self._grid("lcr"[i]))
         bar.addWidget(self.b_merge)
         bar.addWidget(self.column)
-        self.grid_buttons += [self.b_merge, self.column]
+        self.in_menu = Menu(self)
+        self.a_put = self.in_menu.addAction(tr("Put a table into this cell"), lambda: self._inside("put"))
+        self.a_open = self.in_menu.addAction(tr("Open the table in this cell"), lambda: self._inside("open"))
+        self.a_flat = self.in_menu.addAction(tr("Turn the table in this cell into text"), lambda: self._inside("flat"))
+        self.b_in = QPushButton(tr("In this cell"))
+        self.b_in.setMenu(self.in_menu)
+        self.b_in.setAutoDefault(False)
+        bar.addWidget(self.b_in)
+        self.cells.cellDoubleClicked.connect(lambda _r, _c: self._inside("open"))
+        self.grid_buttons += [self.b_merge, self.column, self.b_in]
+        self.way = QWidget()
+        self.way.setObjectName("assetForm")
+        way = QHBoxLayout(self.way)
+        way.setContentsMargins(0, 0, 0, 0)
+        self.b_back = QPushButton(tr("Back"))
+        self.b_back.setAutoDefault(False)
+        self.b_back.clicked.connect(lambda: self._go(self.within[:-1]))
+        self.way_text = QLabel()
+        self.way_text.setObjectName("smallNote")
+        way.addWidget(self.b_back)
+        way.addWidget(self.way_text, 1)
         grid = QVBoxLayout()
         grid.setSpacing(7)
+        grid.addWidget(self.way)
         grid.addWidget(self.cells, 1)
         grid.addWidget(tools)
         self.only = QLabel(tr("This table has something in it that cannot be shown as a plain grid. Its cells are changed in the source; the rest can be changed here."))
@@ -490,7 +537,7 @@ class AssetWizard(Attached):
         self.letter_fields = {}
         self.deep = Stepper(minimum=1, maximum=12)
         self.deep.setAccessibleName(tr("Height in lines"))
-        self.deep.valueChanged.connect(lambda v: self._option("lines", str(v)))
+        self.deep.valueChanged.connect(lambda v: self._option("height" if self.typst else "lines", str(v)))
         form.addRow(tr("Height in lines"), _left(self.deep))
         for key, name, hint in (
             ("lhang", N("Into the margin"), N("0 to 1: how much of the letter")),
@@ -530,7 +577,7 @@ class AssetWizard(Attached):
     def _begin(self) -> None:
         """What the cursor is in is taken up; else a new one begins."""
         text, caret = self.target.text(), self.target.caret()
-        self.all = A.find_assets(text)
+        self.all = self.d.find_assets(text)
         here = next((n for n, a in enumerate(self.all) if a.start <= caret <= a.end), None)
         if here is not None:
             self.at = here
@@ -549,7 +596,7 @@ class AssetWizard(Attached):
     def refresh(self) -> None:
         """The list and the form, from the source"""
         text = self.target.text()
-        self.all = A.find_assets(text)
+        self.all = self.d.find_assets(text)
         if self.at is not None and (self.at >= len(self.all) or self.all[self.at].kind != self.kind):
             self.at = None
         self._busy = True
@@ -564,16 +611,26 @@ class AssetWizard(Attached):
         for n, a in enumerate(self.all):
             if a.kind == self.kind:
                 name = a.title(text) or {"figure": tr("Figure"), "table": tr("Table")}.get(a.kind, a.env)
-                entry = known().get(bare(text[a.start : a.end])) if a.kind == "ornament" else None
+                entry = self._entry(text, a) if a.kind == "ornament" else None
                 item = QListWidgetItem(f"{tr(GROUPS[entry['group']]) if entry else name}\n{tr('Line {n}', n=a.line)}")
                 if entry:
                     item.setIcon(QIcon(picture_of(entry, self.c.text, 30, self.devicePixelRatioF())))
                 item.setSizeHint(QSize(0, 2 * self.list.fontMetrics().height() + 14))
                 item.setData(Qt.UserRole, n)
                 item.setToolTip(name)
+                item.setData(Qt.UserRole + 1, [])
                 self.list.addItem(item)
                 if n == self.at:
                     self.list.setCurrentItem(item)
+                for path in self.d.nested(text, a) if a.kind == "table" else ():
+                    r, c = path[-1]
+                    inner = QListWidgetItem("    " * len(path) + "↳ " + tr("Row {row}, cell {cell}", row=r + 1, cell=c + 1))
+                    inner.setData(Qt.UserRole, n)
+                    inner.setData(Qt.UserRole + 1, path)
+                    inner.setSizeHint(QSize(0, self.list.fontMetrics().height() + 12))
+                    self.list.addItem(inner)
+                    if n == self.at and path == self.within:
+                        self.list.setCurrentItem(inner)
         if self.at is None:
             self.list.setCurrentRow(0)
         self._busy = False
@@ -584,6 +641,7 @@ class AssetWizard(Attached):
             return
         self._now()
         self.at = self.list.item(row).data(Qt.UserRole)
+        self.within = [tuple(step) for step in self.list.item(row).data(Qt.UserRole + 1) or []]
         if self.asset:
             self._show_in_source()
         if self.kind == "figure":
@@ -613,12 +671,12 @@ class AssetWizard(Attached):
             w = self.fields
             _say(w["caption"], a.caption.of(text) if a and a.caption else "" if a else w["caption"].text())
             _say(w["label"], a.label.of(text) if a and a.label else "" if a else w["label"].text())
-            place = A.position(text, a) if a else w["place"].currentData() if w["place"].currentData() != "other" else "float"
+            place = self.d.position(text, a) if a else w["place"].currentData() if w["place"].currentData() != "other" else self.d.PLACES[0]
             w["place"].setCurrentIndex(w["place"].findData(place))
-            _say(w["where"], (a.placement.of(text) if a.placement else "") if a else w["where"].text() or "htbp")
+            _say(w["where"], self.d.where(text, a) if a else w["where"].text() or ("" if self.typst else "htbp"))
             self._allow(place)
             if a:
-                side = A.alignment(text, a) or "left"
+                side = self.d.alignment(text, a) or "left"
                 w["side"].set_index(SIDES.index(side))
             elif not w["side"].property("touched"):
                 w["side"].set_index(1)
@@ -626,6 +684,17 @@ class AssetWizard(Attached):
                 self._fill_figure(text, a)
             else:
                 self._fill_table(text, a)
+        if self.typst:
+            for w in (self.f, self.t):
+                form = w["side"].parentWidget().layout()
+                _show_row(form, w["side_row"], False)
+            form = self.pages.widget(0).widget().layout()
+            for row in (self.crop_row, self.turn_row):
+                _show_row(form, row, False)
+            self.own_label.hide()
+            for _key, e in self.letter_fields.items():
+                self.letter.layout().labelForField(e).setVisible(False)
+                e.setVisible(False)
         self.b_ok.setVisible(a is None)
         self.b_remove.setVisible(a is not None)
         self._busy = False
@@ -652,11 +721,10 @@ class AssetWizard(Attached):
         drawn = bool(a) and not names  # by TikZ, for instance
         for w in (self.file, self.b_beside, self.how_wide, self.slide):
             w.setVisible(not drawn)
-        for w in (self.how_wide.parentWidget().layout().labelForField(self.wide_row),):
-            w.setVisible(not drawn)
+        self.how_wide.parentWidget().layout().labelForField(self.wide_row).setVisible(not drawn)
         self.file.clear()
         there = self.ws.project.files() if self.ws else []
-        for rel in sorted(f for f in there if f.lower().endswith(PICTURES) and not self._is_output(f)):
+        for rel in sorted(f for f in there if f.lower().endswith(self.pictures) and not self._is_output(f)):
             self.file.addItem(rel, rel)
         if name and self.file.findData(name) < 0:
             same = next((i for i in range(self.file.count()) if self.file.itemData(i).rsplit(".", 1)[0] == name), -1)
@@ -673,7 +741,7 @@ class AssetWizard(Attached):
             self.shown.setText(tr("Drawn in the source"))
         img = self._image()
         o = img.options if img else None
-        wide = o.get("width") if o else self.how_wide.property("tex") or "0.8\\linewidth"
+        wide = o.get("width") if o else self.how_wide.property("tex") or ("80%" if self.typst else "0.8\\linewidth")
         if a and a.wrap:
             wide = a.wrap[1].of(text)
         _say(self.how_wide, said_width(wide))
@@ -682,6 +750,20 @@ class AssetWizard(Attached):
         self.slide.setValue(round(float(m[1])) if m else 100)
         for w in (self.alt, self.turn, *self.crop):
             w.setEnabled(bool(img))
+        several = len(names) > 1
+        own = self.d.each(a) if a else bool(self.new_own)
+        self.many.set_index(int(own))
+        form = self.pages.widget(0).widget().layout()
+        for row, on in ((self.many_row, several), (self.own_row, own)):
+            _show_row(form, row, on)
+        part = img.part if img else None
+        _say(self.own_caption, part.caption.of(text) if part and part.caption else self.new_own[keep] if own and not a and keep < len(self.new_own) else "")
+        _say(self.own_label, part.label.of(text) if part and part.label else "")
+        self.own_label.setVisible(own and bool(a))
+        if part and part.wrap:  # the width is that of the part around it
+            wide = part.wrap[1].of(text)
+            _say(self.how_wide, said_width(wide))
+            self.how_wide.setProperty("tex", wide)
         _say(self.alt, o.get("alt") if o else "")
         try:
             self.turn.setValue(round(float(o.get("angle", "0"))) if o else 0)
@@ -700,7 +782,7 @@ class AssetWizard(Attached):
         root = self.ws.project.root
         m = re.search(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}", self.target.text())
         for folder in ("", *(re.findall(r"\{([^{}]*)\}", m[1]) if m else ())):
-            for end in ("", *PICTURES):
+            for end in ("", *self.pictures):
                 p = root / folder / (name + end)
                 if p.is_file():
                     return p
@@ -720,12 +802,39 @@ class AssetWizard(Attached):
             pm.setDevicePixelRatio(r)
             self.shown.setPixmap(pm)
 
+    def _table_now(self) -> tuple[str, A.Asset | None]:
+        """The table that is shown, which may be within another, and the text that it is in"""
+        text, a = (self.target.text(), self.asset) if self.asset else (self.draft, self.d.find_assets(self.draft)[0])
+        inner = self.d.within(text, a, self.within)
+        if inner is None:
+            self.within = []
+        return text, inner or a
+
     def _grid_now(self) -> A.Grid | None:
-        a = self.asset
-        return A.read_grid(self.target.text(), a) if a else self.new_grid
+        return self.d.read_grid(*self._table_now())
+
+    def _put(self, edits: list[A.Edit]) -> None:
+        if self.asset:
+            self._edit(edits)
+        else:
+            self.draft = A.apply(self.draft, edits)
+            self._fill()
+
+    def _go(self, path: list[tuple[int, int]]) -> None:
+        self._now()
+        self.within = path
+        self.cells.setCurrentCell(0, 0)
+        self.refresh()
+
+    def _fill_way(self) -> None:
+        """Where a table within another one is"""
+        self.way.setVisible(bool(self.within))
+        steps = [tr("Table"), *(tr("Row {row}, cell {cell}", row=r + 1, cell=c + 1) for r, c in self.within)]
+        self.way_text.setText(" › ".join(steps))
 
     def _fill_table(self, text: str, a: A.Asset | None) -> None:
         g = self._grid_now()
+        self._fill_way()
         self.only.setVisible(g is None)
         self.cells.setVisible(g is not None)
         for b in (*self.grid_buttons, self.lines):
@@ -740,6 +849,14 @@ class AssetWizard(Attached):
             at = 0
             for cell in row:
                 item = QTableWidgetItem(cell.text)
+                if cell.table:
+                    source, at_ = self._table_now()
+                    inner = self.d.within(source, at_, [(y, row.index(cell))])
+                    h = self.d.read_grid(source, inner) if inner else None
+                    item.setText(tr("Table, {rows} × {columns}", rows=len(h.rows), columns=len(h.columns)) if h else tr("Table"))
+                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                    item.setForeground(QColor(self.c.accent))
+                    item.setToolTip(tr("Double-click to open the table in this cell"))
                 align = (cell.align or g.columns[at].kind)[:1] if at < len(g.columns) else "l"
                 item.setTextAlignment(Qt.AlignVCenter | {"c": Qt.AlignHCenter, "r": Qt.AlignRight}.get(align, Qt.AlignLeft))
                 self.cells.setItem(y, at, item)
@@ -757,6 +874,10 @@ class AssetWizard(Attached):
         r, c = self.cells.currentRow(), self.cells.currentColumn()
         if not g or r < 0 or r >= len(g.rows) or c < 0 or c >= len(g.columns):
             return
+        cell = self._cell_now(g)
+        self.a_put.setVisible(bool(cell) and not cell.table)
+        self.a_open.setVisible(bool(cell) and bool(cell.table))
+        self.a_flat.setVisible(bool(cell) and bool(cell.table))
         self.column.set_index("lcr".index(k) if (k := g.columns[c].kind) in ("l", "c", "r") else 0)
         self.b_merge.setText(tr("Split") if self.cells.columnSpan(r, c) > 1 else tr("Merge"))
 
@@ -772,9 +893,17 @@ class AssetWizard(Attached):
                 self.buttons.append(b)
         self._mark()
 
+    def _entry(self, text: str, a: A.Asset) -> dict | None:
+        """Which of the ornaments one in the document is"""
+        if a.env == "svg":
+            name = a.values[0].of(text).rsplit("/", 1)[-1]
+            return next((x for x in ornaments() if self.d.file_of(x).endswith("/" + name)), None)
+        return known().get(bare(text[a.start : a.end]))
+
     def _mark(self) -> None:
         a = self.asset
-        code = bare(self.target.text()[a.start : a.end]) if a and a.kind == "ornament" else bare(self.picker.property("code") or "")
+        entry = self._entry(self.target.text(), a) if a and a.kind == "ornament" else None
+        code = bare(entry["code"] if entry else "" if a else self.picker.property("code") or "")
         for b in self.buttons:
             b.setChecked(bare(b.entry["code"]) == code)
 
@@ -784,14 +913,14 @@ class AssetWizard(Attached):
         self.picker.setVisible(not letter)
         self.group.setVisible(not letter)
         self.how.setVisible(a is None)
-        drawn = bool(a and a.env == "pgfornament") or a is None and "pgfornament" in (self.picker.property("code") or "")
+        drawn = bool(a and a.env in ("pgfornament", "svg")) or a is None and "pgfornament" in (self.picker.property("code") or "")
         self.size_.setVisible(a is None and not drawn)
         self.wide.setVisible(drawn)
         self.b_letter.setVisible(not letter)
         if letter:
             o = a.options
             try:
-                self.deep.setValue(int(o.get("lines", "2")))
+                self.deep.setValue(int(o.get("height" if self.typst else "lines", "2")))
                 self.deep.setEnabled(True)
             except ValueError:
                 self.deep.setEnabled(False)
@@ -799,10 +928,9 @@ class AssetWizard(Attached):
                 _say(e, o.get(key))
             return
         if a:
-            if a.env == "pgfornament":
+            if a.env in ("pgfornament", "svg"):
                 _say(self.wide, a.options.get("width"))
-            code = bare(text[a.start : a.end])
-            group = known().get(code, {}).get("group")
+            group = (self._entry(text, a) or {}).get("group")
             if group and group != self.group.currentData():
                 self.group.setCurrentIndex(self.group.findData(group))
         self._mark()
@@ -830,7 +958,7 @@ class AssetWizard(Attached):
         self._busy = True
         self.target.change(edits)
         if (a := self._again()) and self.parent() is not None:
-            self.parent().need_packages(self.target, A.packages(self.target.text()[a.start : a.end]))
+            self._need(self.d.packages(self.target.text()[a.start : a.end]))
             self._again()
         self._busy = False
         focus = self.focusWidget()
@@ -838,8 +966,15 @@ class AssetWizard(Attached):
         if focus and focus.isVisible():
             focus.setFocus()
 
+    def _need(self, names: list[str]) -> None:
+        if not self.typst:
+            return self.parent().need_packages(self.target, names)
+        for line in map(self.d.loads, names):
+            if line.split('"')[1].split(":")[0] not in self.target.text():
+                self.target.insert_beside(0, line)
+
     def _again(self) -> A.Asset | None:
-        self.all = A.find_assets(self.target.text())
+        self.all = self.d.find_assets(self.target.text())
         return self.asset
 
     def _set(self, what: str, value: str) -> None:
@@ -850,7 +985,7 @@ class AssetWizard(Attached):
             if what == "side":
                 self.fields["side"].setProperty("touched", True)
             return self._preview()
-        self._edit({"caption": A.set_caption, "label": A.set_label, "side": A.set_alignment}[what](text, a, value))
+        self._edit({"caption": self.d.set_caption, "label": self.d.set_label, "side": self.d.set_alignment}[what](text, a, value))
 
     def _place_changed(self) -> None:
         if self._busy:
@@ -860,7 +995,7 @@ class AssetWizard(Attached):
         where = re.sub(r"[^htbpH!]", "", w["where"].text())
         self._allow(place)
         if self.asset:
-            self._edit(A.set_position(self.target.text(), self.asset, place, where))
+            self._edit(self.d.set_position(self.target.text(), self.asset, place, where))
         else:
             self._preview()
 
@@ -875,15 +1010,34 @@ class AssetWizard(Attached):
     def _width_said(self, said: str) -> None:
         a = self.asset
         wrapped = a and a.wrap
-        value = tex_width(said, "\\textwidth" if wrapped else "\\linewidth")
+        value = tex_width(said, "%" if self.typst else "\\textwidth" if wrapped else "\\linewidth")
         if value is None:
             return self.note.setText(tr("A width is a share of the line, such as 80 %, or has a unit, such as 6 cm."))
         self.how_wide.setProperty("tex", value)
         if wrapped:
-            self._edit(A.set_wrap_width(self.target.text(), a, value))
-        elif img := self._image():
+            self._edit(self.d.set_wrap_width(self.target.text(), a, value))
+        elif (img := self._image()) and img.part and img.part.wrap:
+            self._edit(self.d.set_wrap_width(self.target.text(), img.part, value))
+        elif img:
             self._edit(img.options.change({"width": value or None}))
         else:
+            self._preview()
+
+    def _each(self, i: int) -> None:
+        """A caption for each picture, or one for all"""
+        self._now()
+        if self.asset:
+            self._edit(self.d.set_each(self.target.text(), self.asset, bool(i)))
+        else:
+            self.new_own = [""] * len(self.new_files) if i else []
+            self._fill()
+
+    def _own(self, what: str, value: str) -> None:
+        img, text = self._image(), self.target.text()
+        if img and img.part:
+            self._edit((self.d.set_caption if what == "caption" else self.d.set_label)(text, img.part, value))
+        elif not self.asset and self.new_own:
+            self.new_own[max(0, self.which.currentIndex())] = value.strip()
             self._preview()
 
     def _slid(self, percent: int) -> None:
@@ -901,7 +1055,7 @@ class AssetWizard(Attached):
     def _pick(self) -> str | None:
         """A picture from elsewhere is copied into the project."""
         start = str(self.ws.project.root) if self.ws else ""
-        name, _ = QFileDialog.getOpenFileName(self, tr("Choose a picture"), start, tr("Pictures") + " (" + " ".join("*" + e for e in PICTURES) + ")")
+        name, _ = QFileDialog.getOpenFileName(self, tr("Choose a picture"), start, tr("Pictures") + " (" + " ".join("*" + e for e in self.pictures) + ")")
         if not name:
             return None
         src, root = Path(name), self.ws.project.root
@@ -926,7 +1080,7 @@ class AssetWizard(Attached):
             return self._fill()
         n = max(0, self.which.currentIndex())
         if self.asset:
-            self._edit(A.set_file(self.asset, n, name))
+            self._edit(self.d.set_file(self.asset, n, name))
         else:
             self.new_files[n : n + 1] = [name]
             self._fill()
@@ -936,9 +1090,11 @@ class AssetWizard(Attached):
         if not name:
             return
         if self.asset:
-            self._edit(A.add_beside(self.target.text(), self.asset, name))
+            self._edit(self.d.add_beside(self.target.text(), self.asset, name))
         else:
             self.new_files.append(name)
+            if self.new_own:
+                self.new_own.append("")
             self._fill()
 
     def _cell_changed(self, item: QTableWidgetItem) -> None:
@@ -947,18 +1103,36 @@ class AssetWizard(Attached):
             return
         r, new = item.row(), item.text().strip()
         n, _ = A._which(g.rows[r], item.column())
-        if self.asset:
-            if n < len(g.rows[r]):
-                return self._edit(A.set_cell(g, r, n, new))
-            if not new:
-                return
-        while len(g.rows[r]) <= n:
-            g.rows[r].append(A.Cell(""))
-        g.rows[r][n].text = new
-        if self.asset:
-            self._edit(A.write_grid(self.target.text(), self.asset, g))
-        else:
-            self._preview()
+        if n < len(g.rows[r]):
+            return None if g.rows[r][n].table else self._put(self.d.set_cell(g, r, n, new))
+        if new:
+            while len(g.rows[r]) <= n:
+                g.rows[r].append(A.Cell(""))
+            g.rows[r][n].text = new
+            self._put(self.d.write_grid(*self._table_now(), g))
+
+    def _cell_now(self, g: A.Grid) -> A.Cell | None:
+        r, c = self.cells.currentRow(), self.cells.currentColumn()
+        if not 0 <= r < len(g.rows) or c < 0:
+            return None
+        n, _ = A._which(g.rows[r], c)
+        return g.rows[r][n] if n < len(g.rows[r]) else None
+
+    def _inside(self, what: str) -> None:
+        """A table within a cell"""
+        g = self._grid_now()
+        cell = self._cell_now(g) if g else None
+        if not cell or (what != "put") != bool(cell.table):
+            return
+        self._now()
+        r = self.cells.currentRow()
+        n, _ = A._which(g.rows[r], self.cells.currentColumn())
+        text, a = self._table_now()
+        if what == "flat":
+            return self._put(self.d.dissolve(text, a, r, n))
+        if what == "put":
+            self._put(self.d.put_table(text, a, r, n))
+        self._go([*self.within, (r, n)])
 
     def _grid(self, what: str) -> None:
         g = self._grid_now()
@@ -966,11 +1140,11 @@ class AssetWizard(Attached):
             return
         r, c = max(0, self.cells.currentRow()), max(0, self.cells.currentColumn())
         if what in ("row-", "row+"):
-            A.add_row(g, r + (what == "row+"))
+            self.d.add_row(g, r + (what == "row+"))
         elif what == "row":
             A.drop_row(g, r)
         elif what in ("col-", "col+"):
-            A.add_column(g, c + (what == "col+"))
+            self.d.add_column(g, c + (what == "col+"))
         elif what == "col":
             A.drop_column(g, c)
         elif what in "lcr":
@@ -978,7 +1152,7 @@ class AssetWizard(Attached):
         elif what == "lines":
             if self.lines.currentData() == "own":
                 return self._fill()
-            A.set_style(g, self.lines.currentData())
+            self.d.set_style(g, self.lines.currentData())
         elif self.cells.columnSpan(r, c) > 1:
             A.split(g, r, c)
         else:
@@ -987,10 +1161,7 @@ class AssetWizard(Attached):
                 self.note.setText(tr("Select cells beside each other first, with the mouse or with Shift and the arrow keys."))
                 return
             A.merge(g, r, min(chosen), max(chosen))
-        if self.asset:
-            self._edit(A.write_grid(self.target.text(), self.asset, g))
-        else:
-            self._fill()
+        self._put(self.d.write_grid(*self._table_now(), g))
 
     def _paste(self, rows: list[list[str]]) -> None:
         g = self._grid_now()
@@ -998,32 +1169,42 @@ class AssetWizard(Attached):
             return
         r0, c0 = max(0, self.cells.currentRow()), max(0, self.cells.currentColumn())
         while len(g.rows) < r0 + len(rows):
-            A.add_row(g, len(g.rows))
+            self.d.add_row(g, len(g.rows))
         while len(g.columns) < c0 + len(rows[0]):
-            A.add_column(g, len(g.columns))
+            self.d.add_column(g, len(g.columns))
         for y, row in enumerate(rows, r0):
             for x, said in enumerate(row, c0):
                 n, _ = A._which(g.rows[y], x)
                 while len(g.rows[y]) <= n:
                     g.rows[y].append(A.Cell(""))
                 g.rows[y][n].text = said
-        if self.asset:
-            self._edit(A.write_grid(self.target.text(), self.asset, g))
-        else:
-            self._fill()
+        self._put(self.d.write_grid(*self._table_now(), g))
 
     def _ornament_width(self, said: str) -> None:
         value = tex_width(said)
         if value is None:
             return
         a = self.asset
-        if a and a.env == "pgfornament":
-            self._edit(a.options.change({"width": value or None}))
+        if a and a.env in ("pgfornament", "svg"):
+            self._edit(a.options.change({"width": value or None, **({"height": None} if value and a.env == "svg" else {})}))
         else:
             self._preview()
 
+    def _ornament_file(self, entry: dict) -> str:
+        """Typst has no package for them: the outline goes into the project as a small picture."""
+        name = self.d.file_of(entry)
+        path = self.ws.project.root / name
+        if not path.exists():
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(self.d.svg_of(entry), encoding="utf-8")
+            self.ws.added(path)
+        return name
+
     def _ornament_chosen(self, b: Ornament) -> None:
         a, code = self.asset, b.entry["code"]
+        if self.typst and a and a.env == "svg":
+            f = a.values[0]
+            return self._edit([(f.start, f.end, self._ornament_file(b.entry))])
         if a and a.env != "lettrine":
             if a.env == "pgfornament" and "pgfornament" in code:
                 self._edit([(a.values[0].start, a.values[0].end, re.search(r"\{(\d+)\}", code)[1])])
@@ -1035,17 +1216,17 @@ class AssetWizard(Attached):
 
     def _letter(self) -> None:
         """The paragraph at the cursor"""
-        edits = A.lettrine_at(self.target.text(), self.target.caret())
+        edits = self.d.lettrine_at(self.target.text(), self.target.caret())
         if not edits:
             return self.note.setText(tr("The paragraph at the cursor does not begin with a word."))
         at = edits[0][0]
         self._busy = True
         self.target.change(edits)
         self._busy = False
-        self.all = A.find_assets(self.target.text())
+        self.all = self.d.find_assets(self.target.text())
         self.at = next((n for n, a in enumerate(self.all) if a.start == at), None)
         if self.parent() is not None:
-            self.parent().need_packages(self.target, ["lettrine"])
+            self._need(["droplet" if self.typst else "lettrine"])
         self.refresh()
 
     # ── a new one ──
@@ -1053,23 +1234,32 @@ class AssetWizard(Attached):
     def _made(self) -> str:
         if self.kind == "ornament":
             code = self.picker.property("code") or ""
+            if self.typst:
+                big = tex_width(self.wide.text()) if "pgfornament" in code else ""
+                tall = {"": "0.8em", "large": "1.1em", "Large": "1.6em", "LARGE": "2.2em", "Huge": "3em"}[self.size_.currentData()]
+                size = f"width: {big or '3cm'}" if "pgfornament" in code else f"height: {tall}"
+                return self.d.ornament(self.d.file_of(known()[bare(code)]), self.how.currentData(), size) if code else ""
             if "pgfornament" in code:
                 code = re.sub(r"width=[^\]]*", lambda _m: f"width={tex_width(self.wide.text()) or '3cm'}", code)
-                return A.ornament(code, self.how.currentData())
-            return A.ornament(code, self.how.currentData(), self.size_.currentData()) if code else ""
+                return self.d.ornament(code, self.how.currentData())
+            return self.d.ornament(code, self.how.currentData(), self.size_.currentData()) if code else ""
         w = self.fields
         place, where = w["place"].currentData(), re.sub(r"[^htbpH!]", "", w["where"].text())
         caption, label = w["caption"].text().strip(), w["label"].text().strip()
         if self.kind == "table":
-            code = A.table(self.new_grid, place, where, caption, label)
+            g = self.d.read_grid(self.draft, self.d.find_assets(self.draft)[0])
+            return self.d.table(g, place, where, caption, label) if self.typst else self._sided(self.d.table(g, place, where, caption, label))
         elif not self.new_files:
             return ""
         else:
             wide = self.how_wide.property("tex") or ""
             if place in ("left", "right"):
                 wide = wide.replace("\\linewidth", "\\textwidth")
-            code = A.figure(self.new_files, place, where, wide, caption, label)
-        side = SIDES[w["side"].index()]
+            code = self.d.figure(self.new_files, place, where, wide, caption, label, self.new_own if len(self.new_files) > 1 and self.new_own else None)
+        return code if self.typst else self._sided(code)
+
+    def _sided(self, code: str) -> str:
+        side = SIDES[self.fields["side"].index()]
         return code.replace("  \\centering\n", f"  {A.ALIGN[side]}\n", 1) if side != "center" else code
 
     def _preview(self) -> None:
@@ -1077,7 +1267,7 @@ class AssetWizard(Attached):
         code = text[a.start : a.end] if a else self._made()
         self.code.setPlainText(code.strip("\n"))
         self.b_ok.setEnabled(bool(code.strip()))
-        need = A.packages(code)
+        need = [] if self.typst else self.d.packages(code)
         self.note.setText(tr("Needs in the preamble: {packages}", packages=", ".join(need)) if need and not a else tr("Changes go into the source at once. Undo takes them back.") if a else "")
 
     def _insert(self) -> None:
@@ -1085,6 +1275,8 @@ class AssetWizard(Attached):
         code = self._made()
         if self.asset or not code.strip():
             return
+        if self.typst and self.kind == "ornament":
+            self._ornament_file(known()[bare(self.picker.property("code"))])
         ed = self.target
         cur = ed.textCursor()
         cur.setPosition(cur.selectionEnd())
@@ -1101,15 +1293,15 @@ class AssetWizard(Attached):
         ed.setTextCursor(cur)
         self._busy = False
         if self.parent() is not None:
-            self.parent().need_packages(ed, A.packages(code))
-        self.all = A.find_assets(ed.text())
+            self._need(self.d.packages(code))
+        self.all = self.d.find_assets(ed.text())
         caret = ed.caret()
         mine = [n for n, a in enumerate(self.all) if a.kind == self.kind and a.start < caret]
         self.at = mine[-1] if mine else None  # what was just put in can be changed right away
         if self.kind == "figure":
-            self.new_files = []
+            self.new_files, self.new_own = [], []
         elif self.kind == "table":
-            self.new_grid = A.new_grid(3, 3)
+            self.draft = self.d.draft(A.new_grid(3, 3))
         for w in (self.f, self.t):
             w["caption"].clear()
             w["label"].clear()
@@ -1118,7 +1310,7 @@ class AssetWizard(Attached):
     def _remove(self) -> None:
         if a := self.asset:
             self._later = {}
-            edits, self.at = A.remove(self.target.text(), a), None
+            edits, self.at = self.d.remove(self.target.text(), a), None
             self._edit(edits)
 
     def keyPressEvent(self, ev):  # noqa: N802
@@ -1139,6 +1331,13 @@ def _say(e: QLineEdit, text: str) -> None:
     if e.text() != text and not (e.hasFocus() and e.text().strip() == text.strip()):
         e.setText(text)
         e.setCursorPosition(0)
+
+
+def _show_row(form: QFormLayout, row, on: bool) -> None:
+    form.labelForField(row).setVisible(on)
+    for i in range(row.count()):
+        if w := row.itemAt(i).widget():
+            w.setVisible(on)
 
 
 def _left(w: QWidget) -> QHBoxLayout:

@@ -5919,3 +5919,61 @@ msgstr "Im Quelltext gezeichnet"
 #: src/opentex/gui/assets.py
 msgid "Alignment"
 msgstr "Ausrichtung"
+
+#: src/opentex/gui/assets.py
+msgid "Captions"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Caption of this picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Label of this picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "This picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Put a table into this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Open the table in this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Turn the table in this cell into text"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Back"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "One for all"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "One for each"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#, python-brace-format
+msgid "Row {row}, cell {cell}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Double-click to open the table in this cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#, python-brace-format
+msgid "Table, {rows} × {columns}"
+msgstr ""

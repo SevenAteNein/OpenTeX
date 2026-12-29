@@ -597,13 +597,13 @@ class MainWindow(QMainWindow):
         self.b_redo.setEnabled(page or bool(doc and doc.isRedoAvailable()))
         self.b_formula.setEnabled(bool(doc))
         self.a_formula.setEnabled(bool(doc))
-        latex = bool(doc) and self._dialect(w) == "latex"
-        self.b_assets.setEnabled(latex)
-        self.a_assets.setEnabled(latex)
+        known = bool(doc) and self._dialect(w) in ("latex", "typst")
+        self.b_assets.setEnabled(known)
+        self.a_assets.setEnabled(known)
         self.b_assets.setToolTip(
             tr("Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)")
-            if latex or not self.workspace
-            else tr("The Asset wizard works in LaTeX documents: open such a file first.")
+            if known or not self.workspace
+            else tr("The Asset wizard works in LaTeX and Typst documents: open such a file first.")
         )
         typst = bool(doc) and self._dialect(w) == "typst"
         self.b_formula.setToolTip(
@@ -882,13 +882,13 @@ class MainWindow(QMainWindow):
     def assets(self) -> None:
         """Figures, tables, and ornaments: the one at the cursor, or a new one"""
         ed = self.ed
-        if not ed or self._dialect(ed) != "latex":
+        if not ed or self._dialect(ed) not in ("latex", "typst"):
             return
         if self.asset_window and self.asset_window.isVisible():
             self.asset_window.raise_()
             self.asset_window.activateWindow()
             return
-        self.asset_window = AssetWizard(ed, self.workspace, self.colors, self)
+        self.asset_window = AssetWizard(ed, self.workspace, self.colors, self, self._dialect(ed))
         if self.b_assets.isVisible():
             self.asset_window.attach(self.b_assets)
         else:
