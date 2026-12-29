@@ -8,6 +8,7 @@
     "build": "node build.mjs",
     "tex": "node tex.mjs",
     "programs": "node programs.mjs",
+    "web": "node web.mjs",
     "test": "node --test --test-force-exit --test-timeout=30000"
   },
   "dependencies": {

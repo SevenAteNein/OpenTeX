@@ -1,10 +1,16 @@
 // The one bridge to the device: files in the app's own folder, its file picker, and its share sheet.
-// iPadOS answers through a message handler, Android through a Java object. A plain browser gets files that
-// last until the page is closed, enough to work on the app.
+// iPadOS answers through a message handler, Android through a Java object. In a browser, the web version keeps files in
+// a database (shelf.js).
+import { shelf, table } from "./shelf.js";
+
 const ios = globalThis.webkit?.messageHandlers?.opentex;
 const android = globalThis.opentexAndroid;
 
-const memory = new Map();
+export const WEB = !ios && !android && typeof document !== "undefined";
+/** Opened from the Home Screen: Safari then keeps what is in it for good, and else for seven days without a visit. */
+const alone = WEB && (navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+const room = globalThis.indexedDB ? shelf() : table();
+let awake = null;
 const waiting = new Map();
 let count = 0;
 globalThis.opentexAnswer = (id, answer) => {
@@ -15,25 +21,29 @@ globalThis.opentexAnswer = (id, answer) => {
 function browser({ op, path, to, data }) {
   switch (op) {
     case "list":
-      return [...memory].map(([path, f]) => ({ path, size: f.data.length, time: f.time }));
+      return room.list();
     case "read":
-      return memory.get(path).data;
+      return room.read(path).then(base64);
     case "write":
-      return void memory.set(path, { data, time: Date.now() / 1000 });
+      return room.write(path, bytes(data));
     case "move":
+      return room.move(path, to);
     case "remove":
-      for (const [k, v] of [...memory])
-        if (k === path || k.startsWith(path + "/")) {
-          memory.delete(k);
-          if (op === "move") memory.set(to + k.slice(path.length), v);
-        }
-      return;
+      return room.move(path, null);
     case "share": {
-      const a = Object.assign(document.createElement("a"), { href: "data:application/octet-stream;base64," + data, download: path });
-      return a.click();
+      const file = new File([bytes(data)], path, { type: path.endsWith(".pdf") ? "application/pdf" : "application/octet-stream" });
+      // A tablet's share sheet, with "Save to Files". Not all kinds of files may be shared: the others are downloaded.
+      if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [file] })) {
+        return navigator.share({ files: [file] }).catch((e) => {
+          if (e.name !== "AbortError") return download(file);
+        });
+      }
+      return download(file);
     }
-    case "tint":
     case "awake":
+      if (!path) return void awake?.release().catch(() => {}).then(() => (awake = null));
+      return navigator.wakeLock?.request("screen").then((lock) => void (awake = lock), () => {});
+    case "tint":
     case "incoming":
       return null;
     case "visit":
@@ -43,7 +53,7 @@ function browser({ op, path, to, data }) {
         const f = Object.assign(document.createElement("input"), { type: "file", webkitdirectory: true });
         f.onchange = async () => {
           if (![...f.files].some((one) => /\.(tex|typ)$/i.test(one.name))) return failed(new Error("There is no .tex or .typ file in this folder."));
-          for (const one of f.files) browser({ op: "write", path: one.webkitRelativePath, data: base64(new Uint8Array(await one.arrayBuffer())) });
+          for (const one of f.files) await room.write(one.webkitRelativePath, new Uint8Array(await one.arrayBuffer()));
           done(f.files[0]?.webkitRelativePath.split("/")[0] ?? null);
         };
         f.oncancel = () => done(null);
@@ -57,6 +67,12 @@ function browser({ op, path, to, data }) {
         f.click();
       });
   }
+}
+
+function download(file) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
 async function call(op, more = {}) {
@@ -108,4 +124,18 @@ export const tinted = (by) => call("tint", { path: by?.join(",") ?? "" });
 /** Shows a project's folder in the Files app. Android keeps the files of an app to itself, and so does a browser. */
 export const reveal = ios && ((path) => call("reveal", { path }));
 export const visit = (address) => call("visit", { path: address });
-export const WHERE = ios ? "On My iPad → OpenTeX, in the Files app" : android ? "inside the app, on this tablet" : "in this page, until it is closed";
+export const WHERE = ios ? "On My iPad → OpenTeX, in the Files app" : android ? "inside the app, on this tablet" : alone ? "inside this app, on this device" : "in this browser. Add OpenTeX to the Home Screen to keep them for good.";
+
+/** The web version: keep it on the device, and hear of newer ones. `told` gets the number of one that is ready. */
+export async function stay(told) {
+  if (!WEB || !navigator.serviceWorker) return; // only with https, or on the same computer
+  navigator.storage?.persist?.().catch(() => {});
+  navigator.serviceWorker.onmessage = ({ data }) => data?.newer && told(data.newer);
+  try {
+    await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+  } catch {
+    return; // served without it (npm run web)
+  }
+  // An app on the Home Screen stays open for days.
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && navigator.serviceWorker.controller?.postMessage("look"));
+}

@@ -9,7 +9,7 @@ import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
 import { bars, Guest, Host, LOST, normal, parseInvitation, pinged } from "./cowork.js";
-import { files, incoming, pick, pickFolder, reveal, share, stayAwake, visit, WHERE } from "./host.js";
+import { files, incoming, pick, pickFolder, reveal, share, stay, stayAwake, visit, WEB, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import { barred } from "./bar.js";
 import * as C from "./count.js";
@@ -1116,12 +1116,13 @@ function preferences() {
     row("Accent colour", "Of buttons and chosen things. The picture while OpenTeX starts goes with it.", accent()),
     row("Shadows", "Show where the source and the PDF go on above and below.", shades),
     row("Compile automatically", "A moment after you stop writing. Documents whose code may run wait for you to press Compile.", auto),
-    row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates),
+    ...(WEB ? [] : [row("Look for updates", "Asks GitHub when the app starts. Nothing about you or your projects is sent.", updates)]),
     el("small", { textContent: `OpenTeX ${VERSION}` }),
   );
 }
 
 async function lookForUpdate() {
+  if (WEB) return; // it renews itself: see `stay`
   const version = settings.updates ? await newer() : null;
   $("update").hidden = !version;
   $("update").textContent = `OpenTeX ${version} is available`;
@@ -1762,3 +1763,8 @@ tab("files");
 view("split");
 guard(home)().then(() => (globalThis.opentexReady?.(), globalThis.opentexIncoming?.()));
 guard(lookForUpdate)();
+stay((version) => {
+  $("update").textContent = `OpenTeX ${version} is ready: open it`;
+  $("update").onclick = () => location.reload(); // on the main page, where everything is saved
+  $("update").hidden = false;
+});

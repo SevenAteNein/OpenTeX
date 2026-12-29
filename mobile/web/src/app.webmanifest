@@ -1,0 +1,12 @@
+{
+  "name": "OpenTeX",
+  "short_name": "OpenTeX",
+  "description": "Simple but powerful typesetting for all.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1c1e",
+  "theme_color": "#1c1c1e",
+  "icons": [{ "src": "app-icon.png", "sizes": "1024x1024", "type": "image/png" }]
+}
