@@ -53,7 +53,7 @@ def test_legal_templates_are_in_two_groups():
 
 def test_grants_and_letters():
     found = {c: {t.id for t in tpl.list_templates() if t.category == c} for c in ("grant", "grant-application", "statement", "letter")}
-    assert tpl.within("grant") == {"grant", "grant-application", "statement"} and not found["grant"]
+    assert tpl.within("grant") == {"grant", "grant-application"} and tpl.within("statement") == {"statement"} and not found["grant"]
     funders = ("nsf", "nih", "cdc", "neh", "wenner-gren", "max-planck", "dfg", "erc")
     assert found["grant-application"] == {f"grant-{f}" for f in funders}
     assert found["statement"] == {"cover-letter", "statement-of-purpose"} and found["letter"] == {"formal-letter"}

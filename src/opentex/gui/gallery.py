@@ -264,7 +264,7 @@ class NewProjectDialog(QDialog):
         sl.setContentsMargins(10, 12, 10, 12)
         lab = QLabel(tr("CATEGORIES"))
         lab.setObjectName("sectionTitle")
-        sl.addWidget(lab)
+        sl.addWidget(lab, 0, Qt.AlignHCenter)
         self.cats = QListWidget()
         self.cats.setItemDelegate(_Indented(self.cats))
         self.cats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

@@ -3,6 +3,8 @@
 ## 0.26.2
 
 - While OpenTeX sets up TeX, a line below says why, and that compiling has to wait until it is done.
+- *CATEGORIES* is centered above its column in *New Project*. On tablets too.
+- *Cover letters and declarative statements* is a category of its own, and no longer below *Grants*.
 
 ## 0.26.1
 

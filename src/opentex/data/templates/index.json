@@ -116,8 +116,7 @@
     },
     {
       "id": "statement",
-      "label": "Cover letters and declarative statements",
-      "parent": "grant"
+      "label": "Cover letters and declarative statements"
     },
     {
       "id": "other",
