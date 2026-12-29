@@ -1,4 +1,5 @@
 import os
+import time
 
 import pytest
 
@@ -97,8 +98,10 @@ def test_buttons(tmp_path):
     w.b_undo.click()
     assert w.b_redo.isEnabled() and len(ed.steps.undoable()) == 11
     QTest.mousePress(w.b_undo, Qt.LeftButton)
-    QTest.qWait(500)
-    pop = w.findChild(StepsPopover)
+    pop, end = None, time.monotonic() + 10
+    while not pop and time.monotonic() < end:
+        QTest.qWait(20)
+        pop = w.findChild(StepsPopover)
     assert pop and pop.list.count() == 11 and pop.list.verticalScrollBar().maximum() > 0
     QTest.mouseRelease(w.b_undo, Qt.LeftButton)
     assert len(ed.steps.undoable()) == 11  # holding is not clicking

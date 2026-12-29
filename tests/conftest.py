@@ -23,6 +23,24 @@ def isolated_home(tmp_path, monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def no_windows_left():
+    """What a test leaves open would burden all that come after it: a thousand windows once took half a second of every turn."""
+    yield
+    widgets = next((m for n in ("PySide6.QtWidgets", "PySide2.QtWidgets") if (m := sys.modules.get(n))), None)
+    app = widgets and widgets.QApplication.instance()
+    if not widgets or not isinstance(app, widgets.QApplication):
+        return
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
+
+    for w in app.topLevelWidgets():
+        # A popup goes with its owner. Qt crashes if a completer's list is gone before the completer.
+        if w.windowType() in (Qt.Window, Qt.Dialog, Qt.Sheet, Qt.Widget):
+            w.hide()
+            w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+
 _status = 0
 
 
