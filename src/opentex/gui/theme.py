@@ -284,6 +284,20 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QLabel#windowTitle {{ font-family: '{title}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QWidget#assetForm {{ background: transparent; }}
+    QScrollArea#assetPage, QScrollArea#assetPage > QWidget {{ background: transparent; }}
+    QListWidget#assetList {{ background: {c.hover}; border: none; border-radius: 8px; padding: 4px; }}
+    QListWidget#assetList::item {{ padding: 6px 8px; border-radius: 6px; }}
+    QSlider {{ background: transparent; }}
+    QSlider::groove:horizontal {{ height: 4px; border-radius: 2px; background: {c.hover}; }}
+    QSlider::sub-page:horizontal {{ height: 4px; border-radius: 2px; background: {c.accent}; }}
+    QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; background: {c.text}; }}
+    QSlider::handle:horizontal:focus {{ background: {c.accent}; }}
+    QSlider:disabled::sub-page:horizontal {{ background: {c.border}; }}
+    QLabel#assetPicture {{ background: {c.hover}; border-radius: 8px; color: {c.muted}; font-size: 11px; }}
+    QTableWidget#cells {{ background: {c.surface}; border: 1px solid {c.border}; border-radius: 8px; gridline-color: {c.border}; }}
+    QTableWidget#cells QHeaderView::section, QTableWidget#cells QTableCornerButton::section {{ background: {c.hover}; color: {c.muted}; border: none; padding: 3px; font-size: 11px; }}
+    QTableWidget#cells QLineEdit {{ border-radius: 0; padding: 0 4px; }}
     QLabel#texWhy {{ color: {c.muted}; }}
     QLabel#windowSubtitle {{ font-family: '{title}'; font-size: 13px; color: {c.muted}; }}
 

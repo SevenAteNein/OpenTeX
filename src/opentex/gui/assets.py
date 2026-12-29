@@ -1,0 +1,1164 @@
+"""The Asset wizard: figures, tables, and ornaments, put into a LaTeX document or changed where they are. What it shows of
+the document it reads from the source each time, and each change goes there at once, as a step that can be undone."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from functools import cache
+from importlib import resources
+from pathlib import Path
+
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QAbstractItemView,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from opentex.core import assets as A
+from opentex.core.i18n import N, tr
+
+from .attached import Attached
+from .motion import SmoothTabBar
+from .theme import Colors, mono_family
+from .widgets import Dropdown, FlowLayout, Menu, Segmented, Stepper
+
+PICTURES = (".png", ".jpg", ".jpeg", ".pdf", ".eps")
+KINDS = ("figure", "table", "ornament")
+TABS = (N("Figures"), N("Tables"), N("Fleurons & dingbats"))
+PLACES = {
+    "float": N("Where TeX finds room"),
+    "here": N("Exactly here"),
+    "left": N("On the left, with text around it"),
+    "right": N("On the right, with text around it"),
+    "wide": N("Across both columns"),
+    "inline": N("In the line, without a caption"),
+    "other": N("As it is in the source"),
+}
+SIDES = ("left", "center", "right")
+LINES = {"booktabs": N("Above, below, and under the heading"), "lines": N("Around every cell"), "none": N("None"), "own": N("As they are in the source")}
+GROUPS = {
+    "leaf": N("Fleurons"),
+    "flourish": N("Flourishes"),
+    "ornament": N("Ornaments"),
+    "break": N("Breaks"),
+    "corner": N("Corners"),
+    "picture": N("Pictures"),
+    "dingbat": N("Dingbats"),
+    "sign": N("Signs"),
+}
+SIZES = {"": N("As the text"), "large": N("Larger"), "Large": N("Large"), "LARGE": N("Very large"), "Huge": N("Huge")}
+WAIT = 350  # ms after the last key, until a caption goes into the source
+
+
+@cache
+def ornaments() -> list[dict]:
+    return json.loads((resources.files("opentex") / "data" / "ornaments.json").read_text(encoding="utf-8"))
+
+
+@cache
+def drawing(d: str) -> QPainterPath:
+    path = QPainterPath()
+    path.setFillRule(Qt.WindingFill)
+    for op, args in re.findall(r"([MLQCZ])([^MLQCZ]*)", d):
+        n = [float(x) for x in args.split()]
+        if op == "M":
+            path.moveTo(*n)
+        elif op == "Z":
+            path.closeSubpath()
+        else:
+            step, add = {"L": (2, path.lineTo), "Q": (4, path.quadTo), "C": (6, path.cubicTo)}[op]
+            for i in range(0, len(n), step):
+                add(*n[i : i + step])
+    return path
+
+
+def bare(code: str) -> str:
+    """An ornament without its size: what makes it this one"""
+    return re.sub(r"\[[^\]]*\]", "", code)
+
+
+@cache
+def known() -> dict[str, dict]:
+    return {bare(x["code"]): x for x in ornaments()}
+
+
+def picture_of(entry: dict, colour: str, size: int, dpr: float) -> QPixmap:
+    pm = QPixmap(QSize(size, size) * dpr)
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    k = (size - 2) / max(entry["w"], entry["h"])
+    p.translate((size - entry["w"] * k) / 2, (size - entry["h"] * k) / 2)
+    p.scale(k, k)
+    p.fillPath(drawing(entry["d"]), QColor(colour))
+    p.end()
+    return pm
+
+
+def said_width(value: str) -> str:
+    """0.8\\linewidth as people say it: 80 %"""
+    m = re.fullmatch(r"([\d.]*)\s*\\(?:line|text|column)width", value.strip())
+    return f"{float(m[1] or 1) * 100:g} %" if m else value
+
+
+def tex_width(said: str, unit: str = "\\linewidth") -> str | None:
+    said = said.strip().replace(",", ".")
+    if m := re.fullmatch(r"([\d.]+)\s*%", said):
+        share = float(m[1]) / 100
+        return (unit if share == 1 else f"{share:g}{unit}") if 0 < share <= 2 else None
+    if m := re.fullmatch(r"([\d.]+)\s*(cm|mm|in|pt|em|ex|pc|bp)", said):
+        return m[1] + m[2]
+    return said if re.fullmatch(r"[\d.]*\\[A-Za-z]+", said) else "" if not said else None
+
+
+class Ornament(QAbstractButton):
+    """One ornament of the picker"""
+
+    def __init__(self, entry: dict, colours: Colors):
+        super().__init__()
+        self.entry, self.c = entry, colours
+        self.path = drawing(entry["d"])
+        wide = entry["w"] > 2.4 * entry["h"]
+        self.setFixedSize(116 if wide else 54, 54)
+        self.setCheckable(True)
+        self.setToolTip(bare(entry["code"]))
+        self.setAccessibleName(entry["code"])
+        self.setCursor(Qt.PointingHandCursor)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        p.setPen(QPen(QColor(self.c.accent), 1.6) if self.isChecked() or self.hasFocus() else Qt.NoPen)
+        p.setBrush(QColor(self.c.hover) if self.underMouse() or self.isChecked() else Qt.NoBrush)
+        p.drawRoundedRect(r, 8, 8)
+        w, h = self.entry["w"], self.entry["h"]
+        k = min((self.width() - 18) / w, (self.height() - 18) / h)
+        p.translate((self.width() - w * k) / 2, (self.height() - h * k) / 2)
+        p.scale(k, k)
+        p.fillPath(self.path, QColor(self.c.text))
+
+
+class Cells(QTableWidget):
+    """A small sheet: writing begins at once, and the clipboard of a spreadsheet can be pasted."""
+
+    pasted = Signal(list)
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("cells")
+        self.setAccessibleName(tr("Cells of the table"))
+        self.horizontalHeader().setDefaultSectionSize(104)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.verticalHeader().setDefaultSectionSize(30)
+        self.setEditTriggers(QAbstractItemView.AllEditTriggers & ~QAbstractItemView.CurrentChanged)
+        self.setSelectionMode(QAbstractItemView.ContiguousSelection)
+        self.setTabKeyNavigation(True)
+
+    def keyPressEvent(self, ev):  # noqa: N802
+        if ev.matches(QKeySequence.Paste) and (rows := A.from_spreadsheet(QGuiApplication.clipboard().text())):
+            self.pasted.emit(rows)
+        elif ev.key() in (Qt.Key_Delete, Qt.Key_Backspace) and self.selectedIndexes():
+            for i in self.selectedIndexes():
+                if item := self.item(i.row(), i.column()):
+                    item.setText("")
+        else:
+            super().keyPressEvent(ev)
+
+
+class AssetWizard(Attached):
+    WIDE, HIGH = 880, 680
+
+    def __init__(self, target, workspace, colours: Colors, parent=None):
+        super().__init__(colours, parent)
+        self.setWindowTitle(tr("Asset wizard"))
+        self.setAttribute(Qt.WA_DeleteOnClose, False)
+        self.target, self.ws = target, workspace
+        self.all: list[A.Asset] = []
+        self.at: int | None = None  # which of `all` is being changed; None: a new one
+        self._busy = False
+        self._later: dict[str, object] = {}
+        self.new_grid = A.new_grid(3, 3)
+        self.new_files: list[str] = []
+
+        self.tabs = SmoothTabBar((2, 4, 2, 4))
+        self.tabs.setObjectName("galleryTabs")
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        for t in TABS:
+            self.tabs.addTab(tr(t).replace("&", "&&"))
+        self.tabs.currentChanged.connect(self._tab)
+
+        self.list = QListWidget()
+        self.list.setObjectName("assetList")
+        self.list.setAccessibleName(tr("In this file"))
+        self.list.setFixedWidth(208)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setTextElideMode(Qt.ElideRight)
+        self.list.setIconSize(QSize(30, 30))
+        self.list.currentRowChanged.connect(self._choose)
+        title = QLabel(tr("IN THIS FILE"))
+        title.setObjectName("sectionTitle")
+        side = QVBoxLayout()
+        side.setSpacing(6)
+        side.addWidget(title, 0, Qt.AlignHCenter)
+        side.addWidget(self.list, 1)
+
+        self.pages = QStackedWidget()
+        for page in (self._figure_page(), self._table_page(), self._ornament_page()):
+            area = QScrollArea()
+            area.setObjectName("assetPage")
+            area.setFrameShape(QScrollArea.NoFrame)
+            area.setWidgetResizable(True)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            area.setWidget(page)
+            self.pages.addWidget(area)
+
+        for form in self.pages.findChildren(QFormLayout):  # a name in the middle of its field, not above it
+            for i in range(form.rowCount()):
+                name, w = form.itemAt(i, QFormLayout.LabelRole), form.itemAt(i, QFormLayout.FieldRole)
+                if name and w and w.sizeHint().height() < 60:
+                    name.widget().setMinimumHeight(w.sizeHint().height())
+        self.code = QPlainTextEdit(readOnly=True)
+        self.code.setObjectName("plain")
+        self.code.setAccessibleName(tr("The LaTeX for this"))
+        f = QFont(mono_family())
+        f.setPixelSize(12)
+        self.code.setFont(f)
+        self.code.setFixedHeight(96)
+        self.code.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.note = QLabel()
+        self.note.setObjectName("smallNote")
+        self.note.setWordWrap(True)
+
+        self.b_remove = QPushButton(tr("Remove"))
+        self.b_close = QPushButton(tr("Close"))
+        self.b_ok = QPushButton(tr("Insert"))
+        self.b_ok.setObjectName("primary")
+        for b in (self.b_remove, self.b_close, self.b_ok):
+            b.setAutoDefault(False)
+        self.b_remove.clicked.connect(self._remove)
+        self.b_close.clicked.connect(self.close)
+        self.b_ok.clicked.connect(self._insert)
+        foot = QHBoxLayout()
+        foot.addWidget(self.note, 1)
+        foot.addWidget(self.b_remove)
+        foot.addWidget(self.b_close)
+        foot.addWidget(self.b_ok)
+
+        right = QVBoxLayout()
+        right.setSpacing(10)
+        right.addWidget(self.pages, 1)
+        right.addWidget(self.code)
+        middle = QHBoxLayout()
+        middle.setSpacing(16)
+        middle.addLayout(side)
+        middle.addLayout(right, 1)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(10)
+        lay.addWidget(self.detach_link, 0, Qt.AlignHCenter)
+        lay.addWidget(self.tabs, 0, Qt.AlignHCenter)
+        lay.addLayout(middle, 1)
+        lay.addLayout(foot)
+        self.first = self.list
+        self.resize(self.WIDE, self.HIGH)
+
+        self._soon = QTimer(self, singleShot=True, interval=WAIT, timeout=self._now)
+        self._look = QTimer(self, singleShot=True, interval=WAIT, timeout=self.refresh)
+        target.textChanged.connect(self._changed_outside)
+        target.destroyed.connect(self.close)
+        self._begin()
+
+    # ── the pages ──
+
+    def _form(self) -> tuple[QWidget, QFormLayout]:
+        page = QWidget()
+        page.setObjectName("assetForm")
+        form = QFormLayout(page)
+        form.setContentsMargins(2, 4, 12, 4)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(9)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        return page, form
+
+    def _line(self, name: str, do, hint: str = "") -> QLineEdit:
+        """A field whose text goes into the source a moment after the last key"""
+        e = QLineEdit(placeholderText=hint)
+        e.setAccessibleName(name)
+        e.textEdited.connect(lambda _t, e=e, do=do: self._after(name, lambda: do(e.text())))
+        e.editingFinished.connect(self._now)
+        return e
+
+    def _common(self, kind: str) -> dict:
+        """What figures and tables have in common"""
+        w = {
+            "caption": self._line(tr("Caption"), lambda t: self._set("caption", t), tr("None")),
+            "label": self._line(tr("Label"), lambda t: self._set("label", t), "fig:…" if kind == "figure" else "tab:…"),
+            "place": Dropdown(),
+            "where": self._line(tr("Allowed places"), lambda t: self._place_changed(), "htbp"),
+            "side": Segmented([("", tr("Left")), ("", tr("Middle")), ("", tr("Right"))]),
+        }
+        for key, name in PLACES.items():
+            w["place"].addItem(tr(name), key)
+        w["place"].setAccessibleName(tr("Position"))
+        w["place"].activated.connect(lambda _i: self._place_changed())
+        w["where"].setFixedWidth(76)
+        w["where"].setToolTip(tr("h: here, t: at the top of a page, b: at the bottom, p: on a page of its own, !: even if it is not beautiful"))
+        w["side"].changed.connect(lambda i: self._set("side", SIDES[i]))
+        return w
+
+    def _rows(self, form: QFormLayout, w: dict) -> None:
+        place = QHBoxLayout()
+        place.addWidget(w["place"], 1)
+        place.addWidget(w["where"])
+        form.addRow(tr("Position"), place)
+        form.addRow(tr("Side"), _left(w["side"]))
+        form.addRow(tr("Caption"), w["caption"])
+        form.addRow(tr("Label"), w["label"])
+
+    def _figure_page(self) -> QWidget:
+        page, form = self._form()
+        self.f = f = self._common("figure")
+        self.shown = QLabel()
+        self.shown.setFixedSize(150, 104)
+        self.shown.setAlignment(Qt.AlignCenter)
+        self.shown.setObjectName("assetPicture")
+        self.which = Dropdown()  # of several side by side
+        self.which.setAccessibleName(tr("Which of the pictures"))
+        self.which.activated.connect(lambda _i: self._fill())
+        self.file = Dropdown()
+        self.file.setAccessibleName(tr("Picture"))
+        self.file.activated.connect(self._file_chosen)
+        self.b_beside = QPushButton(tr("Add one beside it…"))
+        self.b_beside.setAutoDefault(False)
+        self.b_beside.clicked.connect(self._beside)
+        files = QVBoxLayout()
+        files.setSpacing(7)
+        files.addWidget(self.which)
+        files.addWidget(self.file)
+        files.addWidget(self.b_beside, 0, Qt.AlignLeft)
+        files.addStretch(1)
+        top = QHBoxLayout()
+        top.setSpacing(12)
+        top.addWidget(self.shown)
+        top.addLayout(files, 1)
+        form.addRow(tr("Picture"), top)
+        self.how_wide = self._line(tr("Width"), self._width_said, tr("Its own"))
+        self.how_wide.setFixedWidth(92)
+        self.how_wide.setToolTip(tr("In percent of the line, or with a unit: 80 %, 6 cm, 2.5 in"))
+        self.slide = QSlider(Qt.Horizontal)
+        self.slide.setRange(10, 100)
+        self.slide.setAccessibleName(tr("Width in percent of the line"))
+        self.slide.valueChanged.connect(self._slid)
+        self.wide_row = wide = QHBoxLayout()
+        wide.addWidget(self.slide, 1)
+        wide.addWidget(self.how_wide)
+        form.addRow(tr("Width"), wide)
+        self._rows(form, f)
+        self.alt = self._line(tr("Description"), lambda t: self._option("alt", t), tr("For those who cannot see the picture"))
+        form.addRow(tr("Description"), self.alt)
+        self.turn = Stepper(minimum=-180, maximum=180, suffix="°")
+        self.turn.setAccessibleName(tr("Rotation"))
+        self.turn.valueChanged.connect(lambda v: self._option("angle", str(v) if v else ""))
+        self.crop = [self._line(n, lambda _t: self._cropped()) for n in (tr("Crop on the left"), tr("Crop below"), tr("Crop on the right"), tr("Crop above"))]
+        crop = QHBoxLayout()
+        crop.setSpacing(6)
+        for e, hint in zip(self.crop, (tr("left"), tr("below"), tr("right"), tr("above"))):  # noqa: B905 - Python 3.8
+            e.setPlaceholderText(hint)
+            e.setToolTip(tr("In points (1/72 inch), or with a unit, such as 5mm"))
+            crop.addWidget(e)
+        form.addRow(tr("Crop"), crop)
+        form.addRow(tr("Rotation"), _left(self.turn))
+        return page
+
+    def _table_page(self) -> QWidget:
+        page, form = self._form()
+        self.t = t = self._common("table")
+        self.cells = Cells()
+        self.cells.setMinimumHeight(168)
+        self.cells.itemChanged.connect(self._cell_changed)
+        self.cells.pasted.connect(self._paste)
+        self.cells.currentCellChanged.connect(lambda *_: self._cell_buttons())
+        bar = QHBoxLayout()
+        bar.setSpacing(6)
+        self.grid_buttons = []
+        self.row_menu, self.col_menu = Menu(self), Menu(self)
+        for menu, entries in (
+            (self.row_menu, ((N("Add a row above"), "row-"), (N("Add a row below"), "row+"), (N("Remove this row"), "row"))),
+            (self.col_menu, ((N("Add a column on the left"), "col-"), (N("Add a column on the right"), "col+"), (N("Remove this column"), "col"))),
+        ):
+            for text, what in entries:
+                menu.addAction(tr(text), lambda what=what: self._grid(what))
+        for text, menu in ((tr("Rows"), self.row_menu), (tr("Columns"), self.col_menu)):
+            b = QPushButton(text)
+            b.setMenu(menu)
+            b.setAutoDefault(False)
+            bar.addWidget(b)
+            self.grid_buttons.append(b)
+        self.b_merge = QPushButton(tr("Merge"))
+        self.b_merge.setAutoDefault(False)
+        self.b_merge.setFocusPolicy(Qt.NoFocus)
+        self.b_merge.clicked.connect(lambda: self._grid("merge"))
+        self.column = Segmented([("", tr("Left")), ("", tr("Middle")), ("", tr("Right"))])
+        self.column.setToolTip(tr("Alignment of this column"))
+        self.column.changed.connect(lambda i: self._grid("lcr"[i]))
+        bar.addWidget(self.b_merge)
+        bar.addStretch(1)
+        bar.addWidget(self.column)
+        self.grid_buttons += [self.b_merge, self.column]
+        grid = QVBoxLayout()
+        grid.setSpacing(7)
+        grid.addWidget(self.cells, 1)
+        grid.addLayout(bar)
+        self.only = QLabel(tr("This table has something in it that cannot be shown as a plain grid. Its cells are changed in the source; the rest can be changed here."))
+        self.only.setObjectName("smallNote")
+        self.only.setWordWrap(True)
+        grid.addWidget(self.only)
+        form.addRow(grid)
+        self.lines = Dropdown()
+        self.lines.setAccessibleName(tr("Lines"))
+        for key, name in LINES.items():
+            self.lines.addItem(tr(name), key)
+        self.lines.activated.connect(lambda _i: self._grid("lines"))
+        form.addRow(tr("Lines"), self.lines)
+        self._rows(form, t)
+        return page
+
+    def _ornament_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("assetForm")
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(2, 4, 12, 4)
+        lay.setSpacing(10)
+        self.group = Dropdown()
+        self.group.setAccessibleName(tr("Kind of ornament"))
+        for key, name in GROUPS.items():
+            self.group.addItem(tr(name), key)
+        self.group.currentIndexChanged.connect(lambda _i: self._fill_ornaments())
+        self.how = Dropdown()
+        self.how.setAccessibleName(tr("Where the ornament goes"))
+        self.how.addItem(tr("In the line"), "line")
+        self.how.addItem(tr("Between paragraphs"), "break")
+        self.how.activated.connect(lambda _i: self._preview())
+        self.size_ = Dropdown()
+        self.size_.setAccessibleName(tr("Size"))
+        for key, name in SIZES.items():
+            self.size_.addItem(tr(name), key)
+        self.size_.activated.connect(lambda _i: self._preview())
+        self.wide = self._line(tr("Width of the ornament"), self._ornament_width, "3 cm")
+        self.wide.setFixedWidth(92)
+        self.b_letter = QPushButton(tr("Begin the paragraph at the cursor with a large letter"))
+        self.b_letter.setAutoDefault(False)
+        self.b_letter.clicked.connect(self._letter)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for w in (self.group, self.how, self.size_, self.wide):
+            row.addWidget(w)
+        row.addStretch(1)
+        lay.addWidget(self.b_letter, 0, Qt.AlignLeft)
+        lay.addLayout(row)
+
+        self.letter = QWidget()  # the details of a large first letter
+        form = QFormLayout(self.letter)
+        form.setContentsMargins(0, 4, 0, 4)
+        form.setHorizontalSpacing(14)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.letter_fields = {}
+        self.deep = Stepper(minimum=1, maximum=12)
+        self.deep.setAccessibleName(tr("Height in lines"))
+        self.deep.valueChanged.connect(lambda v: self._option("lines", str(v)))
+        form.addRow(tr("Height in lines"), _left(self.deep))
+        for key, name, hint in (
+            ("lhang", N("Into the margin"), N("0 to 1: how much of the letter")),
+            ("loversize", N("Larger by"), N("0.1 is a tenth")),
+            ("lraise", N("Raised by"), N("0.1 is a tenth")),
+            ("findent", N("Space after it"), "2pt"),
+            ("nindent", N("Indent of the next lines"), "0pt"),
+        ):
+            e = self._line(tr(name), lambda text, key=key: self._option(key, text), tr(hint) if " " in hint else hint)
+            e.setMaximumWidth(260)
+            self.letter_fields[key] = e
+            form.addRow(tr(name), e)
+        lay.addWidget(self.letter)
+
+        self.picker = QWidget()
+        self.picker.setObjectName("assetForm")
+        self.flow = FlowLayout(self.picker, spacing=6)
+        self.buttons: list[Ornament] = []
+        lay.addWidget(self.picker)
+        lay.addStretch(1)
+        return page
+
+    # ── what is in the file ──
+
+    @property
+    def kind(self) -> str:
+        return KINDS[self.tabs.currentIndex()]
+
+    @property
+    def asset(self) -> A.Asset | None:
+        return self.all[self.at] if self.at is not None and self.at < len(self.all) else None
+
+    @property
+    def fields(self) -> dict:
+        return self.f if self.kind == "figure" else self.t
+
+    def _begin(self) -> None:
+        """What the cursor is in is taken up; else a new one begins."""
+        text, caret = self.target.text(), self.target.caret()
+        self.all = A.find_assets(text)
+        here = next((n for n, a in enumerate(self.all) if a.start <= caret <= a.end), None)
+        if here is not None:
+            self.at = here
+            self.tabs.setCurrentIndex(KINDS.index(self.all[here].kind))
+        self._tab()
+
+    def _tab(self, *_) -> None:
+        self._now()
+        self.pages.setCurrentIndex(self.tabs.currentIndex())
+        if self.asset and self.asset.kind != self.kind:
+            self.at = None
+        if self.kind == "ornament" and not self.buttons:
+            self._fill_ornaments()
+        self.refresh()
+
+    def refresh(self) -> None:
+        """The list and the form, from the source"""
+        text = self.target.text()
+        self.all = A.find_assets(text)
+        if self.at is not None and (self.at >= len(self.all) or self.all[self.at].kind != self.kind):
+            self.at = None
+        self._busy = True
+        self.list.clear()
+        new = QListWidgetItem({"figure": tr("New figure"), "table": tr("New table"), "ornament": tr("New ornament")}[self.kind])
+        new.setData(Qt.UserRole, None)
+        f = new.font()
+        f.setBold(True)
+        new.setFont(f)
+        new.setSizeHint(QSize(0, self.list.fontMetrics().height() + 16))
+        self.list.addItem(new)
+        for n, a in enumerate(self.all):
+            if a.kind == self.kind:
+                name = a.title(text) or {"figure": tr("Figure"), "table": tr("Table")}.get(a.kind, a.env)
+                entry = known().get(bare(text[a.start : a.end])) if a.kind == "ornament" else None
+                item = QListWidgetItem(f"{tr(GROUPS[entry['group']]) if entry else name}\n{tr('Line {n}', n=a.line)}")
+                if entry:
+                    item.setIcon(QIcon(picture_of(entry, self.c.text, 30, self.devicePixelRatioF())))
+                item.setSizeHint(QSize(0, 2 * self.list.fontMetrics().height() + 14))
+                item.setData(Qt.UserRole, n)
+                item.setToolTip(name)
+                self.list.addItem(item)
+                if n == self.at:
+                    self.list.setCurrentItem(item)
+        if self.at is None:
+            self.list.setCurrentRow(0)
+        self._busy = False
+        self._fill()
+
+    def _choose(self, row: int) -> None:
+        if self._busy or row < 0:
+            return
+        self._now()
+        self.at = self.list.item(row).data(Qt.UserRole)
+        if self.asset:
+            self._show_in_source()
+        if self.kind == "figure":
+            self.which.setCurrentIndex(0)
+        self._fill()
+
+    def _show_in_source(self) -> None:
+        """The source and the PDF go there, and the keyboard stays here."""
+        ed = self.target
+        cur = ed.textCursor()
+        cur.setPosition(ed.document().findBlockByNumber(self.asset.line - 1).position())
+        ed.setTextCursor(cur)
+        ed.centerCursor()
+
+    def _changed_outside(self) -> None:
+        if not self._busy and self.isVisible():
+            self._look.start()
+
+    # ── from the source into the form ──
+
+    def _fill(self) -> None:
+        self._busy = True
+        text, a = self.target.text(), self.asset
+        if self.kind == "ornament":
+            self._fill_ornament(text, a)
+        else:
+            w = self.fields
+            _say(w["caption"], a.caption.of(text) if a and a.caption else "" if a else w["caption"].text())
+            _say(w["label"], a.label.of(text) if a and a.label else "" if a else w["label"].text())
+            place = A.position(text, a) if a else w["place"].currentData() if w["place"].currentData() != "other" else "float"
+            w["place"].setCurrentIndex(w["place"].findData(place))
+            _say(w["where"], (a.placement.of(text) if a.placement else "") if a else w["where"].text() or "htbp")
+            self._allow(place)
+            if a:
+                side = A.alignment(text, a) or "left"
+                w["side"].set_index(SIDES.index(side))
+            elif not w["side"].property("touched"):
+                w["side"].set_index(1)
+            if self.kind == "figure":
+                self._fill_figure(text, a)
+            else:
+                self._fill_table(text, a)
+        self.b_ok.setVisible(a is None)
+        self.b_remove.setVisible(a is not None)
+        self._busy = False
+        self._preview()
+
+    def _allow(self, place: str) -> None:
+        w = self.fields
+        w["where"].setVisible(place in ("float", "wide"))
+        for key in ("caption", "label", "side"):
+            w[key].setEnabled(place != "inline")
+
+    def _image(self) -> A.Image | None:
+        a = self.asset
+        return a.images[min(max(0, self.which.currentIndex()), len(a.images) - 1)] if a and a.images else None
+
+    def _fill_figure(self, text: str, a: A.Asset | None) -> None:
+        names = [i.file.of(text).strip() for i in a.images] if a else self.new_files
+        keep = min(max(0, self.which.currentIndex()), max(0, len(names) - 1))
+        self.which.clear()
+        self.which.addItems([f"{n + 1}: {name.rsplit('/', 1)[-1]}" for n, name in enumerate(names)])
+        self.which.setCurrentIndex(keep if names else -1)
+        self.which.setVisible(len(names) > 1)
+        name = names[keep] if names else ""
+        drawn = bool(a) and not names  # by TikZ, for instance
+        for w in (self.file, self.b_beside, self.how_wide, self.slide):
+            w.setVisible(not drawn)
+        for w in (self.how_wide.parentWidget().layout().labelForField(self.wide_row),):
+            w.setVisible(not drawn)
+        self.file.clear()
+        there = self.ws.project.files() if self.ws else []
+        for rel in sorted(f for f in there if f.lower().endswith(PICTURES) and not self._is_output(f)):
+            self.file.addItem(rel, rel)
+        if name and self.file.findData(name) < 0:
+            same = next((i for i in range(self.file.count()) if self.file.itemData(i).rsplit(".", 1)[0] == name), -1)
+            if same >= 0:
+                self.file.setItemData(same, name)
+            else:
+                self.file.insertItem(0, name, name)
+        self.file.addItem(tr("Another file…"), "")
+        self.file.setCurrentIndex(self.file.findData(name) if name else -1)
+        self.file.setPlaceholderText(tr("Choose a picture"))
+        self.b_beside.setEnabled(bool(names))
+        self._show_picture(name)
+        if drawn:
+            self.shown.setText(tr("Drawn in\nthe source"))
+        img = self._image()
+        o = img.options if img else None
+        wide = o.get("width") if o else self.how_wide.property("tex") or "0.8\\linewidth"
+        if a and a.wrap:
+            wide = a.wrap[1].of(text)
+        _say(self.how_wide, said_width(wide))
+        self.how_wide.setProperty("tex", wide)
+        m = re.fullmatch(r"([\d.]+) %", said_width(wide))
+        self.slide.setValue(round(float(m[1])) if m else 100)
+        for w in (self.alt, self.turn, *self.crop):
+            w.setEnabled(bool(img))
+        _say(self.alt, o.get("alt") if o else "")
+        try:
+            self.turn.setValue(round(float(o.get("angle", "0"))) if o else 0)
+        except ValueError:
+            self.turn.setEnabled(False)
+        trim = o.get("trim").split() if o else []
+        for n, e in enumerate(self.crop):
+            _say(e, trim[n] if len(trim) == 4 and trim[n] not in ("0", "0pt") else "")
+
+    def _is_output(self, rel: str) -> bool:
+        return rel.endswith(".pdf") and rel.rsplit(".", 1)[0] == str(self.ws.project.meta.main).rsplit(".", 1)[0]
+
+    def _picture_path(self, name: str) -> Path | None:
+        if not name or not self.ws:
+            return None
+        root = self.ws.project.root
+        m = re.search(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}", self.target.text())
+        for folder in ("", *(re.findall(r"\{([^{}]*)\}", m[1]) if m else ())):
+            for end in ("", *PICTURES):
+                p = root / folder / (name + end)
+                if p.is_file():
+                    return p
+        return None
+
+    def _show_picture(self, name: str) -> None:
+        p = self._picture_path(name)
+        pm = QPixmap()
+        if p and p.suffix.lower() == ".pdf":
+            pm = _first_page(p, QSize(300, 208))
+        elif p:
+            pm = QPixmap(str(p))
+        self.shown.setText("" if not pm.isNull() else tr("No picture yet") if not name else tr("No preview") if p else tr("Not in the project"))
+        if not pm.isNull():
+            r = self.devicePixelRatioF()
+            pm = pm.scaled(self.shown.size() * r, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pm.setDevicePixelRatio(r)
+            self.shown.setPixmap(pm)
+
+    def _grid_now(self) -> A.Grid | None:
+        a = self.asset
+        return A.read_grid(self.target.text(), a) if a else self.new_grid
+
+    def _fill_table(self, text: str, a: A.Asset | None) -> None:
+        g = self._grid_now()
+        self.only.setVisible(g is None)
+        self.cells.setVisible(g is not None)
+        for b in (*self.grid_buttons, self.lines):
+            b.setEnabled(g is not None)
+        if not g:
+            return
+        r, c = max(0, self.cells.currentRow()), max(0, self.cells.currentColumn())
+        self.cells.clearSpans()
+        self.cells.setRowCount(len(g.rows))
+        self.cells.setColumnCount(len(g.columns))
+        for y, row in enumerate(g.rows):
+            at = 0
+            for cell in row:
+                item = QTableWidgetItem(cell.text)
+                align = (cell.align or g.columns[at].kind)[:1] if at < len(g.columns) else "l"
+                item.setTextAlignment(Qt.AlignVCenter | {"c": Qt.AlignHCenter, "r": Qt.AlignRight}.get(align, Qt.AlignLeft))
+                self.cells.setItem(y, at, item)
+                if cell.span > 1:
+                    self.cells.setSpan(y, at, 1, cell.span)
+                at += cell.span
+            for x in range(at, len(g.columns)):
+                self.cells.setItem(y, x, QTableWidgetItem(""))
+        self.cells.setCurrentCell(min(r, len(g.rows) - 1), min(c, len(g.columns) - 1))
+        self.lines.setCurrentIndex(self.lines.findData(g.style()))
+        self._cell_buttons()
+
+    def _cell_buttons(self) -> None:
+        g = self._grid_now()
+        r, c = self.cells.currentRow(), self.cells.currentColumn()
+        if not g or r < 0 or r >= len(g.rows) or c < 0 or c >= len(g.columns):
+            return
+        self.column.set_index("lcr".index(k) if (k := g.columns[c].kind) in ("l", "c", "r") else 0)
+        self.b_merge.setText(tr("Split") if self.cells.columnSpan(r, c) > 1 else tr("Merge"))
+
+    def _fill_ornaments(self) -> None:
+        while self.flow.count():
+            self.flow.takeAt(0).widget().deleteLater()
+        self.buttons = []
+        for entry in ornaments():
+            if entry["group"] == self.group.currentData():
+                b = Ornament(entry, self.c)
+                b.clicked.connect(lambda _=False, b=b: self._ornament_chosen(b))
+                self.flow.addWidget(b)
+                self.buttons.append(b)
+        self._mark()
+
+    def _mark(self) -> None:
+        a = self.asset
+        code = bare(self.target.text()[a.start : a.end]) if a and a.kind == "ornament" else bare(self.picker.property("code") or "")
+        for b in self.buttons:
+            b.setChecked(bare(b.entry["code"]) == code)
+
+    def _fill_ornament(self, text: str, a: A.Asset | None) -> None:
+        letter = bool(a and a.env == "lettrine")
+        self.letter.setVisible(letter)
+        self.picker.setVisible(not letter)
+        self.group.setVisible(not letter)
+        self.how.setVisible(a is None)
+        drawn = bool(a and a.env == "pgfornament") or a is None and "pgfornament" in (self.picker.property("code") or "")
+        self.size_.setVisible(a is None and not drawn)
+        self.wide.setVisible(drawn)
+        self.b_letter.setVisible(not letter)
+        if letter:
+            o = a.options
+            try:
+                self.deep.setValue(int(o.get("lines", "2")))
+                self.deep.setEnabled(True)
+            except ValueError:
+                self.deep.setEnabled(False)
+            for key, e in self.letter_fields.items():
+                _say(e, o.get(key))
+            return
+        if a:
+            if a.env == "pgfornament":
+                _say(self.wide, a.options.get("width"))
+            code = bare(text[a.start : a.end])
+            group = known().get(code, {}).get("group")
+            if group and group != self.group.currentData():
+                self.group.setCurrentIndex(self.group.findData(group))
+        self._mark()
+
+    # ── from the form into the source ──
+
+    def _after(self, name: str, do) -> None:
+        if self._busy:
+            return
+        self._later[name] = do
+        self._soon.start()
+
+    def _now(self) -> None:
+        """What was written into fields, at the latest when something else happens"""
+        self._soon.stop() if hasattr(self, "_soon") else None
+        waiting, self._later = self._later, {}
+        for do in waiting.values():
+            do()
+
+    def _edit(self, edits: list[A.Edit]) -> None:
+        text = self.target.text()
+        edits = [e for e in edits if text[e[0] : e[1]] != e[2]]
+        if not edits:
+            return
+        self._busy = True
+        self.target.change(edits)
+        if (a := self._again()) and self.parent() is not None:
+            self.parent().need_packages(self.target, A.packages(self.target.text()[a.start : a.end]))
+            self._again()
+        self._busy = False
+        focus = self.focusWidget()
+        self.refresh()
+        if focus and focus.isVisible():
+            focus.setFocus()
+
+    def _again(self) -> A.Asset | None:
+        self.all = A.find_assets(self.target.text())
+        return self.asset
+
+    def _set(self, what: str, value: str) -> None:
+        if self._busy:
+            return
+        a, text = self.asset, self.target.text()
+        if not a:
+            if what == "side":
+                self.fields["side"].setProperty("touched", True)
+            return self._preview()
+        self._edit({"caption": A.set_caption, "label": A.set_label, "side": A.set_alignment}[what](text, a, value))
+
+    def _place_changed(self) -> None:
+        if self._busy:
+            return
+        w = self.fields
+        place = w["place"].currentData()
+        where = re.sub(r"[^htbpH!]", "", w["where"].text())
+        self._allow(place)
+        if self.asset:
+            self._edit(A.set_position(self.target.text(), self.asset, place, where))
+        else:
+            self._preview()
+
+    def _option(self, key: str, value: str) -> None:
+        if self._busy:
+            return
+        a = self.asset
+        o = a.options if a and a.kind == "ornament" else img.options if (img := self._image()) else None
+        if o:
+            self._edit(o.change({key: value.strip() or None}))
+
+    def _width_said(self, said: str) -> None:
+        a = self.asset
+        wrapped = a and a.wrap
+        value = tex_width(said, "\\textwidth" if wrapped else "\\linewidth")
+        if value is None:
+            return self.note.setText(tr("A width is a share of the line, such as 80 %, or has a unit, such as 6 cm."))
+        self.how_wide.setProperty("tex", value)
+        if wrapped:
+            self._edit(A.set_wrap_width(self.target.text(), a, value))
+        elif img := self._image():
+            self._edit(img.options.change({"width": value or None}))
+        else:
+            self._preview()
+
+    def _slid(self, percent: int) -> None:
+        if self._busy:
+            return
+        _say(self.how_wide, f"{percent} %")
+        self._after("width", lambda: self._width_said(self.how_wide.text()))
+
+    def _cropped(self) -> None:
+        sides = [re.sub(r"[^\d.a-z-]", "", e.text().strip()) or "0" for e in self.crop]
+        if img := self._image():
+            some = any(s != "0" for s in sides)
+            self._edit(img.options.change({"trim": " ".join(sides) if some else None, "clip": "true" if some else None}))
+
+    def _pick(self) -> str | None:
+        """A picture from elsewhere is copied into the project."""
+        start = str(self.ws.project.root) if self.ws else ""
+        name, _ = QFileDialog.getOpenFileName(self, tr("Choose a picture"), start, tr("Pictures") + " (" + " ".join("*" + e for e in PICTURES) + ")")
+        if not name:
+            return None
+        src, root = Path(name), self.ws.project.root
+        try:
+            return src.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            pass
+        folder = root / "figures"
+        folder.mkdir(exist_ok=True)
+        clean = re.sub(r"[\s#%&{}\\~$^_]+", "-", src.stem).strip("-") or "picture"
+        to, n = folder / (clean + src.suffix.lower()), 2
+        while to.exists() and to.read_bytes() != src.read_bytes():
+            to, n = folder / f"{clean}-{n}{src.suffix.lower()}", n + 1
+        if not to.exists():
+            shutil.copy2(src, to)
+            self.ws.added(to)
+        return to.relative_to(root).as_posix()
+
+    def _file_chosen(self, i: int) -> None:
+        name = self.file.itemData(i) or self._pick()
+        if not name:
+            return self._fill()
+        n = max(0, self.which.currentIndex())
+        if self.asset:
+            self._edit(A.set_file(self.asset, n, name))
+        else:
+            self.new_files[n : n + 1] = [name]
+            self._fill()
+
+    def _beside(self) -> None:
+        name = self._pick()
+        if not name:
+            return
+        if self.asset:
+            self._edit(A.add_beside(self.target.text(), self.asset, name))
+        else:
+            self.new_files.append(name)
+            self._fill()
+
+    def _cell_changed(self, item: QTableWidgetItem) -> None:
+        g = self._grid_now()
+        if self._busy or not g or item.row() >= len(g.rows):
+            return
+        r, new = item.row(), item.text().strip()
+        n, _ = A._which(g.rows[r], item.column())
+        if self.asset:
+            if n < len(g.rows[r]):
+                return self._edit(A.set_cell(g, r, n, new))
+            if not new:
+                return
+        while len(g.rows[r]) <= n:
+            g.rows[r].append(A.Cell(""))
+        g.rows[r][n].text = new
+        if self.asset:
+            self._edit(A.write_grid(self.target.text(), self.asset, g))
+        else:
+            self._preview()
+
+    def _grid(self, what: str) -> None:
+        g = self._grid_now()
+        if self._busy or not g:
+            return
+        r, c = max(0, self.cells.currentRow()), max(0, self.cells.currentColumn())
+        if what in ("row-", "row+"):
+            A.add_row(g, r + (what == "row+"))
+        elif what == "row":
+            A.drop_row(g, r)
+        elif what in ("col-", "col+"):
+            A.add_column(g, c + (what == "col+"))
+        elif what == "col":
+            A.drop_column(g, c)
+        elif what in "lcr":
+            g.columns[c].kind = what
+        elif what == "lines":
+            if self.lines.currentData() == "own":
+                return self._fill()
+            A.set_style(g, self.lines.currentData())
+        elif self.cells.columnSpan(r, c) > 1:
+            A.split(g, r, c)
+        else:
+            chosen = [i.column() for i in self.cells.selectedIndexes() if i.row() == r]
+            if len(chosen) < 2:
+                self.note.setText(tr("Select cells beside each other first, with the mouse or with Shift and the arrow keys."))
+                return
+            A.merge(g, r, min(chosen), max(chosen))
+        if self.asset:
+            self._edit(A.write_grid(self.target.text(), self.asset, g))
+        else:
+            self._fill()
+
+    def _paste(self, rows: list[list[str]]) -> None:
+        g = self._grid_now()
+        if not g:
+            return
+        r0, c0 = max(0, self.cells.currentRow()), max(0, self.cells.currentColumn())
+        while len(g.rows) < r0 + len(rows):
+            A.add_row(g, len(g.rows))
+        while len(g.columns) < c0 + len(rows[0]):
+            A.add_column(g, len(g.columns))
+        for y, row in enumerate(rows, r0):
+            for x, said in enumerate(row, c0):
+                n, _ = A._which(g.rows[y], x)
+                while len(g.rows[y]) <= n:
+                    g.rows[y].append(A.Cell(""))
+                g.rows[y][n].text = said
+        if self.asset:
+            self._edit(A.write_grid(self.target.text(), self.asset, g))
+        else:
+            self._fill()
+
+    def _ornament_width(self, said: str) -> None:
+        value = tex_width(said)
+        if value is None:
+            return
+        a = self.asset
+        if a and a.env == "pgfornament":
+            self._edit(a.options.change({"width": value or None}))
+        else:
+            self._preview()
+
+    def _ornament_chosen(self, b: Ornament) -> None:
+        a, code = self.asset, b.entry["code"]
+        if a and a.env != "lettrine":
+            if a.env == "pgfornament" and "pgfornament" in code:
+                self._edit([(a.values[0].start, a.values[0].end, re.search(r"\{(\d+)\}", code)[1])])
+            else:
+                self._edit([(a.start, a.end, code)])
+            return
+        self.picker.setProperty("code", code)
+        self._fill()
+
+    def _letter(self) -> None:
+        """The paragraph at the cursor"""
+        edits = A.lettrine_at(self.target.text(), self.target.caret())
+        if not edits:
+            return self.note.setText(tr("The paragraph at the cursor does not begin with a word."))
+        at = edits[0][0]
+        self._busy = True
+        self.target.change(edits)
+        self._busy = False
+        self.all = A.find_assets(self.target.text())
+        self.at = next((n for n, a in enumerate(self.all) if a.start == at), None)
+        if self.parent() is not None:
+            self.parent().need_packages(self.target, ["lettrine"])
+        self.refresh()
+
+    # ── a new one ──
+
+    def _made(self) -> str:
+        if self.kind == "ornament":
+            code = self.picker.property("code") or ""
+            if "pgfornament" in code:
+                code = re.sub(r"width=[^\]]*", lambda _m: f"width={tex_width(self.wide.text()) or '3cm'}", code)
+                return A.ornament(code, self.how.currentData())
+            return A.ornament(code, self.how.currentData(), self.size_.currentData()) if code else ""
+        w = self.fields
+        place, where = w["place"].currentData(), re.sub(r"[^htbpH!]", "", w["where"].text())
+        caption, label = w["caption"].text().strip(), w["label"].text().strip()
+        if self.kind == "table":
+            code = A.table(self.new_grid, place, where, caption, label)
+        elif not self.new_files:
+            return ""
+        else:
+            wide = self.how_wide.property("tex") or ""
+            if place in ("left", "right"):
+                wide = wide.replace("\\linewidth", "\\textwidth")
+            code = A.figure(self.new_files, place, where, wide, caption, label)
+        side = SIDES[w["side"].index()]
+        return code.replace("  \\centering\n", f"  {A.ALIGN[side]}\n", 1) if side != "center" else code
+
+    def _preview(self) -> None:
+        text, a = self.target.text(), self.asset
+        code = text[a.start : a.end] if a else self._made()
+        self.code.setPlainText(code.strip("\n"))
+        self.b_ok.setEnabled(bool(code.strip()))
+        need = A.packages(code)
+        self.note.setText(tr("Needs in the preamble: {packages}", packages=", ".join(need)) if need and not a else tr("Changes go into the source at once. Undo takes them back.") if a else "")
+
+    def _insert(self) -> None:
+        self._now()
+        code = self._made()
+        if self.asset or not code.strip():
+            return
+        ed = self.target
+        cur = ed.textCursor()
+        cur.setPosition(cur.selectionEnd())
+        in_line = self.how.currentData() == "line" if self.kind == "ornament" else self.fields["place"].currentData() == "inline"
+        if not in_line:
+            line = cur.block().text()
+            if line.strip():  # after the line, not in the middle of a sentence
+                cur.movePosition(cur.MoveOperation.EndOfBlock)
+                code = "\n" + code.strip("\n") + "\n"
+            else:
+                code = code.strip("\n")
+        self._busy = True
+        cur.insertText(code)
+        ed.setTextCursor(cur)
+        self._busy = False
+        if self.parent() is not None:
+            self.parent().need_packages(ed, A.packages(code))
+        self.all = A.find_assets(ed.text())
+        caret = ed.caret()
+        mine = [n for n, a in enumerate(self.all) if a.kind == self.kind and a.start < caret]
+        self.at = mine[-1] if mine else None  # what was just put in can be changed right away
+        if self.kind == "figure":
+            self.new_files = []
+        elif self.kind == "table":
+            self.new_grid = A.new_grid(3, 3)
+        for w in (self.f, self.t):
+            w["caption"].clear()
+            w["label"].clear()
+        self.refresh()
+
+    def _remove(self) -> None:
+        if a := self.asset:
+            self._later = {}
+            edits, self.at = A.remove(self.target.text(), a), None
+            self._edit(edits)
+
+    def keyPressEvent(self, ev):  # noqa: N802
+        if ev.matches(QKeySequence.Undo):
+            self.target.undo()
+        elif ev.matches(QKeySequence.Redo):
+            self.target.redo()
+        else:
+            super().keyPressEvent(ev)
+
+    def done(self, result: int) -> None:
+        self._now()
+        super().done(result)
+
+
+def _say(e: QLineEdit, text: str) -> None:
+    """Without moving the cursor of whoever is writing there"""
+    if e.text() != text and not (e.hasFocus() and e.text().strip() == text.strip()):
+        e.setText(text)
+        e.setCursorPosition(0)
+
+
+def _left(w: QWidget) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.addWidget(w)
+    row.addStretch(1)
+    return row
+
+
+def _first_page(path: Path, room: QSize) -> QPixmap:
+    try:
+        import pymupdf
+
+        with pymupdf.open(path) as doc:
+            page = doc[0]
+            k = min(room.width() / page.rect.width, room.height() / page.rect.height)
+            got = page.get_pixmap(matrix=pymupdf.Matrix(k, k)).tobytes("png")
+    except Exception:  # noqa: BLE001 - only a preview, and not everybody has PyMuPDF
+        return QPixmap()
+    pm = QPixmap()
+    pm.loadFromData(got)
+    return pm
+
+

@@ -22,7 +22,7 @@ PACKAGES = {"wrapfigure": "wrapfig", "wraptable": "wrapfig", "SCfigure": "sideca
 ALIGN = {"center": "\\centering", "left": "\\raggedright", "right": "\\raggedleft"}
 # What the fourier-orns, pifont, and similar packages call their ornaments: data/ornaments.json has the pictures.
 _ORNAMENT = re.compile(
-    r"\\(?:lettrine|pgfornament|adforn|ding|(?:adf[a-z]{4,}|(?:deco|floral|leaf|star|aldine)[a-z]*|(?:left|right)hand|lefthandr?|noway|danger|bomb|textpine|fleuron)(?![A-Za-z@]))"
+    r"\\(?:lettrine|pgfornament|adforn|ding|(?:adf[a-z]{3,}|adfS|(?:deco(?:one|two|six|three|four)|flowerone|leaf|aldine|oldpilcrow)[a-zA-Z]*|(?:left|right)hand|starredbullet|noway|warning|caution|bomb)(?![A-Za-z@]))"
 )
 
 
@@ -505,7 +505,8 @@ def packages(text: str, assets: list[Asset] | None = None) -> list[str]:
         ("lettrine", r"\\lettrine"),
         ("pgfornament", r"\\pgfornament"),
         ("pifont", r"\\ding\b"),
-        ("adforn", r"\\adf[a-z]+"),
+        ("adforn", r"\\adf(?:orn|[a-zS]+)"),
+        ("fourier-orns", r"\\(?:deco(?:one|two|six|three|four)|flowerone|leaf(?:[NS][EW]|left|right)|aldine|oldpilcrow|(?:left|right)hand|starredbullet|noway|warning|caution|bomb)[a-z]*(?![A-Za-z])"),
     ):
         if re.search(rx, s):
             need.append(name)
@@ -638,7 +639,7 @@ def read_grid(text: str, a: Asset) -> Grid | None:
     if not spec or not (columns := read_spec(spec.of(text))):
         return None
     body = Span(i, s.rindex("\\end", 0, end))
-    if "%" in s[body.start : body.end] or re.search(r"\\begin\s*\{|\\verb|\\caption|\\label", s[body.start : body.end]):
+    if re.search(r"(?<!\\)(?:\\\\)*%", s[body.start : body.end]) or re.search(r"\\begin\s*\{|\\verb|\\caption|\\label", s[body.start : body.end]):
         return None
     g = Grid(columns, [], [], [], m[1], width.of(text) if width else "", option.of(text) if option else "", spec, body)
     at = body.start
@@ -871,6 +872,8 @@ def lettrine_at(text: str, caret: int) -> list[Edit] | None:
     """Make the first letter of the caret's paragraph a large one. None if it begins with something else than a word."""
     s = mask_latex(text)
     begin = max((m.end() for m in re.finditer(r"\n[ \t]*\n", s[:caret])), default=0)
+    if (m := re.search(r"\\begin\s*\{document\}", s[:caret])) and m.end() > begin:
+        begin = m.end()
     while m := re.compile(r"\s*(?:\\(?:(?:sub)*section|chapter|part|paragraph)\*?\s*(?:\[[^\]]*\])?\{[^{}]*\}|\\label\{[^{}]*\}|\\noindent(?![A-Za-z])|\\begin\{document\}|%[^\n]*)").match(s, begin):
         begin = m.end()
     m = re.compile(r"\s*([^\W\d_])((?:[^\W\d_]|['’])*)").match(s, begin)

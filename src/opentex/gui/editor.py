@@ -717,6 +717,17 @@ class CodeEditor(QPlainTextEdit):
         cur.insertText(text)
         cur.endEditBlock()
 
+    def change(self, edits: list[tuple[int, int, str]]) -> None:
+        """Several places at once, as one step to undo. The cursor stays where it is."""
+        have = self.text()
+        cur = QTextCursor(self.document())
+        cur.beginEditBlock()
+        for a, b, new in sorted(edits, reverse=True):
+            cur.setPosition(_units(have[:a]))
+            cur.setPosition(_units(have[:b]), QTextCursor.KeepAnchor)
+            cur.insertText(new)
+        cur.endEditBlock()
+
     def replace_range(self, start: int, end: int, text: str) -> None:
         """Offsets are of the text in Python's characters; Qt counts in UTF-16."""
         have = self.text()

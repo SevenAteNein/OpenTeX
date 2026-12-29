@@ -157,8 +157,13 @@ def test_rows_columns_and_lines():
     assert "|" not in A.grid_whole(g) and "\\hline" not in A.grid_whole(g)
 
 
+def test_percent_signs_are_not_comments():
+    text = "\\begin{tabular}{lr}\n5\\% & 1 \\\\\n2 & 50\\,\\% \\\\\n\\end{tabular}"
+    assert [[c.text for c in r] for r in A.read_grid(text, found(text, 0)).rows] == [["5\\%", "1"], ["2", "50\\,\\%"]]
+
+
 def test_what_is_left_to_the_source():
-    for inside in ("a & b \\\\ % note\n", "\\begin{tabular}{c}x\\end{tabular} & b", "a & b & c & d & e"):
+    for inside in ("a & b \\\\% note\n", "a & b \\\\ % note\n", "\\begin{tabular}{c}x\\end{tabular} & b", "a & b & c & d & e"):
         text = f"\\begin{{tabular}}{{ll}}\n{inside}\n\\end{{tabular}}"
         assert A.read_grid(text, found(text, 0)) is None, inside
     text = "\\begin{tabular}{*{3}{c}} a & b & c \\end{tabular}"

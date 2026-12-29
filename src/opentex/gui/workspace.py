@@ -922,6 +922,11 @@ class Workspace(QWidget):
         if ok and name.strip():
             ((folder or self.project.root) / name.strip()).mkdir(parents=True, exist_ok=True)
 
+    def added(self, path: Path) -> None:
+        """Somebody has put a file into the project's folder."""
+        self.prov.added([self.rel(path)], self._me())
+        self.rebuild_index()
+
     def add_files(self, folder: Path | None = None):
         files, _ = QFileDialog.getOpenFileNames(self, tr("Add files to the project"))
         added = []

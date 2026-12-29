@@ -6,7 +6,7 @@ import copy
 import re
 import time
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -23,7 +23,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -44,8 +43,7 @@ from opentex.core.settings import Settings
 from opentex.core.typst_math import to_symbol as typst_symbol
 
 from . import motion
-from .bubble import BELOW, outline
-from .motion import fade_in
+from .attached import Attached
 from .popover import Popover
 from .theme import Colors, mono_family
 from .widgets import Dropdown, FadeLine, icon
@@ -1699,36 +1697,20 @@ class Archive(Popover):
 KIND_NAMES = {"inline": N("At the cursor's position in-text"), "display": N("On a line of its own"), "equation": N("Numbered")}
 
 
-class FormulaEditor(QDialog):
+class FormulaEditor(Attached):
     """`target` is the editor of a TeX or Typst document: a formula at its cursor is taken up, and else a new one begins.
     A window of its own, or, after `attach`, a popover at a button until somebody detaches it."""
 
-    ARROW = 13
-    EDGE = 2.5
-
     def __init__(self, target, dialect: str, colours: Colors, parent=None, settings: Settings | None = None):
-        super().__init__(parent)
+        super().__init__(colours, parent)
         self.settings = settings or Settings.load()
         self.setWindowTitle(tr("Formula editor"))
         self.setAttribute(Qt.WA_DeleteOnClose, False)
-        self.target, self.dialect, self.c = target, dialect, colours
-        self.button: QWidget | None = None  # the one it is attached to
-        self._tip = 0.0
-        self.detach_link = QPushButton(tr("Click here to detach as a floating window"))
-        self.detach_link.setObjectName("detach")
-        self.detach_link.setFlat(True)
-        self.detach_link.setAutoDefault(False)
-        self.detach_link.setCursor(Qt.PointingHandCursor)
-        self.detach_link.setStyleSheet(
-            f"QPushButton#detach {{ border: none; background: transparent; padding: 0; min-height: 0; font-size: 11px; color: {colours.muted}; text-decoration: underline; }}"
-            f"QPushButton#detach:hover, QPushButton#detach:focus {{ color: {colours.text}; }}"
-        )
-        self.detach_link.clicked.connect(self.detach)
-        self.detach_link.hide()
+        self.target, self.dialect = target, dialect
         cur = target.textCursor()
         self.found = F.formula_at(target.text(), target.caret(), dialect)
         typst = dialect == "typst"
-        self.canvas = Canvas(colours)
+        self.canvas = self.first = Canvas(colours)
         self.canvas.dialect = "typst" if typst else "latex"
         self.palette_ = Palette(colours, dialect=dialect)
         self.palette_.chosen.connect(self._insert)
@@ -1825,72 +1807,6 @@ class FormulaEditor(QDialog):
         self.b_archive.clicked.connect(self._archive)
         target.destroyed.connect(self.close)
         self.canvas.setFocus()
-
-    # ── the popover ──
-
-    def attach(self, button: QWidget) -> None:
-        """Show it below `button`. A click elsewhere does not close it: a formula would be lost too easily."""
-        self.button = button
-        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setStyleSheet("FormulaEditor { background: transparent; }")
-        self.layout().setContentsMargins(18, self.ARROW + 10, 18, 16)
-        self.detach_link.show()
-        button.window().installEventFilter(self)
-        self._place()
-        fade_in(self)
-        self.show()
-        self.activateWindow()
-        self.canvas.setFocus()
-
-    def _place(self) -> None:
-        button = self.button
-        area = button.screen().availableGeometry()
-        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
-        self.resize(min(700, area.width() - 16), max(self.minimumSizeHint().height(), min(640, area.bottom() - tip.y() - 8)))
-        x = max(area.left() + 8, min(tip.x() - self.width() // 2, area.right() - 8 - self.width()))
-        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
-        self.move(x, min(tip.y(), max(area.top(), area.bottom() - self.height())))
-        self.update()
-
-    def detach(self) -> None:
-        """Into a window that can be moved away from what it covers."""
-        if not self.button:
-            return
-        self.button.window().removeEventFilter(self)
-        self.button = None
-        at = self.pos()
-        self.hide()
-        self.setWindowFlags(Qt.Dialog)
-        self.setAttribute(Qt.WA_TranslucentBackground, False)
-        self.setAttribute(Qt.WA_NoSystemBackground, False)
-        self.setStyleSheet("")
-        self.layout().setContentsMargins(16, 14, 16, 14)
-        self.detach_link.hide()
-        self.move(at + QPoint(24, 48))
-        self.show()
-        self.activateWindow()
-        self.canvas.setFocus()
-
-    def eventFilter(self, obj, ev):  # noqa: N802
-        if self.button and self.isVisible() and ev.type() in (QEvent.Move, QEvent.Resize) and obj is self.button.window():
-            self._place()
-        return super().eventFilter(obj, ev)
-
-    def done(self, result: int) -> None:
-        if self.button:
-            self.button.window().removeEventFilter(self)
-            self.button = None
-        super().done(result)
-
-    def paintEvent(self, ev):  # noqa: N802
-        if not self.button:
-            return super().paintEvent(ev)
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(self.c.toolbar))
-        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE))
 
     def _tab(self, index: int) -> None:
         self.grid_box.setVisible(PALETTES[index][0] == "Matrices")

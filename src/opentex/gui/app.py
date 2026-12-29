@@ -48,6 +48,7 @@ from opentex.plugins import Registry, load_plugins
 from . import language, motion, native, shade, trouble
 from .accent import app_icon, icon_svg
 from .ai_panel import AIPanel
+from .assets import AssetWizard
 from .autostatus import AutoStatus
 from .bubble import Tips
 from .collab import Guest, Host, shareable
@@ -243,6 +244,7 @@ class MainWindow(QMainWindow):
         A = self._act
         self._macro_actions: list[QAction] = []
         self.formula_window: FormulaEditor | None = None
+        self.asset_window: AssetWizard | None = None
         self.a_new = A(tr("New project…"), self.new_project, "Ctrl+Shift+N")
         self.a_open = A(tr("Open folder…"), self.open_folder, "Ctrl+O")
         self.a_import = A(tr("Import .zip…"), self.import_zip)
@@ -285,6 +287,7 @@ class MainWindow(QMainWindow):
         self.a_add_macro = A(tr("Add a custom macro"), self.add_macro)
         self.a_macros = A(tr("Remove or change a custom macro"), self.change_macros)
         self.a_formula = A(tr("Formula editor…"), self.formula, "Ctrl+Alt+F")
+        self.a_assets = A(tr("Asset wizard…"), self.assets, "Ctrl+Alt+A")
         self.a_comment = A(tr("Toggle comment"), lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
         self.a_goto = A(tr("Go to line…"), self.go_to_line, "Ctrl+G")
         self.a_complete = A(tr("Trigger completion"), lambda: self.ed and self.ed.show_completions(True))
@@ -346,6 +349,7 @@ class MainWindow(QMainWindow):
             self.a_goto,
             None,
             self.a_formula,
+            self.a_assets,
             self.a_comment,
             self.a_complete,
             None,
@@ -435,6 +439,11 @@ class MainWindow(QMainWindow):
         self.b_formula.setAccessibleName(tr("Formula editor"))
         self.b_formula.clicked.connect(self.formula)
         self.formula_act = tb.addWidget(self.b_formula)
+        self.b_assets = QToolButton()
+        self.b_assets.setFocusPolicy(Qt.NoFocus)
+        self.b_assets.setAccessibleName(tr("Asset wizard"))
+        self.b_assets.clicked.connect(self.assets)
+        self.assets_act = tb.addWidget(self.b_assets)
 
         def spacer() -> QWidget:
             w = QWidget()
@@ -524,7 +533,7 @@ class MainWindow(QMainWindow):
             logo.setIsMask(True)  # macOS draws it in the colour of its menus
             a.setIcon(logo)
             a.setIconVisibleInMenu(True)
-        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma")):
+        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma"), (self.b_assets, "assets")):
             b.setIcon(icon(name, c.text))
         self.side.set_colors(c)
         self.tm_bar.set_colors(c)
@@ -552,6 +561,7 @@ class MainWindow(QMainWindow):
         self.tm_act.setVisible(texmacs)
         self.space_act.setVisible(not texmacs)
         self.formula_act.setVisible(not texmacs)  # the page has a button of its own for formulas
+        self.assets_act.setVisible(not texmacs)
         self._show_automatic()
 
     def _auto_clicked(self) -> None:
@@ -587,6 +597,14 @@ class MainWindow(QMainWindow):
         self.b_redo.setEnabled(page or bool(doc and doc.isRedoAvailable()))
         self.b_formula.setEnabled(bool(doc))
         self.a_formula.setEnabled(bool(doc))
+        latex = bool(doc) and self._dialect(w) == "latex"
+        self.b_assets.setEnabled(latex)
+        self.a_assets.setEnabled(latex)
+        self.b_assets.setToolTip(
+            tr("Asset wizard: figures, tables, and ornaments (Ctrl+Alt+A)")
+            if latex or not self.workspace
+            else tr("The Asset wizard works in LaTeX documents: open such a file first.")
+        )
         typst = bool(doc) and self._dialect(w) == "typst"
         self.b_formula.setToolTip(
             tr("Formula editor: build a formula and see its Typst (Ctrl+Alt+F)")
@@ -860,6 +878,21 @@ class MainWindow(QMainWindow):
             self.formula_window.attach(self.b_formula)
         else:
             self.formula_window.show()
+
+    def assets(self) -> None:
+        """Figures, tables, and ornaments: the one at the cursor, or a new one"""
+        ed = self.ed
+        if not ed or self._dialect(ed) != "latex":
+            return
+        if self.asset_window and self.asset_window.isVisible():
+            self.asset_window.raise_()
+            self.asset_window.activateWindow()
+            return
+        self.asset_window = AssetWizard(ed, self.workspace, self.colors, self)
+        if self.b_assets.isVisible():
+            self.asset_window.attach(self.b_assets)
+        else:
+            self.asset_window.show()
 
     def _zoom(self, by: float) -> None:
         """The console if the cursor is in it, else the PDF."""
