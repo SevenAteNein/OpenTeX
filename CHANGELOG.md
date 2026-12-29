@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.2
+
+- While OpenTeX sets up TeX, a line below says why, and that compiling has to wait until it is done.
+
 ## 0.26.1
 
 - OpenTeX opens on Intel Macs. It crashed there when its window was about to appear.

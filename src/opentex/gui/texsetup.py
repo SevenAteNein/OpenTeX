@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout
 
 from opentex.core import tinytex
 from opentex.core.compiler import resolve_backend
@@ -30,6 +31,13 @@ class TexNotice(QFrame):
         self.text = QLabel()
         self.text.setWordWrap(True)
         self.text.setOpenExternalLinks(True)
+        self.why = QLabel()  # small and gray below it, while it works
+        self.why.setObjectName("texWhy")
+        self.why.setWordWrap(True)
+        small = self.why.font()
+        small.setPointSizeF(small.pointSizeF() * 0.86)
+        self.why.setFont(small)
+        self.why.hide()
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
         self.bar.setFixedSize(180, 6)
@@ -41,7 +49,11 @@ class TexNotice(QFrame):
         row = QHBoxLayout(self)
         row.setContentsMargins(18, 9, 18, 9)
         row.setSpacing(12)
-        row.addWidget(self.text, 1)
+        column = QVBoxLayout()
+        column.setSpacing(2)
+        column.addWidget(self.text)
+        column.addWidget(self.why)
+        row.addLayout(column, 1)
         for w in (self.bar, self.no, self.go):
             row.addWidget(w, 0, Qt.AlignVCenter)
         self._said.connect(self._say, Qt.QueuedConnection)
@@ -80,6 +92,7 @@ class TexNotice(QFrame):
         self.no.setText(tr("Not Now"))
         self.no.show()
         self.bar.hide()
+        self.why.hide()
         self.show()
 
     def start(self) -> None:
@@ -91,6 +104,14 @@ class TexNotice(QFrame):
         self.bar.setRange(0, 0)
         self.bar.show()
         self.text.setText(tr("Setting up TeX…"))
+        self.why.setText(
+            tr(
+                "Because your {computer} doesn't appear to have TeX already installed, OpenTeX is setting it up for you. "
+                "You'll be able to compile only after it's done.",
+                computer={"darwin": "Mac", "win32": "PC"}.get(sys.platform) or tr("computer"),
+            )
+        )
+        self.why.show()
         self.show()
         self._thread = threading.Thread(target=self._work, daemon=True)
         self._thread.start()
@@ -124,6 +145,7 @@ class TexNotice(QFrame):
             self.offer(why)
         else:
             self.bar.hide()
+            self.why.hide()
             self.no.hide()
             self.text.setText(tr("<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."))
             QTimer.singleShot(7000, self.hide)

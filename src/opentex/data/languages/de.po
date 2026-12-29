@@ -5485,3 +5485,12 @@ msgstr "Motivationsschreiben"
 #: src/opentex/data/templates/statement-of-purpose/template.json
 msgid "A statement of purpose for a PhD program: motivation, past projects, accomplishments, why this university, and numbered publications."
 msgstr "Ein Motivationsschreiben für ein Promotionsprogramm, auf Englisch: Beweggründe, bisherige Projekte, Leistungen, warum diese Universität, und nummerierte Veröffentlichungen."
+
+#: src/opentex/gui/texsetup.py
+#, python-brace-format
+msgid "Because your {computer} doesn't appear to have TeX already installed, OpenTeX is setting it up for you. You'll be able to compile only after it's done."
+msgstr "Weil auf deinem {computer} anscheinend noch kein TeX installiert ist, richtet OpenTeX es für dich ein. Kompilieren kannst du erst, wenn es fertig ist."
+
+#: src/opentex/gui/texsetup.py
+msgid "computer"
+msgstr "Computer"

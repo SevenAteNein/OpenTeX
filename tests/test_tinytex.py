@@ -108,12 +108,16 @@ def test_the_notice(small, tmp_path, monkeypatch):
     assert not w.tex.isVisible()  # not at every start
     monkeypatch.setattr(tinytex, "bundle", lambda: small)
     w.offer_tex(asked=True)  # this app came with a TeX: no question
+    computer = {"darwin": "Mac", "win32": "PC"}.get(sys.platform, "computer")
+    assert w.tex.why.isVisible() and f"Because your {computer} doesn't" in w.tex.why.text()
+    assert w.tex.why.fontInfo().pointSizeF() < w.tex.text.fontInfo().pointSizeF()
     for _ in range(100):
         time.sleep(0.03)  # QTest.qWait would keep Python's lock, and the thread waiting
         app.processEvents()
         if not w.tex.working:
             break
     assert tinytex.installed() and "ready" in w.tex.text.text(), w.tex.text.text()
+    assert not w.tex.why.isVisible()
     w.close()
 
 

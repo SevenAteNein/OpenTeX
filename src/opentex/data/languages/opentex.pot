@@ -4377,6 +4377,11 @@ msgstr ""
 
 #: src/opentex/gui/texsetup.py
 #, python-brace-format
+msgid "Because your {computer} doesn't appear to have TeX already installed, OpenTeX is setting it up for you. You'll be able to compile only after it's done."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+#, python-brace-format
 msgid "<b>OpenTeX needs TeX to turn your documents into PDFs, and there is none on this computer yet.</b><br>It can set up TinyTeX for you: a download of {size} MB, only for your user account."
 msgstr ""
 
@@ -4394,6 +4399,10 @@ msgstr ""
 
 #: src/opentex/gui/texsetup.py
 msgid "<b>TeX is ready.</b> Packages that a document needs in addition are fetched by themselves."
+msgstr ""
+
+#: src/opentex/gui/texsetup.py
+msgid "computer"
 msgstr ""
 
 #: src/opentex/gui/todobox.py

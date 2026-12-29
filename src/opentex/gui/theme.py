@@ -284,6 +284,7 @@ def stylesheet(c: Colors) -> str:
     QToolBar#unified QToolButton#typeset {{ background: {c.accent}; color: {c.on_accent}; font-family: '{display}'; font-weight: bold; font-size: 15px; padding: 4px 11px; border-radius: 7px; margin-right: 8px; }}
     QToolBar#unified QToolButton#typeset:hover {{ background: {P.mix(c.accent, c.text, 0.12)}; }}
     QLabel#windowTitle {{ font-family: '{title}'; font-weight: bold; font-size: 15px; color: {c.text}; }}
+    QLabel#texWhy {{ color: {c.muted}; }}
     QLabel#windowSubtitle {{ font-family: '{title}'; font-size: 13px; color: {c.muted}; }}
 
     /* segmented control */
