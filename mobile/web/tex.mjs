@@ -32,12 +32,16 @@ for (const f of tex.files) await stat(join(into, f));
 const extra = {};
 const work = join(here, "cache/more");
 for (const [name, sha256] of Object.entries(tex.more.packages)) {
-  const answer = await fetch(`${tex.more.url}/${name}.tar.xz`);
-  if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
-  const data = Buffer.from(await answer.arrayBuffer());
+  const here = join(work, `${name}.tar.xz`);
+  const get = async () => {
+    const answer = await fetch(`${tex.more.url}/${name}.tar.xz`);
+    if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+    return Buffer.from(await answer.arrayBuffer());
+  };
+  const data = existsSync(here) ? await readFile(here) : await get();
   if (createHash("sha256").update(data).digest("hex") !== sha256) throw new Error(`${name} is not the one tex.json names.`);
   await mkdir(join(work, name), { recursive: true });
-  await writeFile(join(work, `${name}.tar.xz`), data);
+  if (!existsSync(here)) await writeFile(here, data);
   if (spawnSync("tar", ["-xf", join(work, `${name}.tar.xz`), "-C", join(work, name)], { stdio: "inherit" }).status !== 0) throw new Error(`tar could not unpack ${name}`);
   for (const f of await readdir(join(work, name), { recursive: true }))
     if (/^(tex|bibtex)[/\\].*\.(ldf|def|sty|cls|bst)$/.test(f)) extra[basename(f)] = (await readFile(join(work, name, f))).toString("base64");

@@ -4,9 +4,9 @@ name: Tablets
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml", "src/opentex/data/templates/**", "src/opentex/data/translate.*", "src/opentex/data/latex_data.json", "src/opentex/gui/formula.py", "src/opentex/core/**"]
+    paths: ["mobile/**", "!mobile/README.md", "nix/web.nix", "nix/module.nix", ".github/workflows/tablets.yml", "src/opentex/data/templates/**", "src/opentex/data/translate.*", "src/opentex/data/latex_data.json", "src/opentex/gui/formula.py", "src/opentex/core/**"]
   pull_request:
-    paths: ["mobile/**", "!mobile/README.md", ".github/workflows/tablets.yml"]
+    paths: ["mobile/**", "!mobile/README.md", "nix/web.nix", "nix/module.nix", ".github/workflows/tablets.yml"]
   workflow_dispatch:
 
 permissions:
@@ -84,3 +84,35 @@ jobs:
         working-directory: mobile/ios
         shell: bash -eo pipefail {0}
         run: xcodebuild -project OpenTeX.xcodeproj -scheme OpenTeX -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning:|BUILD"
+
+  # The web version, all of it, as computers with Nix build and serve it
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build .#opentex-web -L
+      - name: Is everything in it?
+        run: |
+          cd result && ls && du -shL .
+          for f in index.html sw.js web.json app.webmanifest app-icon.png net/opentex_net_bg.wasm tex/texlive-extra.data tex/more.json typst/typst.wasm python/pyodide.js; do test -s "$f"; done
+          python3 -c "
+          import hashlib, json
+          files = json.load(open('web.json'))['files']
+          for path, (sum, _) in files.items():
+              assert hashlib.sha256(open(path, 'rb').read()).hexdigest()[:32] == sum, path
+          print(len(files), 'files are what web.json says')"
+      - name: Serve it
+        run: |
+          nix eval --raw --impure --expr '
+            let f = builtins.getFlake (toString ./.);
+                s = f.inputs.nixpkgs.lib.nixosSystem { system = "x86_64-linux"; modules = [ f.nixosModules.web {
+                  boot.isContainer = true; system.stateVersion = "26.05";
+                  services.tailscale.enable = true; services.opentex-web = { enable = true; tailscale.enable = true; }; } ]; };
+            in s.config.systemd.units."opentex-web.service".unit.drvPath' > unit
+          nix build "$(cat unit)^*" -o unit-out
+          run=$(sed -n 's/^ExecStart=//p' unit-out/opentex-web.service)
+          mkdir -p home; HOME=$PWD/home $run & sleep 5
+          curl -fsSI http://127.0.0.1:8469/tex/busytex.wasm | tee head
+          grep -i "content-type: application/wasm" head; ! grep -i "last-modified" head
+          curl -fsS http://127.0.0.1:8469/ | grep "<title>OpenTeX</title>"

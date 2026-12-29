@@ -20,6 +20,7 @@ PLACES = {  # file: (what stands before the version, how often)
     "src/opentex/__init__.py": (r'^__version__ = "', 1),
     "pyproject.toml": (r'^version = "', 1),
     "nix/package.nix": (r'^\s*version = "', 1),
+    "nix/web.nix": (r'^  version = "', 1),
     "mobile/web/package.json": (r'^  "version": "', 1),
     "mobile/web/package-lock.json": (r'^(?:  |      )"version": "', 2),  # the first two are the app's own
     "mobile/android/app/build.gradle.kts": (r'^\s*versionName = "', 1),

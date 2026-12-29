@@ -16,7 +16,7 @@ async function now() {
 }
 
 async function fetched(path) {
-  const r = await fetch(new URL(path, HERE), { cache: "no-cache" });
+  const r = await fetch(new URL(path, HERE), { cache: "no-store" });
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   return r;
 }

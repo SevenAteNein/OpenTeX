@@ -38,6 +38,8 @@
             ]
           );
         };
+        # For tablets, as a web page: nixosModules.web serves it.
+        opentex-web = pkgs.callPackage ./nix/web.nix { };
         default = opentex;
       });
 
@@ -47,6 +49,8 @@
           program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.opentex}/bin/opentex";
         };
       });
+
+      nixosModules.web = import ./nix/module.nix self;
 
       overlays.default = final: _prev: {
         opentex = final.callPackage ./nix/package.nix { };

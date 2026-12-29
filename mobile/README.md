@@ -78,12 +78,48 @@ Typst, Pandoc, Python, and R, once. Checked against `programs.json`, and kept in
 npm run programs
 ```
 
-To try the pages without a tablet, serve them: `python3 -m http.server -d dist`. There, files last until the tab closes.
+To try the pages without a tablet, serve them: `npm run web && python3 -m http.server -d dist`, and open
+http://localhost:8000.
 
 **iPad:** open `mobile/ios/OpenTeX.xcodeproj` in Xcode 16 or later, choose an iPad simulator, and run.
 
 **Android:** open `mobile/android` in Android Studio, or run `gradle assembleDebug` there with Gradle 8.14 and Java 17.
 The *Tablets* workflow on GitHub builds it, too.
+
+## As a web page
+
+The same app in the tablet's browser: no Mac, no signature, and no store. A computer of yours serves it, and a newer version
+is there the next time you open it. `npm run web`, after all of the above, makes `dist` ready for any web server.
+
+It needs https; without it, a browser neither keeps the app for use without a connection nor lets it share files.
+[Tailscale](https://tailscale.com) brings https with it, and only your own devices can open the page.
+
+On NixOS, with OpenTeX's flake as the input `opentex`:
+
+```nix
+{
+  imports = [ inputs.opentex.nixosModules.web ];
+  services.tailscale.enable = true;
+  services.opentex-web = {
+    enable = true;
+    tailscale.enable = true;
+  };
+}
+```
+
+1. Switch on *MagicDNS* and *HTTPS Certificates* once, on the [DNS page](https://login.tailscale.com/admin/dns) of Tailscale.
+   The name of the computer then appears in public lists of certificates.
+2. Rebuild. `tailscale serve status` shows the address.
+3. Install Tailscale on the iPad, open the address in Safari, and choose *Share → Add to Home Screen*. Open OpenTeX from there
+   from now on: Safari removes what a page keeps after seven days without a visit, but not what an app on the Home Screen does.
+
+What to know about it:
+
+- The first compilation fetches TeX, some 400 MB. From then on it is on the device, and the computer can be off.
+- Projects are inside this app, on this device, and not in the Files app. *Share* sends a project as a .zip to Files or
+  elsewhere, *Import .zip* takes one in, and co-working copies a project to the desktop app. **Removing the app from the Home
+  Screen deletes its projects.**
+- The app in Safari and the one on the Home Screen don't see each other's projects.
 
 ## On your own iPad
 
