@@ -1,0 +1,72 @@
+# iroh for Intel Macs. Its makers have no such Mac to build on any more, and publish it for all others: this makes the
+# same version from their source, unchanged, and tries co-working with it.
+name: iroh for Intel Macs
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/iroh.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iroh-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: "2.0.0"
+  SOURCE: ea9c213ac66d898a4c650c8ae6194ad2a6ed8ccb  # their tag v2.0.0
+
+jobs:
+  wheel:
+    name: Build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: n0-computer/iroh-ffi
+          ref: ${{ env.SOURCE }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "maturin>=1.2,<2" uniffi-bindgen
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Build
+        run: maturin build --release --locked --out dist
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+      - name: Is it what it should be?
+        run: |
+          ls -l dist; shasum -a 256 dist/*.whl
+          test -f dist/iroh-$VERSION-py3-none-macosx_11_0_x86_64.whl
+          unzip -q dist/*.whl -d what && lipo -archs what/iroh/*.dylib && otool -L what/iroh/*.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iroh-macos-x86_64
+          path: dist/*.whl
+
+  try:
+    name: ${{ matrix.name }}
+    needs: wheel
+    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Co-working, tests: tests/test_collab.py -v }
+          - { name: All tests, tests: -q }
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: iroh-macos-x86_64
+          path: dist
+      - run: python -m pip install dist/*.whl -e ".[dev]"
+      - run: python -c "import iroh, platform; print(platform.machine(), iroh.SecretKey.generate().public().fmt_short())"
+      - run: python -m pytest -rs ${{ matrix.tests }}
