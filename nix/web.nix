@@ -74,7 +74,7 @@ let
 in
 buildNpmPackage {
   pname = "opentex-web";
-  version = "0.27.0";
+  version = "0.28.0";
 
   src = lib.fileset.toSource {
     root = ../.;

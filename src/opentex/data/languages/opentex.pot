@@ -769,6 +769,10 @@ msgid "Formula editor…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Asset wizard…"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Toggle comment"
 msgstr ""
 
@@ -916,6 +920,11 @@ msgstr ""
 #: src/opentex/gui/app.py
 #: src/opentex/gui/formula.py
 msgid "Formula editor"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/assets.py
+msgid "Asset wizard"
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1088,6 +1097,14 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Update the references, contents, and bibliography, and make the PDF (Ctrl+Enter)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The Asset wizard works in LaTeX documents: open such a file first."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1307,6 +1324,453 @@ msgstr ""
 msgid ""
 "Could not copy {name}:\n"
 "{error}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Figures"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Tables"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Fleurons & dingbats"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Where TeX finds room"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Exactly here"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "On the left, with text around it"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "On the right, with text around it"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Across both columns"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In the line, without a caption"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "As it is in the source"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Above, below, and under the heading"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Around every cell"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "None"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "As they are in the source"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Fleurons"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Flourishes"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Ornaments"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Breaks"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Corners"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Pictures"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Dingbats"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Signs"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "As the text"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Larger"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Large"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Very large"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Huge"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Cells of the table"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In this file"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "IN THIS FILE"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "The LaTeX for this"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/macros.py
+msgid "Remove"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/formula.py
+#: src/opentex/gui/language.py
+#: src/opentex/gui/sidepanel.py
+#: src/opentex/gui/workspace.py
+msgid "Close"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/formula.py
+msgid "Insert"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Position"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "h: here, t: at the top of a page, b: at the bottom, p: on a page of its own, !: even if it is not beautiful"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Alignment"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Caption"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Label"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Which of the pictures"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Add one beside it…"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Width"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Its own"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In percent of the line, or with a unit: 80 %, 6 cm, 2.5 in"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Width in percent of the line"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/gallery.py
+msgid "Description"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "For those who cannot see the picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Rotation"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Crop"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Merge"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Alignment of this column"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "This table has something in it that cannot be shown as a plain grid. Its cells are changed in the source; the rest can be changed here."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Lines"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Kind of ornament"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Where the ornament goes"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In the line"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Between paragraphs"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Size"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Width of the ornament"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Begin the paragraph at the cursor with a large letter"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Height in lines"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Another file…"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Choose a picture"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Allowed places"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "left"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "below"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "right"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "above"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "In points (1/72 inch), or with a unit, such as 5mm"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Rows"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Columns"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Into the margin"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "0 to 1: how much of the letter"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Larger by"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "0.1 is a tenth"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Raised by"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Space after it"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Indent of the next lines"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Drawn in the source"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Split"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "A width is a share of the line, such as 80 %, or has a unit, such as 6 cm."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "The paragraph at the cursor does not begin with a word."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/formula.py
+#, python-brace-format
+msgid "Needs in the preamble: {packages}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Crop on the left"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Crop below"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Crop on the right"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Crop above"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Left"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Middle"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Right"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "New figure"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "New table"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "New ornament"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "No picture yet"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Changes go into the source at once. Undo takes them back."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Add a row above"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Add a row below"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Remove this row"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Add a column on the left"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Add a column on the right"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Remove this column"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "No preview"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Not in the project"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+#: src/opentex/gui/undo.py
+#, python-brace-format
+msgid "Line {n}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Figure"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Table"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Select cells beside each other first, with the mouse or with Shift and the arrow keys."
+msgstr ""
+
+#: src/opentex/gui/attached.py
+msgid "Click here to detach as a floating window"
 msgstr ""
 
 #: src/opentex/gui/autostatus.py
@@ -2729,17 +3193,6 @@ msgid "Save formula for later"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "Click here to detach as a floating window"
-msgstr ""
-
-#: src/opentex/gui/formula.py
-#: src/opentex/gui/language.py
-#: src/opentex/gui/sidepanel.py
-#: src/opentex/gui/workspace.py
-msgid "Close"
-msgstr ""
-
-#: src/opentex/gui/formula.py
 msgid "Archive"
 msgstr ""
 
@@ -3200,10 +3653,6 @@ msgid "Copy TeX"
 msgstr ""
 
 #: src/opentex/gui/formula.py
-msgid "Insert"
-msgstr ""
-
-#: src/opentex/gui/formula.py
 msgid "Add row"
 msgstr ""
 
@@ -3221,11 +3670,6 @@ msgstr ""
 
 #: src/opentex/gui/formula.py
 msgid "This is not complete yet: a brace, a bracket, or an argument is missing."
-msgstr ""
-
-#: src/opentex/gui/formula.py
-#, python-brace-format
-msgid "Needs in the preamble: {packages}"
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -3267,10 +3711,6 @@ msgstr ""
 
 #: src/opentex/gui/gallery.py
 msgid "Preferred TeX engine"
-msgstr ""
-
-#: src/opentex/gui/gallery.py
-msgid "Description"
 msgstr ""
 
 #: src/opentex/gui/gallery.py
@@ -3829,10 +4269,6 @@ msgstr ""
 
 #: src/opentex/gui/macros.py
 msgid "Change…"
-msgstr ""
-
-#: src/opentex/gui/macros.py
-msgid "Remove"
 msgstr ""
 
 #: src/opentex/gui/macros.py
@@ -4444,11 +4880,6 @@ msgstr ""
 #: src/opentex/gui/undo.py
 #, python-brace-format
 msgid "Added “{text}”"
-msgstr ""
-
-#: src/opentex/gui/undo.py
-#, python-brace-format
-msgid "Line {n}"
 msgstr ""
 
 #: src/opentex/gui/updates.py

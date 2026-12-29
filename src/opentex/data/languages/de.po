@@ -5494,3 +5494,428 @@ msgstr "Weil auf deinem {computer} anscheinend noch kein TeX installiert ist, ri
 #: src/opentex/gui/texsetup.py
 msgid "computer"
 msgstr "Computer"
+
+#: src/opentex/gui/app.py
+msgid "Asset wizard…"
+msgstr "Medien-Assistent…"
+
+#: src/opentex/gui/app.py
+#: src/opentex/gui/assets.py
+msgid "Asset wizard"
+msgstr "Medien-Assistent"
+
+#: src/opentex/gui/app.py
+msgid "Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)"
+msgstr "Medien-Assistent: Abbildungen, Tabellen, und Ornamente (Strg+Alt+G)"
+
+#: src/opentex/gui/app.py
+msgid "The Asset wizard works in LaTeX documents: open such a file first."
+msgstr "Der Medien-Assistent arbeitet in LaTeX-Dokumenten: Öffne zuerst eine solche Datei."
+
+#: src/opentex/gui/assets.py
+msgid "Figures"
+msgstr "Abbildungen"
+
+#: src/opentex/gui/assets.py
+msgid "Tables"
+msgstr "Tabellen"
+
+#: src/opentex/gui/assets.py
+msgid "Fleurons & dingbats"
+msgstr "Fleurons & Dingbats"
+
+#: src/opentex/gui/assets.py
+msgid "Where TeX finds room"
+msgstr "Wo TeX Platz findet"
+
+#: src/opentex/gui/assets.py
+msgid "Exactly here"
+msgstr "Genau hier"
+
+#: src/opentex/gui/assets.py
+msgid "On the left, with text around it"
+msgstr "Links, vom Text umflossen"
+
+#: src/opentex/gui/assets.py
+msgid "On the right, with text around it"
+msgstr "Rechts, vom Text umflossen"
+
+#: src/opentex/gui/assets.py
+msgid "Across both columns"
+msgstr "Über beide Spalten"
+
+#: src/opentex/gui/assets.py
+msgid "In the line, without a caption"
+msgstr "In der Zeile, ohne Beschriftung"
+
+#: src/opentex/gui/assets.py
+msgid "As it is in the source"
+msgstr "Wie es im Quelltext steht"
+
+#: src/opentex/gui/assets.py
+msgid "Above, below, and under the heading"
+msgstr "Oben, unten, und unter dem Kopf"
+
+#: src/opentex/gui/assets.py
+msgid "Around every cell"
+msgstr "Um jede Zelle"
+
+#: src/opentex/gui/assets.py
+msgid "None"
+msgstr "Keine"
+
+#: src/opentex/gui/assets.py
+msgid "As they are in the source"
+msgstr "Wie sie im Quelltext stehen"
+
+#: src/opentex/gui/assets.py
+msgid "Fleurons"
+msgstr "Fleurons"
+
+#: src/opentex/gui/assets.py
+msgid "Flourishes"
+msgstr "Schnörkel"
+
+#: src/opentex/gui/assets.py
+msgid "Ornaments"
+msgstr "Ornamente"
+
+#: src/opentex/gui/assets.py
+msgid "Breaks"
+msgstr "Trenner"
+
+#: src/opentex/gui/assets.py
+msgid "Corners"
+msgstr "Ecken"
+
+#: src/opentex/gui/assets.py
+msgid "Pictures"
+msgstr "Bilder"
+
+#: src/opentex/gui/assets.py
+msgid "Dingbats"
+msgstr "Dingbats"
+
+#: src/opentex/gui/assets.py
+msgid "Signs"
+msgstr "Zeichen"
+
+#: src/opentex/gui/assets.py
+msgid "As the text"
+msgstr "Wie der Text"
+
+#: src/opentex/gui/assets.py
+msgid "Larger"
+msgstr "Größer"
+
+#: src/opentex/gui/assets.py
+msgid "Large"
+msgstr "Groß"
+
+#: src/opentex/gui/assets.py
+msgid "Very large"
+msgstr "Sehr groß"
+
+#: src/opentex/gui/assets.py
+msgid "Huge"
+msgstr "Riesig"
+
+#: src/opentex/gui/assets.py
+msgid "Cells of the table"
+msgstr "Zellen der Tabelle"
+
+#: src/opentex/gui/assets.py
+msgid "In this file"
+msgstr "In dieser Datei"
+
+#: src/opentex/gui/assets.py
+msgid "IN THIS FILE"
+msgstr "IN DIESER DATEI"
+
+#: src/opentex/gui/assets.py
+msgid "The LaTeX for this"
+msgstr "Das LaTeX dafür"
+
+#: src/opentex/gui/assets.py
+msgid "Position"
+msgstr "Position"
+
+#: src/opentex/gui/assets.py
+msgid "h: here, t: at the top of a page, b: at the bottom, p: on a page of its own, !: even if it is not beautiful"
+msgstr "h: hier, t: oben auf einer Seite, b: unten, p: auf einer eigenen Seite, !: auch wenn es nicht schön ist"
+
+#: src/opentex/gui/assets.py
+msgid "Caption"
+msgstr "Beschriftung"
+
+#: src/opentex/gui/assets.py
+msgid "Label"
+msgstr "Label"
+
+#: src/opentex/gui/assets.py
+msgid "Which of the pictures"
+msgstr "Welches der Bilder"
+
+#: src/opentex/gui/assets.py
+msgid "Picture"
+msgstr "Bild"
+
+#: src/opentex/gui/assets.py
+msgid "Add one beside it…"
+msgstr "Eines daneben setzen…"
+
+#: src/opentex/gui/assets.py
+msgid "Width"
+msgstr "Breite"
+
+#: src/opentex/gui/assets.py
+msgid "Its own"
+msgstr "Die eigene"
+
+#: src/opentex/gui/assets.py
+msgid "In percent of the line, or with a unit: 80 %, 6 cm, 2.5 in"
+msgstr "In Prozent der Zeile oder mit Einheit: 80 %, 6 cm, 2,5 in"
+
+#: src/opentex/gui/assets.py
+msgid "Width in percent of the line"
+msgstr "Breite in Prozent der Zeile"
+
+#: src/opentex/gui/assets.py
+msgid "For those who cannot see the picture"
+msgstr "Für alle, die das Bild nicht sehen können"
+
+#: src/opentex/gui/assets.py
+msgid "Rotation"
+msgstr "Drehung"
+
+#: src/opentex/gui/assets.py
+msgid "Crop"
+msgstr "Zuschneiden"
+
+#: src/opentex/gui/assets.py
+msgid "Merge"
+msgstr "Verbinden"
+
+#: src/opentex/gui/assets.py
+msgid "Alignment of this column"
+msgstr "Ausrichtung dieser Spalte"
+
+#: src/opentex/gui/assets.py
+msgid "This table has something in it that cannot be shown as a plain grid. Its cells are changed in the source; the rest can be changed here."
+msgstr "In dieser Tabelle steht etwas, das sich nicht als einfaches Raster zeigen lässt. Ihre Zellen änderst du im Quelltext, alles andere hier."
+
+#: src/opentex/gui/assets.py
+msgid "Lines"
+msgstr "Linien"
+
+#: src/opentex/gui/assets.py
+msgid "Kind of ornament"
+msgstr "Art des Ornaments"
+
+#: src/opentex/gui/assets.py
+msgid "Where the ornament goes"
+msgstr "Wohin das Ornament kommt"
+
+#: src/opentex/gui/assets.py
+msgid "In the line"
+msgstr "In der Zeile"
+
+#: src/opentex/gui/assets.py
+msgid "Between paragraphs"
+msgstr "Zwischen Absätzen"
+
+#: src/opentex/gui/assets.py
+msgid "Size"
+msgstr "Größe"
+
+#: src/opentex/gui/assets.py
+msgid "Width of the ornament"
+msgstr "Breite des Ornaments"
+
+#: src/opentex/gui/assets.py
+msgid "Begin the paragraph at the cursor with a large letter"
+msgstr "Den Absatz am Cursor mit einer Initiale beginnen"
+
+#: src/opentex/gui/assets.py
+msgid "Height in lines"
+msgstr "Höhe in Zeilen"
+
+#: src/opentex/gui/assets.py
+msgid "Another file…"
+msgstr "Eine andere Datei…"
+
+#: src/opentex/gui/assets.py
+msgid "Choose a picture"
+msgstr "Bild auswählen"
+
+#: src/opentex/gui/assets.py
+msgid "Allowed places"
+msgstr "Erlaubte Stellen"
+
+#: src/opentex/gui/assets.py
+msgid "left"
+msgstr "links"
+
+#: src/opentex/gui/assets.py
+msgid "below"
+msgstr "unten"
+
+#: src/opentex/gui/assets.py
+msgid "right"
+msgstr "rechts"
+
+#: src/opentex/gui/assets.py
+msgid "above"
+msgstr "oben"
+
+#: src/opentex/gui/assets.py
+msgid "In points (1/72 inch), or with a unit, such as 5mm"
+msgstr "In Punkt (1/72 Zoll) oder mit Einheit, etwa 5mm"
+
+#: src/opentex/gui/assets.py
+msgid "Rows"
+msgstr "Zeilen"
+
+#: src/opentex/gui/assets.py
+msgid "Columns"
+msgstr "Spalten"
+
+#: src/opentex/gui/assets.py
+msgid "Into the margin"
+msgstr "In den Rand"
+
+#: src/opentex/gui/assets.py
+msgid "0 to 1: how much of the letter"
+msgstr "0 bis 1: wie viel vom Buchstaben"
+
+#: src/opentex/gui/assets.py
+msgid "Larger by"
+msgstr "Größer um"
+
+#: src/opentex/gui/assets.py
+msgid "0.1 is a tenth"
+msgstr "0.1 ist ein Zehntel"
+
+#: src/opentex/gui/assets.py
+msgid "Raised by"
+msgstr "Angehoben um"
+
+#: src/opentex/gui/assets.py
+msgid "Space after it"
+msgstr "Abstand danach"
+
+#: src/opentex/gui/assets.py
+msgid "Indent of the next lines"
+msgstr "Einzug der nächsten Zeilen"
+
+#: src/opentex/gui/assets.py
+msgid "Split"
+msgstr "Teilen"
+
+#: src/opentex/gui/assets.py
+msgid "A width is a share of the line, such as 80 %, or has a unit, such as 6 cm."
+msgstr "Eine Breite ist ein Anteil der Zeile, etwa 80 %, oder hat eine Einheit, etwa 6 cm."
+
+#: src/opentex/gui/assets.py
+msgid "The paragraph at the cursor does not begin with a word."
+msgstr "Der Absatz am Cursor beginnt nicht mit einem Wort."
+
+#: src/opentex/gui/assets.py
+msgid "Crop on the left"
+msgstr "Links zuschneiden"
+
+#: src/opentex/gui/assets.py
+msgid "Crop below"
+msgstr "Unten zuschneiden"
+
+#: src/opentex/gui/assets.py
+msgid "Crop on the right"
+msgstr "Rechts zuschneiden"
+
+#: src/opentex/gui/assets.py
+msgid "Crop above"
+msgstr "Oben zuschneiden"
+
+#: src/opentex/gui/assets.py
+msgid "Left"
+msgstr "Links"
+
+#: src/opentex/gui/assets.py
+msgid "Middle"
+msgstr "Mitte"
+
+#: src/opentex/gui/assets.py
+msgid "Right"
+msgstr "Rechts"
+
+#: src/opentex/gui/assets.py
+msgid "New figure"
+msgstr "Neue Abbildung"
+
+#: src/opentex/gui/assets.py
+msgid "New table"
+msgstr "Neue Tabelle"
+
+#: src/opentex/gui/assets.py
+msgid "New ornament"
+msgstr "Neues Ornament"
+
+#: src/opentex/gui/assets.py
+msgid "No picture yet"
+msgstr "Noch kein Bild"
+
+#: src/opentex/gui/assets.py
+msgid "Changes go into the source at once. Undo takes them back."
+msgstr "Änderungen kommen sofort in den Quelltext. Rückgängig nimmt sie zurück."
+
+#: src/opentex/gui/assets.py
+msgid "Add a row above"
+msgstr "Zeile darüber einfügen"
+
+#: src/opentex/gui/assets.py
+msgid "Add a row below"
+msgstr "Zeile darunter einfügen"
+
+#: src/opentex/gui/assets.py
+msgid "Remove this row"
+msgstr "Diese Zeile entfernen"
+
+#: src/opentex/gui/assets.py
+msgid "Add a column on the left"
+msgstr "Spalte links einfügen"
+
+#: src/opentex/gui/assets.py
+msgid "Add a column on the right"
+msgstr "Spalte rechts einfügen"
+
+#: src/opentex/gui/assets.py
+msgid "Remove this column"
+msgstr "Diese Spalte entfernen"
+
+#: src/opentex/gui/assets.py
+msgid "No preview"
+msgstr "Keine Vorschau"
+
+#: src/opentex/gui/assets.py
+msgid "Not in the project"
+msgstr "Nicht im Projekt"
+
+#: src/opentex/gui/assets.py
+msgid "Figure"
+msgstr "Abbildung"
+
+#: src/opentex/gui/assets.py
+msgid "Table"
+msgstr "Tabelle"
+
+#: src/opentex/gui/assets.py
+msgid "Select cells beside each other first, with the mouse or with Shift and the arrow keys."
+msgstr "Wähle zuerst Zellen nebeneinander aus, mit der Maus oder mit Umschalt und den Pfeiltasten."
+
+#: src/opentex/gui/assets.py
+msgid "Drawn in the source"
+msgstr "Im Quelltext gezeichnet"
+
+#: src/opentex/gui/assets.py
+msgid "Alignment"
+msgstr "Ausrichtung"

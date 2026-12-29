@@ -287,7 +287,7 @@ class MainWindow(QMainWindow):
         self.a_add_macro = A(tr("Add a custom macro"), self.add_macro)
         self.a_macros = A(tr("Remove or change a custom macro"), self.change_macros)
         self.a_formula = A(tr("Formula editor…"), self.formula, "Ctrl+Alt+F")
-        self.a_assets = A(tr("Asset wizard…"), self.assets, "Ctrl+Alt+A")
+        self.a_assets = A(tr("Asset wizard…"), self.assets, "Ctrl+Alt+G")
         self.a_comment = A(tr("Toggle comment"), lambda: self.ed and self.ed.toggle_comment(), "Ctrl+/")
         self.a_goto = A(tr("Go to line…"), self.go_to_line, "Ctrl+G")
         self.a_complete = A(tr("Trigger completion"), lambda: self.ed and self.ed.show_completions(True))
@@ -601,7 +601,7 @@ class MainWindow(QMainWindow):
         self.b_assets.setEnabled(latex)
         self.a_assets.setEnabled(latex)
         self.b_assets.setToolTip(
-            tr("Asset wizard: figures, tables, and ornaments (Ctrl+Alt+A)")
+            tr("Asset wizard: figures, tables, and ornaments (Ctrl+Alt+G)")
             if latex or not self.workspace
             else tr("The Asset wizard works in LaTeX documents: open such a file first.")
         )

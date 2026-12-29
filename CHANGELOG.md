@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0
+
+- The *Asset wizard*, beside the formula editor: figures, tables, and *Fleurons & dingbats* of a LaTeX document, where they are, and new ones. What you change there stands in the source at once.
+- Figures: width, crop, rotation, position, text around them, side by side, caption, label, and a description for screen readers.
+- Tables: cells to write into or to paste from a spreadsheet, rows, columns, merged cells, alignment, and lines.
+- 440 ornaments to choose from, and large first letters.
+
 ## 0.27.0
 
 - OpenTeX for tablets is also a web page, which a computer of yours serves: no Mac and no signature needed. It keeps projects, works without a connection, and renews itself when it is opened.

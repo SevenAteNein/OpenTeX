@@ -335,7 +335,7 @@ class AssetWizard(Attached):
         place.addWidget(w["place"], 1)
         place.addWidget(w["where"])
         form.addRow(tr("Position"), place)
-        form.addRow(tr("Side"), _left(w["side"]))
+        form.addRow(tr("Alignment"), _left(w["side"]))
         form.addRow(tr("Caption"), w["caption"])
         form.addRow(tr("Label"), w["label"])
 
@@ -345,6 +345,7 @@ class AssetWizard(Attached):
         self.shown = QLabel()
         self.shown.setFixedSize(150, 104)
         self.shown.setAlignment(Qt.AlignCenter)
+        self.shown.setWordWrap(True)
         self.shown.setObjectName("assetPicture")
         self.which = Dropdown()  # of several side by side
         self.which.setAccessibleName(tr("Which of the pictures"))
@@ -402,8 +403,9 @@ class AssetWizard(Attached):
         self.cells.itemChanged.connect(self._cell_changed)
         self.cells.pasted.connect(self._paste)
         self.cells.currentCellChanged.connect(lambda *_: self._cell_buttons())
-        bar = QHBoxLayout()
-        bar.setSpacing(6)
+        tools = QWidget()
+        tools.setObjectName("assetForm")
+        bar = FlowLayout(tools, spacing=6)  # they wrap where there is less room
         self.grid_buttons = []
         self.row_menu, self.col_menu = Menu(self), Menu(self)
         for menu, entries in (
@@ -426,13 +428,12 @@ class AssetWizard(Attached):
         self.column.setToolTip(tr("Alignment of this column"))
         self.column.changed.connect(lambda i: self._grid("lcr"[i]))
         bar.addWidget(self.b_merge)
-        bar.addStretch(1)
         bar.addWidget(self.column)
         self.grid_buttons += [self.b_merge, self.column]
         grid = QVBoxLayout()
         grid.setSpacing(7)
         grid.addWidget(self.cells, 1)
-        grid.addLayout(bar)
+        grid.addWidget(tools)
         self.only = QLabel(tr("This table has something in it that cannot be shown as a plain grid. Its cells are changed in the source; the rest can be changed here."))
         self.only.setObjectName("smallNote")
         self.only.setWordWrap(True)
@@ -669,7 +670,7 @@ class AssetWizard(Attached):
         self.b_beside.setEnabled(bool(names))
         self._show_picture(name)
         if drawn:
-            self.shown.setText(tr("Drawn in\nthe source"))
+            self.shown.setText(tr("Drawn in the source"))
         img = self._image()
         o = img.options if img else None
         wide = o.get("width") if o else self.how_wide.property("tex") or "0.8\\linewidth"

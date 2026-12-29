@@ -58,6 +58,8 @@
   [Other formats](#other-formats)). TeXmacs documents are written on the page itself.
 - **Accessible formula typesetting!** The Σ button opens a formula editor: put fractions, roots, sums, matrices, and symbols
   together, and watch the TeX or Typst appear, or write that and watch the formula (see [Formulas and macros](#formulas-and-macros)).
+- **Figures, tables, and ornaments at hand!** The Asset wizard beside it shows what a LaTeX document has of them and where, puts new ones in, and
+  changes size, place, text flow, captions, cells, and large first letters while you watch (see [The Asset wizard](#the-asset-wizard)).
 - **Embedded code processing!** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
   (see [Embedded code](#embedded-code)).
 - **It knows what you're trying to say.** (Or at least has a good-enough idea...) Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
@@ -346,6 +348,7 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 | Command palette · quick open | <kbd>Ctrl+Shift+P</kbd> · <kbd>Ctrl+P</kbd> |
 | Bold · italic · underline · strikethrough | <kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+U</kbd> · <kbd>Ctrl+Shift+X</kbd> |
 | Formula editor | <kbd>Ctrl+Alt+F</kbd> |
+| Asset wizard | <kbd>Ctrl+Alt+G</kbd> |
 | Comment out | <kbd>Ctrl+/</kbd> |
 | Find · replace · go to line | <kbd>Ctrl+F</kbd> · <kbd>Ctrl+H</kbd> · <kbd>Ctrl+G</kbd> |
 | Completion | <kbd>Ctrl+Space</kbd> (also opens by itself after `\`, `{`, and `,`) |
@@ -359,6 +362,23 @@ opentex install-desktop-entry   # add OpenTeX to the app menu and docks (Linux, 
 A project is a folder with your sources plus `.opentex/` (`project.json` with the name, main document, engine,
 bibliography tool, and backend; `history/`) and `.tmp/` with the build files. Delete both and the folder is plain LaTeX
 again.
+
+### The Asset wizard
+
+The picture button beside Σ opens it, in LaTeX documents. You never need it: all it does is write into your source, and it
+leaves alone what it does not know.
+
+- **What is there:** on the left are the figures, tables, or ornaments of the open file, with their lines. A click goes there
+  and shows what can be changed. Each change stands in the source at once, and *Undo* takes it back.
+- **Figures:** the picture, its width, crop, and rotation, a description for screen readers, caption, and label. *Position* is
+  where TeX finds room, exactly here, across both columns, or on one side with the text around it. A picture from elsewhere is
+  copied into the project's `figures` folder. If you change a label, the references to it in the same file go along.
+- **Tables:** write into the cells, or paste them from a spreadsheet. Rows, columns, merged cells, alignment, and lines. A
+  table with something that is not a plain grid keeps its cells to the source.
+- **Fleurons & dingbats:** 440 of them, from the packages adforn, fourier-orns, pifont, and pgfornament, in the line or
+  between paragraphs; and a large first letter for the paragraph at the cursor (lettrine), with its height, margin, and spacing.
+
+Packages that are missing go into the preamble.
 
 ### Formulas and macros
 
@@ -811,7 +831,7 @@ Down the line, and ambitious: everything [LyX](https://www.lyx.org/Features) can
   - Formulas drawn and edited within the text itself, without the formula editor's window; equation arrays, theorems,
     algorithms, and your own math macros the same way.
   - Tables edited in place: merged and multi-row cells, borders, long tables, column types.
-  - Images cropped, rotated, and scaled by hand; subfigures and wrapped or rotated floats, with shared settings.
+  - Settings that several figures share, and captions for each of the pictures side by side, in the Asset wizard.
   - Formulas passed to a computer algebra system (Maxima, Octave, Maple, Mathematica) and back.
 - **Structure**
   - Modules that add to any document class: endnotes, linguistic glosses, theorem styles, LilyPond music, noweb.

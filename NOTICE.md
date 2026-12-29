@@ -46,6 +46,10 @@ when it is built.
 
 The version for Windows 7 is built with PySide2 (LGPL-3.0) and Qt 5.15.
 
+The pictures of the ornaments in the Asset wizard (`src/opentex/data/ornaments.json`) are outlines of the ornaments of the LaTeX
+packages adforn, fourier-orns, and pgfornament (LaTeX Project Public License), and of the Dingbats font that pifont uses with TeX
+Live (URW, AGPL-3.0 with an exception for documents). The fonts themselves are not included.
+
 Co-working uses iroh (github.com/n0-computer/iroh-ffi, Apache-2.0 or MIT), installed as a separate package.
 
 OpenTeX as a whole is distributed under the same license, the GNU Affero
