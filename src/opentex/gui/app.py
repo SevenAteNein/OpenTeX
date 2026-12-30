@@ -951,10 +951,10 @@ class MainWindow(QMainWindow):
         self.menus.setVisible(True)
         if has:
             p = self.workspace.project
-            dirty = tr(" — Edited") if self.workspace.is_dirty() else ""
+            dirty = self.workspace.is_dirty()
             self.title_label.setText(p.name)
             self.subtitle_label.setText(self._subtitle())
-            self.setWindowTitle(f"{p.name}{dirty} — {APP_NAME}")
+            self.setWindowTitle(title_of(p.name, dirty))
         else:
             self.title_label.setText(APP_NAME)
             self.subtitle_label.setText("")
@@ -1776,13 +1776,21 @@ def leave(code: int) -> None:
     os._exit(code)
 
 
+def title_of(name: str, dirty: bool) -> str:
+    """What the dock or the taskbar shows, and the frame that a Linux desktop draws"""
+    if sys.platform == "darwin":
+        return f"{name}{tr(' — Edited') if dirty else ''} — {APP_NAME}"
+    return f"{APP_NAME} ({name}{'*' if dirty else ''})"
+
+
 def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
     # Name the process "opentex" (X11's WM_CLASS) rather than the interpreter's,
     # and give Wayland the app ID that docks match against opentex.desktop.
     argv = ["opentex", *argv[1:]]
     QApplication.setApplicationName(APP_NAME)
-    QApplication.setApplicationDisplayName(APP_NAME)
+    if sys.platform == "darwin":  # elsewhere, Qt would put it behind every title: "OpenTeX (Paper) — OpenTeX"
+        QApplication.setApplicationDisplayName(APP_NAME)
     QApplication.setOrganizationName(APP_NAME)
     QApplication.setApplicationVersion(__version__)
     QGuiApplication.setDesktopFileName(DESKTOP_ID)

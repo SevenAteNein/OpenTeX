@@ -34,7 +34,7 @@ def _tools():
 
 @pytest.fixture
 def server():
-    s = Server(_tools(), TOKEN, "1.2 (3)", "About it", port=0)
+    s = Server(_tools(), TOKEN, "1.2 (3)", "About it", port=0, absent={"edit_file": "Ask first."})
     s.start()
     yield s
     s.stop()
@@ -88,7 +88,26 @@ def test_the_older_protocol(server):
     assert ask(server, rpc("resources/list"), **know)[1]["error"]["code"] == -32601
     assert ask(server, [rpc("ping", ident=4), rpc("notifications/x", ident=None)], **know)[1] == [{"jsonrpc": "2.0", "id": 4, "result": {}}]
     assert ask(server, None, "DELETE", **know)[0] == 200 and ask(server, rpc("ping"), **know)[0] == 404
-    assert ask(server, rpc("ping"))[0] == 400
+    assert ask(server, rpc("ping"))[0] == 200  # whoever knows the secret needs no session
+
+
+def test_programs_without_a_client(server):
+    """They find the address, look at it, and take the wrong word for the right one."""
+    c = http.client.HTTPConnection("127.0.0.1", server.port, timeout=20)
+    c.request("GET", server.path)
+    said = c.getresponse().read().decode()
+    assert "echo(text, [times]): Says it again." in said and "edit_file: not available now. Ask first." in said and "About it" in said
+    code = said[said.index("import json") : said.index("print(")]
+    space = {}
+    exec(code, space)  # noqa: S102 - our own words: they have to work as they stand
+    assert space["opentex"]("echo", text="ä") == "ä"
+    assert "argument 'text' is missing" in space["opentex"]("echo") and "There are: echo" in space["opentex"]("nothing")
+    assert space["opentex"]("edit_file") == "Ask first."
+    wrong = ask(server, rpc("echo", {"text": "a"}))[1]["error"]["message"]
+    assert '"method": "tools/call"' in wrong and '"name": "echo"' in wrong
+    assert ask(server, rpc("edit_file"))[1]["error"]["message"] == "Ask first."
+    assert ask(server, rpc("initialized"))[1]["result"] == {}
+    assert ask(server, rpc("tools/list"), Mcp_Session_Id="old")[0] == 404
 
 
 def test_the_newest_protocol(server):
@@ -117,7 +136,7 @@ def test_strangers_are_turned_away(server):
     assert ask(server, good, Host=f"evil.example:{server.port}")[0] == 403
     assert ask(server, b"{", Content_Type="text/plain")[0] == 415
     assert ask(server, b"{")[1]["error"]["code"] == -32700
-    assert ask(server, None, "GET")[0] == 405
+    assert ask(server, None, "GET")[0] == 405 and ask(server, None, "GET", path="/mcp/wrong", Accept="*/*")[0] == 404
     assert not server.clients()
 
 
@@ -200,6 +219,8 @@ def test_programs_read_the_project(window):
 
     def do(call):
         assert "main document: main.tex" in call("project_info")[0]
+        assert "you may change files: no. " in call("project_info")[0] and "pdfLaTeX: UTF-8" in call("project_info")[0]
+        assert "Settings → AI" in call("write_file", path="main.tex", text="x")[0]
         assert "main.tex" in call("list_files")[0].split("\n")
         assert call("read_file", path="main.tex", start=3, end=4)[0] == "3\t\\section{Än 𝔸}\n4\tHello world"
         assert call("search", text="hello")[0] == "main.tex:4: Hello world"
@@ -207,7 +228,7 @@ def test_programs_read_the_project(window):
         assert call("selection")[0].startswith("file: main.tex")
         for bad in ("../secret.tex", str(outside), ".opentex/project.json", "none.tex", "/etc/passwd"):
             assert call("read_file", path=bad)[1]
-        return "error" in ask(w.mcp.server, rpc("tools/call", {"name": "edit_file", "arguments": {}}), Mcp_Session_Id=begin(w.mcp.server)[1])[1]
+        return call("edit_file")[1] and "edit_file" not in w.mcp.server.tools
 
     assert talk(w, do)  # changing needs a permission of its own
 
@@ -232,6 +253,33 @@ def test_programs_change_the_project_only_if_they_may(window):
     ed = w.ws.open_file("main.tex")
     ed.undo()
     assert "Hello world" in ed.text()
+
+
+def test_programs_write_a_whole_document(window):
+    w = window
+    w.settings.mcp_server = w.settings.mcp_writes = True
+    w.mcp.follow()
+    new = "\\documentclass{article}\n\\begin{document}\nAll new\n\\end{document}\n"
+
+    def do(call):
+        assert "you may change files: yes" in call("project_info")[0]
+        assert call("write_file", path="main.tex", text=new) == ("Wrote main.tex, and saved it. The user can undo it.", False)
+        assert call("write_file", path="parts/two.tex", text="Two\n")[0] == "Made parts/two.tex."
+        assert call("write_file", path="../x.tex", text="x")[1] and call("set_engine", engine="rm")[1]
+        assert "any Unicode" in call("set_engine", engine="xelatex")[0]
+
+    talk(w, do)
+    assert (w.ws.project.root / "main.tex").read_text() == new and w.ws.project.meta.engine == "xelatex"
+    ed = w.ws.open_file("main.tex")
+    ed.undo()
+    assert "Hello world" in ed.text()
+
+
+def test_the_title_for_the_dock(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
+    assert gui.title_of("Paper", False) == "OpenTeX (Paper)" and gui.title_of("Paper", True) == "OpenTeX (Paper*)"
+    monkeypatch.setattr("sys.platform", "darwin")
+    assert gui.title_of("Paper", False) == "Paper — OpenTeX"
 
 
 def test_the_settings_show_the_address_and_who_is_there(window):

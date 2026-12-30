@@ -70,6 +70,12 @@ class Tool:
         return given
 
 
+    def example(self) -> dict:
+        """A call as it goes over the wire"""
+        given = {n: 1 if n in self.numbers else "…" for n in self.needs}
+        return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": self.name, "arguments": given}}
+
+
 class ToolError(Exception):
     """What the program that asked is told, so that it can do better."""
 
@@ -90,8 +96,9 @@ class Client:
 class Server:
     """`changed` is called, in some thread, when a program has come, asked, or gone."""
 
-    def __init__(self, tools: list[Tool], token: str, version: str, about: str, changed: Callable[[], None] = lambda: None, port: int = PORT):
+    def __init__(self, tools: list[Tool], token: str, version: str, about: str, changed: Callable[[], None] = lambda: None, port: int = PORT, absent: dict[str, str] | None = None):
         self.tools = {t.name: t for t in tools}
+        self.absent = absent or {}  # tools that there could be, and why there are none now
         self.token, self.version, self.about, self.changed, self.port = token, version, about, changed, port
         self._sessions: dict[str, Client] = {}
         self._others: dict[tuple[str, str], Client] = {}  # of the newest protocol, which has no sessions
@@ -140,6 +147,29 @@ class Server:
                     found[key] = Client(c.name, c.version, c.seen)
         return sorted(found.values(), key=lambda c: -c.seen)
 
+    def guide(self) -> str:
+        """For a program that has no MCP client, only a way to send requests: all that it needs, in one answer."""
+        first = next(iter(self.tools.values()))
+        lines = [
+            f"OpenTeX {self.version}: an MCP server (JSON-RPC 2.0 over HTTP).", "", self.about, "",
+            "If you have MCP tools, use those. If not, POST a request to this same address. No session is needed. For example:", "",
+            f"curl -s {self.address} -H 'Content-Type: application/json' -d '{json.dumps(first.example())}'", "",
+            "import json, http.client",
+            "def opentex(tool, **arguments):",
+            f"    c = http.client.HTTPConnection('127.0.0.1', {self.port}, timeout=120)",
+            "    body = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': tool, 'arguments': arguments}}",
+            f"    c.request('POST', '{self.path}', json.dumps(body), {{'Content-Type': 'application/json'}})",
+            "    said = json.loads(c.getresponse().read())",
+            "    return said['error']['message'] if 'error' in said else said['result']['content'][0]['text']",
+            f"print(opentex({first.name!r}))", "",
+            "The method is always tools/call; the name of the tool goes into params. The tools:", "",
+        ]  # fmt: skip
+        for t in self.tools.values():
+            args = ", ".join([*t.needs, *(f"[{n}]" for n in t.takes)])
+            lines.append(f"- {t.name}({args}): {t.description}")
+        lines += [f"- {name}: not available now. {why}" for name, why in self.absent.items()]
+        return "\n".join(lines) + "\n"
+
     # ── what is asked ──
 
     def answer(self, asked: dict, modern: bool) -> dict:
@@ -151,20 +181,27 @@ class Server:
         fresh = {"ttlMs": 60000, "cacheScope": "private"} if modern else {}
         if method == "server/discover" and modern:
             return {**extra, **fresh, "supportedVersions": list(MODERN), "capabilities": {"tools": {}}, "instructions": self.about}
-        if method == "ping" and not modern:
+        if method in ("ping", "initialized") and not modern:  # the second is a notification, which some send as a request
             return {}
         if method == "tools/list":
             return {**extra, **fresh, "tools": [t.schema() for t in self.tools.values()]}
         if method == "tools/call":
             tool = self.tools.get(params["name"]) if isinstance(params.get("name"), str) else None
+            if tool is None and params.get("name") in self.absent:
+                return {**extra, "content": [{"type": "text", "text": self.absent[params["name"]]}], "isError": True}
             if tool is None:
-                raise _Refused(400 if modern else 200, -32602, f"Unknown tool: {str(params.get('name'))[:100]}")
+                raise _Refused(400 if modern else 200, -32602, f"Unknown tool: {str(params.get('name'))[:100]}. There are: {', '.join(self.tools)}")
             try:
                 text, wrong = tool.run(tool.check(params.get("arguments") or {})), False
             except ToolError as e:
                 text, wrong = str(e), True
             return {**extra, "content": [{"type": "text", "text": text}], "isError": wrong}
-        raise _Refused(404 if modern else 200, -32601, f"Unknown method: {str(method)[:100]}")
+        said = f"Unknown method: {str(method)[:100]}"
+        if method in self.tools or method in self.absent:  # who writes the requests by hand easily takes one for the other
+            known = self.tools.get(method)
+            call = json.dumps({k: v for k, v in known.example().items() if k in ("method", "params")}, ensure_ascii=False) if known else ""
+            said = f"{method} is a tool, not a method. Send {call}" if known else self.absent[method]
+        raise _Refused(404 if modern else 200, -32601, said)
 
     def begin(self, params: object) -> tuple[dict, str]:
         """`initialize`, of the older protocols: the result, and the new session."""
@@ -262,8 +299,17 @@ class _Handler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self) -> None:  # noqa: N802
-        if self._may():
-            self._send(405, allow="POST, DELETE")
+        if not self._may():
+            return
+        if "text/event-stream" in self.headers.get("Accept", ""):  # an MCP client asks for a stream, which there is none of
+            return self._send(405, allow="POST, DELETE")
+        data = self.server.owner.guide().encode("utf-8", "replace")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_DELETE(self) -> None:  # noqa: N802
         if self._may():
@@ -329,9 +375,9 @@ class _Handler(BaseHTTPRequestHandler):
         if header is not None and header not in LEGACY:
             raise _Refused(400, -32022, "This version of the protocol is not known", {"supported": [*MODERN, *LEGACY], "requested": header[:40]})
         session = self.headers.get("Mcp-Session-Id")
-        if session is None:
-            raise _Refused(400, -32600, "Begin with initialize, and send the Mcp-Session-Id")
-        if not owner.goes_on(session):
+        if session is None:  # by hand, without a client: the secret in the address is what counts
+            owner.met(None)
+        elif not owner.goes_on(session):
             raise _Refused(404, -32600, "This session is over: begin with initialize")
         if ident is None:
             return 202, None, ""
