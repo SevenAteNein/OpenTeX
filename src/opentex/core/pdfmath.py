@@ -185,7 +185,7 @@ def formula(chars: list[Char], rules: list[Box], display: bool = True) -> Formul
     p = _Parser(doubts)
     tex = p.lined(items, display)[0] if items else ""
     tex = re.sub(r" +", " ", tex).strip()
-    tex = re.sub(r" (?=[}\]),;])", "", tex)
+    tex = re.sub(r"(?<=[\w}']) (?=[(\[])|(?<!\\) (?=[}\]),;])", "", tex)
     if tex.count("{") - tex.count("\\{") != tex.count("}") - tex.count("\\}"):
         p.doubts.append("braces that do not match")
     return Formula(tex, p.doubts)

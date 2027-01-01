@@ -300,7 +300,7 @@ _OLD_NAMES = re.compile(rf'"(?:\\.|[^"\\])*"|(?<![\w.])({"|".join(map(re.escape,
 _TYPST_FORMULA = re.compile(r"(?P<fence>`{3,}).*?(?P=fence)|`[^`\n]*`|\\.|(?P<formula>\$(?:\\.|[^$\\])*\$)", re.S)
 
 
-def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: Path, apart: bool = False, drawn: drawings.Drawings | None = None) -> list[str]:
+def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: Path, apart: bool = False, drawn: drawings.Drawings | None = None, more: list[str] | None = None) -> list[str]:
     """A tree as a document. Returns what could not be said in it."""
     folder = target.parent
     lost = []
@@ -317,8 +317,8 @@ def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: 
     ready = tree.ready_for(doc, language, engine in ("xelatex", "lualatex"), apart)
     (work / "ready.json").write_text(json.dumps(ready), encoding="utf-8")
     data = files("opentex") / "data"
-    (work / "template").write_text((data / f"translate.{'typ' if language == 'typst' else 'tex'}").read_text(encoding="utf-8"), encoding="utf-8")
-    args = ["pandoc", "-f", "json", "-t", "typst" if language == "typst" else "latex", f"--template={work / 'template'}", "-o", str(target)]
+    (template := work / f"template.{'typ' if language == 'typst' else 'tex'}").write_text((data / f"translate.{'typ' if language == 'typst' else 'tex'}").read_text(encoding="utf-8"), encoding="utf-8")
+    args = ["pandoc", "-f", "json", "-t", "typst" if language == "typst" else "latex", f"--template={template}", "-o", str(target)]
     if language == "typst":
         args += ["-V", f"abstract-word={tree.ABSTRACT.get(lang[:2], tree.ABSTRACT['en'])}"]
     else:
@@ -329,7 +329,7 @@ def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: 
         args += ["--natbib", "-V", "natbib=true"] if doc["meta"].get("bibliography") else []
         args += ["-V", "tables=true"] if _uses(ready, {"Table"}) else []
         args += ["-V", "strikeout=true"] if _uses(doc, {"Strikeout", "Underline"}) else []
-    said = _run([*args, str(work / "ready.json")], folder)
+    said = _run([*args, *(more or []), str(work / "ready.json")], folder)
     text = target.read_text(encoding="utf-8")
     if language == "typst":
         text = tree.in_the_middle(text)

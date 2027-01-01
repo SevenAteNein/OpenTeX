@@ -338,7 +338,7 @@ def test_buttons_of_the_main_page_are_equally_wide(window, monkeypatch):
 
     w = window[0]
     d = w.dashboard
-    four = (d.b_join, d.b_zip, d.b_open, d.b_new)
+    four = (d.b_join, d.b_zip, d.b_parse, d.b_open, d.b_new)
     asked = []
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (asked.append(a[1]), ("", False))[1])
     d.b_join.click()
@@ -350,7 +350,7 @@ def test_buttons_of_the_main_page_are_equally_wide(window, monkeypatch):
         QApplication.processEvents()
         places = [(b.x(), b.y(), b.width(), b.height()) for b in four]
         told = f"{rows} rows for {width}, one needs {one}, window {w.width()}, page {d.width()}: {places}"
-        assert len({p[0] for p in places}) == 4 // rows and len({p[1] for p in places}) == rows, told
+        assert len({p[0] for p in places}) == (5 if rows == 1 else 3) and len({p[1] for p in places}) == rows, told
         assert len({p[2:] for p in places}) == 1 and places[-1][:2] == max(p[:2] for p in places), told
         assert width != 100 or w.width() < one - 200, told  # it can be made that narrow
     for b, words in ((d.b_new, "New Project"), (d.b_new, "A much longer text than that"), (d.b_zip, "One that is longer than either of them")):

@@ -127,6 +127,7 @@ class Dashboard(QWidget):
     join_session = Signal()
     import_zip = Signal()
     open_folder = Signal()
+    parse_file = Signal(str)  # a path, or nothing: then it is asked for
 
     def __init__(self, settings: Settings, colors: Colors, parent=None):
         super().__init__(parent)
@@ -149,9 +150,12 @@ class Dashboard(QWidget):
         self.b_zip.clicked.connect(self.import_zip)
         self.b_open = _Equal(tr("Open Folder"))
         self.b_open.clicked.connect(self.open_folder)
+        self.b_parse = _Equal(tr("Parse a file"))
+        self.b_parse.setToolTip(tr("Make a LaTeX project of a PDF, a Word file, or another document"))
+        self.b_parse.clicked.connect(lambda: self.parse_file.emit(""))
         self.b_new = _Equal(tr("New Project"))
         self.b_new.setObjectName("primary")
-        for b in (group := (self.b_join, self.b_zip, self.b_open, self.b_new)):
+        for b in (group := (self.b_join, self.b_zip, self.b_parse, self.b_open, self.b_new)):
             b.group = group
         self.b_new.clicked.connect(self.new_project)
 
@@ -174,7 +178,7 @@ class Dashboard(QWidget):
         self.section.setObjectName("sectionTitle")
         self.grid = _Grid()
         # In the middle of the whole page, so in no layout.
-        self.empty = QLabel(tr("No projects yet.") + "\n" + tr("Create one from a template, open a folder of .tex files, or import an Overleaf .zip."), self)
+        self.empty = QLabel(tr("No projects yet.") + "\n" + tr("Create one from a template, open a folder of .tex files, import an Overleaf .zip, or parse a PDF or Word file."), self)
         self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.empty.setObjectName("muted")
         self.empty.setAlignment(Qt.AlignCenter)
@@ -223,18 +227,18 @@ class Dashboard(QWidget):
         return out
 
     def _in_rows(self, rows: int) -> None:
-        """The buttons in one row, or two and two where that has no room."""
+        """The buttons in one row, or in two where that has no room: the last one is always at the end."""
         if rows == self._rows:
             return
         self._rows = rows
         for i, b in enumerate(self.b_new.group):
-            self.ways.addWidget(b, *divmod(i, 4 // rows), Qt.AlignBottom)
+            self.ways.addWidget(b, *((0, i) if rows == 1 else divmod(i + 1, 3)), Qt.AlignBottom)
         # Otherwise they say for a moment that they need the width they had before, and the window grows to it.
         self.head.invalidate()
         self.layout() and self.layout().invalidate()
 
     def _spared(self) -> int:
-        """How much narrower two rows are than one"""
+        """How much narrower two rows (two and three) are than one"""
         return 2 * (self.b_new.sizeHint().width() + self.ways.spacing())
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802

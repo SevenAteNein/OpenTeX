@@ -65,6 +65,7 @@ from .help import COWORKING, FEEDBACK, REPOSITORY, TOPICS, WEBLATE, HelpDialog
 from .history import HistoryPopover
 from .macros import MacroDialog, MacrosDialog, as_macro
 from .mcp import McpHost
+from .parsing import Parser, report
 from .popover import ProjectPopover
 from .sidepanel import CommandPalette, Head, PaletteEntry, SidePanel
 from .texmacs_bar import TexmacsBar
@@ -232,6 +233,7 @@ class MainWindow(QMainWindow):
         self.dashboard.join_session.connect(self.join_dialog)
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
+        self.dashboard.parse_file.connect(self.parse_file)
         shared = app.findChild(Updater, options=Qt.FindDirectChildrenOnly)
         self.updates = shared if shared and shared.settings is settings else Updater(settings, self)
         self.dashboard.updates.follow(self.updates)
@@ -299,6 +301,7 @@ class MainWindow(QMainWindow):
         self.a_new = A(tr("New project…"), self.new_project, "Ctrl+Shift+N")
         self.a_open = A(tr("Open folder…"), self.open_folder, "Ctrl+O")
         self.a_import = A(tr("Import .zip…"), self.import_zip)
+        self.a_parse = A(tr("Parse a file…"), self.parse_file)
         self.a_export = A(tr("Export .zip…"), lambda: self.exporter.ask("zip"))
         self.exporter = Exporter(self)
         self.a_exports = [
@@ -373,6 +376,7 @@ class MainWindow(QMainWindow):
             self.a_new,
             self.a_open,
             self.a_import,
+            self.a_parse,
             self.a_join,
             None,
             self.a_new_file,
@@ -1298,6 +1302,8 @@ class MainWindow(QMainWindow):
         try:
             if p.is_file() and p.suffix.lower() == ".zip":
                 self.open_project(str(import_zip(p, self.settings.projects_dir).root))
+            elif p.is_file() and p.suffix.lower() in (".pdf", ".docx", ".doc", ".odt", ".rtf", ".epub"):
+                self.parse_file(str(p))
             elif p.is_file():
                 self._open_single(p)
             else:
@@ -1353,6 +1359,18 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, tr("Could not import {name}:\n{error}", name=Path(f).name, error=e))
             return
         self.open_project(str(p.root))
+
+    def parse_file(self, path: str = "") -> None:
+        """A PDF, a Word file, or another document as a new project"""
+        p = Parser(self, self.colors, self.settings.projects_dir)
+        p.done.connect(self._parsed)
+        p.run(Path(path)) if path else p.ask()
+
+    def _parsed(self, made) -> None:
+        self.open_project(str(made.root))
+        if self.workspace:
+            QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
+        QTimer.singleShot(600, lambda: report(self, made))
 
     def _show_exports(self) -> None:
         pop = ExportPopover(self.colors, self)

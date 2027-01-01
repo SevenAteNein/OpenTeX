@@ -24,7 +24,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, VERSION, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch")
+_COMMANDS = ("new", "templates", "compile", "import", "parse", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -122,6 +122,21 @@ def cmd_export(a) -> int:
         return 0
     out = export_archive(p, a.output or f"{p.name}.zip", include_pdf=a.pdf)
     print(out)
+    return 0
+
+
+def cmd_parse(a) -> int:
+    from opentex.core.parse import ParseError, parse
+    from opentex.core.settings import Settings
+
+    try:
+        made = parse(a.file, a.dir or Settings.load().projects_dir, lambda what, share: what and print(f"{share:4.0%} {what}", file=sys.stderr))
+    except (ParseError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    for note in made.notes:
+        print(f"look at this: {note}", file=sys.stderr)
+    print(made.root)
     return 0
 
 
@@ -290,6 +305,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("zip")
     p.add_argument("-n", "--name")
     p.add_argument("-d", "--dir")
+    p = sub.add_parser("parse", help="make a LaTeX project of a PDF, .docx, .odt, .rtf, .epub, .html, .md, or (with LibreOffice) .doc file")
+    p.add_argument("file")
+    p.add_argument("-d", "--dir", help="where the project's folder goes")
     p = sub.add_parser("export", help="export a project as .zip, .tar, .tar.gz, .tar.bz2, or .tar.xz, or its document: .pdf, .svg, .docx, .html, .xml, … (see --format)")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("-o", "--output")
@@ -318,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         "new": cmd_new,
         "compile": cmd_compile,
         "import": cmd_import,
+        "parse": cmd_parse,
         "export": cmd_export,
         "doctor": cmd_doctor,
         "gui": cmd_gui,

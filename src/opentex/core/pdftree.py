@@ -197,6 +197,8 @@ class Reader:
             gone: set[int] = set()
             for r, said, key in keyed:
                 alone = bool(re.fullmatch(r"[-–—\s]*(?:page |seite )?(\d{1,4}|[ivxlc]{1,6})(?: ?(?:/|of|von) ?\d+)?[-–—\s]*", said, re.I))
+                y, high = r[0].y, r[0].size
+                alone = alone and not any(abs(o[0].y - y) < 1.25 * max(high, o[0].size) for o, _, _ in keyed if o is not r)  # and no exponent in the first line
                 if alone or found[key] >= max(2, min(4, 0.3 * len(self.pdf.pages))) and re.sub(r"\W", "", key[1]):
                     gone.update(map(id, r))
             self.running.append(gone)
@@ -319,7 +321,7 @@ class Reader:
                 continue
             inside = [c for c in chars if g.holds(c.mid, c.y - 0.25 * c.size)]
             long = [r for r in self._rows(inside) if len(r) > 28]
-            if len(long) > 2 and sum(map(len, long)) > 0.5 * len(inside):  # a frame around text, or colour behind it
+            if long and sum(map(len, long)) > 0.5 * len(inside) and (len(long) > 2 or g.w > 0.6 * (page.w - 144)):  # a frame around text, or colour behind it
                 continue
             # What is written beside the axes, and next to the nodes
             grown = g
@@ -405,7 +407,7 @@ class Reader:
                 sizes = [part[0]]
                 piece = [part[0]]
                 for c in part[1:]:  # a change of size, too
-                    if abs(c.size - sizes[-1].size) > 0.12 * c.size or c.font.extension != piece[-1].font.extension:
+                    if abs(c.size - sizes[-1].size) > 0.12 * c.size or c.hangs != piece[-1].hangs:
                         runs.append(piece)
                         piece = []
                     piece.append(c)
@@ -422,7 +424,7 @@ class Reader:
         def join(i: int, j: int) -> None:
             parent[root(i)] = root(j)
 
-        info = [(min(c.x0 for c in r), max(c.x1 for c in r), r[0].y, r[0].size, min(c.top for c in r), max(c.bottom for c in r), r[0].font.extension) for r in runs]
+        info = [(min(c.x0 for c in r), max(c.x1 for c in r), r[0].y, r[0].size, min(c.top for c in r), max(c.bottom for c in r), r[0].hangs) for r in runs]
         order = sorted(range(len(runs)), key=lambda i: info[i][4])
         tallest = max(b - t for _, _, _, _, t, b, _ in info)
         for a, i in enumerate(order):
@@ -522,7 +524,7 @@ class Reader:
                 m = n
                 while m < len(its) and kind[m] == kind[n]:
                     m += 1
-                said = self._said(its[n:m]).strip()
+                said = self._said(its[n:m]).strip().replace("∗", "*")
                 link = self._link(links, c)
                 if kind[n] == "up" and all(self._is_mark(s) for s in re.split(r"[,\s]+", said) if s) and (link and link.name.startswith("Hfootnote") or any((line.page, s) in self.notes for s in re.split(r"[,\s]+", said))):
                     if out and out[-1].what == "space":
@@ -569,7 +571,9 @@ class Reader:
         """What each sign is: text, math, or a text's up or down"""
         kind = []
         for c in its:
-            if c.font.extension or pdfmath.is_math(c):
+            if c.c in "∗†‡" and id(c) not in on and c.y < its[0].y + size and c.size < 0.87 * size:
+                kind.append("small")  # a mark that leads to a note
+            elif c.font.extension or pdfmath.is_math(c):
                 kind.append("math")
             elif id(c) in on:
                 kind.append("")
@@ -691,13 +695,13 @@ class Reader:
         rights = [i.right for i in flow if isinstance(i, Line)]
         page = self.pdf.pages[len(self.pdf.pages) // 2]
         left, right = (min(lefts), max(rights)) if lefts else (72, page.w - 72)
-        tops = [i.top for i in flow if i.page == page.n] or [72]
-        ends = [i.bottom for i in flow if i.page == page.n] or [page.h - 72]
+        tops = [i.top for i in flow] or [72]
+        ends = [i.bottom for i in flow] or [page.h - 72]
         heads = [b for b in blocks if b["t"] == "Header"]
         numbered = sum("unnumbered" not in b["c"][1][1] for b in heads) * 2 > len(heads)
         return Found(
             {"pandoc-api-version": [1, 23, 1], "meta": meta, "blocks": blocks}, self.formulas, self.pictures, self.size, self.two, self.chapters,
-            self.contents, (page.w, page.h), (left, page.w - right, min(tops), page.h - max(ends)), language, self.strange, numbered, bool(self.keys),
+            self.contents, (page.w, page.h), (left, page.w - right, min(min(tops), 100), min(page.h - max(ends), 100)), language, self.strange, numbered, bool(self.keys),
         )  # fmt: skip
 
     def _language(self) -> str:
@@ -756,7 +760,7 @@ class Reader:
         its = sorted(i.chars, key=lambda c: c.x0)
         first = [c for c in its[:3] if c.size < 0.87 * i.size and c.y < i.y - 0.1 * i.size]
         if first and first[0] is its[0]:
-            said = "".join(c.c for c in first).strip()
+            said = "".join(c.c for c in first).strip().replace("∗", "*")
             return (said, first) if self._is_mark(said) else None
         return ("*" if its[0].c == "∗" else its[0].c, its[:1]) if its[0].c in "*∗†‡" else None
 
@@ -786,9 +790,18 @@ class Reader:
                             self.level[id(lines[n + j])] = level - least + 1
                         at = n + k
                         break
+        # Below the title stand those who wrote it: larger than the text, in the middle, and no headings.
+        front: set[int] = set()
+        first = [i for i in lines if i.page == 0][:20]
+        if first and not toc:
+            largest = max(first, key=lambda i: i.size)
+            for i in first[first.index(largest) + 1 :]:
+                if abs((i.x0 - i.left) - (i.right - i.x1)) > 0.08 * (i.right - i.left) + 8 or NUMBER.match(i.text) or i.chars[0].font.bold and not largest.chars[0].font.bold:
+                    break
+                front.add(id(i))
         styles: dict[tuple, list[Line]] = {}
         for n, i in enumerate(lines):
-            if id(i) in self.level or not self._stands_out(i) or len(i.text) > 140 or not re.search(r"[^\W\d_]{2}|\d", i.text):
+            if id(i) in self.level or id(i) in front or not self._stands_out(i) or len(i.text) > 140 or not re.search(r"[^\W\d_]{2}|\d", i.text):
                 continue
             if CAPTION.match(i.text) or i.text.rstrip().endswith((",", ";")) or len(i.text.strip()) < 3:
                 continue
@@ -821,7 +834,7 @@ class Reader:
 
     def _stands_out(self, i: Line) -> bool:
         letters = [c for c in i.chars if c.c.isalpha()]
-        if not letters:
+        if sum(not pdfmath.is_math(c) for c in letters) < 3 or self._is_display(i):
             return False
         loud = sum(c.font.bold or c.font.caps for c in letters) > 0.8 * len(letters)
         slanted = sum(c.font.italic for c in letters) > 0.95 * len(letters) and bool(NUMBER.match(i.text))
@@ -1552,6 +1565,8 @@ def finish(reader: Reader, found: Found, language: str, picture=None) -> dict:
             if key in reader.keys.values() and re.fullmatch(r"\[?[\w+]{1,6}\]?", text):
                 return [raw("latex", f"\\cite{{{key}}}")] if language == "tex" else [el("Str", text)]
             return walk(x["c"])
+        if label not in known and (m := re.fullmatch(r"\(?([A-Z\d][\d.]*[a-z]?)\)?", text)) and name.startswith("equation"):
+            label = f"eq:{m[1]}"  # some classes count the names of places in their own way
         if label in known:
             return [reference("eqref" if label.startswith("eq:") else "ref", label)]
         return walk(x["c"])

@@ -67,6 +67,11 @@ class Char:
     def mid(self) -> float:
         return (self.x0 + self.x1) / 2
 
+    @property
+    def hangs(self) -> bool:
+        """Its place says nothing about the line that it belongs to."""
+        return self.font.extension or self.c == "√" and self.down > 0.5 * self.size
+
 
 @dataclass
 class Box:
@@ -178,6 +183,8 @@ def _char(c: str, font: Font, size: float, x0: float, x1: float, y: float, space
         c = _PIECES.get(ord(c), c)
         return [Char(c, font, size, x0, x1, y, space, *_reach(c, font, size))]
     c = _LIGATURES.get(c, c)
+    if c == "\x88" and not font.math:  # the number of the bullet in TeX's font of text signs
+        c = "•"
     if len(c) == 1 and not font.math and unicodedata.category(c) in ("Cc", "Cf"):
         return []
     step = (x1 - x0) / max(1, len(c))
@@ -349,7 +356,7 @@ def _by_pdfminer(path: Path, seen) -> Pdf:
                     c = x.get_text()
                     font = fonts.get(x.fontname) or fonts.setdefault(x.fontname, Font.named(x.fontname))
                     if m := re.fullmatch(r"\(cid:(\d+)\)", c):
-                        c = chr(int(m[1])) if font.math else "\ufffd"
+                        c = chr(int(m[1])) if font.math or m[1] == "136" else "\ufffd"
                     if c in SPACES and not (font.extension or font.math and c != " "):
                         space = True
                         continue
