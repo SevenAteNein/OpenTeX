@@ -60,6 +60,8 @@
   together, and watch the TeX or Typst appear, or write that and watch the formula (see [Formulas and macros](#formulas-and-macros)).
 - **Figures, tables, and ornaments at hand!** The Asset wizard beside it shows what a LaTeX or Typst document has of them and where, puts new ones in, and
   changes size, place, text flow, captions, cells, and large first letters while you watch (see [The Asset wizard](#the-asset-wizard)).
+- **Parse a file!** A PDF, a Word file, or another document becomes a LaTeX project: with headings, tables, notes, form fields, and
+  formulas as formulas, each compared with the original (see [Parse a file](#parse-a-file)).
 - **Embedded code processing!** R, Python with SymPy, SageMath, Racket and Scribble, Maple, and Wolfram Mathematica, with their results in the text
   (see [Embedded code](#embedded-code)).
 - **It knows what you're trying to say.** (Or at least has a good-enough idea...) Syntax highlighting, line numbers, bracket matching, auto-closing pairs, smart
@@ -385,6 +387,30 @@ Packages that are missing go into the preamble. Typst has no packages for the or
 some things, such as text around a figure or cropping, which the wizard leaves out there. On tablets, LaTeX documents have
 the ornaments of pifont and pgfornament.
 
+- **Forms & fields:** text, boxes to tick, and choices that PDF viewers fill in, and lines, boxes, one box for each letter (which
+  programs that read handwriting need), and signature lines for a pen. In Typst documents, only the latter.
+
+### Parse a file
+
+*Parse a file* on the main page, *File → Parse a file…*, or `opentex parse paper.pdf` makes a project of a document. The original
+stays as it is, and the project opens as soon as it is done.
+
+| What | How |
+| --- | --- |
+| PDF | by OpenTeX itself, from the places of the signs on the page: columns, headings, paragraphs across pages, lists, tables, figures, footnotes, references, and links |
+| DOCX, ODT, RTF, EPUB, HTML, Markdown, and others | by [Pandoc](https://pandoc.org/), with their paper, margins, and pictures |
+| DOC, FODT, WPD, Pages, and other old or rare ones | by [LibreOffice](https://www.libreoffice.org/), if it is installed, and then by Pandoc |
+
+- **Formulas** of a PDF are put together from their signs, and each is compiled and compared with the original. One that does not
+  come out the same is a picture of the original, with a `#TODO` beside it. Without TeX on the computer, nothing is compared.
+- **Forms:** fields of a PDF form stay fields, and lines and boxes for a pen are known again. Underlined words, lines above
+  footnotes, and those of tables and running heads are not taken for fields.
+- **Running heads and page numbers** are left out, as LaTeX makes its own, and so is the list of contents: `\tableofcontents` makes it.
+- **What does not work:** pages that are only pictures (scans) need a program for OCR first. Slides and posters, whose parts stand
+  freely on the page, come out as text one after the other. Fonts and colours stay behind.
+
+Nothing of this leaves your computer.
+
 ### Formulas and macros
 
 **The formula editor** (Σ, beside undo and redo) takes up the formula at the cursor, or begins a new one. Click the pieces
@@ -494,6 +520,8 @@ MCP server* opens such a server in OpenTeX, and shows its address: a click copie
 ```bash
 claude mcp add --transport http opentex "http://127.0.0.1:47391/mcp/…"  # Claude Code
 ```
+
+A program without an MCP client gets everything it needs by opening the address: what the server can do, and how to ask it.
 
 Others, such as Cursor, take it as `{"mcpServers": {"opentex": {"url": "http://127.0.0.1:47391/mcp/…"}}}`. Below the address, the
 settings say which programs have been connected within the last ten minutes, by the names that they give themselves.

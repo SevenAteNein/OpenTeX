@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.29.0
+
+- *Parse a file*: a PDF, a Word file, or another document becomes a LaTeX project. Formulas are compared with the original, and forms stay forms.
+- The Asset wizard has *Forms & fields*: what PDF viewers fill in, and lines and boxes for a pen. On tablets, too.
+- On Linux and Windows, *New Project*, the formula editor, and the Asset wizard are a part of the window, where a desktop cannot put them elsewhere or give them a title bar. The taskbar says *OpenTeX (Project)*.
+- A double click on the title changes the project's name. A new project takes the title from its source, and the first time you save, OpenTeX asks for a name if there is none yet.
+- Files that are renamed or moved outside of OpenTeX stay open at their new place, and so does a whole project.
+- Select several passages with Ctrl (⌘ on Macs), and a macro goes around each. Macros are in the editor's context menu.
+- *Find* counts, lets what it has found jump up for a moment, and shows it in the PDF as well. *All* says how many were replaced.
+- Text in the PDF can be selected, copied, and highlighted or commented on for everyone who co-works.
+- Five memoranda among the templates: of the US Senate and House, of the Texas Senate and House, and of a university.
+- The Mac app shows TeX, BibTeX, and Typst files in Quick Look.
+- The MCP server explains itself to programs that have no client for it, can write whole files and choose the engine if you allow changes, and says so if you don't.
+- Shadows under popovers, a turning circle in the tab of a file that is not saved yet, and a list of commands in OpenTeX's own design.
+
 ## 0.28.0
 
 - The *Asset wizard*, beside the formula editor: figures, tables, and *Fleurons & dingbats* of a LaTeX or Typst document, where they are, and new ones. What you change there stands in the source at once.
