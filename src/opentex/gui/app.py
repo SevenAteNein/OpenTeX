@@ -45,7 +45,7 @@ from opentex.core.winassoc import ensure_registered
 from opentex.core.zipio import import_zip
 from opentex.plugins import Registry, load_plugins
 
-from . import language, motion, native, shade, trouble
+from . import language, motion, native, shade, sheet, trouble
 from .accent import app_icon, icon_svg
 from .ai_panel import AIPanel
 from .assets import AssetWizard
@@ -1154,7 +1154,7 @@ class MainWindow(QMainWindow):
 
     def new_project(self):
         dlg = NewProjectDialog(self.colors, self)
-        if dlg.exec():
+        if sheet.run(dlg, self, self.colors.border):
             name, template = dlg.result_value()
             try:
                 p = create_project(self.settings.projects_dir, name, template)

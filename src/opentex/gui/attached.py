@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QDialog, QPushButton, QWidget
 
 from opentex.core.i18n import tr
 
+from . import sheet
 from .bubble import BELOW, outline
 from .motion import fade_in
 from .theme import Colors
@@ -39,22 +40,34 @@ class Attached(QDialog):
     def attach(self, button: QWidget) -> None:
         """Show it below `button`. A click elsewhere does not close it: a formula would be lost too easily."""
         self.button = button
-        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        if sheet.inside(button.window(), popover=True):
+            self.setParent(button.window(), Qt.Widget)
+        else:
+            self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setStyleSheet(f"{type(self).__name__} {{ background: transparent; }}")
         self.layout().setContentsMargins(18, self.ARROW + 10, 18, 16)
         self.detach_link.show()
         button.window().installEventFilter(self)
         self._place()
-        fade_in(self)
+        if self.isWindow():
+            fade_in(self)
         self.show()
+        self.raise_()
         self.activateWindow()
         self.first.setFocus()
 
+    def event(self, ev):
+        return sheet.keeps_keys(self, ev) or super().event(ev)
+
     def _place(self) -> None:
         button = self.button
+        if not self.isWindow():  # it lies upon the main window
+            return self._place_in(button.window().rect(), button.mapTo(button.window(), QPoint(button.width() // 2, button.height() - 2)))
         area = button.screen().availableGeometry()
-        tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
+        self._place_in(area, button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2)))
+
+    def _place_in(self, area: QRect, tip: QPoint) -> None:
         self.resize(min(self.WIDE, area.width() - 16), max(self.minimumSizeHint().height(), min(self.HIGH, area.bottom() - tip.y() - 8)))
         x = max(area.left() + 8, min(tip.x() - self.width() // 2, area.right() - 8 - self.width()))
         self._tip = min(max(tip.x() - x, 30), self.width() - 30)
@@ -67,9 +80,9 @@ class Attached(QDialog):
             return
         self.button.window().removeEventFilter(self)
         self.button = None
-        at = self.pos()
+        at = self.mapToGlobal(QPoint())
         self.hide()
-        self.setWindowFlags(Qt.Dialog)
+        self.setParent(self.parentWidget(), Qt.Dialog)
         self.setAttribute(Qt.WA_TranslucentBackground, False)
         self.setAttribute(Qt.WA_NoSystemBackground, False)
         self.setStyleSheet("")
