@@ -51,8 +51,10 @@ def test_macros_around_several_passages(window):
     _double(ed, "other", mods=Qt.ControlModifier)
     _double(ed, "sat", mods=Qt.ControlModifier)
     assert [c.selectedText() for c in ed.passages()] == ["cat", "other", "sat"]
-    ed.copy()
-    assert QGuiApplication.clipboard().text() == "cat\nother\nsat"
+    for copy in (ed.copy, lambda: QTest.keyClick(ed, Qt.Key_C, Qt.ControlModifier)):
+        QGuiApplication.clipboard().clear()
+        copy()
+        assert QGuiApplication.clipboard().text() == "cat\nother\nsat"
     window.style_text("bold")
     assert "The \\textbf{cat} 𝔸 and the \\emph{\\textbf{other}} cat \\textbf{sat}." in ed.text() and not ed.picked
     ed.undo()

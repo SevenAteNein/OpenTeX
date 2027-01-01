@@ -7,8 +7,9 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
+    QAction,
     QColor,
     QDesktopServices,
     QFont,
@@ -548,6 +549,12 @@ class CodeEditor(QPlainTextEdit):
 
     def contextMenuEvent(self, ev):  # noqa: N802
         menu = self.createStandardContextMenu(ev.pos())
+        if self.picked:  # Qt's own Copy knows only the last passage
+            old = next((a for a in menu.actions() if a.objectName() == "edit-copy"), None)
+            if old:
+                new = QAction(old.icon(), old.text(), menu, triggered=lambda: self.copy())
+                menu.insertAction(old, new)
+                menu.removeAction(old)
         menu.addSeparator()
         if self.macros:
             own = self.macros()
@@ -741,12 +748,11 @@ class CodeEditor(QPlainTextEdit):
             self._unpick()
         super().mousePressEvent(ev)
 
-    def createMimeDataFromSelection(self) -> QMimeData:  # noqa: N802
+    def copy(self) -> None:
+        """As plain text that belongs to Qt: Windows asks for it again when the app, and Python with it, is ending."""
         if not self.picked:
-            return super().createMimeDataFromSelection()
-        data = QMimeData()
-        data.setText("\n".join(c.selectedText().replace("\u2029", "\n") for c in self.passages()))
-        return data
+            return super().copy()
+        QApplication.clipboard().setText("\n".join(c.selectedText().replace("\u2029", "\n") for c in self.passages()))
 
     def set_hits(self, spans: list[tuple[int, int]]) -> None:
         """What is searched for, in code points"""
@@ -1038,7 +1044,9 @@ class CodeEditor(QPlainTextEdit):
                 edit.endEditBlock()
                 self._unpick()
                 return
-            if not ev.matches(QKeySequence.Copy) and not mods & Qt.ControlModifier:
+            if ev.matches(QKeySequence.Copy):
+                return self.copy()
+            if not mods & Qt.ControlModifier:
                 self._unpick()
 
         if key == Qt.Key_Space and mods & Qt.ControlModifier:
