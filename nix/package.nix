@@ -44,7 +44,8 @@ python3Packages.buildPythonApplication {
       keyring
       (python3Packages.callPackage ./iroh.nix { })
     ]
-    ++ lib.optionals withPyMuPDF [ pymupdf ];
+    # One of the two reads PDFs for “Parse a file”.
+    ++ [ (if withPyMuPDF then pymupdf else pdfminer-six) ];
 
   nativeBuildInputs = [
     qt6.wrapQtAppsHook
