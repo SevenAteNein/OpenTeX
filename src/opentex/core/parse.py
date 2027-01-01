@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import pdfread, pdftree, translate, tree
 from .compiler import program, tool_env, which
+from .fields import FORM
 from .i18n import ntr, tr
 from .naming import title_in
 from .pdfread import Box, Char, PdfError
@@ -345,6 +346,8 @@ def dress(text: str, looks: Looks, numbered: bool) -> tuple[str, str]:
     extra = []
     if "\\mathscr" in body:
         extra.append("\\usepackage{mathrsfs}")
+    if re.search(r"\\(?:TextField|CheckBox|ChoiceMenu)\b", body):
+        form = form.rstrip() + "\n" + FORM + "\n"
     if extra:
         form = form.replace("\\usepackage{graphicx}", "\n".join(["\\usepackage{graphicx}", *extra]))
     if not numbered:

@@ -106,6 +106,23 @@ class Link:
 
 
 @dataclass
+class Entry:
+    """A field that a PDF viewer fills in"""
+
+    box: Box
+    env: str  # text, check, or choice
+    name: str
+    about: str = ""
+    preset: str = ""
+    choices: list[str] = field(default_factory=list)
+    most: int = 0
+    lines: bool = False
+    boxes: bool = False
+    required: bool = False
+    on: bool = False
+
+
+@dataclass
 class Page:
     n: int  # from 0
     w: float
@@ -115,6 +132,7 @@ class Page:
     pictures: list[Box] = field(default_factory=list)
     drawings: list[Box] = field(default_factory=list)  # anything else that is drawn
     links: list[Link] = field(default_factory=list)
+    entries: list[Entry] = field(default_factory=list)
 
 
 @dataclass
@@ -287,6 +305,15 @@ def _by_pymupdf(path: Path, seen) -> Pdf:
                     if not white:
                         _sort_box(page, Box(*d["rect"]))
             page.pictures = [Box(*i["bbox"]) for i in p.get_image_info() if i["bbox"][2] - i["bbox"][0] > 8 and i["bbox"][3] - i["bbox"][1] > 8]
+            for w in p.widgets() or ():
+                env = {"Text": "text", "CheckBox": "check", "RadioButton": "check", "ComboBox": "choice", "ListBox": "choice"}.get(w.field_type_string)
+                if env:
+                    flags, said = w.field_flags or 0, str(w.field_value or "")
+                    page.entries.append(Entry(
+                        Box(*w.rect), env, w.field_name or "", w.field_label or "", "" if env == "check" or "\\" in said else said,
+                        [c if isinstance(c, str) else c[-1] for c in w.choice_values or ()], w.text_maxlen or 0 if env == "text" else 0, bool(flags & 1 << 12) and env == "text",
+                        bool(flags & 1 << 24) and env == "text", bool(flags & 2), env == "check" and (said in ("Yes", "On", "True", "1") or bool(said) and said == w.on_state()),
+                    ))  # fmt: skip
             for link in p.get_links():
                 box = Box(*link["from"])
                 if link.get("uri"):
@@ -384,6 +411,9 @@ def _by_pdfminer(path: Path, seen) -> Pdf:
             for note in resolve1(p.annots) or ():
                 try:
                     a = resolve1(note)
+                    if literal_name(a.get("Subtype")) == "Widget" and (made := _entry(a, got.height, resolve1, text_of, literal_name)):
+                        page.entries.append(made)
+                        continue
                     x0, y0, x1, y1 = (float(resolve1(v)) for v in resolve1(a["Rect"]))
                     act = resolve1(a.get("A")) or {}
                     box = Box(x0, got.height - y1, x1, got.height - y0)
@@ -412,6 +442,36 @@ def _by_pdfminer(path: Path, seen) -> Pdf:
         except Exception:  # noqa: BLE001
             pass
     return Pdf(out, toc, about, names)
+
+
+def _entry(a: dict, high: float, resolve, text_of, literal) -> Entry | None:
+    def get(key):  # a field inherits from the one around it
+        at = a
+        for _ in range(8):
+            if at is None:
+                return None
+            if key in at:
+                return resolve(at[key])
+            at = resolve(at.get("Parent"))
+        return None
+
+    kind = get("FT")
+    env = {"Tx": "text", "Btn": "check", "Ch": "choice"}.get(literal(kind) if kind else "")
+    flags = int(get("Ff") or 0)
+    if not env or env == "check" and flags & 1 << 16:  # a button to press
+        return None
+    x0, y0, x1, y1 = (float(resolve(v)) for v in resolve(a["Rect"]))
+    names, at = [], a
+    while at is not None and len(names) < 8:
+        if "T" in at:
+            names.insert(0, text_of(at["T"]))
+        at = resolve(at.get("Parent"))
+    choices = [text_of(resolve(c)[-1] if isinstance(resolve(c), list) else c) for c in get("Opt") or ()] if env == "choice" else []
+    said = text_of(get("V")) if get("V") is not None else ""
+    return Entry(
+        Box(x0, high - y1, x1, high - y0), env, ".".join(names), text_of(get("TU")) if get("TU") else "", "" if env == "check" else said, choices,
+        int(get("MaxLen") or 0), bool(flags & 1 << 12) and env == "text", bool(flags & 1 << 24) and env == "text", bool(flags & 2), env == "check" and said in ("Yes", "On", "1"),
+    )  # fmt: skip
 
 
 def _names(node: dict, resolve) -> list:

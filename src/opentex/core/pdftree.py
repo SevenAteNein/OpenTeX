@@ -11,8 +11,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import pdfmath
-from .pdfread import Box, Char, Link, Page, Pdf
+from . import fields, pdfmath
+from .pdfread import Box, Char, Font, Link, Page, Pdf
 from .tree import el, plain_text, raw, reference
 
 STOP = {
@@ -23,7 +23,7 @@ STOP = {
 }  # fmt: skip
 CAPTION = re.compile(r"^(Figure|Fig\.?|Abbildung|Abb\.?|Figura|Table|Tabelle|Tab\.|Tableau|Tabla|Tabella|Algorithm|Listing)\s*((?:[A-Z]\.?)?\d+(?:[.-]\d+)*)?\s*[:.|–—]?\s+", re.I)
 TABLES = ("tab",)
-BULLETS = "•◦▪‣·–—∗*▸►○●■□➢⋄⁃∙"
+BULLETS = "•◦▪‣·–—∗*▸►○●■➢⋄⁃∙"
 ENUM = re.compile(r"\(?(\d{1,3}|[a-zA-Z]|[ivxIVX]{1,5})[.)]\)?")
 ABSTRACT = {"abstract", "zusammenfassung", "kurzfassung", "résumé", "resumen", "sommario", "resumo", "samenvatting", "streszczenie", "summary"}
 REFERENCES = {"references", "bibliography", "literatur", "literaturverzeichnis", "referencias", "références", "bibliographie", "bibliografia", "referências", "works cited", "literature"}
@@ -114,6 +114,14 @@ class Found:
     cites: bool = False
 
 
+FIELD = 0xF0000  # signs from here on are fields, by their number
+_PLAIN = Font("field", False, False, False, False, False, False, False)
+
+
+def _tex(s: str) -> str:
+    return re.sub(r"([&%$#_{}])", r"\\\1", s.replace("\\", ""))
+
+
 def _norm(s: str) -> str:
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKD", s)).lower()
 
@@ -140,6 +148,8 @@ class Reader:
         self.lines_said: Counter = Counter()
         self.two = False
         self.contents = False
+        self.fields: list[tuple[str, dict]] = []
+        self.under: set[int] = set()  # signs that are underlined
 
     # ───────────────────────────── from signs to lines ─────────────────────────────
 
@@ -193,9 +203,14 @@ class Reader:
             for key in {k for _, _, k in keyed}:
                 found[key] += 1
             edges.append(keyed)
-        for keyed in edges:
+        for page, keyed in zip(self.pdf.pages, edges):  # noqa: B905 - Python 3.8
             gone: set[int] = set()
+            lines = [b for b in page.rules if b.w > 0.55 * page.w]
             for r, said, key in keyed:
+                # A head or foot that a line across the page sets apart is one on a single page, too.
+                if r[0].size < 1.05 * self.size and any((0 < b.y0 - r[0].y < 8 if key[0] == "top" else 0 < r[0].y - b.y0 < 2 * r[0].size) for b in lines) and not any(o[0].y < r[0].y - 1 if key[0] == "top" else o[0].y > r[0].y + 1 for o, _, _ in keyed if o is not r and (o[0].y < 0.5 * page.h) == (key[0] == "top")):
+                    gone.update(map(id, r))
+                    continue
                 alone = bool(re.fullmatch(r"[-–—\s]*(?:page |seite )?(\d{1,4}|[ivxlc]{1,6})(?: ?(?:/|of|von) ?\d+)?[-–—\s]*", said, re.I))
                 y, high = r[0].y, r[0].size
                 alone = alone and not any(abs(o[0].y - y) < 1.25 * max(high, o[0].size) for o, _, _ in keyed if o is not r)  # and no exponent in the first line
@@ -209,7 +224,8 @@ class Reader:
             return [], False
         rules = list(page.rules)
         blocks: list[Block] = []
-        for box in self._figures(page, chars, rules):
+        chars, rules = self._fields(page, chars, rules)
+        for box in self._figures(page, chars, rules, {id(d) for d in self._used}):
             blocks.append(Block("figure", page.n, 0, box))
             chars = [c for c in chars if not box.holds(c.mid, c.y - 0.25 * c.size, 1)]
             rules = [r for r in rules if not box.near(r, 1)]
@@ -302,9 +318,166 @@ class Reader:
 
     # ── what is drawn ──
 
-    def _figures(self, page: Page, chars: list[Char], rules: list[Box]) -> list[Box]:
+    # ── forms ──
+
+    def _mark(self, page: Page, env: str, box: Box, y: float, **v) -> Char:
+        """A field takes part in its line as if it were a sign. It is told from others by its number."""
+        self.fields.append((env, {"width": f"{max(box.w - 1, 4) / 28.3465:.1f}cm", **v}))
+        return Char(chr(FIELD + len(self.fields) - 1), _PLAIN, self.size, box.x0, box.x1, y, True, 0.7 * self.size, 0)
+
+    def _fields(self, page: Page, chars: list[Char], rules: list[Box]) -> tuple[list[Char], list[Box]]:
+        """What is to be filled in: fields of the PDF itself, and lines and boxes that are drawn for a pen"""
+        self._used: list[Box] = []
+        new: list[Char] = []
+        gone: set[int] = set()
+        rows = self._rows(chars)
+        line_at = lambda box: next((r[0].y for r in sorted(rows, key=lambda r: abs(r[0].y - box.y1)) if box.y0 - 2 < r[0].y < box.y1 + 3 and min(abs(c.x1 - box.x0) for c in r) < 400), box.y1 - 0.25 * min(box.h, 16))  # noqa: E731
+        names: Counter = Counter()
+        for e in page.entries:
+            names[e.name] += 1
+            if names[e.name] > 1:  # several boxes of which one can be chosen
+                e.name = f"{e.name}-{names[e.name]}"
+            if e.env == "choice" and e.preset not in e.choices or re.search(r"[\x00-\x1f\ufeff\ufffd]", e.preset):
+                e.preset = ""
+            near = [d for d in page.drawings if d.near(e.box, 2) and abs(d.w - e.box.w) < 6 and abs(d.h - e.box.h) < 6]
+            self._used += near
+            rules = [r for r in rules if not (e.box.holds((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, 2.5) and r.w < e.box.w + 6 and r.h < e.box.h + 6)]
+            gone |= {id(c) for c in chars if e.box.holds(c.mid, c.y - 0.25 * c.size, 0.5)}  # what is filled in already, which is its value
+            more = {"height": f"{e.box.h / 28.3465:.1f}cm"} if e.lines else {}
+            y = line_at(e.box) if not e.lines else e.box.y0 + self.size
+            new.append(self._mark(page, e.env, e.box, y, name=e.name, about=e.about, preset=e.preset, choices=",".join(e.choices), most=e.most, boxes=e.boxes, required=e.required, on=e.on, **more))
+        left = [c for c in chars if id(c) not in gone]
+        made, rules = self._boxes(page, left, rules)
+        new += made
+        made, rules, taken = self._lines_to_fill(page, left, rules)
+        new += made
+        out = [c for c in left if id(c) not in taken]
+        return self._underscores(page, out) + new, rules
+
+    def _boxes(self, page: Page, chars: list[Char], rules: list[Box]) -> tuple[list[Char], list[Box]]:
+        """Empty boxes: small ones are to be ticked, and several beside each other take a letter each"""
+        boxes = [d for d in page.drawings if 5 < d.w < 40 and 5 < d.h < 40 and not any(d.near(u, 1) for u in self._used)]
+        up = sorted((r for r in rules if r.h > r.w and 6 < r.h < 40), key=lambda r: (round(r.y0), r.x0))
+        flat = [r for r in rules if r.w > r.h]
+        used: list[Box] = []
+        for a, b in zip(up, up[1:]):  # noqa: B905 - Python 3.8
+            if abs(a.y0 - b.y0) < 1.5 and abs(a.y1 - b.y1) < 1.5 and 5 < b.x0 - a.x0 < 40:
+                sides = [r for r in flat if r.x0 < a.x0 + 2 and r.x1 > b.x1 - 2 and (abs(r.y0 - a.y0) < 2 or abs(r.y1 - a.y1) < 2)]
+                if len({round(r.y0) for r in sides}) >= 2:
+                    boxes.append(Box(a.x0, a.y0, b.x1, a.y1))
+                    used += [a, b, *sides]
+        empty = [b for b in boxes if not any(b.holds(c.mid, c.y - 0.3 * c.size) for c in chars)]
+        empty.sort(key=lambda b: (round(b.y0 / 3), b.x0))
+        groups: list[list[Box]] = []
+        for b in empty:
+            last = groups[-1][-1] if groups else None
+            if last and abs(last.y0 - b.y0) < 2 and abs(last.w - b.w) < 2 and abs(last.h - b.h) < 2 and -2 < b.x0 - last.x1 < 3:
+                if b.x0 - last.x0 > 2:
+                    groups[-1].append(b)
+            else:
+                groups.append([b])
+        rows = {}
+        for g in groups:
+            rows.setdefault((round(g[0].x0), round(g[-1].x1)), []).append(g)
+        out: list[Char] = []
+        for g in groups:
+            whole = Box(g[0].x0, g[0].y0, g[-1].x1, g[0].y1)
+            stacked = [o for o in rows[round(g[0].x0), round(g[-1].x1)] if o is not g and min(abs(o[0].y0 - g[0].y1), abs(o[0].y1 - g[0].y0)) < 3]
+            if stacked and len(g) > 1:  # an empty table
+                continue
+            beside = any(abs(c.y - whole.y1) < 0.7 * c.size and -30 < c.x0 - whole.x1 < 30 or abs(c.y - whole.y1) < 0.9 * c.size and 0 <= whole.x0 - c.x1 < 60 for c in chars)
+            if len(g) == 1 and (abs(g[0].w - g[0].h) > 4 or not beside or g[0].w > 24):
+                continue
+            y = whole.y1 - 0.2 * whole.h
+            y = next((c.y for c in chars if abs(c.y - whole.y1) < 0.75 * c.size and min(abs(c.x0 - whole.x1), abs(whole.x0 - c.x1)) < 60), y)
+            out.append(self._mark(page, "letters", whole, y, count=len(g)) if len(g) > 1 else self._mark(page, "tick", whole, y))
+            self._used += [d for d in page.drawings if whole.holds((d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2, 1)]
+        ids = {id(r) for r in used if any(ord(c.c) - FIELD < len(self.fields) and c.x0 - 2 <= r.x0 and r.x1 <= c.x1 + 2 and abs(c.y - r.y1) < 40 for c in out)}
+        return out, [r for r in rules if id(r) not in ids]
+
+    def _lines_to_fill(self, page: Page, chars: list[Char], rules: list[Box]) -> tuple[list[Char], list[Box], set[int]]:
+        """A line is a field if there is room above it and something says what goes there: words before it in the same line,
+        or a few below it. Lines under words, above footnotes, below running heads, and of tables and fractions are none."""
+        out: list[Char] = []
+        taken: set[int] = set()
+        kept: list[Box] = []
+        flat: list[Box] = []
+        small: list[Box] = []
+        for r in sorted((r for r in rules if r.w > r.h), key=lambda r: (round(r.y0), r.x0)):
+            if r.w > 9:
+                flat.append(r)
+            elif small and abs(small[-1].y0 - r.y0) < 1 and -1 < r.x0 - small[-1].x1 < 3:  # TeX draws \\_ as a short line: many are one
+                small[-1] = small[-1].joined(r)
+            else:
+                small.append(r)
+        flat += small
+        running = [c for c in page.chars if id(c) in self.running[page.n]]
+        body = max((c.x1 for c in chars), default=page.w) - min((c.x0 for c in chars), default=0)
+        for r in sorted(flat, key=lambda r: (r.y0, r.x0)):
+            twins = [o for o in flat if o is not r and abs(o.x0 - r.x0) < 3 and abs(o.x1 - r.x1) < 3]
+            on = [c for c in chars if r.x0 - 1 < c.mid < r.x1 + 1 and -0.3 * c.size < r.y0 - c.y < 0.55 * c.size]
+            over = sum(c.x1 - c.x0 for c in on) / r.w
+            if r.w < 18 or any(abs(c.y - r.y0) < 22 for c in running) and r.w > 0.5 * page.w or len(twins) and any(
+                c for c in chars if r.x0 < c.mid < r.x1 and min(abs(o.y0 - r.y0) for o in twins) > abs(c.y - 0.3 * c.size - r.y0) and 0 < (c.y - r.y0) * (1 if min(twins, key=lambda o: abs(o.y0 - r.y0)).y0 > r.y0 else -1)
+            ):
+                kept.append(r)
+                continue
+            if over > 0.55:  # underlined, unless it is a fraction
+                if all(not pdfmath.is_math(c) for c in on) and not any(r.x0 - 2 < c.mid < r.x1 + 2 and 0.3 * c.size < c.y - 0.2 * c.size - r.y0 < 1.1 * c.size and len([k for k in chars if abs(k.y - c.y) < 1]) < 12 for c in chars) and any(c.c.isalpha() for c in on):
+                    self.under |= {id(c) for c in on}
+                    continue
+                kept.append(r)
+                continue
+            beside = [c for c in chars if id(c) not in {id(o) for o in on} and -0.5 * c.size < r.y0 - c.y < 0.6 * c.size]
+            before = [c for c in beside if -1 < r.x0 - c.x1 < 3.2 * c.size] or [c for c in on if over < 0.55]
+            after = [c for c in beside if -1 < c.x0 - r.x1 < 3.2 * c.size]
+            below = [c for c in chars if r.x0 - 6 < c.mid < r.x1 + 6 and 0.35 * c.size < c.y - r.y0 < 1.9 * c.size]
+            first = min((c for c in chars if r.x0 - 6 < c.mid < r.x0 + 30 and 0 < c.y - r.y0 < 2.4 * c.size), key=lambda c: c.x0, default=None)
+            note = first is not None and first.size < 0.8 * self.size and first.c in "0123456789*†‡∗"  # footnotes follow
+            note = note or bool(below) and r.w < 0.55 * body and all(c.size < 0.95 * self.size for c in chars if c.y > r.y0 and abs(c.mid - r.x0) < body) and len(below) > 0.6 * r.w / (0.5 * self.size)
+            row = [c for c in chars if below and abs(c.y - _mode((round(c.y, 1), 1) for c in below)) < 0.5] if below else []
+            short = bool(row) and max(c.x1 for c in below) - min(c.x0 for c in below) < r.w + 12 and len(below) < 60
+            alone = not [c for c in row if c not in below and (-14 < r.x0 - c.x1 < 0 or -14 < c.x0 - r.x1 < 0)]
+            if before or after and not below:
+                y = (before or after)[0].y
+                room = Box(max([r.x0, *(c.x1 for c in on)]), r.y0, r.x1, r.y1)
+                if on:
+                    self.under |= {id(c) for c in on}
+                if room.w > 12:
+                    out.append(self._mark(page, "blank", room, y))
+            elif short and alone and not note and r.w < 0.75 * body and not any(pdfmath.is_math(c) for c in below):
+                one = [c for c in below if abs(c.y - _mode((round(c.y, 1), 1) for c in below)) < 0.5]
+                said = self._said(one).strip()
+                taken |= {id(c) for c in one}
+                out.append(self._mark(page, "sign", r, r.y0 + 0.2 * self.size, label=_tex(said)))
+            elif r.w > 0.5 * body and not note and any(10 < abs(o.y0 - r.y0) < 42 for o in twins):  # lines to write on, one below the other
+                out.append(self._mark(page, "blank", r, r.y0 - 1))
+            else:
+                kept.append(r)
+        return out, [r for r in rules if r.w <= r.h] + kept, taken
+
+    def _underscores(self, page: Page, chars: list[Char]) -> list[Char]:
+        """Name: ________"""
+        out: list[Char] = []
+        run: list[Char] = []
+
+        def end() -> None:
+            if len(run) > 3:
+                out.append(self._mark(page, "blank", Box(run[0].x0, run[0].y, run[-1].x1, run[0].y), run[0].y))
+            else:
+                out.extend(run)
+            run.clear()
+
+        for c in chars:
+            if run and not (c.c == "_" and abs(c.y - run[-1].y) < 1 and c.x0 - run[-1].x1 < 3):
+                end()
+            (run if c.c == "_" else out).append(c)
+        end()
+        return out
+
+    def _figures(self, page: Page, chars: list[Char], rules: list[Box], no: set[int]) -> list[Box]:
         paper = page.w * page.h
-        pieces = [b for b in [*page.pictures, *page.drawings] if b.w * b.h < 0.9 * paper]
+        pieces = [b for b in [*page.pictures, *page.drawings] if b.w * b.h < 0.9 * paper and id(b) not in no]
         if not pieces:
             return []
         groups: list[Box] = []
@@ -535,8 +708,15 @@ class Reader:
                 last = its[m - 1]
                 n = m
                 continue
+            if 0 <= ord(c.c) - FIELD < len(self.fields):
+                out.append(Token("field", "", (), ord(c.c) - FIELD))
+                last = c
+                n += 1
+                continue
             link = self._link(links, c)
             style = [] if plain else self._style(c)
+            if id(c) in self.under and not plain:
+                style.append("under")
             if link and link.uri:
                 style.append("url:" + link.uri)
             elif link and link.name:
@@ -1291,6 +1471,8 @@ class Reader:
                     break
             elif not self._open(last) or indent > 0.5 * i.size and not quoted:
                 break
+            if (self._has_field(last) or self._has_field(i)) and not (last.x1 > last.right - 0.1 * wide and i.text.strip()[:1].islower()):
+                break  # each line of a form for itself
             if (its := self._marker(i)) and (its[0] == "•" or indent > 0.4 * i.size and self._hangs(flow, m, its[1])):
                 break
             run.append(i)
@@ -1314,6 +1496,10 @@ class Reader:
         if not (isinstance(nxt, Line) and self._is_display(nxt)):
             out[-1]["closed"] = True
         return m
+
+    @staticmethod
+    def _has_field(i: Line) -> bool:
+        return any(ord(c.c) >= FIELD for c in i.chars)
 
     def _leading(self, flow: list, n: int) -> float:
         i = flow[n]
@@ -1476,6 +1662,8 @@ class Reader:
                 x = el("Math", [el("InlineMath"), t.text])
                 x["n"] = t.n
                 out.append(x)
+            elif t.what == "field":
+                out.append(raw("latex", self._field(t.n, out)))
             elif t.what == "note":
                 out.append({"t": "NoteAt", "mark": t.text})
             else:
@@ -1488,6 +1676,19 @@ class Reader:
             n += 1
         return out
 
+    def _field(self, n: int, before: list[dict]) -> str:
+        """Its source. What stands before it stays there: it says what is to be filled in."""
+        env, v = self.fields[n]
+        v = dict(v)
+        if env in fields.FILLED:
+            said = plain_text(before).strip()[-40:]
+            v["name"] = v.get("name") or fields.name_of(said)
+            v["name"] = re.sub(r"[^\w.-]+", "-", v["name"])
+            for key in ("about", "preset"):
+                v[key] = _tex(v.get(key) or "")
+            v["choices"] = ",".join(map(_tex, fields.split(v.get("choices") or "")))
+        return fields.make(env, v)
+
     @staticmethod
     def _styled(part: list[Token], style: tuple) -> list[dict]:
         said = "".join(" " if t.what == "space" else t.text for t in part)
@@ -1498,7 +1699,7 @@ class Reader:
             if s == "mono":
                 row = [el("Code", [["", [], []], said])]
         for s in style:
-            name = {"bold": "Strong", "italic": "Emph", "caps": "SmallCaps", "up": "Superscript", "down": "Subscript"}.get(s)
+            name = {"bold": "Strong", "italic": "Emph", "caps": "SmallCaps", "up": "Superscript", "down": "Subscript", "under": "Underline"}.get(s)
             if name:
                 row = [el(name, row)]
             elif s.startswith("url:"):
