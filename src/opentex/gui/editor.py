@@ -40,6 +40,7 @@ from opentex.core import latex_data, packages
 from opentex.core.i18n import tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
+from .completion import PAD, CompletionList
 from .pinch import Pinch
 from .shade import Shades
 from .theme import Colors, mono_family
@@ -297,6 +298,8 @@ class CodeEditor(QPlainTextEdit):
 
     def set_colors(self, c: Colors) -> None:
         self.colors = c
+        if hasattr(self, "completer"):
+            self.completer.popup().set_colors(c)
         self.highlighter.set_colors(c)
         self._on_cursor()
 
@@ -790,6 +793,8 @@ class CodeEditor(QPlainTextEdit):
         self.cmodel = QStandardItemModel(self)
         self.completer = QCompleter(self.cmodel, self)
         self.completer.setWidget(self)
+        self.completer.setPopup(popup := CompletionList(self.colors))
+        popup.dress()  # Qt has just given it a delegate of its own
         self.completer.setCompletionMode(QCompleter.PopupCompletion)
         self.completer.setCaseSensitivity(Qt.CaseInsensitive)
         self.completer.setFilterMode(Qt.MatchStartsWith)
@@ -879,7 +884,10 @@ class CodeEditor(QPlainTextEdit):
             return
         self.completer.popup().setCurrentIndex(self.completer.completionModel().index(0, 0))
         rect = self.cursorRect()
-        rect.setWidth(max(280, self.completer.popup().sizeHintForColumn(0) + 30))
+        popup = self.completer.popup()
+        popup.typed = prefix
+        rect.setWidth(popup.wanted(self.completer.completionModel()))
+        rect.translate(-PAD - 6 - self.fontMetrics().horizontalAdvance(prefix), 4)  # the names stand below what is written
         rect.translate(self.viewportMargins().left(), 0)
         self.completer.complete(rect)
 

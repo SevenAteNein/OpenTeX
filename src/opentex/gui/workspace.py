@@ -88,6 +88,7 @@ from .position import Position
 from .signal_bars import LOST, SignalBadge, said
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
+from .throbber import Throbber
 from .todobox import TodoBox
 from .widgets import Segmented, icon
 
@@ -718,7 +719,13 @@ class Workspace(QWidget):
     def _update_tab_title(self, ed: CodeEditor) -> None:
         i = self.tabs.indexOf(ed)
         if i >= 0:
-            self.tabs.setTabText(i, ("● " if ed.document().isModified() else "") + ed.path.name)
+            self.tabs.setTabText(i, ed.path.name)
+            bar = self.tabs.tabBar()
+            sign = bar.tabButton(i, QTabBar.LeftSide)
+            if not isinstance(sign, Throbber):
+                bar.setTabButton(i, QTabBar.LeftSide, sign := Throbber(bar, self.colors.accent))
+            sign.colour = self.colors.accent
+            sign.turn(ed.document().isModified())
         self.title_changed.emit()
 
     def close_tab(self, i: int) -> bool:

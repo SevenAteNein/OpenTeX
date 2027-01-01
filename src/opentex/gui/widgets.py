@@ -580,8 +580,8 @@ class TiltCard(QWidget):
         t = QTransform()
         t.translate(c.x(), c.y())
         scale = 1.0 + 0.035 * self._hover
-        # Its face turns away from the cursor: the side nearest the pointer comes forward.
-        t.rotate(self._tilt.x() * self.MAX_TILT, Qt.YAxis, 900)
+        # Sideways, it follows the cursor: the side under the pointer gives way. Up and down, the nearer edge comes forward.
+        t.rotate(-self._tilt.x() * self.MAX_TILT, Qt.YAxis, 900)
         t.rotate(-self._tilt.y() * self.MAX_TILT, Qt.XAxis, 900)
         t.scale(scale, scale)
         t.translate(-c.x(), -c.y())
@@ -598,7 +598,7 @@ class TiltCard(QWidget):
 
         # shadow: offset away from the light, stronger when lifted
         lift = self._hover
-        sx, sy = -self._tilt.x() * 6 * lift, 6 + 6 * lift - self._tilt.y() * 4 * lift
+        sx, sy = self._tilt.x() * 6 * lift, 6 + 6 * lift - self._tilt.y() * 4 * lift
         base_alpha = 70 if (c and c.dark) else 38
         for i in range(10, 0, -1):
             a = int(base_alpha * (1 - i / 11) * (0.55 + 0.45 * lift) / 4)
