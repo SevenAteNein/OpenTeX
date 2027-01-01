@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -27,11 +27,13 @@ from PySide6.QtWidgets import (
 
 from opentex.core.i18n import tr
 
+from .bounce import bounce
 from .cogs import Cogs
+from .pdftext import PageText
 from .pinch import Pinch
 from .shade import Shades
 from .theme import STRIP
-from .widgets import ShortLabel, icon
+from .widgets import Menu, ShortLabel, icon
 
 
 class _Renderer:
@@ -42,6 +44,7 @@ class _Renderer:
     """
 
     def __init__(self, data: bytes, prefer: str | None = None):
+        self._texts: dict[int, PageText] = {}
         self.kind = ""
         self._doc = None
         order = [prefer or os.environ.get("OPENTEX_PDF_BACKEND") or "pymupdf", "pymupdf", "qtpdf"]
@@ -141,10 +144,46 @@ class _Renderer:
             out.append((r.left(), r.top(), r.right(), r.bottom(), m[0]))
         return out
 
+    def chars(self, i: int) -> list[tuple[float, float, float, float, str, int]]:
+        """Each sign of a page with its place and the number of its line"""
+        out = []
+        if self.kind == "pymupdf":
+            line = 0
+            for block in self._doc[i].get_text("rawdict")["blocks"]:
+                for row in block.get("lines", ()):
+                    line += 1
+                    high = row["bbox"]
+                    for span in row["spans"]:
+                        for c in span["chars"]:
+                            x0, y0, x1, y1 = c["bbox"]
+                            out.append((x0, max(y0, high[1]), x1, min(y1, high[3]), c["c"], line))
+            return out
+        text = self._doc.getAllText(i).text()
+        line, last = 0, None
+        for n, c in enumerate(text):
+            if c in "\r\n":
+                last = None
+                continue
+            r = self._doc.getSelectionAtIndex(i, n, 1).boundingRectangle()
+            if last is None or abs(r.center().y() - last) > r.height() > 0:
+                line += 1
+            if r.height() > 0:
+                last = r.center().y()
+            out.append((r.left(), r.top(), r.right(), r.bottom(), c, line))
+        return out
+
+    def page_text(self, i: int) -> PageText:
+        if i not in self._texts:
+            self._texts[i] = PageText(self.chars(i))
+        return self._texts[i]
+
     def text(self) -> str:
         if self.kind == "pymupdf":
             return "\n".join(p.get_text() for p in self._doc)
         return ""
+
+
+FOUND = "#ffcf33"  # as with a marker pen
 
 
 @dataclass
@@ -211,6 +250,10 @@ class _Page(QWidget):
         self._img_scale = 0.0
         self.highlights: list[QRectF] = []
         self.marks: list[Mark] = []
+        self.hits: list[tuple[QRectF, bool]] = []  # what was searched for, and whether it is the current one
+        self.notes: list[tuple[QRectF, str]] = []  # passages that have a comment or are highlighted, and by whom
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.ClickFocus)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
     def sizeHint(self) -> QSize:  # noqa: N802
@@ -255,6 +298,19 @@ class _Page(QWidget):
                 p.drawRoundedRect(QRectF(r.x() * scale - 2, r.y() * scale - 2, r.width() * scale + 4, r.height() * scale + 4), 3, 3)
 
         p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        chosen = self.view.chosen_on(self.index)
+        for rects, colour, strength in (
+            ([r for r, _ in self.notes], self.view.accent, 60), (chosen, self.view.accent, 80),
+            ([r for r, now in self.hits if not now], FOUND, 90), ([r for r, now in self.hits if now], FOUND, 190),
+        ):  # fmt: skip
+            col = QColor(colour)
+            col.setAlpha(strength)
+            p.setBrush(col)
+            p.setCompositionMode(QPainter.CompositionMode_Multiply)
+            for r in rects:
+                p.drawRoundedRect(self.on_screen(r), 2, 2)
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
         for m in self.marks:
             col = QColor(m.colour)
             place = self._place(m)
@@ -264,6 +320,10 @@ class _Page(QWidget):
             p.drawRoundedRect(place, 3, 3)
             if m.strong:  # pale colours on white paper need an edge
                 p.fillRect(QRectF(place.left() + 1, place.bottom() - 1.5, place.width() - 2, 1.5), QColor(m.colour))
+
+    def on_screen(self, r: QRectF) -> QRectF:
+        scale = self.view.zoom * self.view.base_scale
+        return QRectF(r.x() * scale - 1, r.y() * scale, r.width() * scale + 2, r.height() * scale)
 
     def _place(self, m: Mark) -> QRectF:
         scale = self.view.zoom * self.view.base_scale
@@ -275,7 +335,38 @@ class _Page(QWidget):
             place = self._place(m).adjusted(-3, -3, 3, 3)
             if m.name and place.contains(QPointF(at)):
                 return m.name, place.toAlignedRect()
+        for r, name in self.notes:
+            if name and self.on_screen(r).contains(QPointF(at)):
+                return name, self.on_screen(r).toAlignedRect()
         return "", QRect()
+
+    # ── the mouse ──
+
+    def _point(self, ev) -> tuple[float, float]:
+        scale = self.view.zoom * self.view.base_scale
+        pos = ev.position() if hasattr(ev, "position") else QPointF(ev.pos())
+        return pos.x() / scale, pos.y() / scale
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        if ev.button() == Qt.LeftButton:
+            self.view.begin_choice(self.index, *self._point(ev), bool(ev.modifiers() & Qt.ShiftModifier))
+            return
+        super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):  # noqa: N802
+        if ev.buttons() & Qt.LeftButton:
+            self.view.stretch_choice(ev.globalPosition().toPoint() if hasattr(ev, "globalPosition") else ev.globalPos())
+        else:
+            self.setCursor(Qt.IBeamCursor if self.view.renderer.page_text(self.index).over(*self._point(ev)) else Qt.ArrowCursor)
+
+    def contextMenuEvent(self, ev):  # noqa: N802
+        self.view.show_menu(ev.globalPos())
+
+    def copy(self) -> None:
+        self.view.copy()
+
+    def selectAll(self) -> None:  # noqa: N802
+        self.view.choose_all()
 
     def mouseDoubleClickEvent(self, ev):  # noqa: N802
         scale = self.view.zoom * self.view.base_scale
@@ -286,6 +377,7 @@ class _Page(QWidget):
 class PdfView(QWidget):
     inverse_search = Signal(int, float, float)
     scrolled = Signal()  # the vertical scroll position changed
+    chosen = Signal(str, str)  # what is to happen with the selected text ("comment", "highlight"), and the text
     resettled = Signal()  # the pages have another size, or there are new ones
 
     def __init__(self, parent=None, colors=None, accent: str = "#7c3aed"):
@@ -295,6 +387,7 @@ class PdfView(QWidget):
         self.colors = colors
         self.accent = colors.accent if colors else accent
         self.renderer: _Renderer | None = None
+        self.choice: tuple[tuple[int, int], tuple[int, int]] | None = None  # from where to where: page (from 0), sign
         self.zoom = 1.0
         self.base_scale = 1.0  # points → logical pixels (screen dpi / 72)
         self.fit_width = True
@@ -410,6 +503,7 @@ class PdfView(QWidget):
         vbar = self.scroll.verticalScrollBar()
         frac = vbar.value() / max(1, vbar.maximum()) if self.renderer else 0.0
         self.renderer = renderer
+        self.choice = None
         self.base_scale = self.logicalDpiX() / 72.0
         for p in self.pages:
             p.setParent(None)
@@ -527,6 +621,133 @@ class PdfView(QWidget):
         self._show_cogs()
         if self.fit_width and self.renderer:
             QTimer.singleShot(0, self.fit_to_width)
+
+    # ── selecting text ──
+
+    def _span(self) -> tuple[tuple[int, int], tuple[int, int]] | None:
+        return (min(self.choice), max(self.choice)) if self.choice and self.choice[0] != self.choice[1] else None
+
+    def chosen_on(self, page: int) -> list[QRectF]:
+        span = self._span()
+        if not span or not span[0][0] <= page <= span[1][0]:
+            return []
+        text = self.renderer.page_text(page)
+        return text.rects(span[0][1] if page == span[0][0] else 0, span[1][1] if page == span[1][0] else len(text.chars))
+
+    def begin_choice(self, page: int, x: float, y: float, further: bool) -> None:
+        at = self.renderer.page_text(page).at(x, y)
+        had = self.choice
+        if at is None:
+            self.choice = None
+        else:
+            self.choice = (had[0], (page, at)) if further and had else ((page, at), (page, at))
+        self._repaint(had)
+
+    def stretch_choice(self, where: QPoint) -> None:
+        """To the sign under the mouse, which may have got to another page"""
+        if not self.choice:
+            return
+        y = self.scroll.viewport().mapFromGlobal(where).y()
+        if y < 0 or y > self.scroll.viewport().height():  # go on beyond the edge
+            bar = self.scroll.verticalScrollBar()
+            bar.setValue(bar.value() + (y if y < 0 else y - self.scroll.viewport().height()) // 2)
+        scale = self.zoom * self.base_scale
+        best = min(self.pages, key=lambda p: max(0, p.mapToGlobal(QPoint()).y() - where.y(), where.y() - p.mapToGlobal(QPoint(0, p.height())).y()))
+        at = best.mapFromGlobal(where)
+        n = self.renderer.page_text(best.index).at(at.x() / scale, at.y() / scale)
+        if n is not None and self.choice[1] != (best.index, n):
+            had = self.choice
+            self.choice = (self.choice[0], (best.index, n))
+            self._repaint(had)
+
+    def _repaint(self, had) -> None:
+        pages = {p for c in (had, self.choice) if c for p in range(min(c)[0], max(c)[0] + 1)}
+        for p in pages:
+            self.pages[p].update()
+
+    def choose_all(self) -> None:
+        if self.renderer and self.pages:
+            last = len(self.pages) - 1
+            had, self.choice = self.choice, ((0, 0), (last, len(self.renderer.page_text(last).chars)))
+            self._repaint(had)
+
+    def chosen_text(self) -> str:
+        span = self._span()
+        if not span:
+            return ""
+        (p0, a), (p1, b) = span
+        texts = [self.renderer.page_text(p) for p in range(p0, p1 + 1)]
+        return "\n".join(t.text(a if n == 0 else 0, b if n == len(texts) - 1 else len(t.chars)) for n, t in enumerate(texts)).strip()
+
+    def chosen_place(self) -> list[tuple[int, float, float]]:
+        """Where the selection begins and ends: page (from 1), x, y"""
+        span = self._span()
+        if not span:
+            return []
+        (p0, a), (p1, b) = span
+        first, last = self.renderer.page_text(p0).chars[a : a + 1], self.renderer.page_text(p1).chars[max(0, b - 1) : b]
+        return [(p + 1, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2) for p, its in ((p0, first), (p1, last)) for c in its]
+
+    def copy(self) -> None:
+        if text := self.chosen_text():
+            QGuiApplication.clipboard().setText(text)
+
+    def show_menu(self, at: QPoint) -> None:
+        menu = Menu(self)
+        some = bool(self._span())
+        entries = [
+            (tr("Copy"), self.copy, some), (tr("Select All"), self.choose_all, True), None,
+            (tr("Highlight"), lambda: self.chosen.emit("highlight", self.chosen_text()), some),
+            (tr("Comment…"), lambda: self.chosen.emit("comment", self.chosen_text()), some),
+        ]  # fmt: skip
+        for e in entries:
+            if e is None:
+                menu.addSeparator()
+            else:
+                menu.addAction(e[0], e[1]).setEnabled(e[2])
+        menu.exec(at)
+        menu.deleteLater()
+
+    # ── what is searched for, and what has comments ──
+
+    def find(self, what: list[str], case: bool = False, near: tuple[int, float] | None = None, show: bool = True) -> int:
+        """Mark all places where one of these passages is printed. `near`: page (from 1) and height of the current one."""
+        if not self.renderer:
+            return 0
+        found: list[tuple[int, list[QRectF]]] = []
+        for i in range(len(self.pages)) if what else ():
+            text = self.renderer.page_text(i)
+            found += [(i, text.rects(a, b)) for a, b in sorted({span for w in what for span in text.find(w, case)})]
+            if len(found) > 2000:
+                break
+        now = min(range(len(found)), key=lambda n: abs((found[n][0] + 1 - near[0]) * 2000 + found[n][1][0].center().y() - near[1]), default=None) if near else None
+        for p in self.pages:
+            hits = [(r, n == now) for n, (i, rects) in enumerate(found) if i == p.index for r in rects]
+            if hits != p.hits:
+                p.hits = hits
+                p.update()
+        if now is not None and show:
+            page, rects = found[now]
+            to = self.scroll_to_show(Mark(page + 1, rects[0], ""))
+            if to is not None:
+                self.scroll.verticalScrollBar().setValue(to)
+            pg = self.pages[page]
+            bounce(pg, pg.on_screen(rects[0]).toAlignedRect(), FOUND)
+        return len(found)
+
+    def set_notes(self, notes: list[tuple[int, str, str]]) -> None:
+        """Passages to highlight: near which page (from 1), what is printed there, and who did it"""
+        places: dict[int, list[tuple[QRectF, str]]] = {}
+        for page, what, who in notes if self.renderer else ():
+            for i in sorted(range(max(0, page - 2), min(len(self.pages), page + 1)), key=lambda i: abs(i + 1 - page)):
+                text = self.renderer.page_text(i)
+                if spans := text.find(what, True):
+                    places.setdefault(i, []).extend((r, who) for r in text.rects(*spans[0]))
+                    break
+        for p in self.pages:
+            if p.notes != places.get(p.index, []):
+                p.notes = places.get(p.index, [])
+                p.update()
 
     # ── SyncTeX ──
 

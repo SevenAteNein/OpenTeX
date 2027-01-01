@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QUrl, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QColor,
     QDesktopServices,
@@ -15,6 +15,7 @@ from PySide6.QtGui import (
     QFontDatabase,
     QFontMetrics,
     QKeySequence,
+    QMouseEvent,
     QPainter,
     QShortcut,
     QStandardItem,
@@ -29,6 +30,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QCompleter,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QTextEdit,
@@ -37,9 +39,10 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import latex_data, packages
-from opentex.core.i18n import tr
+from opentex.core.i18n import ntr, tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
+from .bounce import bounce
 from .completion import PAD, CompletionList
 from .pinch import Pinch
 from .shade import Shades
@@ -249,6 +252,9 @@ class CodeEditor(QPlainTextEdit):
         self.colors = colors
         self.auto_close = True
         self.tab_width = 2
+        self.picked: list[QTextCursor] = []  # selected with Ctrl before the one that is selected now
+        self.hits: list[tuple[int, int]] = []  # what is searched for, in Qt's positions
+        self.macros: Callable[[], list] | None = None  # the actions for the context menu
         self.diagnostics: dict[int, tuple[str, str]] = {}  # line → (severity, message)
         self.carets: list[tuple[int, str, str]] = []  # (position, colour, name) of the people co-working
         self.context_provider: Callable[[str], list[tuple[str, str]]] | None = None
@@ -372,6 +378,7 @@ class CodeEditor(QPlainTextEdit):
             cur.setPosition(block.position() + len(text), QTextCursor.KeepAnchor)
             s.cursor = cur
             sels.append(s)
+        sels.extend(self._tinted())
         sels.extend(self._mark_selections())
         sels.extend(self._bracket_match())
         self.setExtraSelections(sels)
@@ -541,6 +548,13 @@ class CodeEditor(QPlainTextEdit):
     def contextMenuEvent(self, ev):  # noqa: N802
         menu = self.createStandardContextMenu(ev.pos())
         menu.addSeparator()
+        if self.macros:
+            own = self.macros()
+            menu.addActions(own[:4])  # bold, italic, and so on
+            if own[4:]:
+                more = menu.addMenu(tr("Macros"))
+                more.addActions(own[4:])
+            menu.addSeparator()
         menu.addAction(tr("Comment…"), self.comment_wanted.emit)
         found = self._package_at(ev.pos())
         if found:
@@ -702,8 +716,87 @@ class CodeEditor(QPlainTextEdit):
 
     # ── editing commands ──
 
-    def wrap_selection(self, before: str, after: str) -> None:
+    # ── several passages at once ──
+
+    def passages(self) -> list[QTextCursor]:
+        """All that is selected, from the beginning to the end of the file"""
         cur = self.textCursor()
+        its = [c for c in self.picked if c.hasSelection() and (c.selectionEnd() <= cur.selectionStart() or c.selectionStart() >= cur.selectionEnd())]
+        return sorted([*its, *([cur] if cur.hasSelection() else [])], key=lambda c: c.selectionStart())
+
+    def _unpick(self) -> None:
+        if self.picked:
+            self.picked = []
+            self._on_cursor()
+
+    def mousePressEvent(self, ev):  # noqa: N802
+        if ev.button() == Qt.LeftButton:
+            if ev.modifiers() & Qt.ControlModifier:  # what is selected stays so, beside what is selected next
+                self.picked = self.passages()
+                plain = QMouseEvent(ev.type(), ev.position(), ev.globalPosition(), ev.button(), ev.buttons(), ev.modifiers() & ~Qt.ControlModifier)
+                super().mousePressEvent(plain)
+                self._on_cursor()
+                return
+            self._unpick()
+        super().mousePressEvent(ev)
+
+    def createMimeDataFromSelection(self) -> QMimeData:  # noqa: N802
+        if not self.picked:
+            return super().createMimeDataFromSelection()
+        data = QMimeData()
+        data.setText("\n".join(c.selectedText().replace("\u2029", "\n") for c in self.passages()))
+        return data
+
+    def set_hits(self, spans: list[tuple[int, int]]) -> None:
+        """What is searched for, in code points"""
+        text, units, last = self.text(), 0, 0
+        out = []
+        for a, b in spans[:3000]:
+            units += _units(text[last:a])
+            wide = _units(text[a:b])
+            out.append((units, units + wide))
+            units, last = units + wide, b
+        if out != self.hits:
+            self.hits = out
+            self._on_cursor()
+
+    def bounce_selection(self) -> None:
+        cur = self.textCursor()
+        a, b = QTextCursor(cur), QTextCursor(cur)
+        a.setPosition(cur.selectionStart())
+        b.setPosition(cur.selectionEnd())
+        place = self.cursorRect(a)
+        end = self.cursorRect(b)
+        place.setRight(end.left() if end.top() == place.top() else self.viewport().width() - 8)
+        bounce(self.viewport(), place, "#ffcf33")
+
+    def _tinted(self) -> list:
+        out = []
+        found, chosen = QColor("#ffcf33"), QColor(self.palette().highlight().color())
+        found.setAlpha(70)
+        spans = [(a, b, found) for a, b in self.hits] + [(c.selectionStart(), c.selectionEnd(), chosen) for c in self.picked]
+        for a, b, colour in spans:
+            s = QTextEdit.ExtraSelection()
+            s.format.setBackground(colour)
+            s.cursor = QTextCursor(self.document())
+            s.cursor.setPosition(min(a, self.document().characterCount() - 1))
+            s.cursor.setPosition(min(b, self.document().characterCount() - 1), QTextCursor.KeepAnchor)
+            out.append(s)
+        return out
+
+    def wrap_selection(self, before: str, after: str) -> None:
+        """Around what is selected; if that is several passages, around each of them, as one step to undo"""
+        its = self.passages()
+        if len(its) > 1:
+            edit = QTextCursor(self.document())
+            edit.beginEditBlock()
+            for c in reversed(its):
+                text = c.selectedText()
+                c.insertText(before + text + after)
+            edit.endEditBlock()
+            self._unpick()
+            return
+        cur = self.textCursor() if not its else its[0]
         text = cur.selectedText()
         cur.beginEditBlock()
         cur.insertText(before + text + after)
@@ -931,6 +1024,21 @@ class CodeEditor(QPlainTextEdit):
             ev.ignore()
             return
         key, text, mods = ev.key(), ev.text(), ev.modifiers()
+        if self.picked and key not in (Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta):
+            its = self.passages()
+            cut = ev.matches(QKeySequence.Cut)
+            if key in (Qt.Key_Backspace, Qt.Key_Delete) or cut:
+                if cut:
+                    self.copy()
+                edit = QTextCursor(self.document())
+                edit.beginEditBlock()
+                for c in reversed(its):
+                    c.removeSelectedText()
+                edit.endEditBlock()
+                self._unpick()
+                return
+            if not ev.matches(QKeySequence.Copy) and not mods & Qt.ControlModifier:
+                self._unpick()
 
         if key == Qt.Key_Space and mods & Qt.ControlModifier:
             self._ckind = ""
@@ -1036,18 +1144,27 @@ class CodeEditor(QPlainTextEdit):
 
 
 class FindBar(QWidget):
+    found = Signal(object, bool)  # the passages (texts), and whether the current one has just been gone to
+    said = Signal(str)  # for the status line
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.editor: CodeEditor | None = None
+        self.spans: list[tuple[int, int]] = []
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 4, 6, 4)
         self.find = QLineEdit(placeholderText=tr("Find"))
         self.replace = QLineEdit(placeholderText=tr("Replace"))
+        self.count = QLabel()
+        self.count.setObjectName("muted")
+        self.count.setMinimumWidth(56)
+        self.count.setAlignment(Qt.AlignCenter)
         self.case = QCheckBox("Aa")
         self.case.setToolTip(tr("Match case"))
         self.regex = QCheckBox(".*")
         self.regex.setToolTip(tr("Regular expression"))
         lay.addWidget(self.find, 2)
+        lay.addWidget(self.count)
         lay.addWidget(self.replace, 2)
         lay.addWidget(self.case)
         lay.addWidget(self.regex)
@@ -1056,13 +1173,17 @@ class FindBar(QWidget):
             ("↓", self.next),
             (tr("Replace"), self.replace_one),
             (tr("All"), self.replace_all),
-            ("✕", self.hide),
+            ("✕", self.close_bar),
         ):
             b = QToolButton(text=label)
-            b.clicked.connect(fn)
+            b.clicked.connect(lambda _=False, fn=fn: fn())
             lay.addWidget(b)
         self.find.returnPressed.connect(self.next)
         self.replace.returnPressed.connect(self.replace_one)
+        self._soon = QTimer(self, singleShot=True, interval=160, timeout=self.look)
+        self.find.textChanged.connect(lambda _t: self._soon.start())
+        self.case.toggled.connect(lambda _on: self.look())
+        self.regex.toggled.connect(lambda _on: self.look())
         QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.close_bar)
         self.hide()
 
@@ -1071,8 +1192,37 @@ class FindBar(QWidget):
         if self.editor:
             self.editor.setFocus()
 
+    def hideEvent(self, ev):  # noqa: N802
+        super().hideEvent(ev)
+        if not self.isVisible():
+            self._watch(None)
+            self.found.emit([], False)
+
+    def _watch(self, editor: CodeEditor | None) -> None:
+        """Whose hits are shown"""
+        if self.editor and self.editor is not editor:
+            try:
+                self.editor.textChanged.disconnect(self._soon.start)
+            except (RuntimeError, TypeError):
+                pass
+            self.editor.set_hits([])
+
+    def attend(self, editor: CodeEditor) -> None:
+        """Another file is in front."""
+        self._watch(editor)
+        if self.editor is not editor or not self.isVisible():
+            self.editor = editor
+        if self.isVisible():
+            self.look()
+
     def open(self, editor: CodeEditor, replace: bool = False) -> None:
+        self._watch(editor)
         self.editor = editor
+        try:
+            editor.textChanged.disconnect(self._soon.start)
+        except (RuntimeError, TypeError):
+            pass
+        editor.textChanged.connect(self._soon.start)
         sel = editor.textCursor().selectedText()
         if sel and "\u2029" not in sel:
             self.find.setText(sel)
@@ -1080,58 +1230,84 @@ class FindBar(QWidget):
         self.show()
         (self.replace if replace and self.find.text() else self.find).setFocus()
         self.find.selectAll()
+        self.look()
 
-    def _flags(self, back=False):
-        f = QTextDocument.FindFlag(0)
-        if self.case.isChecked():
-            f |= QTextDocument.FindCaseSensitively
-        if back:
-            f |= QTextDocument.FindBackward
-        return f
+    def _pattern(self) -> re.Pattern | None:
+        what = self.find.text()
+        try:
+            return re.compile(what if self.regex.isChecked() else re.escape(what), re.M | (0 if self.case.isChecked() else re.I)) if what else None
+        except re.error:
+            return None
 
-    def _pattern(self):
-        if self.regex.isChecked():
-            from PySide6.QtCore import QRegularExpression
-
-            rx = QRegularExpression(self.find.text())
-            if not self.case.isChecked():
-                rx.setPatternOptions(QRegularExpression.CaseInsensitiveOption)
-            return rx
-        return self.find.text()
+    def look(self, shown: bool = False) -> None:
+        """All places, in the source and in the PDF"""
+        ed = self.editor
+        if not ed or not self.isVisible():
+            return
+        text, pat = ed.text(), self._pattern()
+        self.spans = [m.span() for m in pat.finditer(text) if m.end() > m.start()] if pat else []
+        ed.set_hits(self.spans)
+        a, b = ed.selected_span()
+        at = self.spans.index((a, b)) if (a, b) in self.spans else -1
+        self.count.setText("" if not pat else tr("{n} of {total}", n=at + 1, total=len(self.spans)) if at >= 0 else str(len(self.spans)))
+        said = dict.fromkeys([text[a:b]] if at >= 0 else [])
+        said.update(dict.fromkeys(text[x:y] for x, y in self.spans[:400]))
+        self.found.emit(list(said)[:60], shown and at >= 0)
 
     def next(self, back: bool = False) -> bool:
-        if not self.editor or not self.find.text():
+        ed = self.editor
+        if not ed or not self._pattern():
             return False
-        if self.editor.find(self._pattern(), self._flags(back)):
-            return True
-        cur = self.editor.textCursor()
-        cur.movePosition(QTextCursor.End if back else QTextCursor.Start)
-        self.editor.setTextCursor(cur)
-        return self.editor.find(self._pattern(), self._flags(back))
+        self._soon.stop()
+        self.look()
+        if not self.spans:
+            return False
+        a, b = ed.selected_span()
+        if back:
+            to = next((s for s in reversed(self.spans) if s[0] < a), self.spans[-1])
+        else:
+            to = next((s for s in self.spans if s[0] >= b and s != (a, b)), self.spans[0])
+        had = QApplication.focusWidget()
+        ed.select_span(*to)
+        if had and self.isAncestorOf(had):
+            had.setFocus()  # so that Enter goes to the next one
+        ed.bounce_selection()
+        self.look(True)
+        return True
+
+    def _new(self, m: re.Match) -> str:
+        if not self.regex.isChecked():
+            return self.replace.text()
+        return m.expand(self.replace.text())
+
+    def _say(self, n: int) -> None:
+        mono = lambda s: f"<span style=\"font-family:'{mono_family()}'\">{html.escape(s if len(s) < 60 else s[:59] + '…')}</span>"  # noqa: E731
+        self.said.emit(ntr("Replaced {n} instance of {old} with {new}", "Replaced {n} instances of {old} with {new}", n, old=mono(self.find.text()), new=mono(self.replace.text())))
 
     def replace_one(self) -> None:
-        if not self.editor:
+        ed, pat = self.editor, self._pattern()
+        if not ed or not pat:
             return
-        cur = self.editor.textCursor()
-        if cur.hasSelection():
-            cur.insertText(self.replace.text())
+        a, b = ed.selected_span()
+        m = next((m for m in pat.finditer(ed.text()) if m.span() == (a, b)), None) if b > a else None
+        if m:
+            try:
+                ed.textCursor().insertText(self._new(m))
+            except (re.error, IndexError) as e:
+                self.said.emit(html.escape(str(e)))
+                return
         self.next()
 
     def replace_all(self) -> None:
-        if not self.editor or not self.find.text():
+        ed, pat = self.editor, self._pattern()
+        if not ed or not pat:
             return
-        text = self.editor.toPlainText()
-        flags = 0 if self.case.isChecked() else re.I
-        pat = self.find.text() if self.regex.isChecked() else re.escape(self.find.text())
         try:
-            new, n = re.subn(
-                pat, self.replace.text().replace("\\", "\\\\") if not self.regex.isChecked() else self.replace.text(), text, flags=flags
-            )
-        except re.error:
+            edits = [(*m.span(), self._new(m)) for m in pat.finditer(ed.text()) if m.end() > m.start()]
+        except (re.error, IndexError) as e:
+            self.said.emit(html.escape(str(e)))
             return
-        if n:
-            cur = self.editor.textCursor()
-            cur.beginEditBlock()
-            cur.select(QTextCursor.Document)
-            cur.insertText(new)
-            cur.endEditBlock()
+        if edits:
+            ed.change(edits)
+        self._say(len(edits))
+        self.look()

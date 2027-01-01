@@ -82,6 +82,7 @@ from .logview import Light, LogView
 from .motion import SmoothTabs
 from .notes_panel import NotesPanel
 from .outlinetree import OutlinePage
+from .pdftext import passage, printed
 from .pdfview import PdfView
 from .popover import SideMenu
 from .position import Position
@@ -397,11 +398,15 @@ class Workspace(QWidget):
         cl.setSpacing(0)
         cl.addWidget(self.tabs, 1)
         cl.addWidget(self.findbar)
+        self.findbar.said.connect(lambda text: self.flash(text, 9000))
+        self.findbar.found.connect(self._find_in_pdf)
 
         # ── right: PDF ──
         self._pinch_size = 0.0  # of the source's letters, while two fingers are at it
         self.pdf = PdfView(colors=colors)
         self.pdf.inverse_search.connect(self.inverse_search)
+        self.pdf.chosen.connect(self._from_pdf)
+        self._pdf_notes_timer = QTimer(self, singleShot=True, interval=250, timeout=self._notes_in_pdf)
         self.pdf.scrolled.connect(lambda: self.linked.pdf_scrolled())
         self.pdf.resettled.connect(lambda: self.scroll_link and self.linked.pdf_to_editor())
 
@@ -642,6 +647,7 @@ class Workspace(QWidget):
             self._add_tab(ed, rel)
             self._apply_diagnostics(ed)
             ed.comment_wanted.connect(self.begin_comment)
+            ed.macros = lambda: getattr(self.window(), "macro_entries", list)()
             ed.comment_entered.connect(self.notes_panel.activate)
             ed.text_replaced.connect(lambda e=ed: self._place_comments(e))
             self._place_comments(ed)
@@ -746,7 +752,7 @@ class Workspace(QWidget):
         self._show_panes()
         ed = self.current_editor()
         if ed:
-            self.findbar.editor = ed
+            self.findbar.attend(ed)
         self.position.moved(own=False)
         self.proxy.current = self.made.current = self.current_rel()
         self.tree.viewport().update()
@@ -1350,6 +1356,8 @@ class Workspace(QWidget):
         self._outline_pages()
         self.position.forget()
         self.position.moved(own=False)
+        self._pdf_notes_timer.start()
+        self.findbar.look()
 
     def _fill_problems(self, res: CompileResult):
         import html
@@ -1909,6 +1917,7 @@ class Workspace(QWidget):
 
     def _comments_changed(self) -> None:
         self._save_comments()
+        self._pdf_notes_timer.start()
         for ed in self.editors.values():
             self._highlight(ed)
         for page in self.texmacs_pages():
@@ -2112,6 +2121,46 @@ class Workspace(QWidget):
             self.flash(tr("The cursor's position shows in the PDF after the first compile."))
         else:
             self.flash(tr("The PDF shows where the cursor is.") if on else tr("The PDF does not follow the cursor any more."), 3000)
+
+    def _spot_in_pdf(self, rel: str, line: int) -> tuple[int, float] | None:
+        """Page (from 1) and height of a line of the source"""
+        boxes = synctex.forward(self._syncdata, rel, line) if self._syncdata else []
+        return (boxes[0].page, boxes[0].y + boxes[0].height / 2) if boxes else None
+
+    def _find_in_pdf(self, passages: list[str], current: bool) -> None:
+        """What is searched for in the source shows in the PDF as well."""
+        ed = self.current_editor()
+        what = list(dict.fromkeys(filter(None, map(printed, passages))))
+        near = self._spot_in_pdf(self.rel(ed.path), ed.current_line()) if current and ed and ed.path else None
+        self.pdf.find(what, self.findbar.case.isChecked(), near or ((self.pdf.current_page(), 0) if current else None), show=near is not None and self._layout != 0)
+
+    def _from_pdf(self, action: str, said: str) -> None:
+        """A comment on, or a highlight of, what is selected in the PDF: both belong to the source"""
+        found = None
+        for page, x, y in self.pdf.chosen_place()[:1]:
+            hit = synctex.inverse(self._syncdata, page, x, y) if self._syncdata else None
+            rel = resolve_project_path(hit[0], self.project.files()) if hit else None
+            text = self._text_of(rel) if rel else None
+            if text:
+                found = (rel, text, passage(text, hit[1], said))
+        if not found or not found[2]:
+            self.flash(tr("This passage could not be found in the source.") if self._syncdata else tr("Compile first to sync with the PDF."))
+            return
+        rel, text, (a, b) = found
+        if action == "comment":
+            self.open_file(rel)
+            self._compose_on(rel, text, a, b)
+        else:
+            self._comment(Comments.add(rel, a, b, text[a:b], self._my_name(), "", False))
+
+    def _notes_in_pdf(self) -> None:
+        notes = []
+        if self._syncdata:
+            for c in self.comments.all.values():
+                if c.quote and not c.resolved and (text := self._text_of(c.file)) and (what := printed(c.quote)):
+                    if spot := self._spot_in_pdf(c.file, text.count("\n", 0, c.start) + 1):
+                        notes.append((spot[0], what, self._tip_of(c)))
+        self.pdf.set_notes(notes)
 
     def inverse_search(self, page: int, x: float, y: float):
         if not self._syncdata:

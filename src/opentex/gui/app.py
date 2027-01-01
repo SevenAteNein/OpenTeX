@@ -842,6 +842,10 @@ class MainWindow(QMainWindow):
         self.macro_menu.addAction(self.a_macros)
         self.a_macros.setEnabled(bool(self._macro_actions))
 
+    def macro_entries(self) -> list[QAction]:
+        """For the editor's context menu"""
+        return [self.a_bold, self.a_italic, self.a_underline, self.a_strike, *self._macro_actions]
+
     def _keep_macros(self, macros: list[dict]) -> None:
         self.settings.macros = macros
         self.settings.save()
