@@ -208,6 +208,10 @@ class Asset:
             return " · ".join(filter(None, map(_plain, cells)))
         if self.env == "lettrine" and len(self.values) == 2:
             return self.values[0].of(text) + self.values[1].of(text)
+        if self.kind == "field":
+            from . import fields
+
+            return fields.title(text, self)
         return text[self.start : self.end] if self.kind == "ornament" else ""
 
 
@@ -311,6 +315,9 @@ def find_assets(text: str) -> list[Asset]:
             if v:
                 values.append(v)
         out.append(Asset("ornament", name, m.start(), i, line(m.start()), Span(m.start(), i), options=o, values=tuple(values)))
+    from . import fields
+
+    out += [f for f in fields.find(text) if not _defines(s, f.start)]
     return sorted(out, key=lambda a: a.start)
 
 
@@ -550,6 +557,8 @@ def add_beside(text: str, a: Asset, file: str) -> list[Edit]:
 def remove(text: str, a: Asset) -> list[Edit]:
     if a.env == "lettrine" and len(a.values) == 2:  # the letters stay
         return [(a.start, a.end, a.values[0].of(text) + a.values[1].of(text))]
+    if a.kind == "field":  # it stands within a line, which stays
+        return [(a.start, a.end, "")]
     return [(*_whole_line(text, a.start, a.end), "")]
 
 
@@ -575,7 +584,9 @@ def packages(text: str, assets: list[Asset] | None = None) -> list[str]:
     ):
         if re.search(rx, s):
             need.append(name)
-    return need
+    from . import fields
+
+    return need + [n for n in fields.needs(text, fields.find(text)) if n not in need]
 
 
 # ───────────────────────────── new ones ─────────────────────────────

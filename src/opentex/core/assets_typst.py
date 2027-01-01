@@ -224,7 +224,11 @@ def find_assets(text: str) -> list[Asset]:
         else:
             out.append(_figure(text, s, m.start(), c, line) if m[1] == "figure" else _alone(text, s, m.start(), c, line))
         taken = out[-1].end
-    return out
+    from . import fields
+
+    its = fields.find(text, "typst")
+    starts = {f.start for f in its}
+    return sorted([a for a in out if a.start not in starts] + its, key=lambda a: a.start)
 
 
 def _known(a: Asset, call: Call, options: Options | None = None) -> Asset:
@@ -418,6 +422,8 @@ def _shares(n: int) -> str:
 
 
 def remove(text: str, a: Asset) -> list[Edit]:
+    if a.kind == "field":
+        return [(a.start, a.end, "")]
     if a.env == "lettrine" and a.call.args:
         return [(a.start, a.end, _content(text, a.call.args[-1].value).of(text))]
     begin, end = text.rfind("\n", 0, a.start) + 1, text.find("\n", a.end)

@@ -154,6 +154,8 @@ _WITHIN = {  # what brings it along
 
 
 def lacks_package(sources: list[str], name: str) -> bool:
+    if name == "form":  # no package, but what has to stand around hyperref's fields
+        return not any(re.search(r"\\begin\s*\{Form\}", s) for s in sources)
     there = {p.strip() for s in sources for m in _LOADED.finditer(s) for p in m[1].split(",")}
     for s in sources:
         if m := _CLASS.search(s):
@@ -164,6 +166,10 @@ def lacks_package(sources: list[str], name: str) -> bool:
 
 
 def load_package(name: str) -> str:
+    if name == "form":
+        from .fields import FORM
+
+        return FORM
     return "\\usepackage[normalem]{ulem}" if name == "ulem" else f"\\usepackage{{{name}}}"
 
 

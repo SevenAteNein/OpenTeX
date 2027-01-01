@@ -35,17 +35,34 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core import assets as A
+from opentex.core import fields
 from opentex.core.i18n import N, tr
 
 from .attached import Attached
+from .dialogs import TextCheck
 from .motion import SmoothTabBar
 from .theme import Colors, mono_family
 from .widgets import Dropdown, FlowLayout, Menu, Segmented, Stepper
 
 PICTURES = (".png", ".jpg", ".jpeg", ".pdf", ".eps")
 TYPST_PICTURES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp", ".pdf")
-KINDS = ("figure", "table", "ornament")
-TABS = (N("Figures"), N("Tables"), N("Fleurons & dingbats"))
+KINDS = ("figure", "table", "ornament", "field")
+TABS = (N("Figures"), N("Tables"), N("Fleurons & dingbats"), N("Forms & fields"))
+FIELDS = {
+    "text": N("Text (filled in on the screen)"), "check": N("Box to tick (on the screen)"), "choice": N("Choice from a list (on the screen)"),
+    "blank": N("Line to write on"), "tick": N("Box to tick with a pen"), "letters": N("A box for each letter"), "sign": N("Line to sign on"),
+}  # fmt: skip
+HAS = {
+    "text": ("label", "name", "width", "height", "preset", "about", "most", "boxes", "required"), "check": ("label", "name", "about", "on", "required"),
+    "choice": ("label", "name", "width", "choices", "preset", "about", "required"), "blank": ("width",), "tick": (), "letters": ("count",), "sign": ("label", "width"),
+}  # fmt: skip
+ABOUT_FIELDS = {
+    "filled": N("PDF viewers fill this in, and programs can read the data out of the PDF by their name."),
+    "blank": N("Write its name before it in the source, such as “Name:”. “Parse a file” knows such a line again in a PDF."),
+    "tick": N("Write what it is for behind it."),
+    "letters": N("Programs that read handwriting (OCR) do best with one box for each letter or digit."),
+    "sign": N("What stands below the line, such as “Signature”, is its label."),
+}
 PLACES = {
     "float": N("Where TeX finds room"),
     "here": N("Exactly here"),
@@ -244,7 +261,7 @@ class AssetWizard(Attached):
         side.addWidget(self.list, 1)
 
         self.pages = QStackedWidget()
-        for page in (self._figure_page(), self._table_page(), self._ornament_page()):
+        for page in (self._figure_page(), self._table_page(), self._ornament_page(), self._field_page()):
             area = QScrollArea()
             area.setObjectName("assetPage")
             area.setFrameShape(QScrollArea.NoFrame)
@@ -567,6 +584,126 @@ class AssetWizard(Attached):
         lay.addStretch(1)
         return page
 
+    # ── forms and fields ──
+
+    def _field_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("assetForm")
+        form = QFormLayout(page)
+        form.setContentsMargins(0, 2, 12, 8)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(9)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.sort = Dropdown()
+        self.sort.setAccessibleName(tr("Kind of field"))
+        for env in fields.envs("typst" if self.typst else "latex"):
+            self.sort.addItem(tr(FIELDS[env]), env)
+        self.sort.activated.connect(lambda _i: self._fill())
+        form.addRow(tr("Kind"), self.sort)
+        self.field_form, self.q, self.q_rows = form, {}, {}
+        for key, name, hint in (
+            ("label", N("Label"), N("What stands before it: Name, Date of birth")),
+            ("name", N("Name of the data"), N("Made of the label")),
+            ("width", N("Width"), "4 cm"),
+            ("height", N("Height"), N("Several lines: 3 cm")),
+            ("choices", N("Choices"), N("With commas between them: yes, no, perhaps")),
+            ("preset", N("Filled in already"), N("Nothing")),
+            ("about", N("Description"), N("For those who cannot see the form")),
+        ):
+            e = self._line(tr(name), lambda text, key=key: self._field(key, text), tr(hint) if " " in hint and not hint[0].isdigit() else hint)
+            self.q[key] = e
+            self._row_of(key, tr(name), e)
+        for key, name, most in (("most", N("Letters at most"), 200), ("count", N("Number of boxes"), 60)):
+            n = Stepper(minimum=0 if key == "most" else 1, maximum=most)
+            n.setAccessibleName(tr(name))
+            if key == "most":
+                n.setSpecialValueText(tr("Any"))
+            else:
+                n.setValue(8)
+            n.valueChanged.connect(lambda v, key=key: self._field(key, v))
+            self.q[key] = n
+            self._row_of(key, tr(name), n)
+        for key, name in (("boxes", N("A box for each letter")), ("required", N("Has to be filled in")), ("on", N("Ticked from the beginning"))):
+            c = TextCheck(tr(name), False)
+            c.box.toggled.connect(lambda on, key=key: self._field(key, on))
+            self.q[key] = c
+            self._row_of(key, "", c)
+        self.field_note = QLabel()
+        self.field_note.setObjectName("muted")
+        self.field_note.setWordWrap(True)
+        form.addRow("", self.field_note)
+        return page
+
+    def _row_of(self, key: str, name: str, w: QWidget) -> None:
+        label = QLabel(name)
+        row = QWidget()
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(w)
+        if isinstance(w, Stepper):
+            lay.addStretch(1)
+        self.field_form.addRow(label, row)
+        self.q_rows[key] = (label, row)
+
+    def _show_field(self, key: str, on: bool) -> None:
+        for w in self.q_rows[key]:
+            w.setVisible(on)
+
+    def _field_values(self) -> dict:
+        v = {}
+        for key, w in self.q.items():
+            said = w.value() if isinstance(w, Stepper) else w.isChecked() if isinstance(w, TextCheck) else w.text().strip()
+            if key in ("width", "height") and said:
+                said = tex_width(said, "%" if self.typst else "\\linewidth") or ""
+            v[key] = said
+        if not v["name"]:
+            taken = {o.options.get("name") for o in self.all if o.kind == "field" and o.options is not None}
+            v["name"] = fields.name_of(v["label"], taken)
+        if v["label"] and self.sort.currentData() in ("text", "choice") and not v["label"].endswith((":", "?")):
+            v["label"] += ": "
+        return v
+
+    def _field(self, key: str, value) -> None:
+        if self._busy:
+            return
+        a = self.asset
+        if a is None:
+            if key == "most":
+                self._show_field("boxes", bool(value) and self.sort.currentData() == "text")
+            return self._preview()
+        if key in ("width", "height") and value:
+            value = tex_width(value, "%" if self.typst else "\\linewidth")
+            if value is None:
+                self.note.setText(tr("A width is a share of the line, such as 80 %, or has a unit, such as 6 cm."))
+                return
+        self._edit(fields.change(self.target.text(), a, key, value))
+
+    def _fill_field(self, text: str, a: A.Asset | None) -> None:
+        if a:
+            self.sort.setCurrentIndex(self.sort.findData(a.env))
+            v = fields.values(text, a)
+            for key, w in self.q.items():
+                if isinstance(w, Stepper):
+                    w.setValue(int(v.get(key) or 0) if str(v.get(key) or 0).isdigit() else 0)
+                elif isinstance(w, TextCheck):
+                    w.box.setChecked(bool(v.get(key)))
+                else:
+                    _say(w, said_width(v.get(key) or "") if key in ("width", "height") else v.get(key) or "")
+        elif self.kind in self._seen:
+            for w in self.q.values():
+                w.setValue(0) if isinstance(w, Stepper) else w.box.setChecked(False) if isinstance(w, TextCheck) else w.clear()
+            self.q["count"].setValue(8)
+        (self._seen.add if a else self._seen.discard)(self.kind)
+        env = self.sort.currentData()
+        self.sort.setEnabled(a is None)
+        for key in self.q:
+            self._show_field(key, key in HAS[env] and (key != "boxes" or self.q["most"].value() > 0))
+        self.field_note.setText(tr(ABOUT_FIELDS["filled" if env in fields.FILLED else env]))
+        self.b_ok.setVisible(a is None)
+        self.b_remove.setVisible(a is not None)
+        self._busy = False
+        self._preview()
+
     # ── what is in the file ──
 
     @property
@@ -608,7 +745,7 @@ class AssetWizard(Attached):
             self.at = None
         self._busy = True
         self.list.clear()
-        new = QListWidgetItem({"figure": tr("New figure"), "table": tr("New table"), "ornament": tr("New ornament")}[self.kind])
+        new = QListWidgetItem({"figure": tr("New figure"), "table": tr("New table"), "ornament": tr("New ornament"), "field": tr("New field")}[self.kind])
         new.setData(Qt.UserRole, None)
         f = new.font()
         f.setBold(True)
@@ -617,7 +754,7 @@ class AssetWizard(Attached):
         self.list.addItem(new)
         for n, a in enumerate(self.all):
             if a.kind == self.kind:
-                name = a.title(text) or {"figure": tr("Figure"), "table": tr("Table")}.get(a.kind, a.env)
+                name = a.title(text) or {"figure": tr("Figure"), "table": tr("Table"), "field": tr(FIELDS.get(a.env, a.env))}.get(a.kind, a.env)
                 entry = self._entry(text, a) if a.kind == "ornament" else None
                 item = QListWidgetItem(f"{tr(GROUPS[entry['group']]) if entry else name}\n{tr('Line {n}', n=a.line)}")
                 if entry:
@@ -672,7 +809,9 @@ class AssetWizard(Attached):
     def _fill(self) -> None:
         self._busy = True
         text, a = self.target.text(), self.asset
-        if self.kind == "ornament":
+        if self.kind == "field":
+            self._fill_field(text, a)
+        elif self.kind == "ornament":
             self._fill_ornament(text, a)
         else:
             w = self.fields
@@ -1246,6 +1385,8 @@ class AssetWizard(Attached):
     # ── a new one ──
 
     def _made(self) -> str:
+        if self.kind == "field":
+            return fields.make(self.sort.currentData(), self._field_values(), "typst" if self.typst else "latex")
         if self.kind == "ornament":
             code = self.picker.property("code") or ""
             if self.typst:
@@ -1293,7 +1434,7 @@ class AssetWizard(Attached):
             self._ornament_file(known()[bare(self.picker.property("code"))])
         ed = self.target
         cur = ed.textCursor()
-        in_line = self.how.currentData() == "line" if self.kind == "ornament" else self.fields["place"].currentData() == "inline"
+        in_line = True if self.kind == "field" else self.how.currentData() == "line" if self.kind == "ornament" else self.fields["place"].currentData() == "inline"
         text = ed.text()
         cur.setPosition(cur.selectionEnd())
         ed.setTextCursor(cur)

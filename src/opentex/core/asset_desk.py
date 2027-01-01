@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import assets
+from . import assets, fields
 
 SIDES = ("left", "center", "right")
 
@@ -25,6 +25,11 @@ def start(kind: str, dialect: str, files: list[str] | None = None) -> str:
 
 def room(text: str, dialect: str, caret: int, in_line: bool) -> int:
     return assets.room(assets.of(dialect).find_assets(text), text, caret, in_line)
+
+
+def field(env: str, values: dict, dialect: str) -> str:
+    """The source of a new field"""
+    return fields.make(env, values, dialect)
 
 
 def desk(q: dict) -> dict:
@@ -82,6 +87,8 @@ def _of(span, text: str) -> str:
 
 
 def _shown(d, text: str, a: assets.Asset, path: list, which: int) -> dict:
+    if a.kind == "field":
+        return {"env": a.env, "values": fields.values(text, a)}
     if a.kind == "ornament":
         o = a.options
         keys = ("lines", "height", "lhang", "loversize", "lraise", "findent", "nindent", "width")
@@ -130,6 +137,8 @@ def _change(d, text: str, a: assets.Asset, path: list, which: int, what: str, ar
         return d.set_alignment(text, a, args[0])
     if what == "place":
         return d.set_position(text, a, args[0], re.sub(r"[^htbpH!]", "", args[1]))
+    if a.kind == "field":
+        return fields.change(text, a, args[0], args[1]) if what == "field" else []
     if what == "code":  # another ornament
         if a.env == "svg":
             return [(a.values[0].start, a.values[0].end, args[0])]
