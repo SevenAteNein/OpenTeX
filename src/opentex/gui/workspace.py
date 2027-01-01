@@ -58,6 +58,7 @@ from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
 from opentex.core.dialects import class_change, context_heads
+from opentex.core.follow import Followed, newest_like
 from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bibtex
 from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.notstarted import NAMES as PROGRAMS
@@ -183,6 +184,7 @@ class Workspace(QWidget):
     compiled = Signal(object)
     saved = Signal()
     title_changed = Signal()
+    moved = Signal(object)  # the project's folder, to this path
     layout_changed = Signal(int)
     undo_changed = Signal()
     state_changed = Signal(str)  # of compiling: busy, ok, warning, error
@@ -195,6 +197,10 @@ class Workspace(QWidget):
         self.setObjectName("page")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.project = project
+        self._followed: dict[CodeEditor, Followed] = {}  # so that they are found again when somebody renames or moves them
+        self._root = Followed(project.root)
+        self._missed: set[str] = set()
+        self._lost = self._touched = False
         self.settings = settings
         self.colors = colors
         self.editors: dict[str, CodeEditor] = {}
@@ -644,6 +650,7 @@ class Workspace(QWidget):
             ed.context_provider = self._complete
             ed.verticalScrollBar().valueChanged.connect(lambda _v, e=ed: self.linked.editor_scrolled(e))
             self.editors[rel] = ed
+            self._follow_file(ed)
             self._add_tab(ed, rel)
             self._apply_diagnostics(ed)
             ed.comment_wanted.connect(self.begin_comment)
@@ -745,6 +752,8 @@ class Workspace(QWidget):
         for k, v in list(self.editors.items()):
             if v is ed:
                 del self.editors[k]
+        if f := self._followed.pop(ed, None):
+            f.let_go()
         ed.deleteLater()
         return True
 
@@ -768,9 +777,122 @@ class Workspace(QWidget):
     def save_editor(self, ed: CodeEditor, who: Author | None = None) -> None:
         if not ed.path:
             return
-        ed.path.write_text(ed.text(), encoding="utf-8", newline="")
+        if not ed.path.exists():
+            self.follow()
+        if ed not in self.editors.values():  # it was closed meanwhile
+            return
+        if self._lost:  # the folder is gone, and nobody knows where to
+            return
+        try:
+            ed.path.parent.mkdir(parents=True, exist_ok=True)
+            ed.path.write_text(ed.text(), encoding="utf-8", newline="")
+        except OSError as e:
+            self.flash(tr("Could not save {name}: {error}", name=ed.path.name, error=e.strerror or e), 15000)
+            return
+        if f := self._followed.get(ed):
+            f.grasp(ed.path)
+        self._touched = True
+        if self.rel(ed.path) == self.project.meta.main and self.name_from_source():
+            self.title_changed.emit()
         ed.document().setModified(False)
         self.prov.wrote(self.rel(ed.path), ed.text(), who or self._me())
+
+    def touched(self) -> bool:
+        """Whether something has been written here since the project was opened"""
+        return self._touched or self.is_dirty()
+
+    def name_from_source(self) -> bool:
+        return self.project.name_from(self._text_of(self.project.meta.main) or "")
+
+    def follow(self) -> bool:
+        """Files that somebody has renamed or moved outside of OpenTeX stay open, at their new place. Whether there were any"""
+        root = self.project.root
+        if not root.is_dir():
+            to = self._root.where((Path(self.settings.projects_dir),))
+            if to is None:
+                if not self._lost:
+                    self._lost = True
+                    self.flash(tr("The project's folder is gone: {folder}. What is open here is not saved any more.", folder=str(root)), 60000)
+                return False
+            self._lost = False
+            self.project.root = to
+            for rel, ed in self.editors.items():
+                ed.path = to / rel
+            self.moved.emit(to)
+            return False
+        self._lost = False
+        found = False
+        for rel, ed in list(self.editors.items()):
+            if (root / rel).exists() or rel not in self.editors:
+                continue
+            f = self._followed.get(ed)
+            to = f.where() if f else None
+            if to is not None and root not in to.resolve().parents:
+                self._left_project(rel, ed, to.resolve())
+                found = True
+                continue
+            new = self.rel(to) if to is not None else newest_like(root, self.project.files(), set(self.editors), rel, ed.text())
+            if new is None:
+                if rel not in self._missed:
+                    self._missed.add(rel)
+                    self.flash(tr("{name} was deleted. Its text is still here: change something, and it is saved again.", name=Path(rel).name), 15000)
+                continue
+            self._is_called(rel, new)
+            self.flash(tr("{old} is called {new} now, and stays open.", old=rel, new=new), 8000)
+            found = True
+        main = self.project.meta.main
+        if found or not (root / main).exists():
+            self.rebuild_index()
+            self.title_changed.emit()
+        return found
+
+    def _is_called(self, rel: str, new: str) -> None:
+        """An open file has another name within the project."""
+        self.track_comments()
+        ed = self.editors.pop(rel)
+        ed.path = self.project.root / new
+        self.editors[new] = ed
+        self._follow_file(ed)
+        self._missed.discard(rel)
+        i = self.tabs.indexOf(ed)
+        self.tabs.setTabToolTip(i, new)
+        self._update_tab_title(ed)
+        self.prov.renamed([(rel, new)], self._me())
+        if self.comments.renamed(rel, new):
+            self._comments_changed()
+        if self.project.meta.main == rel:
+            self.set_main(new)
+
+    def _left_project(self, rel: str, ed: CodeEditor, to: Path) -> None:
+        """Somebody has moved an open file into another folder."""
+        if rel in self._missed:
+            return
+        self._missed.add(rel)
+        box = QMessageBox(QMessageBox.Question, tr("{name} was moved", name=Path(rel).name), tr("“{name}” is in another folder now:\n{folder}", name=to.name, folder=str(to.parent)), parent=self)
+        there = box.addButton(tr("Open It There"), QMessageBox.AcceptRole)
+        back = box.addButton(tr("Keep a Copy Here"), QMessageBox.ActionRole)
+        box.addButton(tr("Close It"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is back:
+            self._followed.pop(ed, None)
+            self._missed.discard(rel)
+            self.save_editor(ed)
+            self._follow_file(ed)
+            return
+        text, changed = ed.text(), ed.document().isModified()
+        if changed:
+            to.write_text(text, encoding="utf-8", newline="")
+            ed.document().setModified(False)
+        self.close_tab(self.tabs.indexOf(ed))
+        if box.clickedButton() is there and hasattr(self.window(), "open_path"):
+            QTimer.singleShot(0, self.window(), lambda w=self.window(): w.open_path(str(to)))
+
+    def _follow_file(self, ed: CodeEditor) -> None:
+        if ed.path:
+            if ed in self._followed:
+                self._followed[ed].grasp(ed.path)
+            else:
+                self._followed[ed] = Followed(ed.path)
 
     def distrust(self) -> None:
         """Somebody else than the user changes the project: until it is opened again, it must not run commands."""
@@ -800,6 +922,10 @@ class Workspace(QWidget):
         self._slow = 0
 
     def save_all(self, compile_after: bool | None = None, wait: bool = False, live: bool = False) -> None:
+        if not self.project.root.is_dir():
+            self.follow()  # if it was moved, another workspace has taken over by now
+            if self._over or self._lost:
+                return
         saved = False
         for w in self.texmacs_pages():
             w.save(wait)
@@ -972,6 +1098,7 @@ class Workspace(QWidget):
                 nrel = self.rel(new) + rel[len(old_rel) :]
                 ed.path = self.project.root / nrel
                 self.editors[nrel] = self.editors.pop(rel)
+                self._follow_file(ed)
                 self._update_tab_title(ed)
         if self.comments.renamed(old_rel, self.rel(new)):
             self._comments_changed()
@@ -2253,6 +2380,8 @@ class Workspace(QWidget):
         self.prov.scan({rel for rel, ed in self.editors.items() if ed.document().isModified()}, self._me())
         for rel, ed in self.editors.items():
             p = self.project.root / rel
+            if f := self._followed.get(ed):
+                f.grasp(p)  # another program may have replaced it
             if p.is_file() and not ed.document().isModified():
                 text = self.project.glance(rel)
                 if text is None:  # taken off this computer again: what is in the editor is the same
@@ -2271,6 +2400,8 @@ class Workspace(QWidget):
             self.set_session(None)
         self.save_all(compile_after=False)
         self._over = True
+        for f in (self._root, *self._followed.values()):
+            f.let_go()
         self.fetcher.stop()
         self._pending_compile = False
         for timer in self.findChildren(QTimer):  # an autosave that is still due would compile

@@ -296,8 +296,7 @@ class Dashboard(QWidget):
         p = Project(root)
         name, ok = QInputDialog.getText(self, tr("Rename project"), tr("Name:"), text=p.name)
         if ok and name.strip():
-            p.meta.name = name.strip()
-            p.save_meta()
+            p.rename(name)
             self.refresh()
 
     def _export(self, root: Path):

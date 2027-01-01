@@ -111,7 +111,6 @@ def _foreign(d: dict, may: Callable[[str], bool], later: float) -> Entry:
 class Provenance:
     def __init__(self, project: Project):
         self.p = project
-        self.dir = project.meta_dir / "provenance"
         self.entries: list[Entry] = []
         self.texts: dict[str, str] = {}  # the texts as they were last seen
         self._stamps: dict[str, tuple] = {}
@@ -139,6 +138,10 @@ class Provenance:
             self.texts[rel] = text
 
     # ── what happens ──
+
+    @property
+    def dir(self) -> Path:  # the project may be moved
+        return self.p.meta_dir / "provenance"
 
     def wrote(self, rel: str, text: str, by: Author, action: str = EDITED) -> None:
         """`rel` has this text now, through `by`."""

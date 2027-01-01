@@ -59,4 +59,4 @@ def test_a_card_gives_way_under_the_cursor():
     r = card.page_rect()
     t = card._transform(r)
     high = lambda x: t.map(QPointF(x, r.bottom())).y() - t.map(QPointF(x, r.top())).y()  # noqa: E731
-    assert high(r.right()) < high(r.left())  # the cursor is on the right, and that side is farther away
+    assert high(r.right()) < high(r.left())  

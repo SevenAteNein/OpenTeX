@@ -19,6 +19,7 @@ from typing import Iterator
 
 from . import cloud
 from .latex import parse_magic_comments
+from .naming import title_in
 from .templates import ENGINES, Template, get_template, write_template
 
 META_DIR = ".opentex"
@@ -101,6 +102,8 @@ class ProjectMeta:
     template: str | None = None
     created: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
+    named: str = ""  # who gave the name: "" the user; "folder" it is the folder's; "template" nobody yet, so it is asked for
+    first_title: str = ""  # what the template had in \title, which is no name that somebody has chosen
 
     @classmethod
     def from_dict(cls, d: dict) -> "ProjectMeta":
@@ -172,7 +175,7 @@ class Project:
                 return meta
             except (ValueError, TypeError):
                 pass
-        meta = ProjectMeta(name=self.root.name)
+        meta = ProjectMeta(name=self.root.name, named="folder")
         self._detect(meta)
         return meta
 
@@ -212,6 +215,21 @@ class Project:
     @property
     def name(self) -> str:
         return self.meta.name
+
+    def rename(self, name: str) -> None:
+        """A name that somebody has chosen: from now on, the source does not change it."""
+        self.meta.name, self.meta.named = name.strip()[:200] or self.meta.name, ""
+        self.save_meta()
+
+    def name_from(self, text: str) -> bool:
+        """Take the title in the main document for the name, as long as nobody has chosen another one. Whether it changed"""
+        if not self.meta.named:
+            return False
+        title = title_in(text, self.meta.format)
+        if not title or title == self.meta.first_title or title == self.meta.name:
+            return False
+        self.meta.name = title
+        return True
 
     @property
     def main_path(self) -> Path:
@@ -431,7 +449,8 @@ def unique_dir(parent: Path, name: str) -> Path:
     return p
 
 
-def create_project(parent: str | Path, name: str, template: str | Template = "blank") -> Project:
+def create_project(parent: str | Path, name: str, template: str | Template = "blank", named: bool = True) -> Project:
+    """`named`: whether somebody has chosen the name"""
     t = get_template(template) if isinstance(template, str) else template
     if t is None:
         raise KeyError(f"Unknown template: {template}")
@@ -442,6 +461,8 @@ def create_project(parent: str | Path, name: str, template: str | Template = "bl
     write_template(t, root)
     proj = Project(root)
     proj.meta = ProjectMeta(name=name, main=t.main, engine=t.engine, template=t.id, tags=list(t.tags[:3]), format=t.format, bib_tool=t.bib_tool)
+    if not named:
+        proj.meta.named, proj.meta.first_title = "template", title_in(proj.glance(t.main) or "", t.format)
     proj.save_meta()
     return proj
 

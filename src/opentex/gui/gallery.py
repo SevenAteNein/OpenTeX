@@ -657,6 +657,10 @@ class NewProjectDialog(QDialog):
             self._select(self.card("article") or self.grid.cards[0])
         self._fill_categories(self.category())
 
+    def was_named(self) -> bool:
+        """Whether the name is more than what stood in the field"""
+        return self.name.isModified() and bool(self.name.text().strip())
+
     def result_value(self) -> tuple[str, str]:
         return (self.name.text().strip() or tr("Untitled"), self.selected.id if self.selected else "blank")
 

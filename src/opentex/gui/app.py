@@ -7,14 +7,16 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QCursor, QDesktopServices, QFontDatabase, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMenuBar,
@@ -92,16 +94,64 @@ class TitleBar(QToolBar):
 
 
 class TitleText(QWidget):
-    """The project and where it is, in the middle of the row. That is the middle of what one sees of the
+    """The project and where it is, in the middle of the row. A double click on its name changes it. That is the middle of what one sees of the
     letters: the space a font has above and below them is not the same, and differs from font to font."""
+
+    changed = Signal(str)
 
     def __init__(self, title: QLabel, subtitle: QLabel, side: int):
         super().__init__()
+        self.can_change = lambda: False
         self.title, self.subtitle, self.side = title, subtitle, side
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         for label in (title, subtitle):
             label.setParent(self)
             label.setAlignment(Qt.AlignCenter)
+        title.installEventFilter(self)
+        self.field = QLineEdit(self)  # in the place of the title while it is changed
+        self.field.setObjectName("titleField")
+        self.field.setAlignment(Qt.AlignCenter)
+        self.field.setMaxLength(200)
+        self.field.hide()
+        self.field.editingFinished.connect(self._done)
+        self.field.installEventFilter(self)
+
+    def _at(self, at: QPoint) -> bool:
+        """Whether the title's own words are there, and not only its row"""
+        wide = self.title.fontMetrics().horizontalAdvance(self.title.text())
+        return abs(at.x() - self.title.width() / 2) < wide / 2 + 8
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802
+        if obj is self.title and self.can_change():
+            if ev.type() == QEvent.MouseButtonPress and self._at(ev.position().toPoint()) and ev.button() == Qt.LeftButton:
+                return True  # else a double click would first begin to move the window
+            if ev.type() == QEvent.MouseButtonDblClick and self._at(ev.position().toPoint()):
+                self.begin()
+                return True
+        elif obj is self.field and ev.type() == QEvent.KeyPress and ev.key() == Qt.Key_Escape:
+            self.field.setText(self.title.text())
+            self._done()
+            return True
+        return super().eventFilter(obj, ev)
+
+    def begin(self) -> None:
+        g = self.title.geometry()
+        wide = min(g.width(), max(260, self.title.fontMetrics().horizontalAdvance(self.title.text()) + 60))
+        self.field.setFont(self.title.font())
+        self.field.setText(self.title.text())
+        self.field.setGeometry(g.center().x() - wide // 2, max(0, g.center().y() - 14), wide, 28)
+        self.field.show()
+        self.field.raise_()
+        self.field.setFocus()
+        self.field.selectAll()
+
+    def _done(self) -> None:
+        if self.field.isHidden():
+            return
+        self.field.hide()
+        name = self.field.text().strip()
+        if name and name != self.title.text():
+            self.changed.emit(name)
 
     def _heights(self) -> tuple[int, int]:
         return self.title.sizeHint().height(), 0 if self.subtitle.isHidden() else self.subtitle.sizeHint().height()
@@ -215,6 +265,7 @@ class MainWindow(QMainWindow):
 
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(lambda _p: QTimer.singleShot(200, self._external_change))
+        self.watcher.directoryChanged.connect(lambda _p: QTimer.singleShot(250, self._files_moved))
 
         self.registry = load_plugins(Registry(), host=self, disabled=settings.disabled_plugins)
         self._build_actions()
@@ -254,7 +305,7 @@ class MainWindow(QMainWindow):
             A(tr("Export as {format}…", format=tr(name)), lambda _=False, fmt=fmt: self.exporter.ask(fmt)) for fmt, name in EXPORTS.items()
         ]
         self.a_close = A(tr("Close project"), self.close_project, "Ctrl+Shift+W")
-        self.a_save = A(tr("Save"), lambda: self.ws and self.ws.save_all(), QKeySequence.Save)
+        self.a_save = A(tr("Save"), self.save, QKeySequence.Save)
         self.a_as_template = A(tr("Save as a custom template…"), self.save_as_template)
         self.a_new_file = A(tr("New file…"), lambda: self.ws and self.ws.new_file(), "Ctrl+N")
         self.a_compile = A(tr("Compile"), self.toggle_compile, "Ctrl+Return", tr("Compile (Ctrl+Enter)"))
@@ -517,7 +568,10 @@ class MainWindow(QMainWindow):
         self.subtitle_label.setObjectName("windowSubtitle")
         self.subtitle_label.setTextFormat(Qt.RichText)
         self.title_line = FadeLine()
-        bar.addWidget(TitleText(self.title_label, self.subtitle_label, side))
+        text = self.title_text = TitleText(self.title_label, self.subtitle_label, side)
+        text.can_change = lambda: self.workspace is not None
+        text.changed.connect(self.rename_project)
+        bar.addWidget(text)
         bar.line = self.title_line
         self.title_line.setParent(bar)
 
@@ -1042,6 +1096,7 @@ class MainWindow(QMainWindow):
         self.workspace = Workspace(project, self.settings, self.colors)
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
+        self.workspace.moved.connect(self._moved)
         self.workspace.layout_changed.connect(self._layout_changed)
         self.workspace.undo_changed.connect(self._show_undo)
         self.auto_status.set_state("ok")
@@ -1116,9 +1171,57 @@ class MainWindow(QMainWindow):
         self.settings.tex_declined = True
         self.settings.save()
 
+    def rename_project(self, name: str) -> None:
+        if self.workspace:
+            self.workspace.project.rename(name)
+            self._sync_ui()
+
+    def save(self) -> None:
+        if self.workspace:
+            self.ask_name()
+            self.workspace.save_all()
+
+    def ask_name(self) -> None:
+        """Once, before something is saved for good in a project that nobody has given a name yet"""
+        ws = self.workspace
+        meta = ws.project.meta
+        if meta.named != "template" or not ws.touched():
+            return
+        ws.name_from_source()
+        box = QInputDialog(self)
+        box.setWindowTitle(tr("Name of the document"))
+        box.setLabelText(tr("What is this document to be called?"))
+        box.setTextValue(meta.name)
+        box.setOkButtonText(tr("Save"))
+        box.setCancelButtonText(tr("Not now"))
+        box.resize(440, box.sizeHint().height())
+        if sheet.run(box, self, self.colors.border):
+            ws.project.rename(box.textValue())
+        else:
+            meta.named = "folder"  # the title in the source still gives it one, and nobody is asked again
+            ws.project.save_meta()
+        self._sync_ui()
+
+    def _moved(self, to: Path) -> None:
+        """The project's folder is elsewhere now: go on there, with the same files open."""
+        ws = self.workspace
+        rels = [ws.rel(w.path) for i in range(ws.tabs.count()) if (w := ws.tabs.widget(i)).path]
+        front, ed = ws.current_rel(), ws.current_editor()
+        line = ed.current_line() if ed else None
+        old = str(ws.project.root)
+        self.settings.recent_projects = [r for r in self.settings.recent_projects if r != old]
+        self.open_project(str(to))
+        if self.workspace and self.workspace is not ws:
+            for rel in rels:
+                self.workspace.open_file(rel)
+            if front:
+                self.workspace.open_file(front, line)
+            self.flash(tr("The project was moved, and OpenTeX follows it: {folder}", folder=str(to)), 9000)
+
     def close_project(self, go_home: bool = True):
         if not self.workspace:
             return
+        self.ask_name()
         self.registry.emit("project-closed", self.workspace)
         self.workspace.shutdown()
 
@@ -1126,8 +1229,8 @@ class MainWindow(QMainWindow):
             self.stack.removeWidget(self.workspace)
             self.workspace.deleteLater()
             self.workspace = None
-            if self.watcher.files():
-                self.watcher.removePaths(self.watcher.files())
+            if old := [*self.watcher.files(), *self.watcher.directories()]:
+                self.watcher.removePaths(old)
             if go_home:
                 self.dashboard.refresh()
                 self.stack.setCurrentWidget(self.dashboard)
@@ -1139,8 +1242,8 @@ class MainWindow(QMainWindow):
             leave()
 
     def _watch(self):
-        if self.watcher.files():
-            self.watcher.removePaths(self.watcher.files())
+        if old := [*self.watcher.files(), *self.watcher.directories()]:
+            self.watcher.removePaths(old)
         if self.workspace:
             files = [
                 str(self.workspace.project.root / f)
@@ -1149,8 +1252,16 @@ class MainWindow(QMainWindow):
             ]
             if files:
                 self.watcher.addPaths(files[:500])
+            folders = {str(Path(f).parent) for f in files[:500]} | {str(self.workspace.project.root), str(self.workspace.project.root.parent)}
+            self.watcher.addPaths(sorted(folders)[:200])
+
+    def _files_moved(self):
+        if self.workspace and self.workspace.follow():
+            self._watch()
 
     def _external_change(self):
+        if self.workspace:
+            self.workspace.follow()
         if self.workspace:
             self.workspace.reload_from_disk()
             self.workspace.follow_texmacs()
@@ -1161,7 +1272,7 @@ class MainWindow(QMainWindow):
         if sheet.run(dlg, self, self.colors.border):
             name, template = dlg.result_value()
             try:
-                p = create_project(self.settings.projects_dir, name, template)
+                p = create_project(self.settings.projects_dir, name, template, dlg.was_named())
             except OSError as e:
                 QMessageBox.warning(self, APP_NAME, tr("Could not create the project:\n{error}", error=e))
                 return
@@ -1377,8 +1488,6 @@ class MainWindow(QMainWindow):
         )
 
     def join_dialog(self):
-        from PySide6.QtWidgets import QInputDialog
-
         text, ok = QInputDialog.getText(self, tr("Join a live co-working session"), tr("Invitation address, with or without opentex:// at the start:"))
         if ok and text.strip():
             self.join(text.strip())
@@ -1456,16 +1565,12 @@ class MainWindow(QMainWindow):
             self.flash(tr("Build files removed."), 4000)
 
     def go_to_line(self):
-        from PySide6.QtWidgets import QInputDialog
-
         if self.ed:
             n, ok = QInputDialog.getInt(self, tr("Go to line"), tr("Line:"), self.ed.current_line(), 1, self.ed.blockCount())
             if ok:
                 self.ed.go_to_line(n)
 
     def save_version(self):
-        from PySide6.QtWidgets import QInputDialog
-
         if not self.workspace:
             return
         label, ok = QInputDialog.getText(self, tr("Save version"), tr("Label (optional):"))
@@ -1722,6 +1827,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):  # noqa: N802
         self._drop_settings()
         self.tex.shutdown()
+        if self.workspace:
+            self.ask_name()
         self.mcp.stop()
         if self.workspace:
             self.workspace.shutdown()

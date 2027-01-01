@@ -113,7 +113,6 @@ class Comments:
 
     def __init__(self, project: Project):
         self.project = project
-        self.dir = project.meta_dir
         self.all: dict[str, Comment] = {}
         for name in (SHARED, PRIVATE):
             path = self.dir / name
@@ -131,6 +130,10 @@ class Comments:
                     continue
                 c.private = name == PRIVATE
                 self.all[c.id] = c
+
+    @property
+    def dir(self) -> Path:  # the project may be moved
+        return self.project.meta_dir
 
     @staticmethod
     def _set_aside(path: Path) -> None:
