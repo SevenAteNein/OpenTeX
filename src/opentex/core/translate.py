@@ -333,6 +333,8 @@ def _write(doc: dict, target: Path, language: str, fmt: str, engine: str, work: 
     text = target.read_text(encoding="utf-8")
     if language == "typst":
         text = tree.in_the_middle(text)
+        # Older versions of Pandoc, such as Ubuntu's, write citations as Typst had them before 0.9.
+        text = re.sub(r'#cite\(((?:"[^"\n]+"(?:,\s*)?)+)\)', lambda m: " ".join(f"#cite(<{k}>)" for k in re.findall(r'"([^"]+)"', m[1])), text)
         # Pandoc escapes file names as if they were prose.
         text = _TYPST_FORMULA.sub(lambda m: re.sub(_OLD_NAMES, lambda n: n[0] if n[0][0] == '"' else _BY_SIGN[n[1]], m[0]) if m["formula"] else m[0], text)
         text = re.sub(r"^#bibliography\(.*\)$", lambda m: m[0].replace("\\", ""), text, flags=re.M)
