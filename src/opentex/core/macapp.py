@@ -35,7 +35,17 @@ DOCUMENTS = {
             "UTTypeDescription": "TeX document",
             "UTTypeConformsTo": ["public.plain-text"],
             "UTTypeTagSpecification": {"public.filename-extension": ["tex"], "public.mime-type": ["text/x-tex", "application/x-tex"]},
-        }
+        },
+        *(
+            {
+                "UTTypeIdentifier": name, "UTTypeDescription": what, "UTTypeConformsTo": ["public.plain-text"],
+                "UTTypeTagSpecification": {"public.filename-extension": suffixes},
+            }
+            for name, what, suffixes in (
+                ("org.tug.tex.package", "TeX package or class", ["sty", "cls"]), ("org.tug.tex.bibliography", "BibTeX bibliography", ["bib"]),
+                ("app.typst.document", "Typst document", ["typ"]),
+            )
+        ),
     ],
 }
 

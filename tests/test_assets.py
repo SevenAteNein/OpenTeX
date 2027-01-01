@@ -264,7 +264,7 @@ def test_every_template_keeps_all_that_is_not_changed():
     for f in _templates():
         text = f.read_text(encoding="utf-8")
         for n, a in enumerate(found(text)):
-            if a.kind == "ornament":
+            if a.kind in ("ornament", "field"):
                 continue
             seen[a.kind] += 1
             if a.caption:

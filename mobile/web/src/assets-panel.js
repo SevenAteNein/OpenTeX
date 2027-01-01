@@ -2,7 +2,21 @@
 // change to it, comes from the desktop app's own code (assets-worker.js). Offsets are counted in code points there.
 import { $, el } from "./dom.js";
 
-const TABS = [["figure", "Figures"], ["table", "Tables"], ["ornament", "Fleurons & dingbats"]];
+const TABS = [["figure", "Figures"], ["table", "Tables"], ["ornament", "Fleurons & dingbats"], ["field", "Forms & fields"]];
+// As FIELDS and HAS in the desktop app's gui/assets.py
+const FIELDS = {
+  text: "Text (filled in on the screen)", check: "Box to tick (on the screen)", choice: "Choice from a list (on the screen)",
+  blank: "Line to write on", tick: "Box to tick with a pen", letters: "A box for each letter", sign: "Line to sign on",
+};
+const HAS = {
+  text: ["label", "name", "width", "height", "preset", "about", "most", "boxes", "required"], check: ["label", "name", "about", "on", "required"],
+  choice: ["label", "name", "width", "choices", "preset", "about", "required"], blank: ["width"], tick: [], letters: ["count"], sign: ["label", "width"],
+};
+const ASKS = {
+  label: ["Label", "What stands before it: Name, Date of birth"], name: ["Name of the data", "Made of the label"], width: ["Width", "4 cm"], height: ["Height", "Several lines: 3 cm"],
+  choices: ["Choices", "With commas between them: yes, no, perhaps"], preset: ["Filled in already", "Nothing"], about: ["Description", "For those who cannot see the form"],
+  most: ["Letters at most", "Any"], count: ["Number of boxes", "8"], boxes: ["A box for each letter"], required: ["Has to be filled in"], on: ["Ticked from the beginning"],
+};
 const PLACES = {
   float: "Where TeX finds room", here: "Exactly here", left: "On the left, with text around it", right: "On the right, with text around it",
   wide: "Across both columns", inline: "In the line, without a caption", other: "As it is in the source",
@@ -71,7 +85,7 @@ export function texWidth(said, typst, wrapped = false) {
 export async function openAssets(host) {
   const box = $("assets");
   const dialect = host.typst ? "typst" : "latex";
-  const now = { kind: "figure", n: null, path: [], which: 0, draft: "", cell: [0, 0], group: "leaf", chosen: "", how: "line", size: "", wide: "3 cm" };
+  const now = { kind: "figure", n: null, path: [], which: 0, draft: "", cell: [0, 0], group: "leaf", chosen: "", how: "line", size: "", wide: "3 cm", env: host.typst ? "blank" : "text", values: {} };
   let out = null;
   let queue = Promise.resolve();
   const note = (text) => ($("assets-note").textContent = text);
@@ -99,20 +113,21 @@ export async function openAssets(host) {
   }
   const go = guard(async (n, path = []) => {
     Object.assign(now, { n, path, which: 0, cell: [0, 0] });
-    if (n === null) now.draft = now.kind === "table" ? await desk("start", "table", dialect) : "";
+    if (n === null && now.kind === "field") Object.assign(now, { values: {}, draft: await desk("field", now.env, {}, dialect) });
+    else if (n === null) now.draft = now.kind === "table" ? await desk("start", "table", dialect) : "";
     await refresh();
     const item = out.items.find((i) => i.n === n);
     if (item) host.show(item.line);
   });
   const tab = guard(async (kind) => {
-    Object.assign(now, { kind, n: null, path: [], which: 0, draft: kind === "table" ? await desk("start", "table", dialect) : "" });
+    Object.assign(now, { kind, n: null, path: [], which: 0, values: {}, draft: kind === "table" ? await desk("start", "table", dialect) : kind === "field" ? await desk("field", now.env, {}, dialect) : "" });
     await refresh();
   });
 
   // ── the controls ──
   const row = (title, ...controls) => el("div", { className: "row" }, el("span", { textContent: title }), el("div", {}, ...controls.filter(Boolean)));
   const button = (text, do_, set = {}) => el("button", { type: "button", textContent: text, onclick: do_, ...set });
-  const field = (name, value, do_, hint = "", set = {}) => el("input", { ariaLabel: name, value, placeholder: hint, autocomplete: "off", spellcheck: false, onchange: (e) => do_(e.target.value.trim()), ...set });
+  const entry = (name, value, do_, hint = "", set = {}) => el("input", { ariaLabel: name, value, placeholder: hint, autocomplete: "off", spellcheck: false, onchange: (e) => do_(e.target.value.trim()), ...set });
   const pick = (name, options, value, do_) => {
     const s = el("select", { ariaLabel: name, onchange: () => do_(s.value) }, ...options.map(([v, t]) => el("option", { value: v, textContent: t })));
     s.value = value;
@@ -130,10 +145,10 @@ export async function openAssets(host) {
     const inline = shown.place === "inline";
     return [
       row("Position", pick("Position", [...out.places, ...(shown.place === "other" ? ["other"] : [])].map((p) => [p, places[p]]), shown.place, (p) => place(p, shown.where)),
-        (shown.place === "float" || shown.place === "wide") && field("Allowed places", shown.where, (w) => place(shown.place, w), host.typst ? "t, b" : "htbp", { className: "short" })),
+        (shown.place === "float" || shown.place === "wide") && entry("Allowed places", shown.where, (w) => place(shown.place, w), host.typst ? "t, b" : "htbp", { className: "short" })),
       !inline && out.spread && row("Alignment", segments("Alignment", [["left", "Left"], ["center", "Middle"], ["right", "Right"]], shown.side, (s) => change("side", s))),
-      !inline && row(shown.each ? "Caption for all" : "Caption", field("Caption", shown.caption, (t) => change("caption", t), "None")),
-      !inline && row("Label", field("Label", shown.label, (t) => change("label", t), now.kind === "figure" ? "fig:…" : "tab:…")),
+      !inline && row(shown.each ? "Caption for all" : "Caption", entry("Caption", shown.caption, (t) => change("caption", t), "None")),
+      !inline && row("Label", entry("Label", shown.label, (t) => change("label", t), now.kind === "figure" ? "fig:…" : "tab:…")),
     ];
   }
 
@@ -176,13 +191,13 @@ export async function openAssets(host) {
         several && pick("Which of the pictures", shown.images.map((n, i) => [String(i), `${i + 1}: ${n.split("/").pop()}`]), String(now.which), (v) => ((now.which = Number(v)), guard(refresh)())),
         name && pick("Picture", files, name, file),
         name && button("Add one beside it…", beside)].filter(Boolean))),
-      name && row("Width", el("input", { type: "range", min: 10, max: 100, value: share ? share[1] : 100, ariaLabel: "Width in percent of the line", onchange: (e) => width(`${e.target.value} %`) }), field("Width", saidWidth(shown.width), width, "Its own", { className: "short" })),
+      name && row("Width", el("input", { type: "range", min: 10, max: 100, value: share ? share[1] : 100, ariaLabel: "Width in percent of the line", onchange: (e) => width(`${e.target.value} %`) }), entry("Width", saidWidth(shown.width), width, "Its own", { className: "short" })),
       several && row("Captions", segments("Captions", [[false, "One for all"], [true, "One for each"]], shown.each, (v) => change("each", v))),
-      shown.each && row("This picture", field("Caption of this picture", shown.own, (t) => change("own", t), "None")),
+      shown.each && row("This picture", entry("Caption of this picture", shown.own, (t) => change("own", t), "None")),
       ...common(shown),
-      name && row("Description", field("Description", shown.alt, (t) => change("option", "alt", t), "For those who cannot see the picture")),
-      name && !host.typst && row("Crop", ...["left", "below", "right", "above"].map((side, i) => field(`Crop: ${side}`, shown.trim[i] === "0" ? "" : shown.trim[i], trim(i), side))),
-      name && !host.typst && row("Rotation", field("Rotation", shown.angle, (t) => change("option", "angle", /^-?[\d.]+$/.test(t) && Number(t) ? t : ""), "0°", { className: "short", inputMode: "numeric" })),
+      name && row("Description", entry("Description", shown.alt, (t) => change("option", "alt", t), "For those who cannot see the picture")),
+      name && !host.typst && row("Crop", ...["left", "below", "right", "above"].map((side, i) => entry(`Crop: ${side}`, shown.trim[i] === "0" ? "" : shown.trim[i], trim(i), side))),
+      name && !host.typst && row("Rotation", entry("Rotation", shown.angle, (t) => change("option", "angle", /^-?[\d.]+$/.test(t) && Number(t) ? t : ""), "0°", { className: "short", inputMode: "numeric" })),
     ];
   }
 
@@ -244,7 +259,7 @@ export async function openAssets(host) {
     if (shown?.env === "lettrine" || shown?.env === "dropcap") {
       const o = shown.options;
       const tall = host.typst ? "height" : "lines";
-      const option = (key, name, hint) => row(name, field(name, o[key], (v) => change("option", key, v), hint, { className: "mid" }));
+      const option = (key, name, hint) => row(name, entry(name, o[key], (v) => change("option", key, v), hint, { className: "mid" }));
       return [option(tall, "Height in lines", "2"), ...(host.typst ? [] : [option("lhang", "Into the margin", "0 to 1: how much of the letter"), option("loversize", "Larger by", "0.1 is a tenth"), option("lraise", "Raised by", "0.1 is a tenth"), option("findent", "Space after it", "2pt"), option("nindent", "Indent of the next lines", "0pt")])];
     }
     const item = out.items.find((i) => i.n === now.n);
@@ -270,13 +285,45 @@ export async function openAssets(host) {
       el("div", { id: "assets-how" }, ...[pick("Kind of ornament", groups, now.group, (g) => ((now.group = g), guard(refresh)())),
         now.n === null && pick("Where the ornament goes", [["line", "In the line"], ["break", "Between paragraphs"]], now.how, (v) => (now.how = v)),
         now.n === null && !drawn && pick("Size", [["", "As the text"], ["large", "Larger"], ["Large", "Large"], ["LARGE", "Very large"], ["Huge", "Huge"]], now.size, (v) => (now.size = v)),
-        drawn && field("Width of the ornament", now.n === null ? now.wide : shown.options.width, wide, "3 cm", { className: "short" })].filter(Boolean)),
+        drawn && entry("Width of the ornament", now.n === null ? now.wide : shown.options.width, wide, "3 cm", { className: "short" })].filter(Boolean)),
       el("div", { id: "assets-ornaments" }, ...every.filter((o) => o.group === now.group).map((o) => {
         const b = button("", () => take(o), { className: `${o.w > 2.4 * o.h ? "long" : ""}${bare(o.code) === chosen ? " on" : ""}`, ariaLabel: bare(o.code) });
         b.innerHTML = `<svg viewBox="0 0 ${o.w} ${o.h}" aria-hidden="true"><path fill="currentColor" d="${o.d}"/></svg>`;
         return b;
       })),
     ];
+  }
+  async function field(shown) {
+    const env = shown?.env ?? now.env;
+    const values = shown?.values ?? now.values;
+    const put = guard(async (key, value) => {
+      if ((key === "width" || key === "height") && value) {
+        const size = texWidth(value, host.typst);
+        if (size === null) return note("A width is a share of the line, such as 80 %, or has a unit, such as 6 cm.");
+        value = size;
+      }
+      if (now.n !== null) return void change("field", key, value);
+      now.values = { ...now.values, [key]: value };
+      await sketch();
+    });
+    const kinds = Object.entries(FIELDS).filter(([k]) => !host.typst || ["blank", "tick", "letters", "sign"].includes(k));
+    const number = (key) => key === "most" || key === "count";
+    return [
+      row("Kind", now.n === null ? pick("Kind of field", kinds, env, guard(async (v) => ((now.env = v), await sketch()))) : el("span", { textContent: FIELDS[env] })),
+      ...HAS[env].filter((k) => k !== "boxes" || Number(values.most) > 0).map((key) => {
+        const [name, hint] = ASKS[key];
+        if (!hint) return row("", el("label", { className: "tick" }, el("input", { type: "checkbox", checked: Boolean(values[key]), onchange: (e) => put(key, e.target.checked) }), name));
+        const said = key === "width" || key === "height" ? saidWidth(String(values[key] ?? "")) : String(values[key] || "");
+        return row(name, entry(name, said, (v) => put(key, number(key) ? Number(v) || 0 : v), hint, number(key) ? { className: "short", inputMode: "numeric" } : {}));
+      }),
+    ];
+  }
+  /** The source of the field that is not in the document yet */
+  async function sketch() {
+    const v = { ...now.values };
+    if (v.label && (now.env === "text" || now.env === "choice") && !/[:?]\s*$/.test(v.label)) v.label += ": ";
+    now.draft = await desk("field", now.env, v, dialect);
+    await refresh();
   }
   function made() {
     if (now.kind !== "ornament") return now.draft;
@@ -293,7 +340,7 @@ export async function openAssets(host) {
   }
 
   async function draw(shown) {
-    const words = { figure: "New figure", table: "New table", ornament: "New ornament" };
+    const words = { figure: "New figure", table: "New table", ornament: "New ornament", field: "New field" };
     $("assets-tabs").replaceChildren(...TABS.map(([k, t]) => button(t, () => tab(k), { className: k === now.kind ? "on" : "", role: "tab", ariaSelected: String(k === now.kind) })));
     const same = (n, path) => n === now.n && JSON.stringify(path) === JSON.stringify(now.path);
     $("assets-list").replaceChildren(
@@ -304,7 +351,7 @@ export async function openAssets(host) {
       ]),
     );
     const top = $("assets-form").scrollTop;
-    const rows = now.kind === "ornament" ? await ornament(shown) : now.kind === "table" ? table(shown) : figure(shown);
+    const rows = now.kind === "field" ? await field(shown) : now.kind === "ornament" ? await ornament(shown) : now.kind === "table" ? table(shown) : figure(shown);
     $("assets-form").replaceChildren(...rows.filter(Boolean));
     $("assets-form").scrollTop = top;
     $("assets-ok").hidden = now.n !== null;
@@ -316,12 +363,12 @@ export async function openAssets(host) {
   $("assets-ok").onclick = guard(async () => {
     const code = made();
     if (!code) return;
-    const inLine = now.kind === "ornament" ? now.how === "line" : /^(?:\\includegraphics|#image|\\begin\{tabular|#table)/.test(code);
+    const inLine = now.kind === "field" ? true : now.kind === "ornament" ? now.how === "line" : /^(?:\\includegraphics|#image|\\begin\{tabular|#table)/.test(code);
     const text = host.text();
     const place = await desk("room", text, dialect, [...text.slice(0, host.caret())].length, inLine);
     const at = await host.insert(code, inLine, [...text].slice(0, place).join("").length);
     const next = await desk("desk", { text: host.text(), dialect, kind: now.kind, caret: at });
-    Object.assign(now, { n: next.n, draft: "", chosen: "", path: [] });
+    Object.assign(now, { n: next.n, draft: "", chosen: "", path: [], values: {} });
     if (next.n !== null) await host.apply(host.text(), next.packages, next.imports);
     await refresh();
   });

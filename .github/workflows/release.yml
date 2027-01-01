@@ -41,6 +41,20 @@ jobs:
         run: python packaging/make_tinytex.py
       - name: Build
         run: pyinstaller --noconfirm packaging/opentex.spec
+      # The space bar in Finder: packaging/quicklook
+      - name: Quick Look
+        if: runner.os == 'macOS'
+        run: |
+          packaging/quicklook/build.sh dist/OpenTeX.app
+          swiftc -parse-as-library packaging/quicklook/Preview.swift packaging/quicklook/try.swift -o "$RUNNER_TEMP/try"
+          "$RUNNER_TEMP/try" src/opentex/data/templates/article/files/main.tex > "$RUNNER_TEMP/page.html"
+          grep -q '<h1>How Ideas Spread in Small Networks' "$RUNNER_TEMP/page.html"
+          grep -q '>Discussion</div>' "$RUNNER_TEMP/page.html"
+          grep -q '<span class="command">\\section</span>' "$RUNNER_TEMP/page.html"
+          # Does macOS take it for an extension, and does Finder's program make a preview with it?
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$PWD/dist/OpenTeX.app"
+          pluginkit -a "$PWD/dist/OpenTeX.app/Contents/PlugIns/OpenTeXPreview.appex"; sleep 3
+          pluginkit -m -v -i io.github.sevenatenein.OpenTeX.Preview | tee /dev/stderr | grep -q OpenTeXPreview
       - name: Can it co-work with anywhere?
         shell: bash
         run: test -n "$(find dist -name '*iroh_ffi*' -print | tee /dev/stderr)"

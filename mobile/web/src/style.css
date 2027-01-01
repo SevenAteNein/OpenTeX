@@ -529,6 +529,8 @@ math { font-family: OpenTeXMath, "STIX Two Math", "Noto Sans Math", math; }
 #assets-form .row input.short { flex: none; width: 92px; }
 #assets-form .row input.mid { flex: 0 1 280px; }
 #assets-form input[type="range"] { accent-color: var(--accent); }
+#assets-form .tick { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+#assets-form .tick input { flex: none; min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
 #assets-form .stack { flex: 1; display: grid; gap: 8px; justify-items: start; }
 #assets-form .stack select { width: 100%; }
 #assets-form .choice { display: flex; background: var(--bg); border-radius: 10px; }

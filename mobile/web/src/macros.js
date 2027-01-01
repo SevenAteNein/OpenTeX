@@ -22,6 +22,7 @@ const WITHIN = {
 };
 /** Whether none of the texts loads a package, or something that brings it along */
 export function lacks(texts, name) {
+  if (name === "form") return !texts.some((t) => /\\begin\s*\{Form\}/.test(t)); // no package, but what stands around hyperref's fields
   const there = new Set();
   for (const t of texts) {
     for (const m of t.matchAll(LOADED)) for (const p of m[1].split(",")) there.add(p.trim());
@@ -31,7 +32,8 @@ export function lacks(texts, name) {
   if (name === "ulem" && texts.some((t) => /\\(?:new|renew|provide)command\*?\s*\{?\\sout\b/.test(t))) return false;
   return ![name, ...(WITHIN[name] ?? [])].some((n) => there.has(n));
 }
-export const load = (name) => (name === "ulem" ? "\\usepackage[normalem]{ulem}" : `\\usepackage{${name}}`);
+const FORM = "\\AtBeginDocument{\\begin{Form}}\\AtEndDocument{\\end{Form}}  % around all fields of the form";
+export const load = (name) => (name === "form" ? FORM : name === "ulem" ? "\\usepackage[normalem]{ulem}" : `\\usepackage{${name}}`);
 /** Where a \usepackage can still go; -1 if this is not the file */
 export function preambleEnd(text) {
   const m = /^[^%\n]*?(?=\\begin\s*\{document\})/m.exec(text);
