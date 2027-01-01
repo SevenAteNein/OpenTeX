@@ -1,0 +1,23 @@
+{
+  "id": "memo-texas-house",
+  "name": "Texas House memorandum",
+  "description": "A memo to a member of the Texas House on a bill that is set for a calendar: digest, who is for and against, points of order, and a recommendation.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "texas",
+    "house",
+    "bill"
+  ],
+  "colors": [
+    "#b91c1c",
+    "#1e3a8a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

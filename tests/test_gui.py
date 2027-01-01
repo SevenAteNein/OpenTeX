@@ -79,7 +79,7 @@ def test_gallery_previews_and_tilt(tmp_path):
     assert card._tilt.x() > 0.9 and card._hover > 0.9
     r = card.page_rect()
     height = lambda x: (lambda t: t.map(QPointF(x, r.bottom())).y() - t.map(QPointF(x, r.top())).y())(card._transform(r))  # noqa: E731
-    assert height(r.right()) > height(r.left()) + 2  # the pointer is on the right: that side is nearer
+    assert height(r.right()) < height(r.left()) - 2  # the pointer is on the right, and that side gives way
     img = card.grab().toImage()
     assert not img.isNull()
     card.leaveEvent(None)

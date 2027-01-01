@@ -1,0 +1,23 @@
+{
+  "id": "memo-us-house",
+  "name": "United States House memorandum",
+  "description": "A memo of a House committee's staff to its members before a hearing: when and where, the witnesses, background, and questions to ask.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "house",
+    "congress",
+    "hearing"
+  ],
+  "colors": [
+    "#7f1d1d",
+    "#1e3a8a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

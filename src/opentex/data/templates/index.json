@@ -10,6 +10,12 @@
     "cv",
     "cv-xelatex",
     "formal-letter",
+    "memo-corporate",
+    "memo-academic",
+    "memo-us-senate",
+    "memo-us-house",
+    "memo-texas-senate",
+    "memo-texas-house",
     "cover-letter",
     "statement-of-purpose",
     "book",
@@ -82,6 +88,11 @@
     {
       "id": "letter",
       "label": "Letters"
+    },
+    {
+      "id": "memorandum",
+      "label": "Memoranda",
+      "parent": "letter"
     },
     {
       "id": "thesis",

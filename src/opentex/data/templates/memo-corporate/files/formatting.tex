@@ -1,0 +1,60 @@
+% Formatting for main.tex: packages, page layout, and macros.
+% main.tex loads this file with \input{formatting}, right after \documentclass,
+% so the document itself stays readable. The document's own details stay in
+% main.tex.
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[sfdefault,scale=0.95]{FiraSans}
+\usepackage[scaled=0.9]{FiraMono}
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}  % a4paper outside of North America
+\usepackage{booktabs,tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{memocolour}{HTML}{0F766E}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt plus 1pt}
+\setlist{topsep=2pt,itemsep=2pt,parsep=2pt,leftmargin=1.6em}
+\raggedbottom
+
+% ---- Headings -------------------------------------------------------------------
+\titleformat{\section}{\normalfont\large\bfseries\color{memocolour}}{}{0pt}{}
+\titleformat{\subsection}{\normalfont\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{11pt plus 2pt}{3pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt}{2pt}
+
+% ---- From the second page on, the head says what this is ------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\small\itshape\memosubject}
+\fancyhead[R]{\small Page \thepage\ of \pageref*{LastPage}}
+\fancypagestyle{first}{\fancyhf{}\fancyfoot[C]{\footnotesize\memofoot}}
+\setlength{\headheight}{14pt}
+
+% ---- The head of the memorandum. What is empty in main.tex is left out. ---------
+\makeatletter
+\newcommand{\ifgiven}[2]{\begingroup\edef\x{\detokenize\expandafter{#1}}\ifx\x\@empty\endgroup\else\endgroup#2\fi}
+\makeatother
+\newcommand{\memoline}[2]{\ifgiven{#2}{\textbf{#1} & #2\\[3pt]}}
+\newcommand{\makememo}{%
+  \thispagestyle{first}%
+  {\Large\bfseries\color{memocolour}\memohouse\par}%
+  \ifgiven{\memooffice}{{\small\color{black!65}\memooffice\ifgiven{\memoplace}{ \textbullet\ \memoplace}\par}}%
+  \vspace{16pt}{\LARGE\bfseries Memorandum\par}\vspace{8pt}
+  \begingroup\setlength{\parskip}{0pt}\renewcommand{\arraystretch}{1.08}%
+  \noindent\begin{tabularx}{\textwidth}{@{}l@{\hspace{1.2em}}>{\raggedright\arraybackslash}X@{}}
+    \memoline{To:}{\memoto}%
+    \memoline{From:}{\memofrom}%
+    \memoline{Cc:}{\memocc}%
+    \memoline{Date:}{\memodate}%
+    \memoline{Subject:}{\memosubject}%
+  \end{tabularx}\par\endgroup
+  \vspace{2pt}{\color{memocolour}\hrule height 1.2pt}\vspace{10pt}}

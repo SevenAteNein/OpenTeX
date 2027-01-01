@@ -1,0 +1,23 @@
+{
+  "id": "memo-us-senate",
+  "name": "United States Senate memorandum",
+  "description": "A staff memo to a United States Senator on a bill: bottom line, recommendation, background, arguments on both sides, and where others stand.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "senate",
+    "congress",
+    "policy"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#7f1d1d"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

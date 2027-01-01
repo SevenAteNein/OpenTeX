@@ -1,0 +1,23 @@
+{
+  "id": "memo-texas-senate",
+  "name": "Texas Senate memorandum",
+  "description": "A memo within the Texas Senate on an interim charge: the charge in its own words, findings, current law, and recommendations for the next session.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "texas",
+    "senate",
+    "interim"
+  ],
+  "colors": [
+    "#1e3a8a",
+    "#b91c1c"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

@@ -1,0 +1,56 @@
+% =====================================================================
+%  OpenTeX -- Texas House memorandum
+% ---------------------------------------------------------------------
+%  A memo to a member before a bill is on the floor.
+%  Offices have house styles of their own, and some have letterheads: ask yours.
+%  Names, numbers, and events are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and the head of the memo: formatting.tex
+
+% ---- The head ----------------------------------------------------------------
+\newcommand{\memohouse}{Texas House of Representatives}
+\newcommand{\memooffice}{Office of Representative Jamie Example, District 000}
+\newcommand{\memoplace}{P.O. Box 2910, Austin, Texas 78768}
+\newcommand{\memoto}{Representative Example}
+\newcommand{\memofrom}{Kim Muster, Chief of Staff}
+\newcommand{\memodate}{\today}
+\newcommand{\memosubject}{C.S.H.B.~0000 on the General State Calendar for Tuesday}
+\newcommand{\memofoot}{}
+
+\begin{document}
+\makememo
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+  \textbf{Bill:} & C.S.H.B.~0000 by Sample, relating to the hours of county record offices \\
+  \textbf{Committee:} & County Affairs: 8 ayes, 1 nay \\
+  \textbf{Companion:} & S.B.~0000, referred to committee in the Senate \\
+  \textbf{Fiscal note:} & No significant cost to the state; counties may have some \\
+\end{tabularx}
+
+\section{Recommendation}
+\textbf{Vote aye.} The bill asks county clerks to keep their offices open on one evening a month. Two of
+the three counties in the district do so already.
+
+\section{Digest}
+The bill would require the clerk of a county with more than 50,000 inhabitants to keep the public records
+office open until at least 7~p.m.\ on one weekday of each month. The committee substitute lets a county
+offer an online service instead. It would take effect September~1.
+
+\section{Supporters say}
+People who work during the day cannot reach a clerk. The substitute answers what counties feared about
+the cost, as they can choose the online service.
+
+\section{Opponents say}
+This is one more mandate without money. Counties know best when people need them.
+
+\section{On the floor}
+\begin{itemize}
+  \item \textbf{Amendments:} Doe is expected to raise the limit to 100,000 inhabitants. \emph{Aye} is safe:
+        none of our counties lies between the two.
+  \item \textbf{Points of order:} one on the caption is possible. The parliamentarian has the analysis.
+  \item \textbf{Calls:} eleven for, two against, as of this morning.
+\end{itemize}
+
+\end{document}

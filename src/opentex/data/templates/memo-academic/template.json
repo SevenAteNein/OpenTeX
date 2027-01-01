@@ -1,0 +1,23 @@
+{
+  "id": "memo-academic",
+  "name": "Academic memorandum",
+  "description": "A memo of a university's administration to deans and department heads: what changes and when it takes effect, the policy behind it, and what units have to do.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "university",
+    "academic",
+    "administration"
+  ],
+  "colors": [
+    "#6d28d9",
+    "#312e81"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "memo-corporate",
+  "name": "Corporate memorandum",
+  "description": "The standard memo within a company: To, From, Cc, Date, and Subject, the decision first, then the reasons, a table of costs, and who does what until when.",
+  "category": "memorandum",
+  "engine": "pdflatex",
+  "main": "main.tex",
+  "tags": [
+    "memo",
+    "memorandum",
+    "business",
+    "corporate"
+  ],
+  "colors": [
+    "#0f766e",
+    "#134e4a"
+  ],
+  "files": [
+    "main.tex",
+    "formatting.tex"
+  ]
+}

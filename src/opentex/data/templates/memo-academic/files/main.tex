@@ -1,0 +1,64 @@
+% =====================================================================
+%  OpenTeX -- Academic memorandum
+% ---------------------------------------------------------------------
+%  A memo from a provost, a dean, or a department to those who teach and work at a university.
+%  Leave the braces empty where something does not apply: it is then left out.
+%  Names, numbers, and events are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and the head of the memo: formatting.tex
+
+% ---- The head ----------------------------------------------------------------
+\newcommand{\memohouse}{Example University}
+\newcommand{\memooffice}{Office of the Provost}
+\newcommand{\memoplace}{100 Sample Hall}
+\newcommand{\memoto}{Deans, Directors, and Department Heads}
+\newcommand{\memofrom}{Robin Sample, Ph.D., Provost and Vice President for Academic Affairs}
+\newcommand{\memodate}{\today}
+\newcommand{\memosubject}{Revised calendar for tenure and promotion files}
+\newcommand{\memoeffective}{Academic year 2027--2028}
+\newcommand{\memoaction}{Name a coordinator for your college by February 12}
+\newcommand{\memofoot}{}
+
+\begin{document}
+\makememo
+
+Dear colleagues:
+
+Starting with the academic year 2027--2028, files for tenure and promotion are due three weeks earlier
+than before, and are submitted online only. The criteria do not change. This memorandum says what
+is different, and what your units need to do.
+
+\section{Why we are changing this}
+Last year, the university committee had nineteen working days for 64~files. The Faculty Senate asked for
+more time in its resolution of October~8, and the Council of Deans agreed on November~19.
+
+\section{The new calendar}
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  Step & Until now & From fall 2027 \\
+  \midrule
+  Names of external reviewers & May 15 & May 1 \\
+  File complete in the department & October 1 & September 10 \\
+  Recommendation of the college & December 1 & November 10 \\
+  Decision of the Provost & April 15 & April 1 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section{What units need to do}
+\begin{enumerate}
+  \item \textbf{By February~12:} name a coordinator for the online system.
+  \item \textbf{By March~19:} bring bylaws that contain dates in line with the calendar.
+  \item \textbf{By April~30:} inform all faculty members who plan to submit a file this year.
+\end{enumerate}
+Files that are already under review keep the old calendar. Faculty members whose clock was extended are
+not affected.
+
+\section{Questions}
+Two information sessions will be held on January~27 and February~3, at noon, in 210~Sample Hall. Please write to
+\href{mailto:facultyaffairs@example.edu}{facultyaffairs@example.edu} in the meantime.
+
+\end{document}

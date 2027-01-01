@@ -1,0 +1,68 @@
+% =====================================================================
+%  OpenTeX -- United States Senate memorandum
+% ---------------------------------------------------------------------
+%  A memo from staff to a Senator before a markup or a vote. Busy readers stop after the
+%  first paragraph, so the recommendation stands there. There is no form that the Senate prescribes.
+%  Offices have house styles of their own, and some have letterheads: ask yours.
+%  Names, numbers, and events are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and the head of the memo: formatting.tex
+
+% ---- The head ----------------------------------------------------------------
+\newcommand{\memohouse}{United States Senate}
+\newcommand{\memooffice}{Office of Senator Jordan Example}
+\newcommand{\memoplace}{Washington, DC 20510}
+\newcommand{\memoto}{Senator Example}
+\newcommand{\memofrom}{Alex Sample, Legislative Assistant}
+\newcommand{\memodate}{\today}
+\newcommand{\memosubject}{S.~0000, the Rural Library Broadband Act: markup on Thursday}
+\newcommand{\memofoot}{Internal and deliberative. Not for distribution outside of the office.}
+
+\begin{document}
+\makememo
+
+\section{Bottom line}
+\textbf{Staff recommends that you vote yes} on reporting S.~0000 and that you cosponsor the
+Muster amendment on tribal libraries. The bill costs \$45~million over five years, is paid for, and
+has support from both parties on the committee.
+
+\section{Background}
+The bill creates a grant program for broadband in public libraries that serve fewer than 10,000
+people. It was introduced in March with six cosponsors. The House passed a companion, H.R.~0000,
+by voice vote in June. The two differ in one point: the House bill has no requirement for matching
+funds, and the Senate bill asks for ten percent.
+
+\section{What the bill does}
+\begin{itemize}
+  \item Authorizes \$9~million a year for fiscal years 2027 through 2031 (Section~3).
+  \item Gives priority to counties in which more than 20~percent of households are offline (Section~4).
+  \item Requires a report to Congress after two years (Section~6).
+\end{itemize}
+
+\section{Arguments}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X@{\hspace{1.5em}}>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{For} & \textbf{Against} \\
+  \midrule
+  Libraries are often the only public access in small towns. & Three federal programs already pay for broadband. \\[3pt]
+  The matching share keeps projects realistic. & The match is hard for the poorest counties. \\[3pt]
+  213 libraries at home would qualify. & The report comes too late to change the program. \\
+  \bottomrule
+\end{tabularx}
+
+\section{Where others stand}
+\textbf{Support:} State Library Association, Example Rural Cooperative.\\
+\textbf{Concerns:} Taxpayers for Sample Budgets, about overlap with other programs.\\
+\textbf{Leadership:} no recommendation yet.
+
+\section{Likely amendments}
+\begin{enumerate}
+  \item \textbf{Muster (tribal libraries).} Adds them to the definition of eligible libraries.
+        \emph{Staff recommends yes.}
+  \item \textbf{Doe (strike the match).} Brings the bill in line with the House. \emph{Your call:}
+        county officials at home have asked for it, and it weakens the case on cost.
+\end{enumerate}
+
+\end{document}

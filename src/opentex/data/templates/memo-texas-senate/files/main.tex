@@ -1,0 +1,64 @@
+% =====================================================================
+%  OpenTeX -- Texas Senate memorandum
+% ---------------------------------------------------------------------
+%  A memo on an interim charge. Between two regular sessions, the Lieutenant Governor gives the
+%  committees of the Senate such charges to study.
+%  Offices have house styles of their own, and some have letterheads: ask yours.
+%  Names, numbers, and events are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and the head of the memo: formatting.tex
+
+% ---- The head ----------------------------------------------------------------
+\newcommand{\memohouse}{The Senate of Texas}
+\newcommand{\memooffice}{Senate Committee on Example Resources}
+\newcommand{\memoplace}{P.O. Box 12068, Capitol Station, Austin, Texas 78711}
+\newcommand{\memoto}{Members, Senate Committee on Example Resources}
+\newcommand{\memofrom}{Robin Sample, Committee Director}
+\newcommand{\memocc}{Chair's office}
+\newcommand{\memodate}{\today}
+\newcommand{\memosubject}{Interim Charge No.~3: groundwater monitoring in small districts}
+\newcommand{\memofoot}{}
+
+\begin{document}
+\makememo
+
+\section{Interim charge}
+\begin{quote}
+``Review the monitoring of wells by groundwater conservation districts with fewer than five
+employees. Make recommendations to improve the quality and the exchange of data.''
+\end{quote}
+
+\section{Summary}
+Small districts measure too few wells, and too seldom. Staff suggests shared field teams and one format for
+data, neither of which needs a new agency. A public hearing is planned for \textbf{April~14}, with
+invited testimony only in the first panel.
+
+\section{Current law}
+Chapter~36 of the Water Code lets districts monitor wells, and asks them for a management plan. It does
+not say how often a well is to be measured, or in which form data are to be kept.
+
+\section{Findings}
+\begin{itemize}
+  \item 31 of 46 small districts answered our questions. Nine of them have no field staff at all.
+  \item A full round of measurements costs a small district about \$18,000.
+  \item Data arrive at the state in six different formats, two of them on paper.
+\end{itemize}
+
+\section{Options for the 90th Legislature}
+\begin{enumerate}
+  \item \textbf{Shared field teams} for neighboring districts, by interlocal contract under Chapter~791,
+        Government Code. \emph{No new law needed.}
+  \item \textbf{One format for data,} set by rule. \emph{Needs a bill; staff can prepare a draft.}
+  \item \textbf{Grants for equipment} of up to \$25,000. \emph{Needs an appropriation.}
+\end{enumerate}
+
+\section{Calendar}
+\begin{tabular}{@{}ll@{}}
+  February 26 & Questions to witnesses are due \\
+  April 14 & Public hearing, Capitol Extension \\
+  September 1 & First draft of the interim report \\
+\end{tabular}
+
+\end{document}

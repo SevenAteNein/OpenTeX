@@ -1,0 +1,63 @@
+% =====================================================================
+%  OpenTeX -- United States House memorandum
+% ---------------------------------------------------------------------
+%  A memo to the members of a committee before a hearing, as committee staff write them: sections with
+%  Roman numerals, first the hearing itself, then the background.
+%  Offices have house styles of their own, and some have letterheads: ask yours.
+%  Names, numbers, and events are made up.
+%  Engine: pdfLaTeX.
+% =====================================================================
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and the head of the memo: formatting.tex
+
+% ---- The head ----------------------------------------------------------------
+\newcommand{\memohouse}{U.S. House of Representatives}
+\newcommand{\memooffice}{Committee on Example Affairs}
+\newcommand{\memoplace}{Washington, DC 20515}
+\newcommand{\memoto}{Members, Subcommittee on Sample Infrastructure}
+\newcommand{\memofrom}{Committee Staff}
+\newcommand{\memodate}{\today}
+\newcommand{\memosubject}{Hearing on ``Keeping Small Bridges Open''}
+\newcommand{\memofoot}{}
+
+\begin{document}
+\makememo
+
+\section{Introduction}
+The Subcommittee on Sample Infrastructure will hold a hearing on Wednesday, February~10, at
+10:00~a.m.\ in Room~0000 of the Example House Office Building. The title of the hearing is ``Keeping Small
+Bridges Open.'' The following witnesses will testify:
+\begin{itemize}
+  \item The Honorable Robin Sample, Commissioner, Example County
+  \item Kim Muster, Ph.D., Professor of Civil Engineering, Sample State University
+  \item Alex Doe, President, Association of Example Road Builders
+\end{itemize}
+
+\section{Background}
+\subsection{Condition of small bridges}
+Counties own about four in ten of the bridges in the country. Most of them are short, and were built
+before 1970. A bridge that is posted for lower loads keeps school buses and fire engines away long
+before it closes.
+
+\subsection{Federal programs}
+The bridge formula program sets aside 15~percent of its funds for bridges that are not on the federal-aid
+highway system. Counties say that they rarely reach these funds: applications are written for
+projects of several million dollars, and a culvert costs \$200,000.
+
+\section{Issues}
+The following issues may be examined at the hearing:
+\begin{itemize}
+  \item Whether bundling several small bridges in one application would lower the cost for counties.
+  \item How long environmental review takes for replacements on the same site.
+  \item What states do to help counties with design and inspection.
+\end{itemize}
+
+\section{Legislation}
+H.R.~0000, the Small Bridge Bundling Act, would let states combine up to fifty bridges in one
+agreement. It has been referred to the Committee.
+
+\section{Staff contacts}
+For questions regarding this hearing, please contact Jamie Example of the Committee staff at
+(202)~555-0100.
+
+\end{document}
