@@ -1,7 +1,5 @@
 """What a document is called, and that OpenTeX goes on with files that somebody renames or moves."""
 
-import os
-
 import pytest
 
 from opentex.core.follow import Followed
@@ -39,7 +37,6 @@ def test_the_name_follows_the_title_until_somebody_gives_one(tmp_path):
     assert not create_project(tmp_path, "Chosen").name_from("\\title{Another}")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows looks beside the old place only")
 def test_a_file_is_found_wherever_it_goes(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b" / "c").mkdir(parents=True)

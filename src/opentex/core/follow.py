@@ -1,7 +1,8 @@
 """Where a file or folder is now that somebody else has renamed or moved.
 
 Linux and macOS tell where an open file has gone, wherever that is. On Windows, holding it open would keep others from renaming
-it; there, and where the system does not say, its number on the disk is looked for near the old place."""
+it, but its number on the disk opens it again, wherever it is. Where the system does not say, that number is looked for near the
+old place."""
 
 from __future__ import annotations
 
@@ -70,6 +71,8 @@ class Followed:
                     return None if _in_trash(found) else found
             except (OSError, ImportError, ValueError):
                 pass
+        elif sys.platform == "win32" and self._key and (found := _by_number(self.path.anchor, self._key[1])) and self._is(found):
+            return None if _in_trash(found) else found
         for folder in (self.path.parent, *around):
             try:
                 for p in Path(folder).iterdir():
@@ -80,8 +83,44 @@ class Followed:
         return None
 
 
+def _by_number(drive: str, number: int) -> Path | None:
+    """Windows: where on this drive the file or folder with this number is"""
+    import ctypes
+    from ctypes import wintypes
+
+    class Id(ctypes.Structure):  # FILE_ID_DESCRIPTOR: its second half is for longer numbers
+        _fields_ = [("size", wintypes.DWORD), ("kind", wintypes.DWORD), ("number", ctypes.c_ulonglong), ("rest", ctypes.c_ulonglong)]
+
+    if not 0 < number < 1 << 64:
+        return None
+    k = ctypes.WinDLL("kernel32")
+    k.CreateFileW.restype = k.OpenFileById.restype = wintypes.HANDLE
+    k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    k.OpenFileById.argtypes = [wintypes.HANDLE, ctypes.POINTER(Id), wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    k.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    bad, look, share, folders = wintypes.HANDLE(-1).value, 0x80, 7, 0x02000000  # only its properties, and nobody is kept from it
+    root = k.CreateFileW(drive, look, share, None, 3, folders, None)
+    if root in (None, bad):
+        return None
+    try:
+        h = k.OpenFileById(root, ctypes.byref(Id(ctypes.sizeof(Id), 0, number, 0)), look, share, None, folders)
+        if h in (None, bad):
+            return None
+        try:
+            name = ctypes.create_unicode_buffer(32768)
+            if not k.GetFinalPathNameByHandleW(h, name, len(name), 0):
+                return None
+        finally:
+            k.CloseHandle(h)
+    finally:
+        k.CloseHandle(root)
+    said = name.value
+    return Path("\\\\" + said[8:] if said.startswith("\\\\?\\UNC\\") else said[4:] if said.startswith("\\\\?\\") else said)
+
+
 def _in_trash(path: Path) -> bool:
-    return any(part in (".Trash", ".Trashes", "$Recycle.Bin") or part.startswith(".Trash-") for part in path.parts) or "/Trash/files/" in path.as_posix()
+    return any(part in (".Trash", ".Trashes", "$Recycle.Bin") or part.startswith(".Trash-") for part in path.parts) or any(part.lower() == "$recycle.bin" for part in path.parts) or "/Trash/files/" in path.as_posix()
 
 
 def newest_like(root: Path, files: list[str], open_: set[str], rel: str, text: str) -> str | None:

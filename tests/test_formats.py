@@ -695,6 +695,9 @@ def test_a_new_project_in_another_format(tmp_path, monkeypatch):
         def result_value(self):
             return "Mine", "article"
 
+        def was_named(self):
+            return True
+
     monkeypatch.setattr(app_module, "NewProjectDialog", Dialog)
     w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False), app)
     w.new_project()

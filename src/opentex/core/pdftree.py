@@ -303,7 +303,7 @@ class Reader:
             x = (lo + hi) / 2 + step * 0.006 * (hi - lo)
             crossing = left = right = 0
             for r in rows:
-                if any(c.x0 < x + 3 and c.x1 > x - 3 for c in r) or any(a.x1 < x < b.x0 and b.x0 - a.x1 < 0.9 * a.size for a, b in zip(r, r[1:])):
+                if any(c.x0 < x + 3 and c.x1 > x - 3 for c in r) or any(a.x1 < x < b.x0 and b.x0 - a.x1 < 0.9 * a.size for a, b in zip(r, r[1:])):  # noqa: B905 - Python 3.8
                     crossing += 1
                 left += r[0].x0 < x - 0.2 * (hi - lo)
                 right += r[-1].x1 > x + 0.2 * (hi - lo)
@@ -1085,7 +1085,7 @@ class Reader:
                 authors = []
                 for k in range(several):
                     cell: list = []
-                    for i, r in zip(people, rows):
+                    for i, r in zip(people, rows):  # noqa: B905 - Python 3.8
                         if k < len(r) and len(r) == several:
                             cell += ([el("LineBreak")] if cell else []) + self._inlines(self.tokens(i, r[k], plain=True))
                     authors.append(el("MetaInlines", cell))
@@ -1508,7 +1508,7 @@ class Reader:
         key = round(i.size)
         if key not in self._gaps:
             lines = [k for k in flow if isinstance(k, Line) and round(k.size) == key]
-            gaps = [round(b.y - a.y, 1) for a, b in zip(lines, lines[1:]) if a.page == b.page and a.column == b.column and 0.9 * i.size < b.y - a.y < 2.6 * i.size]
+            gaps = [round(b.y - a.y, 1) for a, b in zip(lines, lines[1:]) if a.page == b.page and a.column == b.column and 0.9 * i.size < b.y - a.y < 2.6 * i.size]  # noqa: B905 - Python 3.8
             self._gaps[key] = _mode((g, 1) for g in gaps) if gaps else 1.2 * i.size
         return self._gaps[key]
 
@@ -1589,7 +1589,7 @@ class Reader:
             ruled = last is not None and any(last.y < y < i.y for y in flat)
             grid = len(flat) > 0.8 * len(rows) + 1
             if last is not None and not ruled and (grid or not tokens[0] and i.y - last.y < 1.35 * i.size and sum(map(bool, tokens)) < len(tokens)):
-                for a, t in zip(table[-1], tokens):  # a cell with several lines
+                for a, t in zip(table[-1], tokens):  # noqa: B905 - a cell with several lines
                     self._add(a, t)
             else:
                 if ruled and not heads and len(table) <= 3:
@@ -1802,7 +1802,7 @@ def finish(reader: Reader, found: Found, language: str, picture=None) -> dict:
         if language == "tex" and x["numbered"]:
             widest = max(x["marks"], key=len)
             out = [raw("latex", f"\\renewcommand{{\\{'bibname' if found.chapters else 'refname'}}}{{{plain_text(title)}}}\n\\begin{{thebibliography}}{{{widest}}}", True)]
-            for (key, tokens), mark in zip(x["items"], x["marks"]):
+            for (key, tokens), mark in zip(x["items"], x["marks"]):  # noqa: B905 - Python 3.8
                 own = "" if mark.isdigit() else f"[{mark}]"
                 out.append(el("Para", [raw("latex", f"\\bibitem{own}{{{key}}} "), *walk(reader._inlines(tokens))]))
             return [*out, raw("latex", "\\end{thebibliography}", True)]

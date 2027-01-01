@@ -16,9 +16,9 @@ WORDS = frozenset(
 )
 LIMITS = frozenset("det gcd inf lim liminf limsup max min Pr sup".split())
 _NAMED = {
-    **dict(zip("αβγδϵζηθικλμνξπρστυϕχψω", "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi omega".split())),
-    **dict(zip("εϑϖϱςφ", "varepsilon vartheta varpi varrho varsigma varphi".split())),
-    **dict(zip("ΓΔΘΛΞΠΣΥΦΨΩ", "Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega".split())),
+    **dict(zip("αβγδϵζηθικλμνξπρστυϕχψω", "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi omega".split())),  # noqa: B905 - Python 3.8
+    **dict(zip("εϑϖϱςφ", "varepsilon vartheta varpi varrho varsigma varphi".split())),  # noqa: B905 - Python 3.8
+    **dict(zip("ΓΔΘΛΞΠΣΥΦΨΩ", "Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega".split())),  # noqa: B905 - Python 3.8
     "∆": "Delta", "Ω": "Omega", "µ": "mu", "≤": "le", "≥": "ge", "≠": "neq", "≡": "equiv", "∼": "sim", "≃": "simeq", "≈": "approx", "≅": "cong", "∝": "propto", "≪": "ll", "≫": "gg",
     "⩽": "leqslant", "⩾": "geqslant", "≺": "prec", "≻": "succ", "⪯": "preceq", "⪰": "succeq", "≲": "lesssim", "≳": "gtrsim", "≜": "triangleq", "≍": "asymp",
     "⊂": "subset", "⊃": "supset", "⊆": "subseteq", "⊇": "supseteq", "⊊": "subsetneq", "⊑": "sqsubseteq", "⊒": "sqsupseteq", "∈": "in", "∋": "ni", "∉": "notin", "∅": "emptyset", "∪": "cup", "∩": "cap", "∖": "setminus",
