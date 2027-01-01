@@ -8,6 +8,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext}
 \usepackage{microtype}
+\usepackage{yfonts}  % blackletter for the name of the house, as on the Senate's letterhead
 \usepackage[letterpaper,margin=1in]{geometry}  % a4paper outside of North America
 \usepackage{booktabs,tabularx}
 \usepackage{enumitem}
@@ -46,7 +47,7 @@
 \newcommand{\makememo}{%
   \thispagestyle{first}%
   \begin{center}
-    {\Large\scshape\color{memocolour} \memohouse\par}
+    {\color{memocolour}\fontsize{25}{28}\gothfamily \memohouse\par}
     \ifgiven{\memooffice}{\vspace{3pt}{\large \memooffice\par}}
     \ifgiven{\memoplace}{\vspace{2pt}{\small \memoplace\par}}
     \vspace{14pt}{\large\bfseries MEMORANDUM\par}

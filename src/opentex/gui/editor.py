@@ -43,6 +43,7 @@ from opentex.core.i18n import ntr, tr
 from opentex.core.latex import VERBATIM_ENVIRONMENTS
 
 from .bounce import bounce
+from .bubble import SHADE
 from .completion import PAD, CompletionList
 from .pinch import Pinch
 from .shade import Shades
@@ -980,7 +981,7 @@ class CodeEditor(QPlainTextEdit):
         popup = self.completer.popup()
         popup.typed = prefix
         rect.setWidth(popup.wanted(self.completer.completionModel()))
-        rect.translate(-PAD - 6 - self.fontMetrics().horizontalAdvance(prefix), 4)  # the names stand below what is written
+        rect.translate(-PAD - 6 - SHADE - self.fontMetrics().horizontalAdvance(prefix), 4)  # the names stand below what is written
         rect.translate(self.viewportMargins().left(), 0)
         self.completer.complete(rect)
 

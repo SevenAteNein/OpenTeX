@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
+from .bubble import SHADE, draw
 from .theme import Colors, mono_family
 from .widgets import soft
 
@@ -65,7 +66,7 @@ class CompletionList(QListView):
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.setUniformItemSizes(True)
         self.setMouseTracking(True)
-        self.setViewportMargins(6, 6, 6, 6)
+        self.setViewportMargins(6 + SHADE, 8, 6 + SHADE, 6 + SHADE)
         self.dress()
         self.set_colors(colours)
 
@@ -78,7 +79,7 @@ class CompletionList(QListView):
         self.mono.setPixelSize(13)
         self.small.setPixelSize(12)
         self.setStyleSheet("QListView#completions { background: transparent; border: none; } QListView#completions::item { border: none; }"
-                           "QListView#completions QScrollBar:vertical { margin: 8px 3px 8px 0; }")
+                           f"QListView#completions QScrollBar:vertical {{ margin: 10px {SHADE + 3}px {SHADE + 8}px 0; width: {SHADE + 11}px; }}")
         self.viewport().setAutoFillBackground(False)
         self.update()
 
@@ -90,7 +91,7 @@ class CompletionList(QListView):
             i = model.index(n, 0)
             said = str(i.data(Qt.ToolTipRole) or "")
             wide = max(wide, a.horizontalAdvance(str(i.data() or "")) + (b.horizontalAdvance(said) + 26 if said else 0) + 2 * PAD + 34)
-        return min(wide, WIDEST)
+        return min(wide, WIDEST) + 2 * SHADE
 
     def mouseMoveEvent(self, ev):  # noqa: N802
         i = self.indexAt(ev.position().toPoint())
@@ -100,13 +101,9 @@ class CompletionList(QListView):
 
     def event(self, ev):
         if ev.type() == ev.Type.Paint:  # of the window, around and below the rows
-            p = QPainter(self)
-            p.setRenderHint(QPainter.Antialiasing)
-            half = self.EDGE / 2
             path = QPainterPath()
-            path.addRoundedRect(QRectF(self.rect()).adjusted(half, half, -half, -half), 11, 11)
-            p.fillPath(path, QColor(self.c.toolbar))
-            p.setPen(QPen(QColor(self.c.faint), self.EDGE))
-            p.drawPath(path)
+            path.addRoundedRect(QRectF(self.rect()).adjusted(SHADE, 2, -SHADE, -SHADE), 11, 11)
+            p = QPainter(self)
+            draw(p, path, self.c.toolbar, self.c.faint, self.EDGE, self.c.dark)
             p.end()
         return super().event(ev)

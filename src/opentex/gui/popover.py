@@ -37,7 +37,7 @@ from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY, needs_translation
 
 from .about_tools import InfoDot
-from .bubble import ABOVE, BELOW, RIGHT, outline
+from .bubble import ABOVE, BELOW, RIGHT, SHADE, draw, room, shape
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import Dropdown, FadeLine, Menu
@@ -109,15 +109,22 @@ class Popover(QWidget):
         self._tip = 0.0
         self._side = BELOW
         self._button: QWidget | None = None
+        self._shaded = False  # there is room for the shadow
 
     def show_below(self, button: QWidget) -> None:
+        if self.layout() and not self._shaded:
+            self._shaded = True
+            m, r = self.layout().contentsMargins(), room(BELOW)
+            self.layout().setContentsMargins(m.left() + r[0], m.top() + r[1], m.right() + r[2], m.bottom() + r[3])
+            if 0 < self.minimumWidth() == self.maximumWidth():
+                self.setFixedWidth(self.minimumWidth() + 2 * SHADE)
         self.adjustSize()
         tip = button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2))
         area = button.screen().availableGeometry()
         win = button.window().frameGeometry()
-        right = min(area.right(), win.right()) - 8
-        x = max(area.left() + 8, min(tip.x() - self.width() // 2, right - self.width()))
-        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
+        right = min(area.right(), win.right()) - 8 + SHADE
+        x = max(area.left() + 8 - SHADE, min(tip.x() - self.width() // 2, right - self.width()))
+        self._tip = min(max(tip.x() - x, 30 + SHADE), self.width() - 30 - SHADE)
         self.move(x, tip.y())
         fade_in(self)
         self.show()
@@ -134,25 +141,23 @@ class Popover(QWidget):
         a, m = self.ARROW, self._inner
         button = QRect(self._button.mapToGlobal(QPoint(0, 0)), self._button.size())
         self.layout().activate()
-        inner = self.layout().totalSizeHint() if self.layout().contentsMargins() == m else self.layout().totalSizeHint() - QSize(0, a)
+        bare = QSize(0, 0) if self.layout().contentsMargins() == m else QSize(2 * SHADE, a + SHADE)
+        inner = self.layout().totalSizeHint() - bare
         area = self._button.screen().availableGeometry().adjusted(8, 8, -8, -8)
         below = button.bottom() + inner.height() + a <= area.bottom() or button.top() - area.top() < area.bottom() - button.bottom()
         self._side = BELOW if below else ABOVE
-        self.layout().setContentsMargins(m.left(), m.top() + a * below, m.right(), m.bottom() + a * (not below))
+        r = room(self._side)
+        self.layout().setContentsMargins(m.left() + r[0], m.top() + r[1] + a * below, m.right() + r[2], m.bottom() + r[3] + a * (not below))
         self.layout().activate()
-        self.setFixedSize(inner + QSize(0, a))
+        self.setFixedSize(inner + QSize(2 * SHADE, a + SHADE))
         tip = button.center().x()
-        x = max(area.left(), min(tip - self.width() // 2, area.right() - self.width()))
-        self._tip = min(max(tip - x, 30), self.width() - 30)
+        x = max(area.left() - SHADE, min(tip - self.width() // 2, area.right() + SHADE - self.width()))
+        self._tip = min(max(tip - x, 30 + SHADE), self.width() - 30 - SHADE)
         self.move(x, button.bottom() - 1 if below else button.top() + 1 - self.height())
         self.update()
 
     def paintEvent(self, _ev):  # noqa: N802
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(self.c.toolbar))
-        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE))
+        draw(QPainter(self), shape(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE), self.c.toolbar, self.c.faint, self.EDGE, self.c.dark)
 
 
 class PopMenu(Menu):
@@ -164,7 +169,8 @@ class PopMenu(Menu):
         super().__init__(button)
         self.c, self.button, self._tip = colours, button, 0.0
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setContentsMargins(*((0, Popover.ARROW, 0, 0) if self.side == BELOW else (Popover.ARROW, 0, 0, 0)))
+        left, top, right, end = room(self.side)
+        self.setContentsMargins(left + Popover.ARROW * (self.side != BELOW), top + Popover.ARROW * (self.side == BELOW), right, end)
         self.setStyleSheet(
             f"Menu {{ background: {colours.toolbar}; border: 2px solid {colours.faint}; border-radius: 10px; padding: 6px; }}"
             "PopMenu { background: transparent; border: none; padding: 8px; }"
@@ -177,17 +183,14 @@ class PopMenu(Menu):
         size = self.sizeHint()
         fade_in(self)
         self.popup(QPoint(max(area.left() + 8, min(tip.x() - size.width() // 2, area.right() - 8 - size.width())), tip.y()))
-        self._tip = min(max(tip.x() - self.x(), 24), self.width() - 24)
+        self._tip = min(max(tip.x() - self.x(), 24 + SHADE), self.width() - 24 - SHADE)
         if isinstance(b, QToolButton):
             b.setDown(True)
             self.aboutToHide.connect(lambda: b.setDown(False))
 
     def paintEvent(self, ev):  # noqa: N802
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(self.c.toolbar))
-        p.setPen(QPen(QColor(self.c.faint), Popover.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), self.side, self._tip, Popover.ARROW, 10, Popover.EDGE))
+        draw(p, shape(self.size(), self.side, self._tip, Popover.ARROW, 10, Popover.EDGE), self.c.toolbar, self.c.faint, Popover.EDGE, self.c.dark)
         p.end()
         super().paintEvent(ev)
 
@@ -206,7 +209,7 @@ class SideMenu(PopMenu):
         size = self.sizeHint()
         fade_in(self)
         self.popup(QPoint(min(at.x(), area.right() - 8 - size.width()), max(area.top() + 8, min(at.y() - size.height() // 2, area.bottom() - 8 - size.height()))))
-        self._tip = min(max(at.y() - self.y(), 24), self.height() - 24)
+        self._tip = min(max(at.y() - self.y(), 24 + SHADE), self.height() - 24 - SHADE)
 
 
 class ProjectPopover(Popover):

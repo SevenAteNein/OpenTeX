@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QDialog, QPushButton, QWidget
 
 from opentex.core.i18n import tr
 
 from . import sheet
-from .bubble import BELOW, outline
+from .bubble import BELOW, SHADE, draw, shape
 from .motion import fade_in
 from .theme import Colors
 
@@ -46,7 +46,7 @@ class Attached(QDialog):
             self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setStyleSheet(f"{type(self).__name__} {{ background: transparent; }}")
-        self.layout().setContentsMargins(18, self.ARROW + 10, 18, 16)
+        self.layout().setContentsMargins(18 + SHADE, self.ARROW + 10, 18 + SHADE, 16 + SHADE)
         self.detach_link.show()
         button.window().installEventFilter(self)
         self._place()
@@ -68,9 +68,9 @@ class Attached(QDialog):
         self._place_in(area, button.mapToGlobal(QPoint(button.width() // 2, button.height() - 2)))
 
     def _place_in(self, area: QRect, tip: QPoint) -> None:
-        self.resize(min(self.WIDE, area.width() - 16), max(self.minimumSizeHint().height(), min(self.HIGH, area.bottom() - tip.y() - 8)))
-        x = max(area.left() + 8, min(tip.x() - self.width() // 2, area.right() - 8 - self.width()))
-        self._tip = min(max(tip.x() - x, 30), self.width() - 30)
+        self.resize(min(self.WIDE + 2 * SHADE, area.width()), max(self.minimumSizeHint().height(), min(self.HIGH + SHADE, area.bottom() - tip.y())))
+        x = max(area.left(), min(tip.x() - self.width() // 2, area.right() + 1 - self.width()))
+        self._tip = min(max(tip.x() - x, 30 + SHADE), self.width() - 30 - SHADE)
         self.move(x, min(tip.y(), max(area.top(), area.bottom() - self.height())))
         self.update()
 
@@ -107,8 +107,4 @@ class Attached(QDialog):
     def paintEvent(self, ev):  # noqa: N802
         if not self.button:
             return super().paintEvent(ev)
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor(self.c.toolbar))
-        p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE))
+        draw(QPainter(self), shape(self.size(), BELOW, self._tip, self.ARROW, 10, self.EDGE), self.c.toolbar, self.c.faint, self.EDGE, self.c.dark)

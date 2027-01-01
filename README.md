@@ -76,7 +76,7 @@
 - **Problems you can understand!** The TeX log is parsed into errors, warnings, and bad boxes with file and line, shown in a
   panel and as markers in the editor. A quick linter catches unbalanced environments and braces while you type.
 - **Folder-based orgnization structures!** Open any folder of `.tex` files (the main document and engine are detected), create
-  projects from **57 templates** (article, report, thesis, Beamer, poster, CV, cover letter, memoranda, book, homework, lab
+  projects from **56 templates** (article, report, thesis, Beamer, poster, CV, cover letter, memoranda, book, homework, lab
   report, IEEE paper, math notes, court petitions, parliamentary bills, grant applications, statement of purpose …), import and export **Overleaf-compatible `.zip`** files. In case you said *"Psh...that's not a lot of templates..."*,
   dont worry, because **MORE. WILL. COME!**
 - **Atomic versioning!** Keep snapshots (<kbd>Ctrl+Alt+S</kbd>), compare them with the current sources, and restore them. While a project is open, 

@@ -46,6 +46,41 @@ def outline(size: QSize, side: str, tip: float, arrow: float, radius: float, edg
     return path
 
 
+SHADE = 18  # pixels that a popover keeps free around itself for its shadow
+
+
+def draw(p: QPainter, path: QPainterPath, fill: str, line: str, edge: float, dark: bool) -> None:
+    """A popover's shape with a soft shadow below it"""
+    p.setRenderHint(QPainter.Antialiasing)
+    p.save()
+    everything = QPainterPath()
+    everything.addRect(QRectF(path.boundingRect()).adjusted(-60, -60, 60, 60))
+    p.setClipPath(everything.subtracted(path))  # not under the popover itself, whose edge would look dirty
+    strength = 13 if dark else 4
+    for i in range(SHADE - 4, 0, -2):
+        pen = QPen(QColor(0, 0, 0, strength), 2 * i, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path.translated(0, 4))
+    p.restore()
+    p.setBrush(QColor(fill))
+    p.setPen(QPen(QColor(line), edge, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawPath(path)
+
+
+def shape(size: QSize, side: str, tip: float, arrow: float, radius: float, edge: float) -> QPainterPath:
+    """`outline`, within the room for the shadow. The point reaches the widget's edge, where the target is."""
+    left, top = (0 if side == RIGHT else SHADE), (0 if side == BELOW else SHADE)
+    right, end = (0 if side == LEFT else SHADE), (0 if side == ABOVE else SHADE)
+    inner = QSize(size.width() - left - right, size.height() - top - end)
+    return outline(inner, side, tip - (left if side in (BELOW, ABOVE) else top), arrow, radius, edge).translated(left, top)
+
+
+def room(side: str) -> tuple[int, int, int, int]:
+    """What the shadow needs: left, top, right, bottom"""
+    return (0 if side == RIGHT else SHADE, 0 if side == BELOW else SHADE, 0 if side == LEFT else SHADE, 0 if side == ABOVE else SHADE)
+
+
 def place(target: QRect, inner: QSize, arrow: int, area: QRect, gap: int = 2, first: str = BELOW) -> tuple[str, QRect, int]:
     """Centred at the `first` side of the target; if there is no room for that, centred on another side of it.
     `inner` is the box without its point. → side, place, how far along its side the point is"""

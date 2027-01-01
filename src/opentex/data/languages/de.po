@@ -3113,10 +3113,6 @@ msgid "Books"
 msgstr "Bücher"
 
 #: src/opentex/gui/dashboard.py
-msgid "Create one from a template, open a folder of .tex files, or import an Overleaf .zip."
-msgstr "Beginne mit einer Vorlage, öffne einen Ordner mit .tex-Dateien, oder importiere ein .zip aus Overleaf."
-
-#: src/opentex/gui/dashboard.py
 msgid "No projects yet."
 msgstr "Noch keine Projekte."
 
@@ -5985,3 +5981,397 @@ msgstr "Hier, an seiner Stelle"
 #: src/opentex/gui/assets.py
 msgid "At the top or the bottom of a page"
 msgstr "Oben oder unten auf einer Seite"
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "OpenTeX does not know how to read {kind} files."
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "LibreOffice reads {kind} files for OpenTeX, and it was not found on this computer. It is free: {site}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "LibreOffice could not read {name}."
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "Reading the document…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "Writing LaTeX…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "Reading the pages…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "Finding headings, paragraphs, and tables…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Checking {n} formula against the original…"
+msgid_plural "Checking {n} formulas against the original…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/parse.py
+msgid "LibreOffice took too long and was stopped."
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "LibreOffice reads the file…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "{n} formula could not be read for certain. It is a picture, with a to-do beside it."
+msgid_plural "{n} formulas could not be read for certain. They are pictures, with a to-do beside each."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Without text, and left out: page {pages}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Some signs have no meaning in the PDF, only a shape. They are shown as �: {fonts}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Left out: {what}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "A picture is only on the internet: {address}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "The picture {name} could not be taken over."
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Reading page {n} of {total}…"
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "This PDF could not be read: {error}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "This PDF wants a password. Save a copy without one, and parse that."
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "Nothing that can read PDFs is installed here: neither PyMuPDF nor pdfminer.six."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Parse a file…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Name of the document"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "What is this document to be called?"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Not now"
+msgstr ""
+
+#: src/opentex/gui/app.py
+#, python-brace-format
+msgid "The project was moved, and OpenTeX follows it: {folder}"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Forms & fields"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Text (filled in on the screen)"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Box to tick (on the screen)"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Choice from a list (on the screen)"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Line to write on"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Box to tick with a pen"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "A box for each letter"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Line to sign on"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "PDF viewers fill this in, and programs can read the data out of the PDF by their name."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Write its name before it in the source, such as “Name:”. “Parse a file” knows such a line again in a PDF."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Write what it is for behind it."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Programs that read handwriting (OCR) do best with one box for each letter or digit."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "What stands below the line, such as “Signature”, is its label."
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Kind of field"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Kind"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "What stands before it: Name, Date of birth"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Name of the data"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Made of the label"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Height"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Several lines: 3 cm"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Choices"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "With commas between them: yes, no, perhaps"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Filled in already"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Nothing"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "For those who cannot see the form"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Letters at most"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Number of boxes"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Has to be filled in"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Ticked from the beginning"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "Any"
+msgstr ""
+
+#: src/opentex/gui/assets.py
+msgid "New field"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/parsing.py
+msgid "Parse a file"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Make a LaTeX project of a PDF, a Word file, or another document"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Create one from a template, open a folder of .tex files, import an Overleaf .zip, or parse a PDF or Word file."
+msgstr ""
+
+#: src/opentex/gui/editor.py
+#, python-brace-format
+msgid "Replaced {n} instance of {old} with {new}"
+msgid_plural "Replaced {n} instances of {old} with {new}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/editor.py
+msgid "Macros"
+msgstr ""
+
+#: src/opentex/gui/editor.py
+#, python-brace-format
+msgid "{n} of {total}"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "The file is a LaTeX project now. Please look at this:"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "Reading {name}"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "Documents"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "All files"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid ""
+"Could not parse {name}:\n"
+"{error}"
+msgstr ""
+
+#: src/opentex/gui/pdfview.py
+msgid "Highlight"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} was moved"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid ""
+"“{name}” is in another folder now:\n"
+"{folder}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Open It There"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Keep a Copy Here"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "Close It"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{old} is called {new} now, and stays open."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not save {name}: {error}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "This passage could not be found in the source."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "The project's folder is gone: {folder}. What is open here is not saved any more."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} was deleted. Its text is still here: change something, and it is saved again."
+msgstr ""
+
+#: src/opentex/data/templates/index.json
+msgid "Memoranda"
+msgstr ""
+
+#: src/opentex/data/templates/memo-academic/template.json
+msgid "Academic memorandum"
+msgstr ""
+
+#: src/opentex/data/templates/memo-academic/template.json
+msgid "A memo of a university's administration to deans and department heads: what changes and when it takes effect, the policy behind it, and what units have to do."
+msgstr ""
+
+#: src/opentex/data/templates/memo-texas-house/template.json
+msgid "Texas House memorandum"
+msgstr ""
+
+#: src/opentex/data/templates/memo-texas-house/template.json
+msgid "A memo to a member of the Texas House on a bill that is set for a calendar: digest, who is for and against, points of order, and a recommendation."
+msgstr ""
+
+#: src/opentex/data/templates/memo-texas-senate/template.json
+msgid "Texas Senate memorandum"
+msgstr ""
+
+#: src/opentex/data/templates/memo-texas-senate/template.json
+msgid "A memo within the Texas Senate on an interim charge: the charge in its own words, findings, current law, and recommendations for the next session."
+msgstr ""
+
+#: src/opentex/data/templates/memo-us-house/template.json
+msgid "United States House memorandum"
+msgstr ""
+
+#: src/opentex/data/templates/memo-us-house/template.json
+msgid "A memo of a House committee's staff to its members before a hearing: when and where, the witnesses, background, and questions to ask."
+msgstr ""
+
+#: src/opentex/data/templates/memo-us-senate/template.json
+msgid "United States Senate memorandum"
+msgstr ""
+
+#: src/opentex/data/templates/memo-us-senate/template.json
+msgid "A staff memo to a United States Senator on a bill: bottom line, recommendation, background, arguments on both sides, and where others stand."
+msgstr ""
