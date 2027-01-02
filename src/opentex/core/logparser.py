@@ -197,7 +197,7 @@ def warning_code(body: str, source: str) -> tuple[str, str]:
         return w("undefined-citation")
     if re.search(r"There were undefined (?:references|citations)", body):
         return w("undefined-references")
-    if re.search(r"Label [`'\"].*?['\"`] multiply defined", body):
+    if re.search(r"Label [`'\"].{0,2000}?['\"`] multiply defined", body):
         return w("multiply-defined-label")
     if re.search(r"There were multiply[- ]defined labels", body):
         return w("multiply-defined-labels")
@@ -514,7 +514,7 @@ def parse_latex_log(log: str, project_paths: Iterable[str] = (), main_path: str 
         if m:
             text = m.group(2).strip()
             severity = "warning" if m.group(1) == "WARN" else "error"
-            fm = re.search(r"([^\s,'\"]+?\.bib)(?:_\d+(?:\.utf8)?)?['\"]?,? line (\d+)", text)
+            fm = re.search(r"(?<![^\s,'\"])([^\s,'\"]+?\.bib)(?:_\d+(?:\.utf8)?)?['\"]?,? line (\d+)", text)
             code = "biber-error" if severity == "error" else "biber-warning"
             if "I didn't find a database entry for" in text:
                 code = "missing-bib-entry"

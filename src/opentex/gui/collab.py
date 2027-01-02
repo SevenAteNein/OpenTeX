@@ -844,7 +844,7 @@ class Host(Session):
                 raise ot.OpError("unknown revision")
             for past in history[rev:]:
                 op, _ = ot.transform(op, past)
-            if len(self.texts[rel]) + sum(len(s) for s in op if isinstance(s, str)) > MAX_FILE:
+            if len(self.texts[rel]) + sum(len(s) if isinstance(s, str) else min(s, 0) for s in op) > MAX_FILE:
                 raise ot.OpError("too large")
             self.accepted[g.seat, rel] = self.accepted.get((g.seat, rel), 0) + 1
             self._commit(rel, op, g)

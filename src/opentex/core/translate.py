@@ -115,7 +115,7 @@ def _run(args: list[str], cwd: Path) -> str:
 def _preamble(tex: str, folder: Path) -> str:
     """What comes before the document, with the files it reads."""
     preamble = re.sub(r"(?<!\\)%.*", "", tex.split("\\begin{document}")[0])
-    for name in re.findall(r"\\(?:input|include)\{([^}]+)\}", preamble):
+    for name in re.findall(r"\\(?:input|include)\{([^}]{1,2000})\}", preamble):
         part = folder / (name if name.endswith(".tex") else name + ".tex")
         if part.is_file():
             preamble += re.sub(r"(?<!\\)%.*", "", textfile.read(part))
@@ -132,7 +132,7 @@ def _margins(tex: str, folder: Path) -> dict[str, str]:
         "top": ("top", "tmargin", "vmargin", "margin"), "bottom": ("bottom", "bmargin", "vmargin", "margin"),
     }  # fmt: skip
     found = {side: next((given[n] for n in names if n in given), "") for side, names in sides.items()}
-    return {side: v for side, v in found.items() if re.fullmatch(r"\d*\.?\d+(?:mm|cm|in|pt)", v)}
+    return {side: v for side, v in found.items() if re.fullmatch(r"(?:\d*\.)?\d+(?:mm|cm|in|pt)", v)}
 
 
 def _with_margins(tm: bytes, margins: dict[str, str]) -> bytes:

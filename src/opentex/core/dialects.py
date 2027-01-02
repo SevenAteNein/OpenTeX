@@ -145,7 +145,7 @@ AROUND = {
     "context": {"bold": ("{\\bf ", "}"), "italic": ("{\\em ", "}"), "underline": ("\\underbar{", "}"), "strike": ("\\overstrike{", "}")},
     "typst": {"bold": ("*", "*"), "italic": ("_", "_"), "underline": ("#underline[", "]"), "strike": ("#strike[", "]")},
 }
-_LOADED = re.compile(r"^[^%\n]*?\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}", re.M)
+_LOADED = re.compile(r"^[^%\n]*?\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]{0,5000}\])?\s*\{([^}]{0,2000})\}", re.M)
 _WITHIN = {  # what brings it along
     "amsmath": {"mathtools", "amsart", "amsbook", "amsproc", "unicode-math", "empheq", "beamer", "acmart"},
     "amssymb": {"unicode-math", "newtxmath", "newpxmath", "beamer", "acmart"},

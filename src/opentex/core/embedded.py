@@ -236,9 +236,9 @@ def wolfram_errors(pieces: list[Piece]) -> list[tuple[str, int, str]]:
     for p in pieces:
         if p.language != "wolfram" or not p.result:
             continue
-        said = re.findall(r"^\s*([A-Z$][\w$`]*::\w+: .*)$", p.result, re.M)
+        said = re.findall(r"^[^\S\n]*([A-Z$][\w$`]*::\w+: .*)$", p.result, re.M)
         out += [(p.file, p.line, m.strip()) for m in dict.fromkeys(said)]
-        rest = re.sub(r"^\s*[A-Z$][\w$`]*::\w+: .*\n?", "", p.result, flags=re.M).strip("\n")
+        rest = re.sub(r"^[^\S\n]*[A-Z$][\w$`]*::\w+: .*\n?", "", p.result, flags=re.M).strip("\n")
         p.result = None if said and ("$Failed" in rest or not rest.strip() or p.kind == "wolfram") else rest
     return out
 

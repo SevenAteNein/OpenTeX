@@ -20,7 +20,7 @@ EMBEDS = (
 PROSE = 100  # a file with more words of its own than this is a part of the text, whatever else it reads
 
 _COMMENT = re.compile(r"(?<!\\)%.*")
-_TYPST_COMMENT = re.compile(r"(?<!:)//.*|/\*[\s\S]*?\*/")
+_TYPST_COMMENT = re.compile(r"(?<!:)//.*|/\*[\s\S]*?(?:\*/|\Z)")
 _PACKAGE = re.compile(r"\\(?:usepackage|RequirePackage|usemodule)\b")
 _DEFINES = re.compile(
     r"\\(?:(?:re|provide|declare)?newcommand|renewcommand|providecommand|(?:New|Renew|Provide|Declare)(?:Document|Expandable\w*)?(?:Command|Environment)"
@@ -30,9 +30,9 @@ _DEFINES = re.compile(
 _BESIDE = re.compile(r"\\(?:makeat(?:letter|other)|Provides(?:File|ExplFile)|endinput|ExplSyntax(?:On|Off))\b")
 _TWO = re.compile(r"\\(?:sub)?(?:import|includefrom|inputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]+)\}")
 _READS = re.compile(r"\\(?:input|include|subfile|subfileinclude|InputIfFileExists|component|product)(?![A-Za-z@])\s*(?:\{([^{}]+)\}|([^\s\\{}\[\]%$,]+))")
-_OTHER = re.compile(r"\\[A-Za-z@]+\*?\s*(?:\[[^\]]*\]\s*)?\{([^{}\s]*(?:/[^{}\s]+|\.(?:tex|typ)))\}")  # a command of the document's own
+_OTHER = re.compile(r"\\[A-Za-z@]+\*?\s*(?:\[[^\]]{0,5000}\]\s*)?\{([^{}\s]{0,2000}(?:/[^{}\s]{1,2000}|\.(?:tex|typ)))\}")  # a command of the document's own
 _TYPST_READS = re.compile(r"\binclude\s*\(?\s*\"([^\"]+)\"")
-_UNKNOWN = re.compile(r"\\[A-Za-z@]+\s*|#+\d")  # a part of a name that only TeX knows
+_UNKNOWN = re.compile(r"\\[A-Za-z@]+\s*|(?<!#)#+\d")  # a part of a name that only TeX knows
 
 
 @dataclass

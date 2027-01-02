@@ -389,7 +389,7 @@ class BibEntry:
 
 _BIB_BEGIN = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
 _BIB_NEXT = re.compile(r"\n[^\S\n]*@")
-_BIB_NAME = re.compile(r"\s*,?\s*([A-Za-z][\w:.+-]*)\s*=\s*")
+_BIB_NAME = re.compile(r"\s*(?:,\s*)?([A-Za-z][\w:.+-]*)\s*=\s*")
 _BIB_WORD = re.compile(r"[\w:.+-]+")
 _BIB_AND = re.compile(r"\s*#\s*")
 

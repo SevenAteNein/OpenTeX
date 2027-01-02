@@ -454,7 +454,7 @@ export class Host extends Session {
       op = ot.check(m.op);
       if (!Number.isInteger(m.rev) || m.rev < 0 || m.rev > past.length) throw new Error("unknown revision");
       for (const p of past.slice(m.rev)) [op] = ot.transform(op, p);
-      if (this.texts.get(rel).length + op.reduce((n, s) => n + (typeof s === "string" ? s.length : 0), 0) > MAX_FILE) throw new Error("too large");
+      if (this.texts.get(rel).length + op.reduce((n, s) => n + (typeof s === "string" ? s.length : Math.min(s, 0)), 0) > MAX_FILE) throw new Error("too large");
       this.accepted.set(`${g.seat}\n${rel}`, (this.accepted.get(`${g.seat}\n${rel}`) ?? 0) + 1);
       before = this.commit(rel, op, g);
     } catch {

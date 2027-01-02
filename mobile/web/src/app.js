@@ -671,7 +671,7 @@ async function formula() {
   const { from, to, head } = editor.state.selection.main;
   const found = formulaAt(text, head);
   const chosen = found ? "" : text.slice(from, to).trim();
-  const made = await openFormula({ found, text: found ? found.body.trim() : /\n\s*\n/.test(chosen) || !tryParse(chosen) ? "" : chosen, kind: found?.kind ?? "inline", typst });
+  const made = await openFormula({ found, text: found ? found.body.trim() : /\n\s*\n/.test(chosen) || chosen.length > 5000 || !tryParse(chosen) ? "" : chosen, kind: found?.kind ?? "inline", typst });
   if (!open) return; // it floated, and the project was closed
   if (!made) return editor.focus();
   if (!open.file || typst === isTeX()) return state(`The formula was not inserted: this file is not ${typst ? "Typst" : "LaTeX"}.`, "warning");

@@ -130,12 +130,12 @@ def missing(text: str) -> list[str]:
     for name in re.findall(r"\\includegraphics\s*\*?(?:\[[^\]]*\]\s*)*\{([^}]*)\}", text):
         if not name.startswith("example-"):  # part of every TeX: the package mwe
             need(name)
-    for name in re.findall(r"\\(?:input|include|subfile)\s*\{([^}]*)\}", text):
+    for name in re.findall(r"\\(?:input|include|subfile)\s*\{([^}]{0,2000})\}", text):
         need(name, ".tex")
     for names in re.findall(r"\\bibliography\s*\{([^}]*)\}", text):
         for name in names.split(","):
             need(name, ".bib")
-    for name in re.findall(r"\\(?:addbibresource|lstinputlisting|includepdf|verbatiminput)\s*(?:\[[^\]]*\]\s*)?\{([^}]*)\}", text):
+    for name in re.findall(r"\\(?:addbibresource|lstinputlisting|includepdf|verbatiminput)\s*(?:\[[^\]]{0,5000}\]\s*)?\{([^}]{0,2000})\}", text):
         need(name)
     return out
 

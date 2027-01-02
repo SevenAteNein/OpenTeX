@@ -25,6 +25,7 @@ import hashlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -88,10 +89,10 @@ MAY_RUN = ("shell", *CODE)  # what nobody else may cause here
 DVIPDFMX = "".join(f"\\PassOptionsToPackage{{dvipdfmx}}{{{p}}}" for p in ("graphics", "graphicx", "color", "xcolor", "hyperref", "geometry"))
 DVIPDFMX += "\\def\\pgfsysdriver{pgfsys-dvipdfmx.def}"
 RX_TYPST = re.compile(r"^(?:(?P<file>.+?):(?P<line>\d+):\d+: )?(?P<kind>error|warning): (?P<text>.*)$")
-RX_CHUNK = re.compile(r"^\s*<<.*>>=", re.M)
-RX_SAGETEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bsagetex\b", re.M)
-RX_PYTHONTEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\bpythontex\b", re.M)
-RX_LOST_FONT = re.compile(r"error:.*\(type ?\d\w*\): cannot (?:find|open)[^']*''|error:.*\(ttf font\): cannot (?:find|open)[^']*''")
+RX_CHUNK = re.compile(r"^[^\S\n]*<<.*>>=", re.M)
+RX_SAGETEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]{0,5000}\])?\s*\{[^}]{0,2000}\bsagetex\b", re.M)
+RX_PYTHONTEX = re.compile(r"^[^%\n]*\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]{0,5000}\])?\s*\{[^}]{0,2000}\bpythontex\b", re.M)
+RX_LOST_FONT = re.compile(r"error:.{0,2000}\(type ?\d\w*\): cannot (?:find|open)[^']*''|error:.{0,2000}\(ttf font\): cannot (?:find|open)[^']*''")
 RX_CONTEXT = re.compile(r"^(?:tex|lua|mp) error\s*> (?:\w+ error )?on line (?P<line>\d+) in file (?P<file>.+?): (?P<text>.*)$")
 
 
@@ -243,6 +244,32 @@ def _sagetex_sum(code: str) -> str:
     return "%" + hashlib.md5("".join(x for x in code.splitlines(True) if not x.startswith(quiet)).encode()).hexdigest() + "%"
 
 
+MOST_LINES = 500_000  # that a program may write: the longest books need some ten thousand
+MOST_LOG = 6_000_000  # bytes
+
+
+def end(p: subprocess.Popen) -> None:
+    """A program and all that it has started: latexmk alone would leave a TeX behind that goes on for ever."""
+    try:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, creationflags=0x08000000, timeout=20)
+        else:
+            os.killpg(p.pid, signal.SIGTERM)
+            threading.Timer(2, _surely, [p.pid]).start()
+    except (OSError, subprocess.SubprocessError):
+        try:
+            p.terminate()
+        except OSError:
+            pass
+
+
+def _surely(group: int) -> None:
+    try:
+        os.killpg(group, signal.SIGKILL)
+    except OSError:  # it is gone already
+        pass
+
+
 class Compiler:
     """One compile run. Thread-safe `cancel()`; `on_output` receives console lines."""
 
@@ -286,10 +313,7 @@ class Compiler:
         self._cancel.set()
         p = self._proc
         if p and p.poll() is None:
-            try:
-                p.terminate()
-            except OSError:
-                pass
+            end(p)
 
     # ── process helpers ──
 
@@ -303,9 +327,9 @@ class Compiler:
             return -1
         exe = program(args[0]) or args[0]
         self._emit("$ " + " ".join([Path(exe).name] + args[1:]))
-        kwargs: dict = {}
+        kwargs: dict = {"start_new_session": True}  # so that it ends with all that it has started
         if sys.platform == "win32":
-            kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+            kwargs = {"creationflags": 0x08000000}  # CREATE_NO_WINDOW
         try:
             self._proc = subprocess.Popen(
                 [exe, *args[1:]],
@@ -327,14 +351,32 @@ class Compiler:
         timer.start()
         try:
             assert self._proc.stdout is not None
-            for line in self._proc.stdout:
+            n = 0
+            for line in iter(lambda: self._proc.stdout.readline(100_000), ""):
+                n += 1
+                if n > MOST_LINES:
+                    self._endless(Path(exe).stem)
+                    break
                 self._emit(line.rstrip("\n"))
+            self._proc.stdout.close()
             code = self._proc.wait()
             if ended_at_once(code):
                 self._blame(Fault(args[0], exe, code=code))
             return code
+        except BaseException:  # Ctrl+C on the command line
+            end(self._proc)
+            raise
         finally:
             timer.cancel()
+
+    def _endless(self, tool: str) -> None:
+        end(self._proc)
+        why = tr(
+            "{tool} was stopped: it had written more than half a million lines, and would have gone on. Probably a command in the document calls itself without an end.",
+            tool=tool,
+        )
+        self._emit(why)
+        self._notes.append(Diagnostic("error", why, code="endless"))
 
     def _blame(self, fault: Fault) -> None:
         if fault.tool in MAKERS and not self._cancel.is_set():
@@ -970,10 +1012,7 @@ class Compiler:
         return p.stat().st_mtime_ns if p.is_file() else None
 
     def _read(self, p: Path) -> str:
-        try:
-            return textfile.read(p, self.project.encoding())
-        except OSError:
-            return ""
+        return _said(p, self.project.encoding())
 
     # ── entry point ──
 
@@ -1082,9 +1121,14 @@ class Compiler:
         return res
 
 
-def _said(log: Path) -> str:
+def _said(log: Path, encoding: str = "") -> str:
     try:
-        return textfile.read(log)
+        if (size := log.stat().st_size) > MOST_LOG:  # of a document without an end: how it began, and how it ended
+            with log.open("rb") as f:
+                first = f.read(MOST_LOG // 2)
+                f.seek(size - MOST_LOG // 2)
+                return textfile.decode(first + b"\n[...]\n" + f.read(), encoding)
+        return textfile.read(log, encoding)
     except OSError:
         return ""
 

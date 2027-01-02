@@ -128,7 +128,7 @@ export function engineOf(text) {
   const asked = asksFor(text);
   if (asked) return asked;
   if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\b(?:fontspec|unicode-math|polyglossia|xeCJK)\b/.test(text)) return "xelatex";
-  if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*\bluacode|\\directlua/.test(text)) return "lualatex";
+  if (/\\usepackage(?:\[[^\]]{0,5000}\])?\{[^}]{0,2000}\bluacode|\\directlua/.test(text)) return "lualatex";
   return "pdflatex";
 }
 

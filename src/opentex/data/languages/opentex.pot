@@ -9,6 +9,11 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "{tool} was stopped: it had written more than half a million lines, and would have gone on. Probably a command in the document calls itself without an end."
+msgstr ""
+
+#: src/opentex/core/compiler.py
 msgid "This document contains R code, which was not run. Allow it with “Compile embedded R code” in the project popover."
 msgstr ""
 
@@ -1155,6 +1160,7 @@ msgid "Added to the preamble: {packages}"
 msgstr ""
 
 #: src/opentex/gui/app.py
+#: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid ""
 "Cannot open {path}:\n"

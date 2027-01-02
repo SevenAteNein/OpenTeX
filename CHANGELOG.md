@@ -5,7 +5,13 @@
 - **Very large documents.** OpenTeX stays quick with sources of many megabytes, projects of thousands of files, PDFs of thousands of pages, and thousands of comments, mistakes, and hits. Colors, the outline, and the counts of a long document are worked out beside the window, so you can go on writing.
 - **The PDF takes a fraction of the memory.** OpenTeX drew every page each time a PDF was opened or compiled, and kept them all: 1.1 GB for 300 pages, and not enough memory for 5,000. It now draws the pages in view and lets go of the others.
 - No text makes OpenTeX stand still any more, however strange: braces and formulas that are never closed, a picture written out as text in a single line, or thousands of brackets within brackets.
+- **Stop stops.** With latexmk, *Stop* and the time limit left TeX itself running, so a document that calls itself without an end went on for ever. Now everything that belongs to it ends at once. Whatever writes half a million lines is stopped by itself, and OpenTeX says why. Long output no longer holds up the window.
 - *Replace all* in tens of thousands of places takes a second instead of a minute. Comments keep to their words when the first or last of them is replaced.
+- Line numbers make way for the text in a very narrow window. With large letters, there was no room left for a single one, and OpenTeX stood still.
+- Opening a project no longer waits for the log of the last time, and a raw log of any length is shown at once.
+- Co-working: a text of more than 10 MB can be replaced as a whole. It jumped back to what it was.
+- Copying, cutting, and deleting a long text no longer takes up to a minute, and the Asset wizard opens at once in long Typst documents.
+- *Parse a file* takes PDFs with only a few letters as well.
 - A file that cannot be read says so, instead of opening as nothing.
 - Translating and *Parse a file* are quicker with long documents.
 - Tablets: files of more than 5 MB are counted as well, and a document may have any number of sections and labels.

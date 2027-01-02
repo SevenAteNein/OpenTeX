@@ -6885,3 +6885,8 @@ msgstr[1] "{n} weitere Kommentare"
 #, python-brace-format
 msgid "and {n} more, which are in the log"
 msgstr "und {n} weitere, die im Protokoll stehen"
+
+#: src/opentex/core/compiler.py
+#, python-brace-format
+msgid "{tool} was stopped: it had written more than half a million lines, and would have gone on. Probably a command in the document calls itself without an end."
+msgstr "{tool} wurde angehalten: Es hatte mehr als eine halbe Million Zeilen geschrieben und hätte nicht aufgehört. Wahrscheinlich ruft ein Befehl im Dokument sich selbst ohne Ende auf."

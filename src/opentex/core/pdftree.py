@@ -1267,7 +1267,7 @@ class Reader:
             if a.text.endswith("\u00ad"):
                 a.text = a.text[:-1]
             elif re.search(r"[^\W\d_]-$", a.text) and b.text[:1].isalpha():
-                head, tail = re.search(r"[^\W\d_]+(?=-$)", a.text)[0], re.match(r"[^\W\d_]+", b.text)[0]
+                head, tail = re.search(r"(?<![^\W\d_])[^\W\d_]+(?=-$)", a.text)[0], re.match(r"[^\W\d_]+", b.text)[0]
                 whole, dashed = (head + tail).lower(), f"{head}-{tail}".lower()
                 if b.text[0].islower() and (self.words[whole] or not self.words[dashed]) and not (len(tail) < 3 and len(b.text) == len(tail) and len(more) == 1):
                     a.text = a.text[:-1]

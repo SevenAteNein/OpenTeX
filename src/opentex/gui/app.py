@@ -739,10 +739,13 @@ class MainWindow(QMainWindow):
         """Like the sidebar and the command palette, which are no docks."""
         if on != dock.isHidden():
             return
-        if on and not dock.isFloating() and not self.side.isHidden() and self.dockWidgetArea(dock) == Qt.RightDockWidgetArea:
+        try:
+            side = self.dockWidgetArea(dock)
+        except RuntimeError:  # the window itself is going, and takes its docks along
+            return
+        if on and not dock.isFloating() and not self.side.isHidden() and side == Qt.RightDockWidgetArea:
             if self.stack.width() - dock.sizeHint().width() < self.ROOM:
                 self._close_side()
-        side = self.dockWidgetArea(dock)
         beside = [d for d in self.docks if d is not dock and d.isVisible() and not d.isFloating()]
 
         def do():

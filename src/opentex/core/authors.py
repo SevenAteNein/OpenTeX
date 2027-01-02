@@ -97,7 +97,7 @@ def _clean(tex: str) -> str:
     """One line, without comments and what only spaces."""
     tex = re.sub(r"(?<!\\)%[^\n]*\n\s*", "", tex + "\n")
     tex = re.sub(r"\\(?:qquad|quad|hfill|hfil|centering|small|footnotesize|normalsize|large|itshape|upshape|par|noindent|relax)(?![A-Za-z])", " ", tex)
-    return re.sub(r"\s+(?=,)", "", re.sub(r"\s+", " ", tex)).strip().strip(",").strip()
+    return re.sub(r"(?<!\s)\s+(?=,)", "", re.sub(r"\s+", " ", tex)).strip().strip(",").strip()
 
 
 _PARTS = re.compile(
@@ -119,7 +119,7 @@ def _place(tex: str) -> str:
             break
         tex = f"{tex[: m.start()]}, {tex[m.end() + 1 : end - 1]}, {tex[end:]}"
     tex = " ".join(_split(tex, _LINE)) if re.search(r",\s*\\\\", tex) else ", ".join(x for x in (_clean(y) for y in _split(tex, _LINE)) if x)
-    return _clean(re.sub(r"(?:\s*,)+(?=\s*,)", "", tex))
+    return _clean(re.sub(r"[\s,]+", lambda m: m[0][m[0].rfind(",", 0, m[0].rfind(",")) + 1 :] if "," in m[0] else m[0], tex))
 
 
 def _keys(tex: str) -> list[str]:

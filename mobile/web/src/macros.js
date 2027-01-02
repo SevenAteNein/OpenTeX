@@ -13,7 +13,7 @@ export function surround(view, before, after) {
   view.focus();
 }
 
-const LOADED = /^[^%\n]*?\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/gm;
+const LOADED = /^[^%\n]*?\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]{0,5000}\])?\s*\{([^}]{0,2000})\}/gm;
 const CLASS = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{\s*([\w-]+)\s*\}/m;
 const WITHIN = {
   amsmath: ["mathtools", "amsart", "amsbook", "amsproc", "unicode-math", "empheq", "beamer", "acmart"],

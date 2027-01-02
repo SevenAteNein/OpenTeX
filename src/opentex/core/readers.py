@@ -177,7 +177,7 @@ class Reader:
         return m[0]
 
     def has_group(self) -> bool:
-        return bool(re.compile(r"[ \t]*\n?[ \t]*\{").match(self.text, self.at))
+        return bool(re.compile(r"[ \t]*(?:\n[ \t]*)?\{").match(self.text, self.at))
 
     def up_to(self, stop: str, start: str = "") -> str:
         """The text before \\stop, over those that belong to another \\start within."""
@@ -880,7 +880,7 @@ class Plain(Reader):
         if BEGIN in text and END in text:
             a, b = text.index(BEGIN), text.index(END) + len(END)
             text = text[:a] + text[b:]
-        text = re.sub(r"^((?:[^%\\\n]|\\.)*)\\(?:bye|end)(?![A-Za-z]).*", r"\1", text, count=1, flags=re.S | re.M)
+        text = re.sub(r"^((?:[^%\\\n]|\\[^\n])*)\\(?:bye|end)(?![A-Za-z]).*", r"\1", text, count=1, flags=re.S | re.M)
         for name, file in re.findall(r"\\font\s*\\([A-Za-z]+)\s*=?\s*([A-Za-z]\w*)", text):
             kind = next((k for k, begins in _FACES.items() if file.lower().startswith(begins)), "")
             self.FONTS = {**self.FONTS, name: kind}
@@ -1004,7 +1004,7 @@ class Plain(Reader):
             return "\\\\\n"
         # An amount: \vskip 2pt plus 1fil, \baselineskip=12pt, \magnification=\magstep1, \advance\pageno by 1
         m = re.compile(
-            r"\s*(?:\\\w+\s*)?(?:=|by)?\s*-?(?:[\d.]+\s*(?:true)?\s*(?:pt|in|cm|mm|em|ex|pc|bp|sp|fill?l?)?|\\magstep\w*\s*\d?|\\\w+skip|\\\w+indent)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*"
+            r"\s*(?:\\\w+\s*)?(?:(?:=|by)\s*)?-?(?:[\d.]+(?:\s*true)?(?:\s*(?:pt|in|cm|mm|em|ex|pc|bp|sp|fill?l?)|\s*)|\\magstep\w*\s*\d?|\\\w+skip|\\\w+indent)(?:\s*(?:plus|minus)\s*-?[\d.]+\s*[a-z]+)*"
         ).match(self.text, self.at)
         if name not in ("noindent", "leavevmode", "strut", "null", "relax", "hfil", "hfill", "narrower", "indent", "ignorespaces", "begingroup", "endgroup") and m:
             self.at = m.end()
@@ -1182,7 +1182,7 @@ class Plain(Reader):
         if heads:
             rows[0] = [re.sub(r"^\\textbf\{([^{}]*)\}$", r"\1", c) for c in rows[0]]
         said, label = None, ""
-        self_at = re.compile(r"\s*(?:\$\$)?\s*\\tablecaption\s*\{([^}]*)\}\s*(?=\{)").match(self.text, self.at)
+        self_at = re.compile(r"\s*(?:\$\$\s*)?\\tablecaption\s*\{([^}]*)\}\s*(?=\{)").match(self.text, self.at)
         if self_at:
             end = _balanced(self.text, self_at.end())
             said, label = self.sub(self.text[self_at.end() + 1 : end - 1]), self_at[1]
@@ -1273,7 +1273,7 @@ def plain_math(tex: str) -> str:
         tex = re.sub(rf"\\left\s*{left}\s*\\begin\{{matrix\}}((?:(?!\\begin\{{matrix\}}).)*?)\\end\{{matrix\}}\s*\\right\s*{right}",
                      lambda m, env=env: f"\\begin{{{env}}}{m[1]}\\end{{{env}}}", tex, flags=re.S)  # fmt: skip
     # \root 3 \of {x}
-    while m := re.search(r"\\root\s*(.+?)\s*\\of\s*(\{|\\[A-Za-z]+|.)", tex, re.S):
+    while m := re.search(r"\\root(?![A-Za-z])\s*(\S.{0,500}?)\s*\\of(?![A-Za-z])\s*(\{|\\[A-Za-z]+|.)", tex, re.S):
         end = _balanced(tex, m.start(2)) if m[2] == "{" else m.end()
         inside = tex[m.start(2) + 1 : end - 1] if m[2] == "{" else m[2]
         tex = f"{tex[: m.start()]}\\sqrt[{m[1]}]{{{inside}}}{tex[end:]}"

@@ -9,6 +9,7 @@ import re
 import shutil
 import threading
 import time
+from collections import deque
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -156,15 +157,27 @@ class _Sources(QSortFilterProxyModel):
 
 
 class _CompileWorker(QObject):
-    output = Signal(str)
+    spoken = Signal()  # there are lines to take
     finished = Signal(object)
 
     def __init__(self, project: Project, backend: str | None, permits: set[str], live: bool = False):
         super().__init__()
         # What is half typed may well never end: not much patience with it
         self.compiler = Compiler(
-            project, backend=backend, on_output=self.output.emit, permits=permits, live=live, timeout=15 if live else 600
+            project, backend=backend, on_output=self._say, permits=permits, live=live, timeout=15 if live else 600
         )
+        self._lines: deque[str] = deque()
+        self._told = False
+
+    def _say(self, line: str) -> None:
+        self._lines.append(line)
+        if not self._told:  # not for each line: TeX can write a hundred thousand in a second
+            self._told = True
+            self.spoken.emit()
+
+    def take(self) -> list[str]:
+        self._told = False  # first: a line that comes now is told once more, and not forgotten
+        return [self._lines.popleft() for _ in range(len(self._lines))]
 
     def run(self):
         try:
@@ -242,7 +255,7 @@ def _count(project: Project, rel: str, stamp: tuple) -> tuple[str, tuple | None,
     preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
     n = count_words(text).words if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES)) and not preamble else 0
     if rel.endswith(".typ"):
-        prose = re.sub(r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M)
+        prose = re.sub(r"//.*|/\*[\s\S]*?(?:\*/|\Z)|\$[^$]*\$|^[^\S\n]*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M)
         n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
     elif rel.endswith(".tm"):
         n = count_texmacs((project.root / rel).read_bytes()).words
@@ -496,6 +509,7 @@ class Workspace(QWidget):
         # ── bottom: log panel (hidden until asked for) and the typeset bar ──
         mono = QFont(mono_family())
         self.output = LogView(mono, most=20000)
+        self._speaking = QTimer(self, singleShot=True, interval=60, timeout=self._take_output)
         self.rawlog = LogView(mono)
         self._log_size = 0.0  # of their letters, while two fingers are at it
         for log in (self.output, self.rawlog):
@@ -628,9 +642,16 @@ class Workspace(QWidget):
             return
         self._shown_earlier = True
         self._load_pdf(pdf, self.project.synctex_path())
-        self._reported = earlier_result(self.project)
-        if self._reported:
-            self._fill_problems(self._reported)
+        log = pdf.with_suffix(".log")
+        if log.is_file() and log.stat().st_size > BIG:
+            self.aside.run("earlier", lambda: earlier_result(self.project), self._report_earlier)
+        else:
+            self._report_earlier(earlier_result(self.project))
+
+    def _report_earlier(self, said: CompileResult | None) -> None:
+        if said and not self.last_result:
+            self._reported = said
+            self._fill_problems(said)
 
     def _have_arrived(self, files: list[str]) -> None:
         if self._over:
@@ -1582,16 +1603,23 @@ class Workspace(QWidget):
         self._thread.started.connect(self._worker.run)
         self._progress = Progress()
         self.pdf.set_busy(True, self._progress.value)
-        self._worker.output.connect(self._compile_output)
+        self._worker.spoken.connect(self._compile_output)
         self._worker.finished.connect(self._compiled)
         self._worker.finished.connect(self._thread.quit)
         self._thread.finished.connect(self._thread_done)
         self._thread.start()
         self.title_changed.emit()
 
-    def _compile_output(self, line: str) -> None:
-        self.output.add(line)
-        self._progress.feed(line)
+    def _compile_output(self) -> None:
+        if not self._speaking.isActive():
+            self._speaking.start()
+
+    def _take_output(self) -> None:
+        lines = self._worker.take() if self._worker else []
+        for line in lines:
+            self._progress.feed(line)
+        if lines:
+            self.output.add(lines)
 
     def _compile_texmacs(self, page: TexmacsPage) -> None:
         """The TeXmacs that shows the document makes its PDF, too."""
@@ -1651,6 +1679,7 @@ class Workspace(QWidget):
             self.compile(live=self._pending_live)
 
     def _compiled(self, res: CompileResult):
+        self._take_output()
         self.last_result = self._reported = res
         self.rawlog.show_all(res.log)
         self._fill_problems(res)

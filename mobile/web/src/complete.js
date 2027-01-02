@@ -102,7 +102,7 @@ export const completion = (project) => async (at) => {
 export function closeEnvironment(view) {
   const { from, empty } = view.state.selection.main;
   const line = view.state.doc.lineAt(from);
-  const m = /\\begin\{([^}]+)\}(?:\[[^\]]*\]|\{[^}]*\})*\s*$/.exec(line.text.slice(0, from - line.from));
+  const m = /\\begin\{([^}]+)\}(?:\[[^\]]*\]|\{[^}]*\})*\s*$/.exec(line.text.slice(Math.max(0, from - line.from - 2000), from - line.from));
   if (!m || !empty) return false;
   const indent = /^\s*/.exec(line.text)[0];
   const rest = view.state.sliceDoc(from);

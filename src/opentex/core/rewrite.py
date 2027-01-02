@@ -38,7 +38,7 @@ SIGNS = {"percent": "\\%", "ohm": "\\Omega", "degree": "{}^{\\circ}", "degreeCel
 
 def number(said: str) -> str:
     said = said.strip().replace("+-", "\\pm ").replace(",", ".")
-    said = re.sub(r"\s*\\pm\s*", " \\\\pm ", said)
+    said = re.sub(r"(?:(?<!\s)\s+)?\\pm\s*", " \\\\pm ", said)
     said = re.sub(r"^\s*[eE]([+-]?\d+)$", r"10^{\1}", said)
     said = re.sub(r"(?<=[\d.)])\s*[eEdD]\s*([+-]?)(\d+)", lambda m: f" \\times 10^{{{'-' if m[1] == '-' else ''}{m[2]}}}", said)
     said = re.sub(r"(?<=\d)\s*x\s*(?=\d)", " \\\\times ", said)
@@ -124,7 +124,7 @@ def columns_of_numbers(tex: str) -> str:
     """siunitx's S columns: to the right, as numbers are."""
 
     def made(m: re.Match) -> str:
-        return m[1] + "{" + re.sub(r"\bS\s*\[[^\]]*\]|[Ss](?![a-z]{2})", "r", m[2]) + "}"
+        return m[1] + "{" + re.sub(r"\bS\s*\[[^\]]{0,2000}\]|[Ss](?![a-z]{2})", "r", m[2]) + "}"
 
     return re.sub(r"(\\begin\{(?:tabular|longtable|tabularx|array)\}(?:\s*\[[^\]]*\])?(?:\s*\{[^{}]*\}(?=\s*\{))?\s*)" + ARG, made, tex)
 
@@ -304,7 +304,7 @@ def front(tex: str) -> str:
     word, early = in_language(KEYWORDS, tex, "Keywords"), []
 
     def keywords(said: str) -> str:
-        said = re.sub(r"\s*\\(?:sep|and)(?![A-Za-z])\s*", ", ", said).strip().rstrip(",")
+        said = re.sub(r"(?:(?<!\s)\s+)?\\(?:sep|and)(?![A-Za-z])\s*", ", ", said).strip().rstrip(",")
         return f"\n\n\\textbf{{{word}:}} {said}\n\n" if said else ""
 
     def put(m: re.Match) -> str:

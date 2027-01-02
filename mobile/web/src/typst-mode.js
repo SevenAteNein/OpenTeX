@@ -14,18 +14,18 @@ export const typst = {
       state.raw ? stream.skipToEnd() : stream.match("```");
       return "string";
     }
-    if (stream.sol() && stream.match(/\s*=+ .*/)) return "heading";
-    if (stream.match(/https?:\/\/\S*/)) return null;
+    if (stream.sol() && stream.match(/^\s*=+ .*/)) return "heading";
+    if (stream.match(/^https?:\/\/\S*/)) return null;
     if (stream.match("//")) return stream.skipToEnd(), "comment";
     if (stream.match("/*")) return (state.comment = true), "comment";
     if (stream.match("```")) return (state.raw = true), "string";
-    if (stream.match(/`[^`]*`/) || stream.match(/"(?:\\.|[^"\\])*"/)) return "string";
-    if (stream.match(/\\./)) return null;
-    if (stream.match(/\$(?:\\.|[^$\\])*\$/)) return "keyword";
-    if (stream.match(/#[A-Za-z_][\w.-]*/)) return "tagName";
-    if (stream.match(/@[\w:.-]*\w/) || stream.match(/<[\w:.-]+>/)) return "atom";
-    if (stream.match(/\d+(?:\.\d+)?(?:pt|em|cm|mm|in|fr|deg|%)?/)) return "number";
-    if (stream.match(/[{}[\]]/)) return "bracket";
+    if (stream.match(/^`[^`]*`/) || stream.match(/^"(?:\\.|[^"\\])*"/)) return "string";
+    if (stream.match(/^\\./)) return null;
+    if (stream.match(/^\$(?:\\.|[^$\\])*\$/)) return "keyword";
+    if (stream.match(/^#[A-Za-z_][\w.-]*/)) return "tagName";
+    if (stream.match(/^@[\w:.-]*\w/) || stream.match(/^<[\w:.-]+>/)) return "atom";
+    if (stream.match(/^\d+(?:\.\d+)?(?:pt|em|cm|mm|in|fr|deg|%)?/)) return "number";
+    if (stream.match(/^[{}[\]]/)) return "bracket";
     stream.eatWhile(/\w/) || stream.next();
     return null;
   },

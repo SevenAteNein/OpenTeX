@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from .calm import calm
 from .latex_data import symbol_groups
 
 
@@ -505,8 +506,16 @@ class Found:
         return self.kind in LINED
 
 
+LONGEST = 20_000  # characters. Two signs that are further apart do not belong together, or nobody would edit what is between them
+
+
 def formula_at(text: str, at: int, dialect: str = "latex") -> Found | None:
     """The formula that the cursor is in, or at an edge of."""
+    found = _formula_at(text, at, dialect)
+    return found if found and len(found.body) <= LONGEST else None
+
+
+def _formula_at(text: str, at: int, dialect: str) -> Found | None:
     if dialect == "typst":
         from .places import mark
 
@@ -517,7 +526,7 @@ def formula_at(text: str, at: int, dialect: str = "latex") -> Found | None:
                 body = text[a + 1 : b]
                 return Found(a, b + 1, (a + 1, b), "display" if body[:1].isspace() and body[-1:].isspace() else "inline", body)
         return None
-    for m in _FORMULAS.finditer(text):
+    for m in _FORMULAS.finditer(calm(text)):
         if m.start() > at:
             break
         if m.end() < at or m["skip"]:
@@ -525,7 +534,7 @@ def formula_at(text: str, at: int, dialect: str = "latex") -> Found | None:
         for name, kind in (("inline", "inline"), ("paren", "inline"), ("display", "display"), ("bracket", "display"), ("context", "display"), ("body", "")):
             if m[name] is not None:
                 kind = kind or {"displaymath": "display", "math": "inline"}.get(m["env"], m["env"])
-                return Found(m.start(), m.end(), m.span(name), kind, m[name])
+                return Found(m.start(), m.end(), m.span(name), kind, text[slice(*m.span(name))])
     return None
 
 

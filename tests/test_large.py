@@ -3,11 +3,13 @@
 import os
 import random
 import re
+import sys
+import threading
 import time
 
 import pytest
 
-from opentex.core import asciimath, comments, formula, latex, logparser, ot, overleaf, rewrite, tree, typst_math
+from opentex.core import asciimath, comments, compiler, formula, latex, logparser, ot, overleaf, rewrite, tree, typst_math
 from opentex.core.calm import calm, spans
 from opentex.core.project import Project, create_project, walk
 
@@ -120,6 +122,57 @@ def test_folders(tmp_path):
         os.symlink(tmp_path, tmp_path / "loop")
         os.symlink(tmp_path / "nowhere", tmp_path / "dangling.tex")
     assert set(walk(tmp_path)) == want
+
+
+CHILD = "import sys\nwhile True: {}"
+PARENT = "import subprocess, sys\nsubprocess.run([sys.executable, '-c', sys.argv[1]])"  # as latexmk does with TeX
+
+
+@pytest.mark.parametrize("does", ["pass", "print('and on')"])
+def test_stop_ends_what_was_started_by_what_was_started(tmp_path, monkeypatch, does):
+    p = create_project(tmp_path, "Endless", "article")
+    monkeypatch.setattr(compiler, "MOST_LINES", 10**9)
+    c = compiler.Compiler(p, permits=set(), timeout=60)
+    threading.Timer(1.0, c.cancel).start()
+    began = time.monotonic()
+    c._run([sys.executable, "-c", PARENT, CHILD.format(does)], p.root)
+    assert time.monotonic() - began < 20
+
+
+def test_a_document_without_an_end_is_stopped(tmp_path, monkeypatch):
+    p = create_project(tmp_path, "Endless", "article")
+    monkeypatch.setattr(compiler, "MOST_LINES", 2000)
+    c = compiler.Compiler(p, permits=set(), timeout=60)
+    c._run([sys.executable, "-c", PARENT, CHILD.format("print('and on')")], p.root)
+    assert len(c._output) < 2010 and [d.code for d in c._notes] == ["endless"]
+
+
+def test_an_endless_log_is_read_at_both_ends(tmp_path, monkeypatch):
+    p = create_project(tmp_path, "Log", "article")
+    monkeypatch.setattr(compiler, "MOST_LOG", 100)
+    (p.root / "x.log").write_text("begin" + "x" * 1000 + "end", encoding="utf-8")
+    said = compiler.Compiler(p, permits=set())._read(p.root / "x.log")
+    assert said.startswith("begin") and said.endswith("end") and len(said) < 120
+
+
+def test_what_compiling_looks_for_is_found_quickly():
+    """Each of these took seconds to hours: it read the rest of the text again from every place where it could have begun."""
+    from opentex.core import authors, dialects, drawings, formula, latex, report, roles, tinytex
+
+    n = 100_000
+    began = time.monotonic()
+    for t in ("\n" * n, " \n" * n, " " * n, "a" * n, "#" * n, "/*" * n, "\\usepackage{" * (n // 12), "\\usepackage[" * (n // 12), "\\[" * n, ", " * (n // 10)):
+        for rx in (compiler.RX_CHUNK, compiler.RX_SAGETEX, compiler.RX_PYTHONTEX, dialects._LOADED, tinytex._USES, roles._UNKNOWN):
+            rx.search(t)
+        latex._BIB_NAME.match(t)
+        roles._TYPST_COMMENT.sub("", t)
+        drawings.find(t)
+        formula.formula_at(t, len(t) // 2)
+        report.scrub(t)
+        authors._clean(t)
+    assert time.monotonic() - began < 30
+    assert compiler.RX_CHUNK.search("a\n\n  <<x>>=\n")
+    assert formula.formula_at("a \\[" + "\\[" * 50 + " x^2 $b$", 110).body == "b"
 
 
 # ── in the window ──
@@ -283,6 +336,27 @@ def test_a_picture_written_as_text(colours):
         assert time.perf_counter() - began < 20 and len(ed.text()) > 2_000_000
 
 
+def test_line_numbers_make_way_for_the_text(colours):
+    """Where they left no room at all, Qt needed half a minute for each change of the size."""
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui.editor import CodeEditor
+
+    ed = CodeEditor(colours)
+    ed.set_font_size(40)
+    ed.setPlainText("x" * 100_000)
+    ed.resize(600, 400)
+    ed.show()
+    assert ed.gutter.width() > 50
+    for width in (130, 110, 90):
+        ed.resize(width, 400)
+        QApplication.processEvents()
+        assert ed.gutter.width() == 0 and ed.viewport().width() > width - 30
+    ed.resize(600, 400)
+    QApplication.processEvents()
+    assert ed.gutter.width() > 50 and ed.viewport().width() < 560
+
+
 def test_marks_of_a_search_follow_the_view(colours):
     from opentex.gui.editor import CodeEditor
 
@@ -396,6 +470,110 @@ def test_a_long_document_is_analyzed_beside_the_window(app, tmp_path):
     finally:
         w.close_project(go_home=False)
         w.close()
+
+
+def test_a_hundred_thousand_lines_while_it_compiles(app, tmp_path):
+    from opentex.gui import workspace
+
+    p = create_project(tmp_path, "Loud", "article")
+    w = _window(app, p.root, tmp_path)
+    try:
+        ws = w.workspace
+        ws._progress = workspace.Progress()
+        ws._worker = worker = workspace._CompileWorker(p, None, set())
+        told = []
+        worker.spoken.connect(lambda: told.append(1))
+        worker.spoken.connect(ws._compile_output)
+        for i in range(100_000):
+            worker._say(f"line {i}")
+        assert len(told) == 1
+        assert until(lambda: ws.output.toPlainText().endswith("line 99999"))
+        assert ws.output.blockCount() == 20_000 and ws.output.number(0) == 80_001
+        worker._say("the last")
+        assert until(lambda: ws.output.toPlainText().endswith("the last"))
+        ws._worker = None
+    finally:
+        w.close_project(go_home=False)
+        w.close()
+
+
+def test_a_long_log_of_the_last_time_does_not_hold_up_the_opening(app, tmp_path):
+    from PySide6.QtGui import QFont
+
+    from opentex.gui.logview import LONG, LogView
+
+    p = create_project(tmp_path, "Long log", "article")
+    pdf = p.pdf_path()
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(b"%PDF-1.4")
+    pdf.with_suffix(".log").write_text("".join(f"! Undefined control sequence {i}.\nl.{i} x\n" for i in range(60_000)))
+    w = _window(app, p.root, tmp_path)
+    try:
+        ws = w.workspace
+        assert ws._reported is None
+        assert until(lambda: ws._reported is not None) and len(ws._problem_items) > 50
+    finally:
+        w.close_project(go_home=False)
+        w.close()
+    v = LogView(QFont("Courier"))
+    v.show_all("x" * (3 * LONG + 7) + "\nend")
+    assert v.blockCount() == 5 and v.toPlainText().replace("\n", "") == "x" * (3 * LONG + 7) + "end"
+
+
+def test_copying_and_pasting_a_long_text(app, colours):
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui.editor import CodeEditor
+
+    ed = CodeEditor(colours)
+    ed.setPlainText("\\emph{one}\u00a0two  𝔸\n" * 100_000)
+    began = time.monotonic()
+    ed.selectAll()
+    ed.copy()
+    copied = QApplication.clipboard().text()
+    assert copied == ed.text() and not QApplication.clipboard().mimeData().hasHtml()
+    ed.cut()
+    assert ed.text() == ""
+    ed.paste()
+    ed.copy()
+    assert ed.text() == copied
+    assert time.monotonic() - began < 15
+
+
+@pytest.mark.parametrize("how", ["delete", "type", "cut", "paste"])
+def test_a_selection_from_within_a_long_line_over_many_others(app, colours, how):
+    """Qt joined the long line with each of the others, one after the other."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent, QTextCursor
+    from PySide6.QtWidgets import QApplication
+
+    from opentex.gui.editor import CodeEditor
+
+    text = "first\n" + "B" * 300_000 + "\n" * 40_000 + "the last one"
+    ed = CodeEditor(colours)
+    ed.setPlainText(text)
+    cur = ed.textCursor()
+    cur.setPosition(206)
+    cur.setPosition(len(text) - 8, QTextCursor.KeepAnchor)
+    ed.setTextCursor(cur)
+    QApplication.clipboard().setText("QQ")
+    press = lambda key, said="": ed.keyPressEvent(QKeyEvent(QEvent.KeyPress, key, Qt.NoModifier, said))  # noqa: E731
+    began = time.monotonic()
+    {"delete": lambda: press(Qt.Key_Delete), "type": lambda: press(Qt.Key_X, "x"), "cut": ed.cut, "paste": ed.paste}[how]()
+    assert time.monotonic() - began < 3
+    assert ed.text() == text[:206] + {"type": "x", "paste": "QQ"}.get(how, "") + "last one"
+    assert QApplication.clipboard().text() == (text[206:-8] if how == "cut" else "QQ")
+    while ed.document().isUndoAvailable():
+        ed.undo()
+    assert ed.text() == text
+
+
+def test_brackets_of_typst_that_are_never_closed():
+    from opentex.core import assets_typst
+
+    began = time.monotonic()
+    found = assets_typst.find_assets("#figure(image(\"a.png\"), caption: [A (b]) " + "#figure( [ #table( " * 20_000)
+    assert time.monotonic() - began < 10 and found[0].title("#figure(image(\"a.png\"), caption: [A (b]) ")
 
 
 def test_thousands_of_comments(app, colours):

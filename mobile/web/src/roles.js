@@ -11,7 +11,7 @@ const BESIDE = /^\\(?:makeat(?:letter|other)|Provides(?:File|ExplFile)|endinput|
 const TWO = /\\(?:sub)?(?:import|includefrom|inputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]+)\}/g;
 const READS = /\\(?:input|include|subfile|subfileinclude|InputIfFileExists|component|product)(?![A-Za-z@])\s*(?:\{([^{}]+)\}|([^\s\\{}[\]%$,]+))/g;
 const OTHER = /\\[A-Za-z@]+\*?\s*(?:\[[^\]]{0,1000}\]\s*)?\{([^{}\s]*(?:\/[^{}\s]+|\.(?:tex|typ)))\}/g;
-const UNKNOWN = /\\[A-Za-z@]+\s*|#+\d/;
+const UNKNOWN = /\\[A-Za-z@]+\s*|(?<!#)#+\d/;
 
 const dir = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 const base = (path) => path.slice(path.lastIndexOf("/") + 1);
@@ -42,7 +42,7 @@ export const prose = (said) => said.replace(/(?<!\\)%.*|\\[A-Za-z@]+\*?(?:\s*\[[
 /** What a source's text tells, whoever reads it: { reads, kind: "macros", "format", or "", words } */
 export function facts(name, said, words = 0) {
   if (/\.typ$/i.test(name)) {
-    const text = said.replace(/(?<!:)\/\/.*|\/\*[\s\S]*?\*\//g, "");
+    const text = said.replace(/(?<!:)\/\/.*|\/\*[^]*?(?:\*\/|(?![^]))/g, "");
     return { reads: [...text.matchAll(/\binclude\s*\(?\s*"([^"]+)"/g)].map((m) => m[1]), kind: "", words };
   }
   const text = said.replace(/(?<!\\)%.*/g, "");

@@ -113,7 +113,7 @@ def drawing(d: str) -> QPainterPath:
 
 def bare(code: str) -> str:
     """An ornament without its size: what makes it this one"""
-    return re.sub(r"\[[^\]]*\]", "", code)
+    return re.sub(r"\[[^\]]{0,5000}\]", "", code)
 
 
 @cache

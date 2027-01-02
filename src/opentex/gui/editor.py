@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -77,6 +77,7 @@ LONGEST = 20_000  # characters of a line that get colours
 MOST = 3000  # colours in one line: Qt goes through all of them for each row on the screen
 UNDERLINED = 1000  # characters of a line with a mistake: a wave takes long to paint
 RUN = 20_000  # characters without a space: Qt looks for a place to break such a line for minutes
+NARROW = 90  # pixels that the text needs beside the line numbers
 SEVERAL = 300  # from so many marks on, only those near to what is in view are drawn
 
 
@@ -347,6 +348,14 @@ ROLE_INSERT = Qt.UserRole + 1
 ROLE_KIND = Qt.UserRole + 2
 
 
+def plain_copy(ed: QPlainTextEdit) -> QMimeData:
+    """What is selected, as the text it is. Qt would make a web page and an OpenDocument file of it as well: with a long text, that takes
+    as long as a minute."""
+    data = QMimeData()
+    data.setText(ed.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n"))
+    return data
+
+
 class CodeEditor(QPlainTextEdit):
     """A QPlainTextEdit tuned for LaTeX."""
 
@@ -425,7 +434,8 @@ class CodeEditor(QPlainTextEdit):
 
     def gutter_width(self) -> int:
         digits = max(3, len(str(self.blockCount())))
-        return 20 + QFontMetrics(self._number_font()).horizontalAdvance("9") * digits
+        wide = 20 + QFontMetrics(self._number_font()).horizontalAdvance("9") * digits
+        return wide if self.width() - wide >= NARROW else 0  # the text comes before its numbers
 
     def _number_font(self) -> QFont:
         f = QFont(QApplication.font())
@@ -442,6 +452,8 @@ class CodeEditor(QPlainTextEdit):
             self.gutter.update(0, rect.y(), self.gutter.width(), rect.height())
 
     def resizeEvent(self, ev):  # noqa: N802
+        if self.viewportMargins().left() != self.gutter_width():
+            self._update_gutter_width()
         super().resizeEvent(ev)
         cr = self.contentsRect()
         self.gutter.setGeometry(QRect(cr.left(), cr.top(), self.gutter_width(), cr.height()))
@@ -620,12 +632,56 @@ class CodeEditor(QPlainTextEdit):
         if b - a > RUN or breaks and cur.block().length() > RUN:
             self._loosen(a, b)
 
+    def _lose_much(self) -> bool:
+        """Take out what is selected if that would hold up the window: Qt joins the line in which it begins with each of the others, one
+        after the other. So the whole lines go first."""
+        cur = self.textCursor()
+        a, b = cur.selectionStart(), cur.selectionEnd()
+        doc = self.document()
+        first = doc.findBlock(a)
+        if self.isReadOnly() or first.length() <= RUN or doc.findBlock(b).blockNumber() - first.blockNumber() < 500:
+            return False
+        self._loosen(a, b)
+        edit = QTextCursor(doc)
+        edit.beginEditBlock()
+        for start, end in ((first.position() + first.length(), b), (a, first.position() + first.length())):
+            edit.setPosition(start)
+            edit.setPosition(end, QTextCursor.KeepAnchor)
+            edit.removeSelectedText()
+        edit.endEditBlock()
+        self.setTextCursor(edit)
+        return True
+
+    def _lose_picked(self) -> None:
+        edit = QTextCursor(self.document())
+        edit.beginEditBlock()
+        for c in reversed(self.passages()):
+            c.removeSelectedText()
+        edit.endEditBlock()
+        self._unpick()
+
+    def cut(self) -> None:
+        if self.picked and not self.isReadOnly():
+            self.copy()
+            self._lose_picked()
+        elif self.textCursor().hasSelection() and not self.isReadOnly():
+            self.copy()
+            if not self._lose_much():
+                self._ready_to_lose()
+                self.textCursor().removeSelectedText()
+
+    def createMimeDataFromSelection(self):  # noqa: N802
+        self._copied = plain_copy(self)  # who asks for it must not lose it
+        return self._copied
+
     def insertFromMimeData(self, source) -> None:  # noqa: N802
+        self._lose_much()
         self._ready_to_lose()
         self._ready_for(source.text())
         super().insertFromMimeData(source)
 
     def insertPlainText(self, text: str) -> None:  # noqa: N802
+        self._lose_much()
         self._ready_to_lose()
         self._ready_for(text)
         super().insertPlainText(text)
@@ -1246,22 +1302,17 @@ class CodeEditor(QPlainTextEdit):
             # QCompleter handles these keys itself (and emits `activated`).
             ev.ignore()
             return
+        if ev.matches(QKeySequence.Cut):
+            return self.cut()
         key, text, mods = ev.key(), ev.text(), ev.modifiers()
         if text or key in (Qt.Key_Backspace, Qt.Key_Delete):
+            gone = key in (Qt.Key_Backspace, Qt.Key_Delete)
+            if not self.picked and (gone or text.isprintable() and not mods & (Qt.ControlModifier | Qt.MetaModifier)) and self._lose_much() and gone:
+                return
             self._ready_to_lose(key in (Qt.Key_Return, Qt.Key_Enter))
         if self.picked and key not in (Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta):
-            its = self.passages()
-            cut = ev.matches(QKeySequence.Cut)
-            if key in (Qt.Key_Backspace, Qt.Key_Delete) or cut:
-                if cut:
-                    self.copy()
-                edit = QTextCursor(self.document())
-                edit.beginEditBlock()
-                for c in reversed(its):
-                    c.removeSelectedText()
-                edit.endEditBlock()
-                self._unpick()
-                return
+            if key in (Qt.Key_Backspace, Qt.Key_Delete):
+                return self._lose_picked()
             if ev.matches(QKeySequence.Copy):
                 return self.copy()
             if not mods & Qt.ControlModifier:

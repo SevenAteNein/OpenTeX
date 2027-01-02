@@ -12,13 +12,13 @@ from .i18n import tr
 
 NAMES = {"typst": "Typst", "texmacs": "GNU TeXmacs", "context": "ConTeXt"}
 RX_LIBRARY = re.compile(
-    r"dyld.*: (?:Library not loaded|Symbol not found)|error while loading shared libraries|version `GLIBC\S*' not found"
+    r"dyld.{0,2000}: (?:Library not loaded|Symbol not found)|error while loading shared libraries|version `GLIBC\S*' not found"
 )
 RX_FORMAT = re.compile(r"can't find the format file")
 # Each shell has its own words for it: dash, bash, and zsh.
 _TEX = r"(?:latexmk|tectonic|(?:pdf|xe|lua)?(?:la)?tex|etex|aleph|dvipdfmx|context)(?:\.exe)?"
 RX_SCRIPT = re.compile(
-    rf"bad interpreter|env: .*No such file|\b{_TEX}: (?:command )?not found|command not found: {_TEX}\b|cannot execute: required file not found"
+    rf"bad interpreter|env: .{0,2000}No such file|\b{_TEX}: (?:command )?not found|command not found: {_TEX}\b|cannot execute: required file not found"
 )
 RX_DENIED = re.compile(rf"\b{_TEX}: Permission denied|permission denied: \S*{_TEX}\b")
 RX_FOREIGN = re.compile(r"Exec format error|cannot execute binary file|Bad CPU type")

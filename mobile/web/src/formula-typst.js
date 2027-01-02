@@ -2,10 +2,10 @@
 // core/typst_math.py, function by function; tests/formulas.json holds both to the same answers.
 import names from "../../../src/opentex/data/typst_math.json" with { type: "json" };
 import { mark } from "./places.js";
-import { CHARACTERS, FUNCTIONS, FormulaError, addScript, isSymbol, look, node, put, row } from "./formula.js";
+import { CHARACTERS, FUNCTIONS, FormulaError, LONGEST, addScript, isSymbol, look, node, put, row } from "./formula.js";
 
 class Unsure extends Error {} // this would change if it were taken apart
-class Open extends Error {} // a bracket that nothing closes
+class Open {} // a bracket that nothing closes. No Error: to write down where it happened takes longer than all else
 
 const OPEN = "([{⟨⌊⌈⟦⟮⌜⌞";
 const CLOSE = ")]}⟩⌋⌉⟧⟯⌝⌟";
@@ -651,6 +651,7 @@ export function formulaAt(text, at) {
   for (let i = 0; i + 1 < dollars.length; i += 2) {
     const [a, b] = [dollars[i], dollars[i + 1]];
     if (a > at || at > b + 1) continue;
+    if (b - a > LONGEST) return null;
     const body = text.slice(a + 1, b);
     return { start: a, end: b + 1, inner: [a + 1, b], kind: /^\s/.test(body) && /\s$/.test(body) ? "display" : "inline", body, lines: false };
   }

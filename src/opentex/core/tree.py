@@ -243,7 +243,7 @@ def _ready_formulas(tex: str) -> str:
     tex = re.sub(r"(?:(?<!\s)\s+)?\\qedhere(?![A-Za-z])", "", tex)
     tex = re.sub(r"\\(coloneqq|eqqcolon)(?![A-Za-z])", lambda m: ":=" if m[1] == "coloneqq" else "=:", tex)
     tex = re.sub(r"\\(?:framebox|makebox)(?:\s*\[[^\]]*\]){1,2}(?=\{)", r"\\mbox", tex)  # within commands of the document's own too
-    return re.sub(r"(\\begin\{(?:description|itemize|tcolorbox)\})\s*\[[^\]]*=[^\]]*\]", r"\1", tex)
+    return re.sub(r"(\\begin\{(?:description|itemize|tcolorbox)\})\s*\[[^\]=]{0,2000}=[^\]]{0,5000}\]", r"\1", tex)
 
 
 def named(names) -> list[str]:
@@ -272,7 +272,7 @@ def prepare_latex(tex: str, take=None) -> str:
     at = begin.end() if begin else 0
     front = re.sub(r"\\(title|author|date|thanks|subtitle|institute)\b(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*", lambda m: _ready_text(m[0]), tex[:at], count=0) if at else ""
     tex = front + outside_code(tex[at:], _ready_text, _NO_TEXT)
-    taken = set(re.findall(r"\\label\{([^}]*)\}", tex))
+    taken = set(re.findall(r"\\label\{([^}]{0,2000})\}", tex))
     other: dict[str, str] = {}
     formulas: set[str] = set()
     n = 0
@@ -280,8 +280,8 @@ def prepare_latex(tex: str, take=None) -> str:
     def number(m: re.Match) -> str:
         nonlocal n
         body = re.sub(r"\\(?:notag|nonumber)(?![A-Za-z])", "", m[2])
-        labels = re.findall(r"\\label\{([^}]*)\}", body)
-        body = re.sub(r"\s*\\label\{[^}]*\}", "", body)
+        labels = re.findall(r"\\label\{([^}]{0,2000})\}", body)
+        body = re.sub(r"(?:(?<!\s)\s+)?\\label\{[^}]{0,2000}\}", "", body)
         if not labels:
             n += 1
             while f"eq:{n}" in taken:
@@ -295,8 +295,8 @@ def prepare_latex(tex: str, take=None) -> str:
         return f"\\begin{{{m[1]}}}{lead[0] if lead else ''}\\label{{{labels[0]}}}{rest}\\end{{{m[1]}}}"
 
     def refer(text: str) -> str:
-        text = re.sub(r"\\(eqref|ref|autoref|cref|Cref)\{([^},]*)\}", lambda m: f"\\{m[1]}{{{other.get(m[2], m[2])}}}", text)
-        return re.sub(r"\(\\ref\{([^}]*)\}\)", lambda m: f"\\eqref{{{m[1]}}}" if m[1] in formulas else m[0], text)
+        text = re.sub(r"\\(eqref|ref|autoref|cref|Cref)\{([^},]{0,2000})\}", lambda m: f"\\{m[1]}{{{other.get(m[2], m[2])}}}", text)
+        return re.sub(r"\(\\ref\{([^}]{0,2000})\}\)", lambda m: f"\\eqref{{{m[1]}}}" if m[1] in formulas else m[0], text)
 
     tex = outside_code(tex, lambda t: re.sub(r"\\(?:notag|nonumber)(?![A-Za-z])", "", _NUMBERED.sub(number, t)))
     return outside_code(tex, refer)
@@ -397,7 +397,7 @@ def prepare_typst(text: str) -> tuple[str, dict[str, object]]:
 
 # ── after reading ──
 
-_LABEL = re.compile(r"(?:(?<!\s)\s+)?\\label\{([^}]*)\}\s*")
+_LABEL = re.compile(r"(?:(?<!\s)\s+)?\\label\{([^}]{0,2000})\}\s*")
 _AS = {"equation": "", "align": "aligned", "flalign": "aligned", "alignat": "aligned", "gather": "gathered", "multline": "gathered", "eqnarray": "aligned"}
 
 

@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from .assets import RULES, Asset, Cell, Column, Edit, Grid, Span, _rules, apply, drop_column, drop_row, merge, new_grid, split
 from .assets import add_column as _add_column
@@ -55,6 +57,33 @@ _PAIRS = {"(": ")", "[": "]", "{": "}"}
 
 
 def _close(s: str, i: int) -> int:
+    """Behind the bracket that closes the one at `i`, or -1"""
+    end = _closed(s).get(i)
+    return _look(s, i) if end is None else end
+
+
+@lru_cache(maxsize=4)
+def _closed(s: str) -> dict[int, int]:
+    """Where every bracket of a text is closed, in one go. To look from each of them anew takes for ever if many are never closed."""
+    ends: dict[int, int] = {}
+    open_: list[tuple[str, int]] = []
+    for m in _BRACKET.finditer(s):
+        ch, n = m[0], m.start()
+        if ch in _PAIRS:
+            if ch == "(" and open_ and open_[-1][0] == "]" and not _CALLS.search(s, max(0, n - 2), n):
+                continue
+            open_.append((_PAIRS[ch], n))
+            ends[n] = -1
+        elif open_ and ch == open_[-1][0]:
+            ends[open_.pop()[1]] = n + 1
+    return ends
+
+
+_BRACKET = re.compile(r"[()\[\]{}]")
+_CALLS = re.compile(r"[#\w.\])-]\n?\Z")
+
+
+def _look(s: str, i: int) -> int:
     stack = [_PAIRS[s[i]]]
     n = i + 1
     while n < len(s):
@@ -172,7 +201,7 @@ def _set(text: str, c: Call, key: str, value: str | None) -> list[Edit]:
         return [(have.value.start, have.value.end, value)] if have.value.of(text) != value else []
     if have:
         begin = text.rfind("\n", 0, have.span.start) + 1
-        rest = re.compile(r"[ \t]*,?[ \t]*\n").match(text, have.span.end)
+        rest = re.compile(r"[ \t]*(?:,[ \t]*)?\n").match(text, have.span.end)
         if rest and not text[begin : have.span.start].strip() and begin > c.start:
             return [(begin, rest.end(), "")]  # with its line
         n = c.args.index(have)
@@ -203,12 +232,14 @@ def find_assets(text: str) -> list[Asset]:
     s = mask_typst(text)
     out: list[Asset] = []
     taken = 0
+    rules = [m.start() for m in re.finditer(r"#(?:let|show|set|import)\b", s)]
 
     def line(at: int) -> int:
         return text.count("\n", 0, at) + 1
 
     for m in re.finditer(r"#(figure|image|table|box|dropcap)(?=[(\[])", s):
-        if m.start() < taken or re.search(r"#(?:let|show|set|import)\b[^\n]*$", s[s.rfind("\n", 0, m.start()) + 1 : m.start()]):
+        before = bisect_left(rules, m.start())
+        if m.start() < taken or before and rules[before - 1] > s.rfind("\n", 0, m.start()):  # in the same line
             continue
         c = _call(text, s, m.start() + 1)
         if not c:
@@ -249,7 +280,7 @@ def _alone(text: str, s: str, start: int, c: Call, line) -> Asset:
 
 def _figure(text: str, s: str, start: int, c: Call, line) -> Asset:
     end = c.end
-    label = re.compile(r"[ \t]*\n?[ \t]*<([\w:.-]+)>").match(s, end)
+    label = re.compile(r"[ \t]*(?:\n[ \t]*)?<([\w:.-]+)>").match(s, end)
     grid = re.compile(r"(?<![\w.-])table(?=\()").search(s, c.inner.start, c.inner.end) if c.inner else None
     a = _known(Thing("figure", "figure", start, label.end() if label else end, line(start), c.inner or Span(start, end)), c)
     if grid and not re.search(r"(?<![\w.-])image\(", s[c.inner.start : grid.start()]):

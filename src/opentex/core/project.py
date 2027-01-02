@@ -452,7 +452,7 @@ def detect_engine(main: Path) -> str | None:
         return prog
     if re.search(r"\\usepackage(?:\[[^\]]*\])?\{[^}]*\b(?:fontspec|unicode-math|polyglossia|xeCJK)\b", text):
         return "xelatex"
-    if re.search(r"\\usepackage(?:\[[^\]]*\])?\{[^}]*\bluacode|\\directlua", text):
+    if re.search(r"\\usepackage(?:\[[^\]]{0,5000}\])?\{[^}]{0,5000}\bluacode|\\directlua", text):
         return "lualatex"
     return None
 

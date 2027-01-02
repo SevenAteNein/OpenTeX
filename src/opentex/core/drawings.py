@@ -224,7 +224,7 @@ def needs_of(preamble: str, code: str) -> Needs:
     """What of the preamble these drawings use."""
     need = Needs()
     text = re.sub(r"(?<!\\)%[^\n]*", "", preamble)
-    for m in re.finditer(r"\\(?:usepackage|RequirePackage)\s*(\[[^\]]*\])?\s*\{([^}]*)\}", text):
+    for m in re.finditer(r"\\(?:usepackage|RequirePackage)\s*(\[[^\]]{0,5000}\])?\s*\{([^}]{0,2000})\}", text):
         names = [p.strip() for p in m[2].split(",") if _PACKAGES.fullmatch(p.strip()) or _FONTS.fullmatch(p.strip())]
         if names:
             need.packages.append(f"\\usepackage{m[1] or ''}{{{','.join(names)}}}")
@@ -234,7 +234,7 @@ def needs_of(preamble: str, code: str) -> Needs:
     if "tikzcd" in code and "tikz-cd" not in loaded:
         need.packages.append("\\usepackage{tikz-cd}")
     if "\\tikz" in code + "".join(re.findall(r"\\begin\{tikz\w+\}", code)) or "{tikzpicture}" in code:
-        if not re.search(r"\{(?:[^}]*,)?(?:tikz|pgfplots|circuitikz|forest|tikz-cd)\b", "".join(need.packages)):
+        if not re.search(r"\{(?:[^}]{0,5000},)?(?:tikz|pgfplots|circuitikz|forest|tikz-cd)\b", "".join(need.packages)):
             need.packages.append("\\usepackage{tikz}")
     for m in re.finditer(r"\\setmainfont\s*(?:\[[^\]]*\])?\s*\{[^}]*\}(?:\s*\[[^\]]*\])?|\\setsansfont\s*(?:\[[^\]]*\])?\s*\{[^}]*\}(?:\s*\[[^\]]*\])?", text):
         need.lines.append(m[0])
@@ -452,7 +452,7 @@ def _breadth(pdf: bytes) -> float:
 def _typst_reads_pdf() -> bool:
     exe = program("typst")
     said = _run([exe, "--version"], Path.cwd())[1] if exe else ""
-    m = re.search(r"(\d+)\.(\d+)", said)
+    m = re.search(r"(?<!\d)(\d+)\.(\d+)", said)
     return not m or (int(m[1]), int(m[2])) >= (0, 14)
 
 

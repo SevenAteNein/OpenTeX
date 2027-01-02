@@ -32,7 +32,7 @@ def scrub(text: str, project: Path | None = None, projects: Path | None = None) 
     # Names may have spaces: all up to the last ending goes, and without one, the rest of the line.
     text = re.sub(r"(<projects?>)[/\\]((?:[^\"'\n<>|:]*(\.\w{1,8})(?!\w))|[^\"'\n<>|:]*)", lambda m: f"{m[1]}/…{m[3] or ''}", text)
     text = re.sub(r"opentex://\S+", "<invitation>", text)
-    text = re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "<e-mail>", text)
+    text = re.sub(r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+", "<e-mail>", text)
     text = re.sub(r"\b(?:sk|pk|ghp|gho|github_pat|hf|xox[a-z])[-_][\w-]{12,}", "<key>", text)
     text = re.sub(r"(?i)((?:bearer|token|password|api[-_ ]?key|secret)[\"']?\s*[:=]?\s+[\"']?)[\w.~+/-]{8,}", r"\1<key>", text)
     text = re.sub(r"\b(?!(?:127\.0\.0\.1|0\.0\.0\.0)\b)\d{2,3}(?:\.\d{1,3}){3}\b(?!\.\d)", "<address>", text)

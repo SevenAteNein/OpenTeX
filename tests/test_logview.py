@@ -23,15 +23,15 @@ def app():
 def test_lines_keep_their_numbers():
     v = LogView(QFont("Courier"), most=10)
     for n in range(1, 25):
-        v.add(f"line {n}")
+        v.add([f"line {n}"])
     assert v.blockCount() == 10 and v.number(0) == 15 and v.document().firstBlock().text() == "line 15"
-    v.add("line 25\nline 26")
+    v.add(["line 25\nline 26"])
     first = v.document().firstBlock().text()
     assert first == f"line {v.number(0)}"
     v.show_all("a\nb")
     assert v.number(0) == 1 and v.toPlainText() == "a\nb"
     v.show_all("")
-    v.add("again")
+    v.add(["again"])
     assert v.number(0) == 1 and v.blockCount() == 1
 
 

@@ -732,3 +732,13 @@ def test_what_is_remembered_is_for_its_owner_only(tmp_path):
     assert "othersecret" not in f.read_text() and (os.name != "posix" or f.stat().st_mode & 0o077 == 0)
     sessions.end_hosted(tmp_path)
     assert not sessions.hosted(tmp_path)
+
+
+def test_a_whole_text_can_be_replaced_near_the_limit(host, tmp_path, monkeypatch):
+    """What goes counts as well as what comes: otherwise, the guest's text jumps back to what it was."""
+    g = _join(host, tmp_path, 1)
+    g.local_text("main.tex", "a" * 1000)
+    assert _until(lambda: host.texts["main.tex"] == "a" * 1000)
+    monkeypatch.setattr(collab, "MAX_FILE", 1500)
+    g.local_text("main.tex", "b" * 1200)
+    assert _until(lambda: host.texts["main.tex"] == g.texts["main.tex"] == "b" * 1200)

@@ -7,7 +7,7 @@ export function scrub(text, names = []) {
   for (const name of [...names].filter((n) => n && n.length > 2).sort((a, b) => b.length - a.length)) text = text.replaceAll(name, "<name>");
   return text
     .replace(/opentex:\/\/\S+/g, "<invitation>")
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<e-mail>")
+    .replace(/[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+/g, "<e-mail>")
     .replace(/https?:\/\/[\w-]+\.[\w-]+\.ts\.net\S*/g, "<address>")
     .replace(/\b(?!127\.0\.0\.1\b)\d{2,3}(?:\.\d{1,3}){3}\b(?!\.\d)/g, "<address>");
 }

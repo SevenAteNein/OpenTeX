@@ -214,7 +214,7 @@ def survey(folder: Path):
 
 def _engine_in(text: str, engine: str) -> str:
     """A `% !TEX program = …` in the document wins over what a project says, so it has to say the same."""
-    return re.sub(r"(?im)^(\s*%\s*!\s*TEX\s+(?:TS-)?program\s*=\s*)\S+", lambda m: m[1] + engine, text, count=1)
+    return re.sub(r"(?im)^([^\S\n]*%\s*!\s*TEX\s+(?:TS-)?program\s*=\s*)\S+", lambda m: m[1] + engine, text, count=1)
 
 
 def add_custom(folder: Path, name: str, engine: str, description: str = "", into: list[str] | None = None) -> Template:

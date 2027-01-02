@@ -340,6 +340,7 @@ const FORMULAS = new RegExp(
   "gsd",
 );
 /** The formula that the cursor is in, or at an edge of: { start, end, inner: [from, to], kind, body, lines } */
+export const LONGEST = 20000; // characters. Two signs that are further apart do not belong together, or nobody would edit what is between them
 export function formulaAt(text, at) {
   for (const m of calm(text).matchAll(FORMULAS)) {
     const [start, end] = m.indices[0];
@@ -348,6 +349,7 @@ export function formulaAt(text, at) {
     if (end < at || g.skip !== undefined) continue;
     const name = ["inline", "paren", "display", "bracket", "body"].find((k) => g[k] !== undefined);
     const kind = { inline: "inline", paren: "inline", display: "display", bracket: "display" }[name] ?? { displaymath: "display", math: "inline" }[g.env] ?? g.env;
+    if (end - start > LONGEST) return null;
     return { start, end, inner: m.indices.groups[name], kind, body: back(g[name]), lines: LINED.includes(kind) };
   }
   return null;

@@ -3,13 +3,24 @@
 from __future__ import annotations
 
 import math
+import re
 
 from PySide6.QtCore import QRect, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QWidget
 
 from opentex.gui import motion
+from opentex.gui.editor import plain_copy
 from opentex.gui.pinch import Pinch
+
+LONG = 5000  # characters of a line: Qt lays out every one of them, seen or not
+
+
+def _shorter(text: str) -> str:
+    return _TOO_LONG.sub("\\g<0>\n", text)
+
+
+_TOO_LONG = re.compile(rf"[^\n]{{{LONG}}}(?=[^\n])")
 
 
 class LogView(QPlainTextEdit):
@@ -29,15 +40,21 @@ class LogView(QPlainTextEdit):
         self.updateRequest.connect(self._scrolled)
         self._fit()
 
-    def add(self, line: str) -> None:
-        lines = line.count("\n") + 1
+    def add(self, lines: list[str]) -> None:
+        lines = _shorter("\n".join(lines)).split("\n")
         before = 0 if self.document().isEmpty() else self.blockCount()
-        self.appendPlainText(line)
-        self._dropped += before + lines - self.blockCount()
+        most = self.maximumBlockCount()
+        self._dropped += before + len(lines)
+        self.appendPlainText("\n".join(lines[-most:] if most else lines))
+        self._dropped -= self.blockCount()
+
+    def createMimeDataFromSelection(self):  # noqa: N802
+        self._copied = plain_copy(self)
+        return self._copied
 
     def show_all(self, text: str) -> None:
         self._dropped = 0
-        self.setPlainText(text)
+        self.setPlainText(_shorter(text))
         self._fit()
 
     def number(self, block: int) -> int:

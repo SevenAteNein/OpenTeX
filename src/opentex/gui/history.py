@@ -43,7 +43,7 @@ from .bracket import Brackets, Span
 from .cogs import Cogs
 from .collab import COLOURS
 from .dialogs import PageTabs
-from .editor import unbroken
+from .editor import plain_copy, unbroken
 from .pdfview import Mark, PdfView, differences
 from .popover import Popover
 from .widgets import Segmented, icon
@@ -63,6 +63,10 @@ class DiffView(QPlainTextEdit):
         self.c = colours
         self.setObjectName("plain")
         self.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+
+    def createMimeDataFromSelection(self):  # noqa: N802
+        self._copied = plain_copy(self)
+        return self._copied
 
     def show_diff(self, text: str, empty: str) -> None:
         self.clear()  # before the mode changes, or what was there would be laid out once more

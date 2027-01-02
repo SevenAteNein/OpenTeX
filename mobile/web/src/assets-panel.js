@@ -59,7 +59,7 @@ const rest = () => {
 
 let ornaments = null;
 const all = async () => (ornaments ??= await (await fetch("ornaments.json")).json());
-const bare = (code) => code.replace(/\[[^\]]*\]/g, "");
+const bare = (code) => code.replace(/\[[^\]]{0,5000}\]/g, "");
 /** As file_of() and svg_of() in core/assets_typst.py */
 export const fileOf = ({ code }) => `ornaments/${code.replace(/^\\([A-Za-z]+)(?:\[[^\]]*\])?(?:\{(\d+)\})?.*$/, (_, a, n) => a + (n ? `-${n}` : ""))}.svg`;
 export const svgOf = ({ w, h, d }) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w / 50}pt" height="${h / 50}pt"><path d="${d}"/></svg>\n`;

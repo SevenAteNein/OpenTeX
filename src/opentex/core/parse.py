@@ -241,7 +241,7 @@ class _Job:
             except ocr.OcrError as e:
                 raise ParseError(str(e)) from None
         signs = sum(len(p.chars) for p in pdf.pages)
-        if signs < 15 and not blind:
+        if not signs and not blind:
             raise ParseError(tr("There is no text in this PDF."))
         if signs < 15 * len(pdf.pages) and (len(blind) == len(pdf.pages) or not signs):
             raise ParseError(tr("No text was recognized on the pages of this PDF.") if self.languages else str(NeedsOcr(0, 0)))

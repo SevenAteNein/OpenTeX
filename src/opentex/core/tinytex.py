@@ -318,7 +318,7 @@ _FILE = [
     )
 ]
 _TFM = re.compile(
-    r"Font [^\n=]*=([\w-]+)[^\n]* not load\w*: Metric \(TFM\)|mktextfm ([\w-]+)|Font ([\w-]+) at \d+ not found|kpathsea: Running mktexpk [^\n]* ([\w-]+)\s*$",
+    r"Font [^\n=]{0,500}=([\w-]+)[^\n]{0,500} not load\w*: Metric \(TFM\)|mktextfm ([\w-]+)|Font ([\w-]+) at \d+ not found|kpathsea: Running mktexpk [^\n]{0,500} ([\w-]+)\s*$",
     re.M,
 )
 _FONTSPEC = re.compile(r'The font "([^"]+)" cannot be\s+found')
@@ -356,7 +356,7 @@ def missing(log: str) -> list[str]:
     return list(dict.fromkeys(out))[:SEARCHES]
 
 
-_USES = re.compile(r"\\(usepackage|RequirePackage|documentclass|LoadClass|usetikzlibrary)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}")
+_USES = re.compile(r"\\(usepackage|RequirePackage|documentclass|LoadClass|usetikzlibrary)\s*(?:\[[^\]]{0,5000}\])?\s*\{([^}]{0,2000})\}")
 
 
 def absent(sources: str) -> list[str]:
