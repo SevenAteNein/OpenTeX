@@ -347,7 +347,10 @@ class Compiler:
             self._emit(tr("Could not start {args}: {error}", args=args[0], error=e))
             self._blame(Fault(args[0], exe, error=e))
             return -1
+        if self._cancel.is_set():  # just while it was being started
+            end(self._proc)
         timer = threading.Timer(self.timeout, self.cancel)
+        timer.daemon = True
         timer.start()
         try:
             assert self._proc.stdout is not None

@@ -157,6 +157,9 @@ class _Sources(QSortFilterProxyModel):
             self.invalidateFilter()
 
 
+_late: list[tuple] = []  # threads and workers of projects that are closed
+
+
 class _CompileWorker(QObject):
     spoken = Signal()  # there are lines to take
     finished = Signal(object)
@@ -2706,4 +2709,13 @@ class Workspace(QWidget):
             self._worker.compiler.cancel()
         if self._thread:
             self._thread.quit()
-            self._thread.wait(3000)
+            if not self._thread.wait(3000):
+                self._leave_running(self._thread, self._worker)
+
+    @staticmethod
+    def _leave_running(thread: QThread, worker: _CompileWorker) -> None:
+        """A thread that is deleted while it runs takes the app along, so it stays until it is done."""
+        for signal in (worker.spoken, worker.finished, thread.finished):
+            signal.disconnect()
+        thread.setParent(None)
+        _late[:] = [(t, w) for t, w in _late if t.isRunning()] + [(thread, worker)]

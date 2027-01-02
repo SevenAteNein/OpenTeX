@@ -756,6 +756,61 @@ def test_what_threads_say_arrives_or_is_forgotten(app):
     assert sorted(n for n in heard if n != "gone") == list(range(40))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a shell")
+def test_stop_while_a_program_is_just_being_started(tmp_path, monkeypatch):
+    """There was nothing to stop yet, and then it ran on to its end."""
+    import subprocess
+
+    from opentex.core import compiler
+    from opentex.core.project import create_project
+
+    c = compiler.Compiler(create_project(tmp_path, "P", "article"), permits=set())
+    real = subprocess.Popen
+
+    def popen(*args, **kwargs):
+        p = real(*args, **kwargs)
+        c.cancel()  # before the compiler knows of it
+        return p
+
+    monkeypatch.setattr(compiler.subprocess, "Popen", popen)
+    began = time.monotonic()
+    c._run(["sleep", "20"], tmp_path)
+    assert time.monotonic() - began < 5
+
+
+def test_a_project_closed_while_a_compile_does_not_end(app, tmp_path, monkeypatch):
+    """Its thread was deleted while it ran, and the app was gone."""
+    import threading
+
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui import workspace
+    from opentex.gui.app import MainWindow
+
+    go_on, done = threading.Event(), threading.Event()
+
+    def run(self):
+        go_on.wait(20)
+        done.set()
+        return workspace.CompileResult(True, "latexmk")
+
+    monkeypatch.setattr(workspace.Compiler, "run", run)
+    p = create_project(tmp_path, "F", "article")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False, tex_declined=True, check_updates=False), app)
+    w.open_project(str(p.root))
+    w.workspace.compile()
+    app.processEvents()
+    w.close_project()
+    for _ in range(20):
+        app.processEvents()
+    (thread, _worker), *_ = workspace._late
+    assert thread.isRunning()
+    go_on.set()
+    assert thread.wait(5000) and done.is_set()
+    app.processEvents()
+    w.close()
+
+
 def test_thousands_of_comments(app, colours):
     from opentex.core.comments import Comment
     from opentex.gui import notes_panel

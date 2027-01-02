@@ -11,6 +11,7 @@
 - Comments on a passage stay when it is put in bold, in brackets, or in a macro of yours, and when it is replaced. They were lost.
 - A bracket typed over a selection goes around it also if it was selected from right to left, or if a letter follows. It replaced the selection.
 - When a file changes outside of OpenTeX, a comment stays with its own word, and not with the same word close by.
+- *Stop* also works in the moment when the next program of a compile is just being started, and a project can be closed while a compile does not end yet. That could take OpenTeX along.
 - A window closed at the moment when its work in the background was done could take OpenTeX along.
 - After a compile, the new PDF takes the place of the old one without holding up the window, also with thousands of pages.
 - Opening a project no longer waits for the log of the last time, and a raw log of any length is shown at once.
