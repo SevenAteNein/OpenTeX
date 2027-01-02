@@ -216,7 +216,7 @@ class Asset:
 
 
 def _plain(tex: str) -> str:
-    tex = re.sub(r"\\(?:label|ref|cite\w*|footnote)\s*(?:\[[^\]]*\])*\{[^{}]*\}", "", tex)
+    tex = re.sub(r"\\(?:label|ref|cite\w*|footnote)\s*(?:\[[^\]]{0,1000}\])*\{[^{}]*\}", "", tex)
     return " ".join(re.sub(r"\\[A-Za-z@]+\*?|[{}$~]", " ", tex).split())
 
 
@@ -979,7 +979,7 @@ def from_spreadsheet(copied: str) -> list[list[str]] | None:
         rows = list(csv.reader(io.StringIO(copied), delimiter="\t"))
     else:
         try:
-            sort = csv.Sniffer().sniff(copied, delimiters=",;")
+            sort = csv.Sniffer().sniff(copied if len(copied) < 20000 else copied[:20000].rpartition("\n")[0] or copied[:20000], delimiters=",;")
         except csv.Error:
             return None
         rows = list(csv.reader(io.StringIO(copied), sort))

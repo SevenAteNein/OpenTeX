@@ -16,6 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import formula, rewrite, textfile
+from .calm import calmly
 from .project import CONTEXT_SUFFIXES
 
 AUTO, BARE = "opentex-ref-auto:", "opentex-ref-bare:"  # a reference with its word ("Section 1") or without
@@ -78,13 +79,20 @@ def plain_text(x) -> str:
     return plain_text(c)
 
 
+_PIECES = BLOCKS | INLINES
+
+
 def walk(x, change):
     """Every list of pieces, the innermost first, goes through `change`, which returns the list to put in its place."""
+    # A long document has millions of parts, most of them words and spaces, so this avoids every call that is not needed.
     if isinstance(x, list):
-        out = [walk(i, change) for i in x]
-        return change(out) if out and all(isinstance(i, dict) and i.get("t") in BLOCKS | INLINES for i in out) else out
+        out = [walk(i, change) if isinstance(i, (list, dict)) else i for i in x]
+        for i in out:
+            if not isinstance(i, dict) or i.get("t") not in _PIECES:
+                return out
+        return change(out) if out else out
     if isinstance(x, dict):
-        return {k: walk(v, change) for k, v in x.items()}
+        return {k: walk(v, change) if isinstance(v, (list, dict)) else v for k, v in x.items()}
     return x
 
 
@@ -122,6 +130,7 @@ _AROUND = {"fbox": "mbox", "frame": "mbox", "textls": "mbox", "marginpar": "foot
            "Name": "mbox"}  # fmt: skip
 
 
+@calmly
 def low_quotes(tex: str) -> str:
     """Two commas are a quotation mark only in the encoding T1."""
     return outside_code(tex, lambda s: re.sub(r",,(?![\s,$])", "„", s), _FORMULAS_AND_CODE)
@@ -231,7 +240,7 @@ def skipped(log: list[dict], begin: int = 0) -> list[str]:
 
 
 def _ready_formulas(tex: str) -> str:
-    tex = re.sub(r"\s*\\qedhere(?![A-Za-z])", "", tex)
+    tex = re.sub(r"(?:(?<!\s)\s+)?\\qedhere(?![A-Za-z])", "", tex)
     tex = re.sub(r"\\(coloneqq|eqqcolon)(?![A-Za-z])", lambda m: ":=" if m[1] == "coloneqq" else "=:", tex)
     tex = re.sub(r"\\(?:framebox|makebox)(?:\s*\[[^\]]*\]){1,2}(?=\{)", r"\\mbox", tex)  # within commands of the document's own too
     return re.sub(r"(\\begin\{(?:description|itemize|tcolorbox)\})\s*\[[^\]]*=[^\]]*\]", r"\1", tex)
@@ -243,6 +252,7 @@ def named(names) -> list[str]:
     return [", ".join("\\" + n for n in names[:6]) + (", …" if len(names) > 6 else "")] if names else []
 
 
+@calmly
 def prepare_latex(tex: str, take=None) -> str:
     """Give each numbered formula a label to be known by, refer to each by one label only, and put in Pandoc's words what it
     would leave out. `take` gets the text to take the drawings out."""
@@ -315,6 +325,7 @@ def _bracketed(text: str, at: int) -> int:
     return -1
 
 
+@calmly
 def prepare_typst(text: str) -> tuple[str, dict[str, object]]:
     """The text, and what its head says: title, authors, date, abstract, and language, each in Typst."""
     about: dict[str, object] = {}
@@ -386,7 +397,7 @@ def prepare_typst(text: str) -> tuple[str, dict[str, object]]:
 
 # ── after reading ──
 
-_LABEL = re.compile(r"\s*\\label\{([^}]*)\}\s*")
+_LABEL = re.compile(r"(?:(?<!\s)\s+)?\\label\{([^}]*)\}\s*")
 _AS = {"equation": "", "align": "aligned", "flalign": "aligned", "alignat": "aligned", "gather": "gathered", "multline": "gathered", "eqnarray": "aligned"}
 
 
@@ -453,8 +464,8 @@ MIDDLE, MIDDLE_END = "//opentex-middle", "//opentex-middle-end"
 
 
 def in_the_middle(text: str) -> str:
-    text = re.sub(rf"\n*^{MIDDLE_END}\n*", "\n]\n\n", text, flags=re.M)
-    return re.sub(rf"\n*^{MIDDLE}\n+", "\n\n#align(center)[\n", text, flags=re.M)
+    text = re.sub(rf"(?:(?<!\n)\n+)?^{MIDDLE_END}\n*", "\n]\n\n", text, flags=re.M)
+    return re.sub(rf"(?:(?<!\n)\n+)?^{MIDDLE}\n+", "\n\n#align(center)[\n", text, flags=re.M)
 
 
 def _centered(x: dict) -> dict:
@@ -787,6 +798,7 @@ LISTS = {"alpha": "\\alph*)", "Alpha": "\\Alph*)", "roman": "\\roman*)", "Roman"
 _MARK = "OPENTEXLIST"  # how a list counts, taken through TeXmacs as the first word of its first item
 
 
+@calmly
 def lists_for_texmacs(tex: str) -> str:
     """TeXmacs would lose lists that count in letters, or from another number, on the way back."""
 
@@ -861,18 +873,19 @@ def _text_signs(tex: str) -> str:
     return re.sub(r"\{\\([A-Za-z]+)\}", put, tex)
 
 
+@calmly
 def clean_texmacs(tex: str) -> str:
     """Its own macros in LaTeX's words, so that nothing piles up when a document goes back and forth."""
-    tex = re.sub(r"%{5,} Start TeXmacs macros.*?%{5,} End TeXmacs macros\n", _known_macros, tex, flags=re.S)
+    tex = re.sub(r"(?<!%)%{5,} Start TeXmacs macros.*?%{5,} End TeXmacs macros\n", _known_macros, tex, flags=re.S)
     for name, form in (("tmem", "\\emph{%s}"), ("tmtextbf", "\\textbf{%s}"), ("tmtextit", "\\textit{%s}"), ("tmtexttt", "\\texttt{%s}"),
                        ("tmtextsc", "\\textsc{%s}"), ("tmtextrm", "\\textrm{%s}"), ("tmtextsf", "\\textsf{%s}"), ("tmstrong", "\\textbf{%s}"),
                        ("tmverbatim", "\\texttt{%s}"), ("quoteenv", "\n\n\\begin{quote}\n%s\n\\end{quote}\n\n")):  # fmt: skip
         tex = _one(tex, name, form)
-    tex = re.sub(r"\s+(?=\\thanks\s*\{)", "", tex)
+    tex = re.sub(r"(?<!\s)\s+(?=\\thanks\s*\{)", "", tex)
     for name, form in (("tmaffiliation", " \\\\ %s"), ("tmmisc", "\\thanks{%s}"), ("tmnote", "\\thanks{%s}"), ("tmemail", " \\\\ \\texttt{%s}"), ("tmhomepage", " \\\\ \\url{%s}")):  # what is said of an author
         if name in tex:
             tex = re.sub(rf"\\newcommand\{{\\{name}\}}[^\n]*\n", "", tex)
-            tex = _one(re.sub(rf"\s+(?=\\{name}\s*\{{)", "", tex), name, form)
+            tex = _one(re.sub(rf"(?<!\s)\s+(?=\\{name}\s*\{{)", "", tex), name, form)
     tex = re.sub(r"\{\\textbar(?:\{\})?\}|\\textbar(?![A-Za-z])(?:\{\}| )?", "|", tex)
     tex = re.sub(r"\\([\"'`^~=.])(?:\{\\([ij])\}|\\([ij])(?![A-Za-z]))", lambda m: f"\\{m[1]}{{{m[2] or m[3]}}}", tex)  # the dot goes by itself
     tex = re.sub(r"\\catcode`\\([<>|])=\\active\s*\\def\1\{\s*\\fontencoding[^\n]*\n", "", tex)

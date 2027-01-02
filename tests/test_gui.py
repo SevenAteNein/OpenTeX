@@ -157,8 +157,10 @@ def test_linked_scrolling_follows_both_ways(tmp_path):
     _wait(400)
     line = ed.line_at_fraction(frac)
     assert line < second, "the source should have followed back up"
-    hit = synctex.inverse(ws._syncdata, *ws.pdf.point_at(frac))
-    assert abs(hit[1] - line) <= 3
+    page, x, y = ws.pdf.point_at(frac)
+    # Between two paragraphs, which one is nearer depends on a pixel.
+    hits = [synctex.inverse(ws._syncdata, page, x, y + by)[1] for by in (-6, 0, 6)]
+    assert min(abs(h - line) for h in hits) <= 3, (hits, line)
 
     # Nothing keeps moving once the user stops.
     before = (ws.pdf.scroll.verticalScrollBar().value(), ed.verticalScrollBar().value())

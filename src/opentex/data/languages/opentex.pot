@@ -4882,6 +4882,20 @@ msgid "<p style='color:{muted}'>Messages are gone when the session ends. A comme
 msgstr ""
 
 #: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "{n} earlier comment"
+msgid_plural "{n} earlier comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "{n} more comment"
+msgid_plural "{n} more comments"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/notes_panel.py
 msgid "This passage was deleted."
 msgstr ""
 
@@ -5854,6 +5868,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{kind} · line {line}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 msgid "Output"
 msgstr ""
 
@@ -5960,6 +5979,11 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Main document: {rel}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "defined in {rel}"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -6139,11 +6163,6 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
-msgid "{kind} · line {line}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-#, python-brace-format
 msgid "{name} was changed elsewhere, too. What is written here will replace it."
 msgstr ""
 
@@ -6189,11 +6208,6 @@ msgid "{name} was deleted. Its text is still here: change something, and it is s
 msgstr ""
 
 #: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "defined in {rel}"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
 msgid "the connection failed"
 msgstr ""
 
@@ -6216,6 +6230,11 @@ msgstr ""
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Ln {l}, Col {c}"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "and {n} more, which are in the log"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

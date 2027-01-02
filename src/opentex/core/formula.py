@@ -336,11 +336,13 @@ def parse(tex: str, lines: bool = False, dialect: str = "latex") -> Row:
 
         return typst_math.parse(tex)
     reader = _Reader(tex.strip())
-    if not lines:
-        return reader.row()
     try:
+        if not lines:
+            return reader.row()
         cells, cols = reader.cells("")
-    except _Unsure:
+    except (_Unsure, RecursionError) as e:  # hundreds of braces within each other
+        if not lines and isinstance(e, _Unsure):
+            raise
         return Row([Node("raw", tex.strip())])
     return Row([Node("matrix", "", cells, cols)])
 

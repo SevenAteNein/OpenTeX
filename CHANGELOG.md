@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.32.0
+
+- **Very large documents.** OpenTeX stays quick with sources of many megabytes, projects of thousands of files, PDFs of thousands of pages, and thousands of comments, mistakes, and hits. Colors, the outline, and the counts of a long document are worked out beside the window, so you can go on writing.
+- **The PDF takes a fraction of the memory.** OpenTeX drew every page each time a PDF was opened or compiled, and kept them all: 1.1 GB for 300 pages, and not enough memory for 5,000. It now draws the pages in view and lets go of the others.
+- No text makes OpenTeX stand still any more, however strange: braces and formulas that are never closed, a picture written out as text in a single line, or thousands of brackets within brackets.
+- *Replace all* in tens of thousands of places takes a second instead of a minute. Comments keep to their words when the first or last of them is replaced.
+- A file that cannot be read says so, instead of opening as nothing.
+- Translating and *Parse a file* are quicker with long documents.
+- Tablets: files of more than 5 MB are counted as well, and a document may have any number of sections and labels.
+
 ## 0.31.0
 
 - **A welcome, and a guided walkthrough.** On the very first start, OpenTeX asks how much you want to be told, and then shows you around: everything gets dark but what matters, and a popover points at it. There is one for whoever is new to TeX, and a shorter one for whoever is not. It runs in a small practice project, so your own documents are not touched, and it is in the Help menu, too. Whoever only updates is not asked. Tablets have it as well: under the nine dots, and at the bottom of the start page.

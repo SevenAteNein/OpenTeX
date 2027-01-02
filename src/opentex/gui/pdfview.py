@@ -10,6 +10,7 @@ from __future__ import annotations
 import difflib
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,7 +30,7 @@ from opentex.core.i18n import tr
 
 from .bounce import bounce
 from .cogs import Cogs
-from .pdftext import PageText
+from .pdftext import PageText, wanted
 from .pinch import Pinch
 from .shade import Shades
 from .theme import STRIP
@@ -45,6 +46,7 @@ class _Renderer:
 
     def __init__(self, data: bytes, prefer: str | None = None):
         self._texts: dict[int, PageText] = {}
+        self._signs: dict[int, tuple[str, str]] = {}
         self.kind = ""
         self._doc = None
         order = [prefer or os.environ.get("OPENTEX_PDF_BACKEND") or "pymupdf", "pymupdf", "qtpdf"]
@@ -173,9 +175,22 @@ class _Renderer:
         return out
 
     def page_text(self, i: int) -> PageText:
-        if i not in self._texts:
-            self._texts[i] = PageText(self.chars(i))
-        return self._texts[i]
+        found = self._texts.pop(i, None) or PageText(self.chars(i))
+        self._texts[i] = found  # the latest at the end
+        self._signs[i] = found.signs
+        if len(self._texts) > TEXTS:
+            del self._texts[next(iter(self._texts))]
+        return found
+
+    def has(self, i: int, what: list[str], case: bool) -> bool:
+        """Whether one of these passages is on a page. Of pages seen before, only the signs are still known, which is enough for this."""
+        if i not in self._signs:
+            self.page_text(i)
+        said = self._signs[i][0 if case else 1]
+        return any(want in said for w in what if (want := wanted(w, case)))
+
+    def plain(self, i: int) -> str:
+        return self._doc[i].get_text().rstrip()
 
     def text(self) -> str:
         if self.kind == "pymupdf":
@@ -239,6 +254,11 @@ def pdf_backend_available() -> str | None:
         return None
 
 
+TEXTS = 200  # pages whose text stays known, with the place of each sign
+PICTURES = 12  # pages that stay rendered
+HIGHEST = 16_000_000  # pixels: a widget can have 16,777,215
+
+
 class _Page(QWidget):
     double_clicked = Signal(int, float, float)  # page (1-based), x, y in PDF points
 
@@ -277,6 +297,7 @@ class _Page(QWidget):
         self._img = self.view.renderer.render(self.index, scale)
         self._img.setDevicePixelRatio(self.devicePixelRatioF())
         self._img_scale = scale
+        self.view.drawn(self)
         return True
 
     def paintEvent(self, ev):  # noqa: N802
@@ -392,6 +413,9 @@ class PdfView(QWidget):
         self.base_scale = 1.0  # points → logical pixels (screen dpi / 72)
         self.fit_width = True
         self.pages: list[_Page] = []
+        self._search: tuple = ([], False, None, False, [], [])  # what is searched for, where that is still to be done, and what was found
+        self._searching = QTimer(self, singleShot=True, interval=1, timeout=self._search_on)
+        self._pictures: list[_Page] = []  # those that are rendered, the latest at the end
         self.path: Path | None = None
         self.settling = False
         self._settled = QTimer(self, singleShot=True, interval=60, timeout=self._resettle)
@@ -508,14 +532,18 @@ class PdfView(QWidget):
         for p in self.pages:
             p.setParent(None)
             p.deleteLater()
-        self.pages = []
+        self.pages, self._pictures = [], []
+        self._searching.stop()
         self._unsettle()
+        self.container.hide()  # thousands of pages come quicker to what is hidden
         for i in range(renderer.page_count):
             pg = _Page(self, i)
             pg.double_clicked.connect(self._double_clicked)
             pg.setFixedSize(pg.sizeHint())
             self.vbox.addWidget(pg, 0, Qt.AlignHCenter)
             self.pages.append(pg)
+        self.container.show()
+        self._put()  # before they are painted: where all are in the same place, each would be rendered
         if self.fit_width:
             QTimer.singleShot(0, self, self.fit_to_width)
         self._show_cogs()
@@ -545,7 +573,8 @@ class PdfView(QWidget):
     def clear(self) -> None:
         for p in self.pages:
             p.setParent(None)
-        self.pages = []
+        self.pages, self._pictures = [], []
+        self._searching.stop()
         self.renderer = None
         self.info.setText(tr("No PDF yet · compile with Ctrl+Enter"))
         self._show_cogs()
@@ -559,7 +588,7 @@ class PdfView(QWidget):
         self._unsettle()
         vbar = self.scroll.verticalScrollBar()
         frac = vbar.value() / max(1, vbar.maximum())
-        self.zoom = max(0.2, min(6.0, z))
+        self.zoom = self._most(z)
         for p in self.pages:
             p.invalidate()
         QTimer.singleShot(0, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
@@ -575,17 +604,34 @@ class PdfView(QWidget):
         x, y = at.x() + bars[0].value(), at.y() + bars[1].value()
         page = min(self.pages, key=lambda p: max(p.y() - y, y - p.y() - p.height(), 0))
         before = self.zoom
-        self.zoom = max(0.2, min(6.0, z))
+        self.zoom = self._most(z)
         by = self.zoom / before
         dx, dy = (x - page.x()) * by, (y - page.y()) * by
         for p in self.pages:
             p.invalidate()
-        self.vbox.activate()
-        for w in (self.container, self.scroll):  # the pages take their new places now, and not in a moment
-            QApplication.sendEvent(w, QEvent(QEvent.LayoutRequest))
+        self._put()
         bars[0].setValue(round(page.x() + dx - at.x()))
         bars[1].setValue(round(page.y() + dy - at.y()))
         self._update_info()
+
+    def _put(self) -> None:
+        """The pages take their new places now, and not in a moment."""
+        self.vbox.activate()
+        for w in (self.container, self.scroll):
+            QApplication.sendEvent(w, QEvent(QEvent.LayoutRequest))
+
+    def _most(self, z: float) -> float:
+        """As much of a zoom as there is room for: with thousands of pages, they would be higher than anything can be for Qt"""
+        high = sum(self.renderer.page_size(i)[1] for i in range(self.renderer.page_count)) * self.base_scale if self.renderer else 0
+        room = HIGHEST - 24 - 12 * len(self.pages)
+        return max(0.02, min(max(0.2, min(6.0, z)), room / high if high else 6.0))
+
+    def drawn(self, page: _Page) -> None:
+        """This page has its picture. Of those out of sight, only the last few keep theirs: each takes megabytes."""
+        self._pictures = [p for p in self._pictures if p is not page and p._img is not None] + [page]
+        for p in self._pictures[:-PICTURES]:
+            if p.visibleRegion().isEmpty():
+                p._img = None
 
     def _sharpen(self) -> None:
         for p in self.pages:
@@ -600,7 +646,7 @@ class PdfView(QWidget):
     def _fit(self) -> float:
         w = max(self.renderer.page_size(i)[0] for i in range(self.renderer.page_count))
         avail = self.scroll.width() - 24 - self.scroll.verticalScrollBar().sizeHint().width()
-        return max(0.2, min(6.0, avail / (w * self.base_scale)))
+        return self._most(avail / (w * self.base_scale))
 
     def unzoom_at(self, at: QPointF) -> None:
         """As wide as the window again, with what is at this place still in sight."""
@@ -676,6 +722,9 @@ class PdfView(QWidget):
         if not span:
             return ""
         (p0, a), (p1, b) = span
+        if p1 - p0 > TEXTS and self.renderer.kind == "pymupdf":  # quicker, for so many
+            first, last = self.renderer.page_text(p0), self.renderer.page_text(p1)
+            return "\n".join([first.text(a, len(first.chars)), *(self.renderer.plain(p) for p in range(p0 + 1, p1)), last.text(0, b)])
         texts = [self.renderer.page_text(p) for p in range(p0, p1 + 1)]
         return "\n".join(t.text(a if n == 0 else 0, b if n == len(texts) - 1 else len(t.chars)) for n, t in enumerate(texts)).strip()
 
@@ -712,17 +761,33 @@ class PdfView(QWidget):
 
     def find(self, what: list[str], case: bool = False, near: tuple[int, float] | None = None, show: bool = True) -> int:
         """Mark all places where one of these passages is printed. `near`: page (from 1) and height of the current one."""
+        self._searching.stop()
         if not self.renderer:
             return 0
-        found: list[tuple[int, list[QRectF]]] = []
-        for i in range(len(self.pages)) if what else ():
-            text = self.renderer.page_text(i)
-            found += [(i, text.rects(a, b)) for a, b in sorted({span for w in what for span in text.find(w, case)})]
-            if len(found) > 2000:
-                break
+        pages = list(range(len(self.pages))) if what else []
+        at = near[0] - 1 if near else 0
+        self._search = (what, case, near, show, pages[at:] + pages[:at], [])
+        return self._search_on(0.25)
+
+    def _search_on(self, most: float = 0.02) -> int:
+        """Page after page, and not all of a long document at once"""
+        what, case, near, show, pages, found = self._search
+        until = time.perf_counter() + most
+        while pages and len(found) <= 2000:
+            if time.perf_counter() > until:
+                self._searching.start()
+                return len(found)
+            i = pages.pop(0)
+            if self.renderer.has(i, what, case):
+                text = self.renderer.page_text(i)
+                found += [(i, text.rects(a, b)) for a, b in sorted({span for w in what for span in text.find(w, case)})]
+        found.sort(key=lambda f: f[0])
         now = min(range(len(found)), key=lambda n: abs((found[n][0] + 1 - near[0]) * 2000 + found[n][1][0].center().y() - near[1]), default=None) if near else None
+        on: dict[int, list] = {}
+        for n, (i, rects) in enumerate(found):
+            on.setdefault(i, []).extend((r, n == now) for r in rects)
         for p in self.pages:
-            hits = [(r, n == now) for n, (i, rects) in enumerate(found) if i == p.index for r in rects]
+            hits = on.get(p.index, [])
             if hits != p.hits:
                 p.hits = hits
                 p.update()

@@ -10,7 +10,7 @@ const DEFINES = /^\\(?:(?:re|provide|declare)?newcommand|renewcommand|providecom
 const BESIDE = /^\\(?:makeat(?:letter|other)|Provides(?:File|ExplFile)|endinput|ExplSyntax(?:On|Off))\b/;
 const TWO = /\\(?:sub)?(?:import|includefrom|inputfrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]+)\}/g;
 const READS = /\\(?:input|include|subfile|subfileinclude|InputIfFileExists|component|product)(?![A-Za-z@])\s*(?:\{([^{}]+)\}|([^\s\\{}[\]%$,]+))/g;
-const OTHER = /\\[A-Za-z@]+\*?\s*(?:\[[^\]]*\]\s*)?\{([^{}\s]*(?:\/[^{}\s]+|\.(?:tex|typ)))\}/g;
+const OTHER = /\\[A-Za-z@]+\*?\s*(?:\[[^\]]{0,1000}\]\s*)?\{([^{}\s]*(?:\/[^{}\s]+|\.(?:tex|typ)))\}/g;
 const UNKNOWN = /\\[A-Za-z@]+\s*|#+\d/;
 
 const dir = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -38,7 +38,7 @@ function mostlyDefinitions(text) {
   return defines > 0 && 2 * defines > lines;
 }
 /** How many words a source has of its own, without comments, commands, and what files they name */
-export const prose = (said) => said.replace(/(?<!\\)%.*|\\[A-Za-z@]+\*?(?:\s*\[[^\]]*\])*(?:\s*\{[^{}\s]*\})*/g, " ").match(/\p{L}{2,}/gu)?.length ?? 0;
+export const prose = (said) => said.replace(/(?<!\\)%.*|\\[A-Za-z@]+\*?(?:\s*\[[^\]]{0,1000}\])*(?:\s*\{[^{}\s]*\})*/g, " ").match(/\p{L}{2,}/gu)?.length ?? 0;
 /** What a source's text tells, whoever reads it: { reads, kind: "macros", "format", or "", words } */
 export function facts(name, said, words = 0) {
   if (/\.typ$/i.test(name)) {

@@ -119,12 +119,27 @@ def is_text_file(path: str | Path) -> bool:
 
 def walk(root: Path) -> Iterator[str]:
     """The files of a project, relative to it. What cannot be listed is left out: an error in one folder is none of the project."""
-    for at, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS]
-        for name in names:
-            path = os.path.join(at, name)
-            if name not in IGNORED_DIRS and os.path.isfile(path):
-                yield Path(path).relative_to(root).as_posix()
+    waiting = [(str(root), "")]
+    while waiting:
+        at, before = waiting.pop()
+        folders = []
+        try:
+            with os.scandir(at) as there:
+                entries = list(there)
+        except OSError:
+            continue
+        for e in entries:
+            if e.name in IGNORED_DIRS:
+                continue
+            try:
+                if e.is_dir():
+                    if not e.is_symlink():  # it could lead in circles
+                        folders.append((e.path, f"{before}{e.name}/"))
+                elif e.is_file():
+                    yield before + e.name
+            except OSError:
+                continue
+        waiting += reversed(folders)
 
 
 def slugify(name: str) -> str:
@@ -139,6 +154,7 @@ class Project:
         self.root = Path(root).resolve()
         if not self.root.is_dir():
             raise FileNotFoundError(f"Not a folder: {self.root}")
+        self._encoding: tuple = (None, "")  # what encoding() said, and of which state of which file
         self.undecided = False  # its files are still online: nobody knows which one is the main document
         self.meta = self._load_meta()
         old = self.meta_dir / "build"  # where build files went before 0.4
@@ -291,8 +307,13 @@ class Project:
     def encoding(self) -> str:
         """What the main document says that its files are written in; nothing if it says nothing"""
         try:
-            with open(self.main_path, "rb") as f:
-                return textfile.declared(f.read(20000).decode("latin_1"))
+            path = self.main_path
+            st = path.stat()
+            stamp = (str(path), st.st_mtime_ns, st.st_size)
+            if self._encoding[0] != stamp:
+                with open(path, "rb") as f:
+                    self._encoding = (stamp, textfile.declared(f.read(20000).decode("latin_1")))
+            return self._encoding[1]
         except OSError:
             return ""
 

@@ -6866,3 +6866,22 @@ msgstr "Fertig"
 #: src/opentex/gui/tour.py
 msgid "The files are here, with the main file marked, and beside them, the outline. If you rename a file, the source follows."
 msgstr "Hier sind die Dateien, die Hauptdatei ist gekennzeichnet, und daneben ist die Gliederung. Benennst du eine Datei um, zieht der Quelltext nach."
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "{n} earlier comment"
+msgid_plural "{n} earlier comments"
+msgstr[0] "{n} früherer Kommentar"
+msgstr[1] "{n} frühere Kommentare"
+
+#: src/opentex/gui/notes_panel.py
+#, python-brace-format
+msgid "{n} more comment"
+msgid_plural "{n} more comments"
+msgstr[0] "{n} weiterer Kommentar"
+msgstr[1] "{n} weitere Kommentare"
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "and {n} more, which are in the log"
+msgstr "und {n} weitere, die im Protokoll stehen"

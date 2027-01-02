@@ -14,7 +14,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFontDatabase, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFontDatabase, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextOption
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -43,6 +43,7 @@ from .bracket import Brackets, Span
 from .cogs import Cogs
 from .collab import COLOURS
 from .dialogs import PageTabs
+from .editor import unbroken
 from .pdfview import Mark, PdfView, differences
 from .popover import Popover
 from .widgets import Segmented, icon
@@ -64,7 +65,8 @@ class DiffView(QPlainTextEdit):
         self.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
 
     def show_diff(self, text: str, empty: str) -> None:
-        self.clear()
+        self.clear()  # before the mode changes, or what was there would be laid out once more
+        self.setWordWrapMode(QTextOption.WrapAnywhere if unbroken(text) else QTextOption.WrapAtWordBoundaryOrAnywhere)
         if not text:
             self.setPlainText(empty)
             return

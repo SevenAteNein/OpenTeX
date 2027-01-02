@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QTextDocument
+from PySide6.QtGui import QColor, QTextCursor, QTextDocument
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QToolButton, QVBoxLayout, QWidget
 
+from opentex.core import ot
 from opentex.core.i18n import tr
 
 from .popover import Popover
@@ -33,12 +34,8 @@ class Step:
 
 def _differ(old: str, new: str, start: int) -> tuple[str, str, int]:
     """Without what both begin and end with, but in whole words."""
-    a, most = 0, min(len(old), len(new))
-    while a < most and old[a] == new[a]:
-        a += 1
-    b = 0
-    while b < most - a and old[-1 - b] == new[-1 - b]:
-        b += 1
+    most = min(len(old), len(new))
+    a, b = ot.alike(old, new)
     if a + b < most:  # one thing in place of another
         while a and old[a - 1].isalnum():
             a -= 1
@@ -62,6 +59,7 @@ class Steps(QObject):
         self.doc = document
         self.all: list[Step] = []
         self._new = False
+        self.version = 0  # another one after each change of the text, not of its colours
         self.forget()
         document.undoCommandAdded.connect(self._added)
         document.contentsChange.connect(self._change)
@@ -69,22 +67,40 @@ class Steps(QObject):
     def forget(self) -> None:
         self.all, self._new = [], False
         self._was, self._at = self.doc.toRawText(), self.doc.availableUndoSteps()
+        self._simple = len(self._was) == self.doc.characterCount() - 1
+        self.version += 1
         self.changed.emit()
 
     def _added(self) -> None:
         self._new = True
 
-    def _part(self, text: str, start: int, count: int) -> str:
-        if text.isascii() or max(text, default="") <= "\uffff":
+    def _part(self, text: str, start: int, count: int, simple: bool) -> str:
+        """`simple`: nothing in the text counts as two for Qt"""
+        if simple:
             return text[start : start + count]
         units = text.encode("utf-16-le", "surrogatepass")  # Qt counts in these
         return units[2 * start : 2 * (start + count)].decode("utf-16-le", "ignore")
 
+    def _now(self, start: int, removed: int, added: int) -> str:
+        """The text, without taking all of a large one out of the document for each letter"""
+        was, size = self._was, self.doc.characterCount() - 1
+        if size > 100_000 and len(was) + added - removed == size and start + max(added, removed) <= min(size, len(was)):
+            c = QTextCursor(self.doc)
+            c.setPosition(start)
+            c.setPosition(start + added, QTextCursor.KeepAnchor)
+            new = c.selectedText() if added else ""
+            if len(new) == added:  # otherwise there is something that Qt counts as two
+                return was[:start] + new + was[start + removed :]
+        return self.doc.toRawText()
+
     def _change(self, start: int, removed: int, added: int) -> None:
-        now, at = self.doc.toRawText(), self.doc.availableUndoSteps()
+        now, at = self._now(start, removed, added), self.doc.availableUndoSteps()
+        simple = len(now) == self.doc.characterCount() - 1
+        if now != self._was:
+            self.version += 1
         merged = not self._new and at == self._at and self.all and self.all[-1].at == at
         if self._new or merged:
-            old, new = self._part(self._was, start, removed), self._part(now, start, added)
+            old, new = self._part(self._was, start, removed, self._simple), self._part(now, start, added, simple)
             old, new, start = _differ(old, new, start)
             if merged:
                 self._merge(self.all[-1], start, old, new)
@@ -93,7 +109,7 @@ class Steps(QObject):
                 line = self.doc.findBlock(start).blockNumber() + 1
                 self.all.append(Step(at, start, old[:KEPT], new[:KEPT], line))
         self._new = False
-        self._was, self._at = now, at
+        self._was, self._at, self._simple = now, at, simple
         self.changed.emit()
 
     @staticmethod

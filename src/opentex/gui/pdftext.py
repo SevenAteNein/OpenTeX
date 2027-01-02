@@ -24,6 +24,9 @@ def printed(source: str) -> str:
     return " ".join(s.split())
 
 
+FIRST = 100  # words
+
+
 def passage(source: str, line: int, said: str) -> tuple[int, int] | None:
     """Where in a source, near a line, stands what was read in the PDF: with the commands that are in between"""
     words = [w for w in re.findall(r"\w+", unicodedata.normalize("NFKC", re.sub(r"-\n(?=\w)", "", said))) if w]
@@ -32,19 +35,30 @@ def passage(source: str, line: int, said: str) -> tuple[int, int] | None:
     begin = 0
     for _ in range(line - 1):
         begin = source.find("\n", begin) + 1 or begin
-    best = None
-    for m in re.finditer(rf"(?<!\w){re.escape(words[0])}", source):
-        if abs(m.start() - begin) > 6000:
-            continue
-        at, met = m.end(), 1
-        for w in words[1:]:
+
+    def follow(at: int, more: list[str]) -> tuple[int, int]:
+        met = 0
+        for w in more:
             k = source.find(w, at, at + 120)
             if k >= 0:
                 at, met = k + len(w), met + 1
+        return at, met
+
+    best = None
+    first = words[1:FIRST]  # enough to tell where it is, also when whole chapters are selected
+    for m in re.compile(rf"(?<!\w){re.escape(words[0])}").finditer(source, max(0, begin - 6000), begin + 6000 + len(words[0])):
+        at, met = follow(m.end(), first)
         score = (-met, abs(m.start() - begin))
-        if met > 0.7 * len(words) and (best is None or score < best[0]):
+        if met + 1 > 0.7 * (len(first) + 1) and (best is None or score < best[0]):
             best = (score, m.start(), at)
+    if best and len(words) > FIRST:
+        return best[1], follow(best[2], words[FIRST:])[0]
     return best[1:] if best else None
+
+
+def wanted(what: str, case: bool) -> str:
+    """What is searched for, as `PageText.signs` has it"""
+    return _norm(what) if case else _norm(what).lower()
 
 
 class PageText:
@@ -59,6 +73,7 @@ class PageText:
                 kept.append(n)
         self._said, self._kept = "".join(said), kept
         self._low = "".join(k.lower() if len(k.lower()) == 1 else k for k in said)
+        self.signs = (self._said, self._low)
 
     def at(self, x: float, y: float) -> int | None:
         """Before which sign the pointer is: in the nearest line, the nearest gap"""
@@ -101,11 +116,10 @@ class PageText:
 
     def find(self, what: str, case: bool = False) -> list[tuple[int, int]]:
         """Where it is printed, whatever the line breaks, hyphens, and ligatures"""
-        want = _norm(what)
+        want = wanted(what, case)
         if not want:
             return []
         said = self._said if case else self._low
-        want = want if case else want.lower()
         out, at = [], said.find(want)
         while at >= 0 and len(out) < 500:
             out.append((self._kept[at], self._kept[at + len(want) - 1] + 1))

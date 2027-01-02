@@ -44,17 +44,28 @@ def base_len(op: Op) -> int:
     return sum(abs(s) for s in op if isinstance(s, int))
 
 
+def alike(old: str, new: str) -> tuple[int, int]:
+    """How many characters are the same at the beginning, and how many of the others at the end. In strides, as a document can have
+    millions."""
+    limit = min(len(old), len(new))
+    a, step = 0, 1 << 16
+    while step:
+        while a + step <= limit and old[a : a + step] == new[a : a + step]:
+            a += step
+        step >>= 2
+    b, step, m, n = 0, 1 << 16, len(old), len(new)
+    while step:
+        while b + step <= limit - a and old[m - b - step : m - b] == new[n - b - step : n - b]:
+            b += step
+        step >>= 2
+    return a, b
+
+
 def diff(old: str, new: str) -> Op | None:
     """The operation from `old` to `new` as one replaced span; None if they are equal."""
     if old == new:
         return None
-    limit = min(len(old), len(new))
-    a = 0
-    while a < limit and old[a] == new[a]:
-        a += 1
-    b = 0
-    while b < limit - a and old[-1 - b] == new[-1 - b]:
-        b += 1
+    a, b = alike(old, new)
     op: Op = []
     _push(op, a)
     _push(op, new[a : len(new) - b])

@@ -11,6 +11,7 @@ Ported from TexIt's `packages/core/src/logparser.ts`.
 
 from __future__ import annotations
 
+import posixpath
 import re
 from dataclasses import asdict, dataclass
 from typing import Iterable
@@ -69,15 +70,15 @@ def _looks_wrapped(line: str) -> bool:
 def unwrap_log_lines(log: str) -> list[str]:
     """Split into lines and re-join the lines TeX wrapped at 79 columns."""
     raw = log.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out: list[str] = []
+    out: list[list[str]] = []
     prev_wrapped = False
     for line in raw:
         if prev_wrapped and out and not STARTS_MESSAGE.match(line):
-            out[-1] += line
+            out[-1].append(line)
         else:
-            out.append(line)
+            out.append([line])
         prev_wrapped = _looks_wrapped(line)
-    return out
+    return ["".join(parts) for parts in out]
 
 
 # ───────────────────────────── path resolution ─────────────────────────────
@@ -227,7 +228,8 @@ def warning_code(body: str, source: str) -> tuple[str, str]:
 
 # ───────────────────────────── parser ─────────────────────────────
 
-_FILE_TOKEN = re.compile(r"^[^\s()\"<>\[\]{}]+")
+_BRACKET = re.compile(r"[()]")
+_FILE_TOKEN = re.compile(r"[^\s()\"<>\[\]{}]+")
 
 
 def _looks_like_file(tok: str) -> bool:
@@ -235,48 +237,47 @@ def _looks_like_file(tok: str) -> bool:
         return bool(re.search(r"[A-Za-z]", tok)) and not tok.startswith(("http:", "https:")) and not re.match(r"^\d+/\d+$", tok)
     if re.match(r"^[A-Za-z]:\\", tok):
         return True
+    if len(tok) > 255:  # no system has longer names
+        return False
     return bool(re.match(r"^[\w.+-]*[A-Za-z_][\w.+-]*\.[A-Za-z][\w-]*$", tok)) and not re.match(r"^(?:e\.g|i\.e|cf|etc|vs)\.?$", tok, re.I)
 
 
 def _parse_parens(line: str, stack: list[str | None], is_project_token) -> None:
-    k, n = 0, len(line)
-    while k < n:
-        op = line.find("(", k)
-        cl = line.find(")", k)
-        if op == -1 and cl == -1:
-            return
-        if cl != -1 and (op == -1 or cl < op):
+    k = 0
+    while bracket := _BRACKET.search(line, k):
+        k = bracket.end()
+        if bracket[0] == ")":
             if stack:
                 stack.pop()
-            k = cl + 1
             continue
-        rest = line[op + 1 :]
         path: str | None = None
-        consumed = 0
-        if rest.startswith('"'):
-            q = rest.find('"', 1)
-            if q > 1:
-                path, consumed = rest[1:q], q + 1
+        if line.startswith('"', k):
+            q = line.find('"', k + 1)
+            if q > k + 1:
+                path, k = line[k + 1 : q], q + 1
         else:
-            m = _FILE_TOKEN.match(rest)
+            m = _FILE_TOKEN.match(line, k)
             if m and (_looks_like_file(m.group(0)) or (re.match(r"^[\w.+-]{2,}$", m.group(0)) and is_project_token(m.group(0)))):
-                path, consumed = m.group(0), len(m.group(0))
+                path, k = m.group(0), m.end()
         stack.append(path)
-        k = op + 1 + consumed
 
 
 def parse_latex_log(log: str, project_paths: Iterable[str] = (), main_path: str | None = None) -> list[Diagnostic]:
     lines = unwrap_log_lines(log)
     project_paths = list(project_paths)
     cache: dict[str, str | None] = {}
+    named: dict[str, list[str]] = {}  # only files of the same name can be meant
+    for p in project_paths:
+        named.setdefault(posixpath.basename(normalize_path(p)).lower(), []).append(p)
 
     def resolve(raw: str) -> str | None:
         if raw not in cache:
-            cache[raw] = resolve_project_path(raw, project_paths) if project_paths else _guess_project_path(raw)
+            name = posixpath.basename(normalize_path(_clean_recorded(raw))).lower()
+            cache[raw] = resolve_project_path(raw, [*named.get(name, ()), *named.get(name + ".tex", ())]) if project_paths else _guess_project_path(raw)
         return cache[raw]
 
     def is_project_token(tok: str) -> bool:
-        return bool(project_paths) and resolve_project_path(tok, project_paths) is not None
+        return bool(project_paths) and resolve(tok) is not None
 
     stack: list[str | None] = []
 

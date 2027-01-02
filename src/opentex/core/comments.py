@@ -99,8 +99,11 @@ def locate(text: str, start: int, quote: str, reach: int | None = None) -> tuple
     """The occurrence of `quote` nearest to `start`, no further than `reach` away."""
     if not quote:
         return None
-    after = text.find(quote, max(0, start))
-    before = text.rfind(quote, 0, max(0, start) + len(quote))
+    start, first, last = max(0, start), 0, len(text)
+    if reach is not None:  # the rest of a long text does not matter
+        first, last = max(0, start - reach), start + reach + len(quote)
+    after = text.find(quote, start, last)
+    before = text.rfind(quote, first, start + len(quote))
     found = [i for i in (before, after) if i >= 0 and (reach is None or abs(i - start) <= reach)]
     if not found:
         return None

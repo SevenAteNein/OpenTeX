@@ -38,7 +38,7 @@ def _words(tex: str) -> str:
     s = re.sub(r"\\\\(?:\[[^\]]*\])?|\\(?:newline|linebreak|par|and|quad|qquad)\b|~", " ", s)
     s = re.sub(r"\\([%&$#_{}])", r"\1", s)
     s = re.sub(r"\\texorpdfstring\s*\{[^{}]*\}", "", s)
-    s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", " ", s)
+    s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]{0,1000}\])?", " ", s)
     s = re.sub(r"(?<!\\)[{}$]", "", s).replace("---", "—").replace("--", "–").replace("``", "“").replace("''", "”")
     return " ".join(s.split()).strip(" .,:;–—")
 

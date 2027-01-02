@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .calm import calm
 from .compiler import program, tool_env
 
 NAME = "opentex-drawing-"
@@ -131,7 +132,7 @@ def _inline_end(tex: str, at: int) -> int:
 
 
 def _hidden(tex: str) -> list[tuple[int, int]]:
-    return [m.span() for m in _VERBATIM.finditer(tex)]
+    return [m.span() for m in _VERBATIM.finditer(calm(tex))]
 
 
 _SHOWN = (("\\[", "\\]"), ("$$", "$$"), ("\\begin{equation*}", "\\end{equation*}"), ("\\begin{displaymath}", "\\end{displaymath}"))

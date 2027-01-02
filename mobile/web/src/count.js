@@ -1,4 +1,5 @@
 // Lines, words, and size of a project: what the desktop app shows at the bottom right (core/latex.py, count_words).
+import { calm } from "./calm.js";
 import { commentOutTodos } from "./todos.js";
 
 const VERBATIM = "verbatim|Verbatim|BVerbatim|LVerbatim|SaveVerbatim|VerbatimOut|spverbatim|lstlisting|minted|comment|filecontents|luacode|pycode|pyblock|pyverbatim|pyconsole|sageblock|sagesilent|sageverbatim|sagecommandline|asy|asydef|gnuplot|tcblisting|markdown|codeblock|dot2tex|verbatimtab|listingcont|boxedverbatim|framedverbatim";
@@ -7,7 +8,7 @@ const MATH = "(?:equation|align|gather|multline|flalign|eqnarray|displaymath|mat
 const DISPLAY = new RegExp(`\\\\\\[[^]*?\\\\\\]|\\$\\$[^]*?\\$\\$|\\\\begin\\{(${MATH})\\}[^]*?\\\\end\\{\\1\\}`, "g");
 
 export function words(source) {
-  let s = commentOutTodos(source).replace(MASKED, (m, env) => (m[0] === "%" || env || /^\\(?:sp)?[vV]erb|^\\(?:url|nolinkurl|path|href)\s*\{/.test(m) ? " " : m));
+  let s = calm(commentOutTodos(source)).replace(MASKED, (m, env) => (m[0] === "%" || env || /^\\(?:sp)?[vV]erb|^\\(?:url|nolinkurl|path|href)\s*\{/.test(m) ? " " : m));
   const begin = s.indexOf("\\begin{document}");
   if (begin >= 0) s = s.slice(begin + 16);
   const end = s.indexOf("\\end{document}");
@@ -15,7 +16,7 @@ export function words(source) {
   s = s
     .replace(DISPLAY, " ")
     .replace(/\$[^$]+\$|\\\([^]*?\\\)/g, " ")
-    .replace(/\\(?:label|ref|eqref|cite\w*|includegraphics|input|include|usepackage|begin|end|vspace|hspace|bibliography\w*)\*?\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, " ")
+    .replace(/\\(?:label|ref|eqref|cite\w*|includegraphics|input|include|usepackage|begin|end|vspace|hspace|bibliography\w*)\*?\s*(?:\[[^\]]{0,1000}\])?\s*\{[^{}]*\}/g, " ")
     .replace(/\\[A-Za-z@]+\*?/g, " ")
     .replace(/\\./g, " ")
     .replace(/[{}[\]&~^_]/g, " ");
@@ -23,7 +24,7 @@ export function words(source) {
 }
 /** As the desktop app counts another format than LaTeX: without comments, formulas, and code. */
 export function typstWords(source) {
-  const s = source.replace(/```[^]*?```|`[^`]*`|(?<!:)\/\/.*|\/\*[^]*?\*\/|\$(?:\\.|[^$\\])*\$/g, " ").replace(/^\s*#(?:set|show|let|import|include)\b[^\n{]*/gm, " ");
+  const s = calm(source).replace(/```[^]*?```|`[^`]*`|(?<!:)\/\/.*|\/\*[^]*?\*\/|\$(?:\\.|[^$\\])*\$/g, " ").replace(/^[^\S\n]*#(?:set|show|let|import|include)\b[^\n{]*/gm, " ");
   const code = /\{[^{}]*\}|#[A-Za-z_][\w.-]*(?:\((?:[^()]|\([^()]*\))*\)(?:\.\w+)?)*/g; // calls with what is in their brackets, and blocks
   return s.replace(code, " ").replace(/"(?:\\.|[^"\\\n])*"|<[\w:.-]+>|@[\w:.-]+/g, " ").match(/\p{L}[\p{L}\p{N}_'’-]*|\p{N}+(?:[.,]\p{N}+)*/gu)?.length ?? 0;
 }

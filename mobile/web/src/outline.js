@@ -18,6 +18,15 @@ function group(text, i) {
   }
   return null;
 }
+/** Where each section's title ends. After a title without an end, only a short one is looked for. */
+function titles(text) {
+  let lost = false;
+  return (i) => {
+    const title = group(lost ? text.slice(0, i + 2000) : text, i);
+    lost ||= title === null;
+    return title;
+  };
+}
 
 function typstOutline(source) {
   let raw = false;
@@ -32,13 +41,14 @@ export function outline(source, name = "") {
   if (name.endsWith(".typ")) return typstOutline(source);
   const text = source.replace(/(^|[^\\])((?:\\\\)*)%.*/gm, (all, a, b) => a + b + " ".repeat(all.length - a.length - b.length));
   const found = [];
-  const re = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)|\\begin\{frame\}(?:<[^>]*>)?(?:\[[^\]]*\])?/g;
+  const titled = titles(text);
+  const re = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]{0,1000}\]\s*)?(?=\{)|\\begin\{frame\}(?:<[^>]{0,1000}>)?(?:\[[^\]]{0,1000}\])?/g;
   let line = 1;
   let at = 0;
   for (const m of text.matchAll(re)) {
     for (; at < m.index; at++) if (text[at] === "\n") line++;
     if (m[1]) {
-      const title = group(text, m.index + m[0].length);
+      const title = titled(m.index + m[0].length);
       if (title !== null) found.push({ level: LEVELS[m[1]], title: plain(title) || "(untitled)", line });
       continue;
     }

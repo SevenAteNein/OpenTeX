@@ -718,7 +718,7 @@ OpenTeX seeks to do it all! From where things stand now, the developmental road 
 
 What the desktop app has and the [tablet apps](mobile/README.md) do not. iPadOS and Android lack the same things, as they share one app inside:
 
-- **Devices** — iPhones and Android phones: the apps are for tablets only, and in no store yet.
+- **Devices** — the apps are for tablets only, and in no store yet. Phones are to come with [2.0](#next).
 - **Formats** — GNU TeXmacs, ConTeXt, and Plain TeX. Tablets write LaTeX and Typst, and translate between the two.
 - **Exporting** — SVG pictures of the pages, and the archival formats other than .zip.
 - **Writing** — the list of changes behind the undo button.
@@ -747,6 +747,7 @@ off until its owner allows it for that session, and the owner would see the code
 
 - **1.0.0** — the first public release, with a guided tutorial: a first project, step by step, in the app itself.
 - **Tablets** — the rest of the [list above](#cross-platform-functionality), and their stores.
+- **2.0.0** — OpenTeX on phones: iPhones and Android phones.
 - **Cython** — compiling the parts of OpenTeX's own Python code that would gain from it. Measured first: what is slow because of Python,
   and not because of TeX, Qt, or the disk. The likely ones are the translators between LaTeX, Typst, and TeXmacs, the reader of the
   compiler's log and of SyncTeX, the analysis of the source for the outline and the counts, and the highlighting of large files. The same

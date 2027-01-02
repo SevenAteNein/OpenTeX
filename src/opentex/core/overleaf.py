@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, urlsplit
 
 from . import packages
+from .calm import calmly
 from .templates import ENGINES
 from .web import fetch
 
@@ -64,7 +65,7 @@ def address(link: str) -> str:
 
 
 def _plain(markup: str) -> str:
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", markup)).split())
+    return " ".join(html.unescape(re.sub(r"<[^<>]+>", " ", markup)).split())
 
 
 def _detail(page: str, name: str) -> str:
@@ -104,6 +105,7 @@ def read(page: str, url: str) -> Found:
     )
 
 
+@calmly
 def missing(text: str) -> list[str]:
     """The files that a document asks for and that are not part of LaTeX."""
     here = set(re.findall(r"\\begin\{filecontents\*?\}(?:\[[^\]]*\])?\{([^}]*)\}", text))

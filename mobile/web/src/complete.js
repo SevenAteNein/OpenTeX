@@ -14,6 +14,7 @@ const RULES = [
 ];
 /** What is being typed at the end of a line: [kind, the part that is there], or null */
 export function context(line) {
+  line = line.slice(-2000);
   for (const [kind, rule] of RULES) {
     const m = rule.exec(line);
     if (m) return [kind, m[1]];
@@ -53,11 +54,11 @@ export function entries(source) {
 export function index(names, texts) {
   const found = { label: [], citation: [], command: [], environment: [] };
   for (const [path, text] of texts) {
-    if (/\.bib$/i.test(path)) found.citation.push(...entries(text));
+    if (/\.bib$/i.test(path)) found.citation = found.citation.concat(entries(text)) /* push(...) takes only so many */;
     else if (/\.(tex|sty|cls)$/i.test(path)) {
       const own = defined(text);
-      found.label.push(...own.label.map(([name, line]) => [name, `${path}:${line}`]));
-      for (const kind of ["command", "environment"]) found[kind].push(...own[kind].map((name) => [name, `defined in ${path}`]));
+      found.label = found.label.concat(own.label.map(([name, line]) => [name, `${path}:${line}`]));
+      for (const kind of ["command", "environment"]) found[kind] = found[kind].concat(own[kind].map((name) => [name, `defined in ${path}`]));
     }
   }
   const files = (rule) => names.filter((n) => rule.test(n));
@@ -87,7 +88,7 @@ export function choices(kind, project, begins = true) {
 /** For CodeMirror. `project`: () → a promise of its index */
 export const completion = (project) => async (at) => {
   const line = at.state.doc.lineAt(at.pos);
-  const before = line.text.slice(0, at.pos - line.from);
+  const before = at.state.sliceDoc(Math.max(line.from, at.pos - 2000), at.pos);
   const [kind, prefix] = context(before) ?? [];
   if (!kind || (kind === "command" && !prefix && !at.explicit)) return null;
   const options = choices(kind, await project(), /\\begin\s*\{[^}]*$/.test(before));

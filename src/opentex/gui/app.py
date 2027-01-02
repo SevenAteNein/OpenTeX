@@ -276,6 +276,7 @@ class MainWindow(QMainWindow):
         self.watcher.directoryChanged.connect(lambda _p: QTimer.singleShot(250, self._files_moved))
 
         self.registry = load_plugins(Registry(), host=self, disabled=settings.disabled_plugins)
+        self._icons_in = ""  # the colour they have
         self._build_actions()
         self._build_docks()
         self._status_timer = QTimer(self, interval=1500, timeout=self._update_status_items)
@@ -590,18 +591,9 @@ class MainWindow(QMainWindow):
 
     def apply_icons(self):
         c = self.colors
-        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_history, "clock"),
-                        (self.a_options, "sliders"), (self.a_share, "export"), (self.a_ai, "sparkles"),
-                        (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
-            a.setIcon(icon(name, c.text))
-        self.a_follow.setIcon(icon("follow", c.text, FOLLOW))
-        for a, name in ((self.a_feedback, "feedback"), (self.a_github, "github"), (self.a_weblate, "weblate")):
-            logo = icon(name, c.text, 16)
-            logo.setIsMask(True)  # macOS draws it in the colour of its menus
-            a.setIcon(logo)
-            a.setIconVisibleInMenu(True)
-        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma"), (self.b_assets, "assets")):
-            b.setIcon(icon(name, c.text))
+        if self._icons_in != c.text:  # this is called for each change of the title, too
+            self._icons_in = c.text
+            self._draw_icons(c)
         self.side.set_colors(c)
         self.tm_bar.set_colors(c)
         self.title_line.colour = c.muted
@@ -616,6 +608,20 @@ class MainWindow(QMainWindow):
             tr("Update the references, contents, and bibliography, and make the PDF (Ctrl+Enter)") if page else tr("Compile (Ctrl+Enter)")
         )
         self._show_automatic()
+
+    def _draw_icons(self, c) -> None:
+        for a, name in ((self.a_toggle_files, "sidebar-left"), (self.a_home, "back"), (self.a_history, "clock"),
+                        (self.a_options, "sliders"), (self.a_share, "export"), (self.a_ai, "sparkles"),
+                        (self.a_palette, "command"), (self.a_settings_side, "tools")):  # fmt: skip
+            a.setIcon(icon(name, c.text))
+        self.a_follow.setIcon(icon("follow", c.text, FOLLOW))
+        for a, name in ((self.a_feedback, "feedback"), (self.a_github, "github"), (self.a_weblate, "weblate")):
+            logo = icon(name, c.text, 16)
+            logo.setIsMask(True)  # macOS draws it in the colour of its menus
+            a.setIcon(logo)
+            a.setIconVisibleInMenu(True)
+        for b, name in ((self.b_undo, "undo"), (self.b_redo, "redo"), (self.b_formula, "sigma"), (self.b_assets, "assets")):
+            b.setIcon(icon(name, c.text))
 
     def _show_automatic(self) -> None:
         """What compiles by itself needs no button, but says how it goes. Where there is no room, a dot does."""
@@ -1084,7 +1090,7 @@ class MainWindow(QMainWindow):
         if not self.workspace:
             return
         self.workspace.refresh_totals()
-        texts = [self.workspace.totals]
+        texts = [self.workspace.totals] if self.workspace.totals else []
         for item in self.registry.status_items.values():
             try:
                 t = html.escape(item.compute(self.workspace) or "")

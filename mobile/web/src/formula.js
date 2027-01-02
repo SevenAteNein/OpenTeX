@@ -3,6 +3,7 @@
 // that it is a slot of. A piece is { kind, tex, slots: rows, cols, row }. What is not known here stays as it was
 // written ("raw"), so that no formula loses anything by being opened.
 import data from "../../../src/opentex/data/latex_data.json" with { type: "json" };
+import { back, calm } from "./calm.js";
 
 export const GROUPS = data.symbols;
 export class FormulaError extends Error {}
@@ -340,14 +341,14 @@ const FORMULAS = new RegExp(
 );
 /** The formula that the cursor is in, or at an edge of: { start, end, inner: [from, to], kind, body, lines } */
 export function formulaAt(text, at) {
-  for (const m of text.matchAll(FORMULAS)) {
+  for (const m of calm(text).matchAll(FORMULAS)) {
     const [start, end] = m.indices[0];
     if (start > at) break;
     const g = m.groups;
     if (end < at || g.skip !== undefined) continue;
     const name = ["inline", "paren", "display", "bracket", "body"].find((k) => g[k] !== undefined);
     const kind = { inline: "inline", paren: "inline", display: "display", bracket: "display" }[name] ?? { displaymath: "display", math: "inline" }[g.env] ?? g.env;
-    return { start, end, inner: m.indices.groups[name], kind, body: g[name], lines: LINED.includes(kind) };
+    return { start, end, inner: m.indices.groups[name], kind, body: back(g[name]), lines: LINED.includes(kind) };
   }
   return null;
 }

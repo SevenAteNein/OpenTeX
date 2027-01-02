@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import bisect
 import html
 import re
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -25,6 +27,7 @@ from PySide6.QtGui import (
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
+    QTextOption,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -70,16 +73,124 @@ def _units(text: str) -> int:
     return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
-class LatexHighlighter(QSyntaxHighlighter):
+LONGEST = 20_000  # characters of a line that get colours
+MOST = 3000  # colours in one line: Qt goes through all of them for each row on the screen
+UNDERLINED = 1000  # characters of a line with a mistake: a wave takes long to paint
+RUN = 20_000  # characters without a space: Qt looks for a place to break such a line for minutes
+SEVERAL = 300  # from so many marks on, only those near to what is in view are drawn
+
+
+def unbroken(text: str) -> bool:
+    """Whether there is a very long run without a space, such as a picture that is written as text"""
+    return any(len(line) > RUN and max(map(len, line.split()), default=0) > RUN for line in text.split("\n"))
+
+
+class Gradual(QSyntaxHighlighter):
+    """Colours for documents of any length. Qt would do all of it at once, and the window would wait: here, a long document gets
+    them bit by bit, what is in view first."""
+
+    MANY_LINES, MANY_CHARACTERS = 2000, 200_000
+    AT_ONCE = 0.03  # seconds
+    SLICE = 0.008
+
+    def __init__(self, doc: QTextDocument, colors: Colors):
+        super().__init__(doc)
+        self._reached: QTextCursor | None = None  # the first line that has not had its turn, if there is one
+        self._began = self._last = 0.0
+        self._skips = False
+        self._only = False
+        self._more = QTimer(self, singleShot=True, interval=6, timeout=self._go_on)
+        self.set_colors(colors)
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802
+        now = time.perf_counter()
+        first = now - self._last > 0.002  # Qt asks for one line after the other
+        if first:
+            self._began, self._skips = now, False
+        self._last = now
+        if not first and self._skips:
+            return
+        if not first and self._only:
+            return
+        if self._reached is not None and not first and self.currentBlock().position() > self._reached.position():
+            self._skips = True
+            return
+        if now - self._began > self.AT_ONCE and self._large():
+            self._reach(self.currentBlock())
+            self._skips = True
+            return
+        self._given = 0
+        self.colour(text)
+        self._last = time.perf_counter()
+
+    def colour(self, text: str) -> None:
+        raise NotImplementedError
+
+    def setFormat(self, start: int, count: int, how) -> None:  # noqa: N802
+        self._given += 1
+        if self._given <= MOST:
+            super().setFormat(start, count, how)
+
+    def _large(self) -> bool:
+        d = self.document()
+        return d.blockCount() > self.MANY_LINES or d.characterCount() > self.MANY_CHARACTERS
+
+    def _reach(self, block) -> None:
+        if self._reached is None or block.position() < self._reached.position():
+            self._reached = QTextCursor(block)
+        self._more.start()
+
+    def waiting(self) -> bool:
+        """Whether there is still something without its colours"""
+        return self._reached is not None
+
+    def _one(self, block) -> None:
+        self._last = 0.0
+        self.rehighlightBlock(block)
+
+    def _go_on(self) -> None:
+        if self._reached is None or self.document() is None:
+            return
+        doc, until = self.document(), time.perf_counter() + self.SLICE
+        was = doc.blockSignals(True)  # nobody has written anything
+        try:
+            block = self._reached.block()
+            while block.isValid() and time.perf_counter() < until:
+                self._reached.setPosition(block.position())
+                self._one(block)
+                block = block.next()
+        finally:
+            doc.blockSignals(was)
+        if block.isValid():
+            self._reached.setPosition(block.position())
+            self._more.start()
+        else:
+            self._reached = None
+
+    def see(self, first, last: int) -> None:
+        """Colour the lines in view from the block `first` to the number `last`, though it is not their turn yet."""
+        if self._reached is None or first.blockNumber() + 200 < last:
+            return
+        doc, block = self.document(), first
+        was = doc.blockSignals(True)
+        self._only = True
+        try:
+            while block.isValid() and block.blockNumber() <= last:
+                if block.userState() == -1 and block.position() >= self._reached.position():
+                    self._one(block)
+                block = block.next()
+        finally:
+            self._only = False
+            doc.blockSignals(was)
+
+
+class LatexHighlighter(Gradual):
     RX_CMD = re.compile(r"\\(?:[A-Za-z@]+\*?|.)")
     RX_ENV = re.compile(r"\\(begin|end)\s*\{([^}]*)\}")
     RX_INLINE_MATH = re.compile(r"(?<!\\)\$(?:\\.|[^$\\])+?(?<!\\)\$|\\\((?:.*?)\\\)")
     RX_SECTION = re.compile(r"\\(?:part|chapter|section|subsection|subsubsection|paragraph|frametitle)\*?\s*(?:\[[^\]]*\])?\s*\{[^}]*\}")
+    RX_BRACE = re.compile(r"[{}\[\]]")
     RX_NUMBER = re.compile(r"(?<![\w\\])-?\d+(?:\.\d+)?(?:pt|em|ex|cm|mm|in|bp|sp|pc|dd|cc|mu)?\b")
-
-    def __init__(self, doc: QTextDocument, colors: Colors):
-        super().__init__(doc)
-        self.set_colors(colors)
 
     def set_colors(self, c: Colors) -> None:
         self.f_cmd = _fmt(c.command)
@@ -92,7 +203,7 @@ class LatexHighlighter(QSyntaxHighlighter):
         self.f_verbatim = _fmt(c.argument)
         self.rehighlight()
 
-    def highlightBlock(self, text: str) -> None:  # noqa: N802
+    def colour(self, text: str) -> None:
         prev = self.previousBlockState()
         start = 0
         state = _ST_NORMAL
@@ -115,6 +226,8 @@ class LatexHighlighter(QSyntaxHighlighter):
             self.setFormat(0, m.end(), self.f_math)
             start = m.end()
 
+        if len(text) - start > LONGEST:
+            text = text[: start + LONGEST]
         body = text[start:]
         # Comment position (unescaped %).
         cpos = len(text)
@@ -125,9 +238,8 @@ class LatexHighlighter(QSyntaxHighlighter):
 
         for m in self.RX_NUMBER.finditer(code):
             self.setFormat(start + m.start(), m.end() - m.start(), self.f_number)
-        for i, ch in enumerate(code):
-            if ch in "{}[]":
-                self.setFormat(start + i, 1, self.f_brace)
+        for m in self.RX_BRACE.finditer(code):
+            self.setFormat(start + m.start(), 1, self.f_brace)
         for m in self.RX_CMD.finditer(code):
             self.setFormat(start + m.start(), m.end() - m.start(), self.f_cmd)
         for m in self.RX_SECTION.finditer(code):
@@ -166,15 +278,11 @@ class LatexHighlighter(QSyntaxHighlighter):
         self.setCurrentBlockState(state)
 
 
-class TypstHighlighter(QSyntaxHighlighter):
+class TypstHighlighter(Gradual):
     RX = re.compile(
         r"(?P<comment>//.*)|(?P<open>/\*)|(?P<raw>`[^`]*`)|(?P<string>\"(?:\\.|[^\"\\])*\")|(?P<math>(?<!\\)\$(?:\\.|[^$\\])*\$)"
         r"|(?P<code>#[A-Za-z_][\w.-]*)|(?P<ref>@[\w:.-]*\w|<[\w:.-]+>)|(?P<number>(?<!\w)\d+(?:\.\d+)?(?:pt|em|cm|mm|in|fr|deg|%)?)|(?P<brace>[{}\[\]])"
     )
-
-    def __init__(self, doc: QTextDocument, colors: Colors):
-        super().__init__(doc)
-        self.set_colors(colors)
 
     def set_colors(self, c: Colors) -> None:
         self.formats = {
@@ -184,7 +292,7 @@ class TypstHighlighter(QSyntaxHighlighter):
         self.f_heading = _fmt(c.text, bold=True)
         self.rehighlight()
 
-    def highlightBlock(self, text: str) -> None:  # noqa: N802
+    def colour(self, text: str) -> None:
         i = 0
         if self.previousBlockState() == 1:  # inside /* … */
             end = text.find("*/")
@@ -194,6 +302,7 @@ class TypstHighlighter(QSyntaxHighlighter):
                 self.setCurrentBlockState(1)
                 return
         self.setCurrentBlockState(0)
+        text = text[: i + LONGEST]
         if re.match(r"\s*=+ ", text[i:]):
             self.setFormat(i, len(text) - i, self.f_heading)
         while m := self.RX.search(text, i):
@@ -265,16 +374,20 @@ class CodeEditor(QPlainTextEdit):
         font.setPointSize(13)
         self.setFont(font)
         self.typst = path is not None and path.suffix == ".typ"
+        self._seeing = False
         self.highlighter = (TypstHighlighter if self.typst else LatexHighlighter)(self.document(), colors)
         # Commented passages: comment → (start, end, tool tip). The cursors move along with every edit.
         self.shades = Shades(self)
         self.steps = Steps(self.document())
+        self.document().contentsChange.connect(self._added)
         self._marks: dict[str, tuple[QTextCursor, QTextCursor, str]] = {}
         self._entered = ""
         self.gutter = _Gutter(self)
         self.pinch = Pinch(self)
         self.blockCountChanged.connect(self._update_gutter_width)
         self.updateRequest.connect(self._update_gutter)
+        self._moved = QTimer(self, singleShot=True, interval=0, timeout=self._tint)
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
         self.cursorPositionChanged.connect(self._on_cursor)
         self._update_gutter_width()
         self._setup_completer()
@@ -363,9 +476,20 @@ class CodeEditor(QPlainTextEdit):
             num += 1
 
     def _on_cursor(self) -> None:
+        self._tint()
+        self.gutter.update()
+        tc = self.textCursor()
+        self.cursor_line_changed.emit(tc.blockNumber() + 1, tc.positionInBlock() + 1)
+
+    def _tint(self) -> None:
+        """Mistakes, hits, comments, and brackets"""
         sels = []
         doc = self.document()
-        for line, (sev, _msg) in self.diagnostics.items():
+        marks = self.diagnostics.items()
+        if len(marks) > SEVERAL:
+            top = self.firstVisibleBlock().blockNumber() + 1
+            marks = [(n, m) for n, m in marks if top - 60 <= n <= top + 200]
+        for line, (sev, _msg) in marks:
             block = doc.findBlockByNumber(line - 1)
             if not block.isValid():
                 continue
@@ -373,7 +497,7 @@ class CodeEditor(QPlainTextEdit):
             s.format.setUnderlineStyle(QTextCharFormat.WaveUnderline)
             s.format.setUnderlineColor(QColor(self.colors.error if sev == "error" else self.colors.warning))
             cur = QTextCursor(block)
-            text = block.text()
+            text = block.text()[:UNDERLINED]
             lead = len(text) - len(text.lstrip())
             cur.setPosition(block.position() + lead)
             cur.setPosition(block.position() + len(text), QTextCursor.KeepAnchor)
@@ -383,9 +507,16 @@ class CodeEditor(QPlainTextEdit):
         sels.extend(self._mark_selections())
         sels.extend(self._bracket_match())
         self.setExtraSelections(sels)
-        self.gutter.update()
-        tc = self.textCursor()
-        self.cursor_line_changed.emit(tc.blockNumber() + 1, tc.positionInBlock() + 1)
+
+    def _scrolled(self, _v: int = 0) -> None:
+        if max(len(self.diagnostics), len(self.hits)) > SEVERAL:
+            self._moved.start()  # Qt may be in the middle of a change of the text, and would crash
+
+    def _see(self) -> None:
+        self._seeing = False
+        first = self.firstVisibleBlock()
+        line = max(1.0, self.blockBoundingRect(first).height() / max(1, first.lineCount()))
+        self.highlighter.see(first, first.blockNumber() + min(150, int(self.viewport().height() / line) + 1))
 
     def _bracket_match(self) -> list:
         doc = self.document()
@@ -468,10 +599,41 @@ class CodeEditor(QPlainTextEdit):
     # ── comments ──
 
     def setPlainText(self, text: str) -> None:  # noqa: N802
+        if run := unbroken(text):
+            self.setWordWrapMode(QTextOption.WrapAnywhere)
         super().setPlainText(text)
+        if not run:  # only now, or what was there before would be laid out once more
+            self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.steps.forget()
         self._marks = {}
         self.text_replaced.emit()
+
+    def _ready_for(self, text: str) -> None:
+        """Before it comes into the document: Qt lays it out at once, and with the usual way to break lines that takes minutes."""
+        if len(text) > RUN and self.wordWrapMode() != QTextOption.WrapAnywhere and unbroken(text):
+            self.setWordWrapMode(QTextOption.WrapAnywhere)
+
+    def _ready_to_lose(self, breaks: bool = False) -> None:
+        """Before what is selected goes, or a line is broken in two"""
+        cur = self.textCursor()
+        a, b = cur.selectionStart(), cur.selectionEnd()
+        if b - a > RUN or breaks and cur.block().length() > RUN:
+            self._loosen(a, b)
+
+    def insertFromMimeData(self, source) -> None:  # noqa: N802
+        self._ready_to_lose()
+        self._ready_for(source.text())
+        super().insertFromMimeData(source)
+
+    def insertPlainText(self, text: str) -> None:  # noqa: N802
+        self._ready_to_lose()
+        self._ready_for(text)
+        super().insertPlainText(text)
+
+    def _added(self, start: int, _removed: int, added: int) -> None:
+        """A long run without a space may have been pasted."""
+        if added > RUN and self.wordWrapMode() != QTextOption.WrapAnywhere and unbroken(self.text()):
+            QTimer.singleShot(0, self, lambda: self.setWordWrapMode(QTextOption.WrapAnywhere))
 
     def _qt_positions(self, text: str, positions: list[int]) -> list[int]:
         """Code points to Qt's UTF-16 units."""
@@ -596,6 +758,9 @@ class CodeEditor(QPlainTextEdit):
     def apply_operation(self, op: list) -> None:
         """Carry out somebody else's edit (core/ot.py), leaving this caret where it belongs."""
         units = lambda s: len(s.encode("utf-16-le", "surrogatepass")) // 2  # noqa: E731
+        for step in op:
+            if isinstance(step, str):
+                self._ready_for(step)
         text, i, pos = self.text(), 0, 0
         cur = QTextCursor(self.document())
         cur.beginEditBlock()
@@ -662,6 +827,9 @@ class CodeEditor(QPlainTextEdit):
         return f"<qt>{words}<br><span style='color:{self.colors.muted}'>{where}</span></qt>", place
 
     def paintEvent(self, ev):  # noqa: N802
+        if self.highlighter.waiting() and not self._seeing:
+            self._seeing = True
+            QTimer.singleShot(0, self, self._see)
         super().paintEvent(ev)
         if not self.carets:
             return
@@ -756,8 +924,9 @@ class CodeEditor(QPlainTextEdit):
     def set_hits(self, spans: list[tuple[int, int]]) -> None:
         """What is searched for, in code points"""
         text, units, last = self.text(), 0, 0
-        out = []
-        for a, b in spans[:3000]:
+        simple = len(text) == self.document().characterCount() - 1  # nothing counts as two for Qt
+        out = list(spans) if simple else []
+        for a, b in () if simple else spans[:3000]:
             units += _units(text[last:a])
             wide = _units(text[a:b])
             out.append((units, units + wide))
@@ -780,7 +949,11 @@ class CodeEditor(QPlainTextEdit):
         out = []
         found, chosen = QColor("#ffcf33"), QColor(self.palette().highlight().color())
         found.setAlpha(70)
-        spans = [(a, b, found) for a, b in self.hits] + [(c.selectionStart(), c.selectionEnd(), chosen) for c in self.picked]
+        hits = self.hits
+        if len(hits) > SEVERAL:
+            at = self.firstVisibleBlock().position()
+            hits = hits[bisect.bisect_left(hits, (at - 2000, 0)) :][:SEVERAL]
+        spans = [(a, b, found) for a, b in hits] + [(c.selectionStart(), c.selectionEnd(), chosen) for c in self.picked]
         for a, b, colour in spans:
             s = QTextEdit.ExtraSelection()
             s.format.setBackground(colour)
@@ -822,17 +995,58 @@ class CodeEditor(QPlainTextEdit):
     def change(self, edits: list[tuple[int, int, str]]) -> None:
         """Several places at once, as one step to undo. The cursor stays where it is."""
         have = self.text()
+        simple = len(have) == self.document().characterCount() - 1  # nothing counts as two for Qt
+        own = self.textCursor()
+        kept = sorted({own.position(), own.anchor(), *(c.position() for a, b, _ in self._marks.values() for c in (a, b))})
+        places, at, units = [], 0, 0
+        before, after, longer = [], [], [0]  # where each of them begins and ends now, and how much longer the text is then
+        for a, b, new in sorted(edits):
+            units += a - at if simple else _units(have[at:a])
+            wide = b - a if simple else _units(have[a:b])
+            # Qt takes its time for each change, so neighbors become one, unless the caret or a comment begins or ends there.
+            k = bisect.bisect_left(kept, places[-1][0]) if places and len(edits) > SEVERAL else 0
+            if places and len(edits) > SEVERAL and (k == len(kept) or kept[k] > units + wide):
+                places[-1][1] = units + wide
+                places[-1][2] += [have[at:a], new]
+            else:
+                places.append([units, units + wide, [new]])
+            before.append(units)
+            after.append(units + wide)
+            longer.append(longer[-1] + _units(new) - wide)
+            at, units = b, units + wide
+
+        def moved(p: int, end: bool) -> int:
+            k = bisect.bisect_right(after, p)
+            if k < len(before) and before[k] < p:  # within one: all of the new words belong to the comment
+                return after[k] + longer[k + 1] if end else before[k] + longer[k]
+            return p + longer[k]
+
+        marks = [(c, moved(c.position(), n == 1)) for a, b, _ in self._marks.values() for n, c in enumerate((a, b))]
         cur = QTextCursor(self.document())
+        if len(edits) > SEVERAL:
+            self._loosen(places[0][0], places[-1][1])
         cur.beginEditBlock()
-        for a, b, new in sorted(edits, reverse=True):
-            cur.setPosition(_units(have[:a]))
-            cur.setPosition(_units(have[:b]), QTextCursor.KeepAnchor)
-            cur.insertText(new)
+        for a, b, new in reversed(places):
+            cur.setPosition(a)
+            cur.setPosition(b, QTextCursor.KeepAnchor)
+            cur.insertText("".join(new))
         cur.endEditBlock()
+        for c, p in marks:  # Qt would leave out new words where a comment begins or ends
+            c.setPosition(p)
+
+    def _loosen(self, start: int, end: int) -> None:
+        """Forget how the longest lines from here to there are laid out, before much of them changes: Qt would go through all of it
+        once for each of their pieces, and a line can have a hundred thousand. They are laid out anew when they are drawn."""
+        block = self.document().findBlock(start)
+        while block.isValid() and block.position() <= end:
+            if block.length() > RUN:
+                block.clearLayout()
+            block = block.next()
 
     def replace_range(self, start: int, end: int, text: str) -> None:
         """Offsets are of the text in Python's characters; Qt counts in UTF-16."""
         have = self.text()
+        self._ready_for(text)
         cur = self.textCursor()
         cur.setPosition(_units(have[:start]))
         cur.setPosition(_units(have[:end]), QTextCursor.KeepAnchor)
@@ -907,7 +1121,8 @@ class CodeEditor(QPlainTextEdit):
         if self.typst:
             return None
         cur = self.textCursor()
-        line = cur.block().text()[: cur.positionInBlock()]
+        n = cur.positionInBlock()
+        line = cur.block().text()[max(0, n - 2000) : n]
         m = re.search(r"\\(begin|end)\s*\{([^}]*)$", line)
         if m:
             return "environment", m.group(2)
@@ -964,6 +1179,7 @@ class CodeEditor(QPlainTextEdit):
         if kind != self._ckind:
             self.cmodel.clear()
             seen = set()
+            rows = []
             for disp, ins, detail in self._items_for(kind):
                 if disp in seen:
                     continue
@@ -972,7 +1188,8 @@ class CodeEditor(QPlainTextEdit):
                 it.setData(ins, ROLE_INSERT)
                 it.setData(kind, ROLE_KIND)
                 it.setToolTip(detail)
-                self.cmodel.appendRow(it)
+                rows.append(it)
+            self.cmodel.invisibleRootItem().appendRows(rows)
             self._ckind = kind
         self._cprefix = prefix
         self.completer.setCompletionPrefix(prefix)
@@ -1030,6 +1247,8 @@ class CodeEditor(QPlainTextEdit):
             ev.ignore()
             return
         key, text, mods = ev.key(), ev.text(), ev.modifiers()
+        if text or key in (Qt.Key_Backspace, Qt.Key_Delete):
+            self._ready_to_lose(key in (Qt.Key_Return, Qt.Key_Enter))
         if self.picked and key not in (Qt.Key_Control, Qt.Key_Shift, Qt.Key_Alt, Qt.Key_Meta):
             its = self.passages()
             cut = ev.matches(QKeySequence.Cut)
@@ -1066,7 +1285,7 @@ class CodeEditor(QPlainTextEdit):
             cur = self.textCursor()
             line = cur.block().text()
             indent = re.match(r"\s*", line).group(0)
-            before = line[: cur.positionInBlock()]
+            before = line[: cur.positionInBlock()][-2000:]
             m = re.search(r"\\begin\{([^}]+)\}(?:\[[^\]]*\]|\{[^}]*\})*\s*$", before)
             rest_doc = self.toPlainText()[cur.position() :]
             if m and not cur.hasSelection():
@@ -1160,6 +1379,7 @@ class FindBar(QWidget):
         super().__init__(parent)
         self.editor: CodeEditor | None = None
         self.spans: list[tuple[int, int]] = []
+        self._looked: tuple = ()  # for what, and in which state of which text
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 4, 6, 4)
         self.find = QLineEdit(placeholderText=tr("Find"))
@@ -1219,7 +1439,7 @@ class FindBar(QWidget):
                 self._watched.set_hits([])
             except (RuntimeError, TypeError):  # it was closed
                 pass
-        self._watched = editor
+        self._watched, self._looked = editor, ()
         if editor:
             editor.textChanged.connect(self._soon.start)
 
@@ -1257,8 +1477,11 @@ class FindBar(QWidget):
         if not ed or not self.isVisible():
             return
         text, pat = ed.text(), self._pattern()
-        self.spans = [m.span() for m in pat.finditer(text) if m.end() > m.start()] if pat else []
-        ed.set_hits(self.spans)
+        now = (ed, ed.steps.version, pat)
+        if now != self._looked:
+            self._looked = now
+            self.spans = [m.span() for m in pat.finditer(text) if m.end() > m.start()] if pat else []
+            ed.set_hits(self.spans)
         a, b = ed.selected_span()
         at = self.spans.index((a, b)) if (a, b) in self.spans else -1
         self.count.setText("" if not pat else tr("{n} of {total}", n=at + 1, total=len(self.spans)) if at >= 0 else str(len(self.spans)))

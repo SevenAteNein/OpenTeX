@@ -782,7 +782,7 @@ def parse(text: str) -> Row:
     text = text.strip()
     try:
         cells, cols = parse_lines(text)
-    except _Unsure:
+    except (_Unsure, RecursionError):
         return Row([Node("raw", text)])
     return cells[0] if len(cells) == 1 else Row([Node("matrix", "", cells, cols)])
 

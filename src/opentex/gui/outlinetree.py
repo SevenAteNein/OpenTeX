@@ -83,6 +83,8 @@ class Outline(QTreeWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setItemDelegate(_Entry(self))
         self._heads: list[tuple[int, int, str, str]] = []
+        self._rows: list[tuple] = []  # what is shown
+        self._items: list[QTreeWidgetItem] = []  # and its items
         self.todos: list[Todo] = []
         self.with_todos = False
         self.gray = 0.0  # how gray the titles are, on the way from one tab to the other
@@ -130,12 +132,22 @@ class Outline(QTreeWidget):
         self.viewport().update()
 
     def _show(self) -> None:
-        self.clear()
-        stack: list[tuple[int, QTreeWidgetItem]] = []
         rows = [(line, level, title, tip, None) for level, line, title, tip in self._heads]
         if self.with_todos:
             rows += [(t.line, 99, t.text or tr("To-do"), tr("line {n}", n=t.line), t) for t in self.todos]
             rows.sort(key=lambda r: r[0])  # a to-do on the line of a title comes after it
+        if [(r[1], r[2], r[4] is None) for r in rows] == [(r[1], r[2], r[4] is None) for r in self._rows]:
+            for it, row, was in zip(self._items, rows, self._rows):  # noqa: B905 - Python 3.8
+                if row != was:  # further down than before
+                    it.setData(0, TODO, row[4])
+                    it.setData(0, LINE, row[0])
+                    it.setToolTip(0, f"{row[2]} · {row[3]}")
+            self._rows = rows
+            return
+        self.clear()
+        self._rows, self._items = rows, []
+        stack: list[tuple[int, QTreeWidgetItem]] = []
+        top = []
         for line, level, title, tip, todo in rows:
             it = QTreeWidgetItem([title])
             it.setData(0, TODO, todo)
@@ -146,8 +158,10 @@ class Outline(QTreeWidget):
             if stack:
                 stack[-1][1].addChild(it)
             else:
-                self.addTopLevelItem(it)
+                top.append(it)
             stack.append((level, it))
+            self._items.append(it)
+        self.addTopLevelItems(top)
         self.expandAll()
 
     # ── the mouse and the keys ──
@@ -191,18 +205,16 @@ class Outline(QTreeWidget):
         return next((it for it in self.entries() if it.data(0, TODO) == todo), None)
 
     def entries(self) -> list[QTreeWidgetItem]:
-        out, todo = [], [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
-        while todo:
-            it = todo.pop(0)
-            out.append(it)
-            todo[:0] = [it.child(i) for i in range(it.childCount())]
-        return out
+        return list(self._items)
 
     def set_pages(self, page_of) -> None:
         """`page_of` gives the page that a line is on, or None."""
         for it in self.entries():
             line = it.data(0, LINE)
             page = page_of(line)
+            if page == it.data(0, PAGE) and it.data(0, Qt.AccessibleTextRole):
+                if it.data(0, Qt.AccessibleTextRole) == f"{it.text(0)}, {where(line, page)}":
+                    continue
             it.setData(0, PAGE, page)
             it.setData(0, Qt.AccessibleTextRole, f"{it.text(0)}, {where(line, page)}")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import time
+from dataclasses import asdict
 
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex.core.comments import Comment
-from opentex.core.i18n import tr
+from opentex.core.i18n import ntr, tr
 
 from .theme import Colors, mono_family
 from .widgets import Check
@@ -55,6 +56,9 @@ def _title(text: str) -> QLabel:
     return lab
 
 
+CARDS = 100  # as many more at once
+
+
 class Card(QFrame):
     clicked = Signal()
 
@@ -79,6 +83,9 @@ class NotesPanel(QWidget):
         self._replying = ""
         self._active = ""
         self.cards: dict[str, Card] = {}
+        self._keys: dict[str, str] = {}  # what they show
+        self._dress: Colors | None = None
+        self._from, self._to = 0, CARDS  # which of the comments have a card
 
         self.b_new = QPushButton(tr("Comment on selection"))
         self.b_new.setToolTip(tr("Ctrl+Alt+M. With nothing selected, the comment is about the caret's line."))
@@ -214,6 +221,11 @@ class NotesPanel(QWidget):
         if comment_id == self._active:
             return
         self._active = comment_id
+        if comment_id and comment_id not in self.cards:
+            at = next((n for n, (c, _place) in enumerate(self._shown()) if c.id == comment_id), None)
+            if at is not None:
+                self._from, self._to = max(0, at - 5), at + CARDS
+                self.refresh()
         for cid, card in self.cards.items():
             self._frame(card, cid == comment_id)
         if comment_id in self.cards:
@@ -222,32 +234,61 @@ class NotesPanel(QWidget):
     def _frame(self, card: Card, on: bool) -> None:
         card.setStyleSheet(f"QFrame#noteCard {{ border: 1px solid {self.c.accent}; }}" if on else "")
 
+    def _shown(self) -> list[tuple[Comment, str]]:
+        return [(c, place) for c, place in self.entries() if self.b_resolved.isChecked() or not c.resolved]
+
+    def _further(self, back: bool) -> None:
+        if back:
+            self._from = max(0, self._from - CARDS)
+        else:
+            self._to += CARDS
+        self.refresh()
+
     def refresh(self) -> None:
-        while self.rows.count():
-            w = self.rows.takeAt(0).widget()
-            if w:
-                w.hide()
-                w.deleteLater()
-        self.cards = {}
         entries = self.entries()
         done = sum(c.resolved for c, _ in entries)
         self.b_resolved.setVisible(bool(done))
         self.b_resolved.setText(
             tr("Hide resolved ({done})", done=done) if self.b_resolved.isChecked() else tr("Show resolved ({done})", done=done)
         )
+        shown = self._shown()
+        self._from = min(self._from, max(0, len(shown) - CARDS))
+        had, self.cards = self.cards, {}
+        keys, self._keys = self._keys, {}
+        while self.rows.count():
+            w = self.rows.takeAt(0).widget()
+            if w and not isinstance(w, Card):
+                w.hide()
+                w.deleteLater()
+        if self._from:
+            self.rows.addWidget(self._more(ntr("{n} earlier comment", "{n} earlier comments", self._from), True))
         file = None
-        for c, place in entries:
-            if c.resolved and not self.b_resolved.isChecked():
-                continue
+        for c, place in shown[self._from : self._to]:
             if c.file != file:
                 file = c.file
                 self.rows.addWidget(_plain(file, "sectionTitle"))
-            card = self.cards[c.id] = self._card(c, place)
+            # A card that would look the same stays as it is: to make one takes longer than anything else here.
+            key = self._keys[c.id] = repr((asdict(c), place, c.id == self._active, self.may_delete(c), when(c.created), [when(r.created) for r in c.replies]))
+            same = key == keys.get(c.id) and self._dress == self.c
+            card = self.cards[c.id] = had.pop(c.id) if same else self._card(c, place)
             self.rows.addWidget(card)
+        self._dress = self.c
+        for card in had.values():
+            card.hide()
+            card.deleteLater()
+        if len(shown) > self._to:
+            self.rows.addWidget(self._more(ntr("{n} more comment", "{n} more comments", len(shown) - self._to), False))
         if not self.cards:
             note = _plain(tr("Comments stay with the project and never show up in the PDF. Select a passage to begin."), "muted")
             self.rows.addWidget(note)
         self.rows.addStretch(1)
+
+    def _more(self, text: str, back: bool) -> QToolButton:
+        b = QToolButton()
+        b.setText(text)
+        b.setObjectName("noteAction")
+        b.clicked.connect(lambda: self._further(back))
+        return b
 
     def _card(self, c: Comment, place: str) -> Card:
         card = Card()

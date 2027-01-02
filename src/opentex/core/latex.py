@@ -15,6 +15,8 @@ import bisect
 import re
 from dataclasses import dataclass, field
 
+from .calm import spans, without
+
 VERBATIM_ENVIRONMENTS = frozenset(
     """verbatim verbatim* Verbatim Verbatim* BVerbatim BVerbatim* LVerbatim LVerbatim* SaveVerbatim VerbatimOut
     spverbatim lstlisting minted comment filecontents filecontents* luacode luacode* pycode pyblock pyverbatim
@@ -25,34 +27,65 @@ _VERB_LIKE = {"verb", "Verb", "spverb", "lstinline", "mintinline"}
 _URL_LIKE = {"url", "nolinkurl", "path", "href"}
 
 
+_SIGNS = {o: re.compile(rf"\\.|[{re.escape(o + c)}]", re.S) for o, c in ("{}", "[]", "()")}
+
+
 def _blank(s: str) -> str:
-    return "".join("\n" if c == "\n" else " " for c in s)
+    return re.sub(r"[^\n]+", lambda m: " " * len(m[0]), s)
 
 
 def _read_group(src: str, k: int, open_c: str, close_c: str) -> int | None:
     """Index just past the group starting at `k` (which must hold `open_c`), or None."""
     if k >= len(src) or src[k] != open_c:
         return None
-    depth, i = 0, k
-    while i < len(src):
-        c = src[i]
-        if c == "\\":
-            i += 2
-            continue
+    depth = 0
+    for m in _SIGNS[open_c].finditer(src, k):
+        c = m[0]
         if c == open_c:
             depth += 1
         elif c == close_c:
             depth -= 1
             if depth == 0:
-                return i + 1
-        i += 1
+                return m.end()
     return None
+
+
+class _Groups:
+    """Where groups end. To look for each of them from its beginning takes ages in a text with thousands that never end, or that are
+    within each other: then, all of them are found at once."""
+
+    def __init__(self, src: str):
+        self.src = src
+        self._left = 4 * len(src) + 100_000  # how much may be read one by one
+        self._all: dict[str, dict[int, int]] = {}
+
+    def end(self, k: int, open_c: str, close_c: str) -> int | None:
+        """As _read_group"""
+        if k >= len(self.src) or self.src[k] != open_c:
+            return None
+        if self._left > 0:
+            end = _read_group(self.src, k, open_c, close_c)
+            self._left -= (end or len(self.src)) - k
+            return end
+        if open_c not in self._all:
+            found: dict[int, int] = {}
+            opened: list[int] = []
+            for m in re.finditer(rf"\\.|[{re.escape(open_c + close_c)}]", self.src, re.S):
+                if m[0] == open_c:
+                    opened.append(m.start())
+                elif m[0] == close_c and opened:
+                    found[opened.pop()] = m.end()
+            self._all[open_c] = found
+        return self._all[open_c].get(k)
 
 
 def _skip_ws(src: str, k: int) -> int:
     while k < len(src) and src[k] in " \t":
         k += 1
     return k
+
+
+_ASCII = re.compile(r"[A-Za-z]*")
 
 
 def mask_latex(src: str) -> str:
@@ -70,6 +103,7 @@ def mask_latex(src: str) -> str:
         last = b
 
     i = 0
+    groups = _Groups(src)
     rx = re.compile(r"[\\%]")
     while i < n:
         m = rx.search(src, i)
@@ -82,12 +116,12 @@ def mask_latex(src: str) -> str:
             mask(i + 1, e)
             i = e
             continue
-        if i + 1 >= n or not src[i + 1].isalpha():
-            i += 2
-            continue
-        j = i + 1
+        j = _ASCII.match(src, i + 1).end()
         while j < n and src[j].isalpha():
             j += 1
+        if j == i + 1:
+            i += 2
+            continue
         name = src[i + 1 : j]
         if name == "begin":
             k = _skip_ws(src, j)
@@ -109,11 +143,11 @@ def mask_latex(src: str) -> str:
             if name in ("verb", "Verb", "spverb") and k < n and src[k] == "*":
                 k += 1
             if name in ("lstinline", "mintinline", "Verb"):
-                e = _read_group(src, _skip_ws(src, k), "[", "]")
+                e = groups.end(_skip_ws(src, k), "[", "]")
                 if e:
                     k = e
             if name == "mintinline":
-                e = _read_group(src, _skip_ws(src, k), "{", "}")
+                e = groups.end(_skip_ws(src, k), "{", "}")
                 if e:
                     k = e
             if name not in ("verb", "spverb"):
@@ -122,7 +156,7 @@ def mask_latex(src: str) -> str:
                 i = j
                 continue
             if src[k] == "{" and name not in ("verb", "spverb"):
-                e = _read_group(src, k, "{", "}")
+                e = groups.end(k, "{", "}")
                 if e:
                     mask(k + 1, e - 1)
                     i = e
@@ -131,8 +165,8 @@ def mask_latex(src: str) -> str:
                 continue
             d = src[k]
             nl = src.find("\n", k + 1)
-            e = src.find(d, k + 1)
-            if e == -1 or (nl != -1 and e > nl):
+            e = src.find(d, k + 1, n if nl == -1 else nl)
+            if e == -1:
                 e = n if nl == -1 else nl
             mask(k + 1, e)
             i = min(n, e + 1)
@@ -140,7 +174,7 @@ def mask_latex(src: str) -> str:
         if name in _URL_LIKE:
             k = _skip_ws(src, j)
             if k < n and src[k] == "{":
-                e = _read_group(src, k, "{", "}")
+                e = groups.end(k, "{", "}")
                 if e:
                     mask(k + 1, e - 1)
                     i = e
@@ -232,15 +266,16 @@ class LatexAnalysis:
     magic: dict[str, str] = field(default_factory=dict)
 
 
-def _balanced_arg(src: str, k: int) -> tuple[str, int] | None:
+def _balanced_arg(groups: _Groups, k: int) -> tuple[str, int] | None:
     """Read `{…}` at `k` (after optional `*` / `[…]` / blanks); returns (inner, end)."""
+    src = groups.src
     k = _skip_ws(src, k)
     while k < len(src) and src[k] == "[":
-        e = _read_group(src, k, "[", "]")
+        e = groups.end(k, "[", "]")
         if not e:
             return None
         k = _skip_ws(src, e)
-    e = _read_group(src, k, "{", "}")
+    e = groups.end(k, "{", "}")
     if not e:
         return None
     return src[k + 1 : e - 1], e
@@ -267,7 +302,7 @@ _INCLUDE_CMDS = {
 def latex_to_plain(s: str) -> str:
     """Rough plain-text version of a short LaTeX snippet (titles, captions)."""
     s = re.sub(r"\\(?:label|index|footnote|thanks)\s*\{[^{}]*\}", "", s)
-    s = re.sub(r"\\[A-Za-z]+\*?\s*(?:\[[^\]]*\])?", "", s)
+    s = re.sub(r"\\[A-Za-z]+\*?\s*(?:\[[^\]]{0,1000}\])?", "", s)
     s = s.replace("{", "").replace("}", "").replace("~", " ")
     return re.sub(r"\s+", " ", s).strip()
 
@@ -280,18 +315,19 @@ def analyze_latex(source: str) -> LatexAnalysis:
         return bisect.bisect_right(starts, off)
 
     a = LatexAnalysis(magic=parse_magic_comments(source))
+    groups = _Groups(masked)
     for m in _CMD.finditer(masked):
         name, star = m.group(1), m.group(2)
         end = m.end()
         line = line_of(m.start())
         if name in SECTION_LEVELS:
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.outline.append(
-                    OutlineItem(SECTION_LEVELS[name], name, latex_to_plain(source[arg[1] - len(arg[0]) - 1 : arg[1] - 1]), line, bool(star))
+                    OutlineItem(SECTION_LEVELS[name], name, latex_to_plain(source[arg[1] - len(arg[0]) - 1 : arg[1] - 1][:2000]), line, bool(star))
                 )
         elif name == "begin":
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg and arg[0].strip() == "frame":
                 rest = masked[arg[1] : arg[1] + 300]
                 t = re.match(r"\s*(?:<[^>]*>)?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}", rest)
@@ -300,41 +336,41 @@ def analyze_latex(source: str) -> LatexAnalysis:
                     t = nl
                 a.outline.append(OutlineItem(-1, "frame", latex_to_plain(t.group(1)) if t else "(frame)", line))
         elif name == "label":
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.labels.append((arg[0].strip(), line))
         elif name in _REF_CMDS:
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.refs.extend((r.strip(), line) for r in arg[0].split(",") if r.strip())
         elif _CITE.match(name):
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.citations.extend((c.strip(), line) for c in arg[0].split(",") if c.strip())
         elif name in _INCLUDE_CMDS:
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 for p in arg[0].split(",") if name in ("bibliography",) else [arg[0]]:
                     if p.strip():
                         a.includes.append((name, p.strip(), line))
         elif name in ("usepackage", "RequirePackage"):
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.packages.extend((p.strip(), line) for p in arg[0].split(",") if p.strip())
         elif name == "documentclass":
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.document_class = arg[0].strip()
         elif name == "title" and a.title is None:
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
-                a.title = latex_to_plain(arg[0])
+                a.title = latex_to_plain(arg[0][:2000])
         elif name in ("newcommand", "renewcommand", "providecommand", "DeclareMathOperator", "NewDocumentCommand", "DeclareRobustCommand"):
             t = re.match(r"\*?\s*\{?\s*\\([A-Za-z@]+)", masked[end : end + 80])
             if t:
                 a.commands.append((t.group(1), line))
         elif name in ("newenvironment", "renewenvironment", "newtheorem", "NewDocumentEnvironment"):
-            arg = _balanced_arg(masked, end)
+            arg = _balanced_arg(groups, end)
             if arg:
                 a.environments.append((arg[0].strip(), line))
     return a
@@ -351,29 +387,41 @@ class BibEntry:
     line: int
 
 
+_BIB_BEGIN = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
+_BIB_NEXT = re.compile(r"\n[^\S\n]*@")
+_BIB_NAME = re.compile(r"\s*,?\s*([A-Za-z][\w:.+-]*)\s*=\s*")
+_BIB_WORD = re.compile(r"[\w:.+-]+")
+_BIB_AND = re.compile(r"\s*#\s*")
+
+
 def parse_bibtex(source: str) -> list[BibEntry]:
     """Small tolerant BibTeX parser: entries with braced/quoted/bare values, @string, @comment."""
     entries: list[BibEntry] = []
     macros: dict[str, str] = {}
     i, n = 0, len(source)
+    groups, line, counted = _Groups(source), 1, 0
     while True:
         at = source.find("@", i)
         if at == -1:
             break
-        m = re.match(r"@\s*([A-Za-z]+)\s*([{(])", source[at:])
+        m = _BIB_BEGIN.match(source, at)
         if not m:
             i = at + 1
             continue
         typ = m.group(1).lower()
         open_c = m.group(2)
         close_c = "}" if open_c == "{" else ")"
-        start = at + m.end() - 1
-        end = _read_group(source, start, open_c, close_c)
+        start = m.end() - 1
+        end = groups.end(start, open_c, close_c)
         if end is None:
-            nxt = re.search(r"\n\s*@", source[start:])
-            end = start + nxt.start() + 1 if nxt else n
+            nxt = _BIB_NEXT.search(source, start)
+            end = n
+            if nxt:  # with the first line break after what is there
+                end = start + len(source[start : nxt.start()].rstrip())
+                end = source.index("\n", end) + 1
         body = source[start + 1 : end - 1]
-        line = source.count("\n", 0, at) + 1
+        line += source.count("\n", counted, at)
+        counted = at
         i = end
         if typ in ("comment", "preamble"):
             continue
@@ -392,7 +440,7 @@ def _bib_fields(body: str, macros: dict[str, str]) -> dict[str, str]:
     fields: dict[str, str] = {}
     i, n = 0, len(body)
     while i < n:
-        m = re.compile(r"\s*,?\s*([A-Za-z][\w:.+-]*)\s*=\s*").match(body, i)
+        m = _BIB_NAME.match(body, i)
         if not m:
             break
         name = m.group(1).lower()
@@ -414,13 +462,13 @@ def _bib_fields(body: str, macros: dict[str, str]) -> dict[str, str]:
                 parts.append(body[i + 1 : j])
                 i = j + 1
             else:
-                bm = re.compile(r"[\w:.+-]+").match(body, i)
+                bm = _BIB_WORD.match(body, i)
                 if not bm:
                     break
                 word = bm.group(0)
                 parts.append(macros.get(word.lower(), word))
                 i = bm.end()
-            hm = re.compile(r"\s*#\s*").match(body, i)
+            hm = _BIB_AND.match(body, i)
             if hm:
                 i = hm.end()
                 continue
@@ -443,6 +491,8 @@ class WordCount:
 
 
 _MATH_ENVS = r"(?:equation|align|gather|multline|flalign|eqnarray|displaymath|math)\*?"
+_DISPLAY = re.compile(r"\\\[|\$\$|\\begin\{(" + _MATH_ENVS + r")\}")
+_INLINE = re.compile(r"\$(?=[^$])|\\\(")
 
 
 def count_words(source: str) -> WordCount:
@@ -459,15 +509,15 @@ def count_words(source: str) -> WordCount:
     wc = WordCount()
     wc.headers = len(re.findall(r"\\(?:part|chapter|section|subsection|subsubsection|paragraph)\*?\s*[\[{]", s))
     wc.floats = len(re.findall(r"\\begin\{(?:figure|table|algorithm|listing)\*?\}", s))
-    disp = re.compile(r"\\\[.*?\\\]|\$\$.*?\$\$|\\begin\{(" + _MATH_ENVS + r")\}.*?\\end\{\1\}", re.S)
-    wc.math_display = len(disp.findall(s))
-    s = disp.sub(" ", s)
-    inline = re.compile(r"\$[^$]+\$|\\\(.*?\\\)", re.S)
-    wc.math_inline = len(inline.findall(s))
-    s = inline.sub(" ", s)
+    display = spans(s, _DISPLAY, lambda m: f"\\end{{{m[1]}}}" if m[1] else {"\\[": "\\]"}.get(m[0], m[0]))
+    wc.math_display = len(display)
+    s = without(s, display)
+    inline = spans(s, _INLINE, lambda m: {"\\(": "\\)"}.get(m[0], m[0]))
+    wc.math_inline = len(inline)
+    s = without(s, inline)
     s = s.replace("%", " ")
     s = re.sub(
-        r"\\(?:label|ref|eqref|cite\w*|includegraphics|input|include|usepackage|begin|end|vspace|hspace|bibliography\w*)\*?\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}",
+        r"\\(?:label|ref|eqref|cite\w*|includegraphics|input|include|usepackage|begin|end|vspace|hspace|bibliography\w*)\*?\s*(?:\[[^\]]{0,1000}\])?\s*\{[^{}]*\}",
         " ",
         s,
     )
@@ -489,25 +539,28 @@ def lint_latex(source: str) -> list[tuple[int, str]]:
     starts = [0] + [m.end() for m in re.finditer("\n", masked)]
     out: list[tuple[int, str]] = []
     stack: list[tuple[str, int]] = []
+    within: dict[str, int] = {}  # how many of each are in it
     for m in re.finditer(r"\\(begin|end)\s*\{([^{}]+)\}", masked):
         line = bisect.bisect_right(starts, m.start())
         kind, env = m.group(1), m.group(2).strip()
         if kind == "begin":
             stack.append((env, line))
-        elif stack and stack[-1][0] == env:
-            stack.pop()
-        elif any(e == env for e, _ in stack):
-            while stack and stack[-1][0] != env:
+            within[env] = within.get(env, 0) + 1
+        elif within.get(env):
+            while stack[-1][0] != env:
                 e, l = stack.pop()
+                within[e] -= 1
                 out.append((l, f"\\begin{{{e}}} is never closed"))
             stack.pop()
+            within[env] -= 1
         else:
             out.append((line, f"\\end{{{env}}} without a matching \\begin"))
     for env, line in stack:
         out.append((line, f"\\begin{{{env}}} is never closed"))
     depth = 0
-    for i, c in enumerate(masked):
-        if c in "{}" and i > 0 and masked[i - 1] == "\\" and not (i > 1 and masked[i - 2] == "\\"):
+    for m in re.finditer(r"[{}]", masked):
+        i, c = m.start(), m[0]
+        if i > 0 and masked[i - 1] == "\\" and not (i > 1 and masked[i - 2] == "\\"):
             continue
         if c == "{":
             depth += 1

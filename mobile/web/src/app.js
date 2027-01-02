@@ -1279,7 +1279,7 @@ function sums() {
       n++;
       size += f.size;
       const texmacs = rel.endsWith(".tm") && open.meta.format === "texmacs"; // in another format, it is a translation of the document
-      if (!(P.isText(rel) || texmacs) || f.size > 5e6) continue;
+      if (!(P.isText(rel) || texmacs) || f.size > 5e7) continue;
       const stamp = `${f.time} ${f.size}`;
       if (rel === open.file) counted.set(f.path, { n: C.count(rel, open.text) });
       else if (counted.get(f.path)?.stamp !== stamp) counted.set(f.path, { stamp, n: C.count(rel, await files.text(f.path)) });
@@ -1348,6 +1348,7 @@ for (const [i, b] of [...$("outline-tabs").children].entries())
   };
 let tapped = null; // the to-do that was tapped once, which may become twice
 let asking = null; // the box about a to-do, while it is open
+const OUTLINED = 5000; // rows: more would only make a tablet slow
 function contentsList() {
   $("outline-tabs").style.setProperty("--at", Number(withTodos));
   for (const [i, b] of [...$("outline-tabs").children].entries()) {
@@ -1356,7 +1357,8 @@ function contentsList() {
   }
   $("outline").classList.toggle("todos", withTodos);
   const items = open?.file ? outline(open.text, open.file) : [];
-  const top = Math.min(...items.map((i) => i.level));
+  const least = () => items.reduce((n, i) => Math.min(n, i.level), Infinity); // Math.min(...) takes only so many
+  const top = least();
   const todos = withTodos && open?.file ? findTodos(open.text) : [];
   if (todos.length) {
     const all = [...items, ...todos.map((todo) => ({ todo, line: todo.line, title: todo.text || "To-do" }))].sort((a, b) => a.line - b.line);
@@ -1364,7 +1366,8 @@ function contentsList() {
     for (const i of all) i.todo ? (i.level = above + 1) : (above = i.level);
     items.splice(0, items.length, ...all);
   }
-  const base = items.length ? Math.min(...items.map((i) => i.level)) : 0;
+  const base = items.length ? least() : 0;
+  const more = items.splice(OUTLINED).length;
   $("outline").replaceChildren(
     ...items.map((i) => {
       const page = pageOf(i.line);
@@ -1385,6 +1388,7 @@ function contentsList() {
       }
       return el("li", {}, b);
     }),
+    ...(more ? [el("li", {}, el("p", { textContent: `and ${more.toLocaleString("en")} more` }))] : []),
     ...(withTodos && !todos.length ? [el("li", {}, el("p", { textContent: "Write #TODO or #TO-DO in a comment, and what is to be done after it." }))] : []),
     ...(withTodos || items.length ? [] : [el("li", {}, el("p", { textContent: "This file has no sections yet." }))]),
   );

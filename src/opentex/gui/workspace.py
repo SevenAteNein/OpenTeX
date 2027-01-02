@@ -10,6 +10,7 @@ import shutil
 import threading
 import time
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -84,7 +85,8 @@ from opentex.core.texmacs_words import count_texmacs
 from opentex.core.todos import Todo, find_todos
 from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
 
-from . import motion, native
+from . import motion, native, trouble
+from .aside import BIG, Aside
 from .collab import COLOURS, Session, normal, shareable
 from .collab_panel import CollabPanel
 from .editor import CodeEditor, FindBar
@@ -193,6 +195,61 @@ class _Translation(QObject):
             pass
 
 
+MANY_PROBLEMS = 1000  # are listed
+MANY_FILES = 400  # from here on, they are counted beside the window
+_analysis = lru_cache(maxsize=2)(analyze_latex)  # the outline and the completion ask for the same
+
+
+def _offers(rel: str, text: str | None) -> dict | None:
+    """What a file has for completion; None if its text is not here"""
+    if text is None:
+        return None
+    if rel.lower().endswith(".bib"):
+        try:
+            return {"keys": [(e.key, (e.fields.get("title", "") or e.type)[:80]) for e in parse_bibtex(text)]}
+        except Exception:  # noqa: BLE001
+            return {}
+    a = _analysis(text)
+    return {"labels": [(n, f"{rel}:{l}") for n, l in a.labels], "commands": [n for n, _ in a.commands], "environments": [n for n, _ in a.environments]}
+
+
+def _heads(text: str) -> list[tuple]:
+    return [(o.level, o.line, o.title or f"({o.kind})", tr("{kind} · line {line}", kind=o.kind, line=o.line)) for o in _analysis(text).outline]
+
+
+def _look(project: Project, generated: set[str]) -> tuple[list[str], int, list[tuple]]:
+    """→ the files that are not generated, their size together, and those to be counted, each with (time, size)"""
+    files, size, sources = [f for f in project.files() if f not in generated], 0, []
+    for rel in files:
+        try:
+            st = os.stat(os.path.join(project.root, rel))
+        except OSError:
+            continue
+        size += st.st_size
+        if not (is_text_file(rel) or rel.endswith(".tm")) or st.st_size > 5_000_000:
+            continue
+        if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ", ".tm")) and not in_format(rel, project):
+            continue  # the same document in another format
+        sources.append((rel, (st.st_mtime_ns, st.st_size)))
+    return files, size, sources
+
+
+def _count(project: Project, rel: str, stamp: tuple) -> tuple[str, tuple | None, roles.Facts | None]:
+    """→ the file, (stamp, lines, words), and what its text tells about its part in the document. Nothing but the file if it cannot be read"""
+    text = project.glance(rel)
+    if text is None:
+        return rel, None, None
+    preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
+    n = count_words(text).words if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES)) and not preamble else 0
+    if rel.endswith(".typ"):
+        prose = re.sub(r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M)
+        n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
+    elif rel.endswith(".tm"):
+        n = count_texmacs((project.root / rel).read_bytes()).words
+    facts = roles.facts(rel, text, n) if rel.lower().endswith(roles.SOURCES) else None
+    return rel, (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n), facts
+
+
 class Workspace(QWidget):
     status = Signal(str)
     compiled = Signal(object)
@@ -222,6 +279,7 @@ class Workspace(QWidget):
         self.last_result: CompileResult | None = None
         self._reported: CompileResult | None = None  # what the issues are of
         self._syncdata: synctex.SyncTexData | None = None
+        self._pdf_count = 0  # how many PDFs were shown
         self._thread: QThread | None = None
         self._worker: _CompileWorker | None = None
         self._pending_compile = False
@@ -250,6 +308,10 @@ class Workspace(QWidget):
         self._over = False  # closed: nothing may start any more
         self._layout = 1
         self._totals: dict[str, tuple] = {}  # file → (stamp, lines, words)
+        self._said: dict[str, tuple] = {}  # file → (stamp, what it has for completion)
+        self.totals = ""  # until they are counted
+        self._names: list[str] = []  # the project's files, as they were last listed
+        self.aside = Aside(self)
 
         # ── left: files + outline ──
         self.fs = QFileSystemModel(self)
@@ -652,7 +714,12 @@ class Workspace(QWidget):
             s = self.settings
             ed.apply_settings(s.editor_font, s.editor_font_size, s.word_wrap, s.tab_width, s.auto_close_brackets)
             shared = self.session.texts.get(rel) if self.session else None
-            ed.setPlainText(textfile.read(path, self.project.encoding()) if shared is None else shared)
+            try:
+                ed.setPlainText(textfile.read(path, self.project.encoding()) if shared is None else shared)
+            except (OSError, ValueError) as e:  # it may not be read, or Qt 5 cannot show its null characters
+                ed.deleteLater()
+                self.flash(tr("Cannot open {path}:\n{error}", path=rel, error=trouble.words(e)).replace("\n", " "))
+                return None
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
@@ -984,7 +1051,8 @@ class Workspace(QWidget):
             self._save_timer.start(round(min(350, max(0, 1500 - (now - self._typing_since) * 1000))))
         elif self.settings.auto_save_ms or self.automatic:
             self._save_timer.start(self.settings.auto_save_ms or 1500)
-        self._analysis_timer.start()
+        ed = self.current_editor()
+        self._analysis_timer.start(2000 if ed and ed.document().characterCount() > BIG else 500)
         if self.comments.all:
             self._comment_timer.start()
 
@@ -1257,24 +1325,54 @@ class Workspace(QWidget):
 
     def rebuild_index(self):
         """Labels, citation keys, and files for completion (whole project)."""
-        labels, keys, cmds, envs = [], [], [], []
-        files = self.project.files()
-        for rel in files:
-            low = rel.lower()
-            if low.endswith(".tex"):
-                text = self.editors[rel].text() if rel in self.editors else self._glance(rel)
-                if text is None:
-                    continue
-                a = analyze_latex(text)
-                labels += [(n, f"{rel}:{l}") for n, l in a.labels]
-                cmds += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.commands]
-                envs += [(n, tr("defined in {rel}", rel=rel)) for n, _ in a.environments]
-            elif low.endswith(".bib"):
+        self._names = self.project.files()
+        new, size = [], 0  # what has changed since it was last read
+        default = self.project.encoding()
+        for rel in self._names:
+            if not rel.lower().endswith((".tex", ".bib")):
+                continue
+            ed = self.editors.get(rel) if rel.lower().endswith(".tex") else None
+            if ed:
+                stamp, much = (id(ed), ed.steps.version), ed.document().characterCount()
+            else:
                 try:
-                    for e in parse_bibtex(self._glance(rel) or ""):
-                        keys.append((e.key, (e.fields.get("title", "") or e.type)[:80]))
-                except Exception:  # noqa: BLE001
-                    pass
+                    st = (self.project.root / rel).stat()
+                except OSError:
+                    continue
+                stamp, much = (st.st_mtime_ns, st.st_size, default), st.st_size
+            if self._said.get(rel, (None,))[0] != stamp:
+                new.append((rel, stamp, ed.text() if ed else None))
+                size += much
+        if size <= BIG:
+            self._have_read([(rel, stamp, _offers(rel, self._glance(rel) if text is None else text)) for rel, stamp, text in new])
+            return
+        self._list_index()
+        project = self.project
+        self.aside.run("index", lambda: [(rel, stamp, _offers(rel, project.glance(rel) if text is None else text)) for rel, stamp, text in new], self._have_read)
+
+    def _have_read(self, read: list[tuple]) -> None:
+        for rel, stamp, offers in read:
+            if offers is None:
+                if cloud.away(self.project.root / rel):
+                    self.fetcher.want(rel)
+            else:
+                self._said[rel] = (stamp, offers)
+        self._list_index()
+
+    def _list_index(self) -> None:
+        labels, keys, cmds, envs = [], [], [], []
+        files = self._names
+        for gone in self._said.keys() - set(files):
+            del self._said[gone]
+        for rel in files:
+            if rel not in self._said:
+                continue
+            offers = self._said[rel][1]
+            keys += offers.get("keys", ())
+            labels += offers.get("labels", ())
+            said = tr("defined in {rel}", rel=rel)
+            cmds += [(n, said) for n in offers.get("commands", ())]
+            envs += [(n, said) for n in offers.get("environments", ())]
         self._index = {
             "label": labels,
             "citation": keys,
@@ -1294,6 +1392,10 @@ class Workspace(QWidget):
 
     def _refresh_analysis(self):
         ed = self.current_editor()
+        if ed and ed.document().characterCount() > BIG and not ed.typst and str(ed.path).endswith(".tex") and self.project.meta.format != "context":
+            text = ed.text()
+            self.aside.run("analysis", lambda: (find_todos(text), _heads(text), lint_latex(text)), lambda said: self._analysed(ed, said))
+            return
         self._todos = find_todos(ed.text()) if ed else []
         if ed and ed.typst:
             self._typst_outline(ed.text())
@@ -1307,10 +1409,15 @@ class Workspace(QWidget):
         if not ed or not str(ed.path).endswith(".tex"):
             self._heads_outline([])
             return
-        a = analyze_latex(text)
-        self._heads_outline([(o.level, o.line, o.title or f"({o.kind})", tr("{kind} · line {line}", kind=o.kind, line=o.line)) for o in a.outline])
+        self._analysed(ed, (self._todos, _heads(text), lint_latex(text)))
+
+    def _analysed(self, ed: CodeEditor, said: tuple) -> None:
+        if ed is not self.current_editor():
+            return
+        self._todos, heads, lint = said
+        self._heads_outline(heads)
         # quick lint merged with the last compile's diagnostics
-        self._apply_diagnostics(ed, lint=lint_latex(text))
+        self._apply_diagnostics(ed, lint=lint)
 
     def _typst_outline(self, text: str) -> None:
         raw, heads = False, []
@@ -1585,16 +1692,28 @@ class Workspace(QWidget):
         self.pdf.load(pdf)
         self._syncdata = None
         self.linked.forget()
+        self._pdf_count += 1
         if syn and syn.is_file():
-            try:
-                self._syncdata = synctex.load_synctex(syn)
-            except Exception:  # noqa: BLE001
-                self._syncdata = None
+            if syn.stat().st_size > BIG:
+                n = self._pdf_count
+                self.aside.run("synctex", lambda: synctex.load_synctex(syn), lambda data: n == self._pdf_count and self._have_synced(data))
+            else:
+                with contextlib.suppress(Exception):
+                    self._syncdata = synctex.load_synctex(syn)
         self._outline_pages()
         self.position.forget()
         self.position.moved(own=False)
         self._pdf_notes_timer.start()
         self.findbar.look()
+
+    def _have_synced(self, data: synctex.SyncTexData) -> None:
+        self._syncdata = data
+        self.linked.forget()
+        self._outline_pages()
+        self.position.forget()
+        self.position.moved(own=False)
+        if self.scroll_link:
+            self.linked.pdf_to_editor()
 
     def _fill_problems(self, res: CompileResult):
         import html
@@ -1606,14 +1725,14 @@ class Workspace(QWidget):
         self._problem_items = []
         self.problems.set_symbol(c.muted if self.settings.ai_active else "")
         parts = [f"<style>a {{ color: {c.text}; text-decoration: none; }} .loc {{ color: {c.muted}; }}</style>"]
-        for d in sorted(res.diagnostics, key=lambda d: order.get(d.severity, 9)):
+        for d in sorted(res.diagnostics, key=lambda d: order.get(d.severity, 9))[:MANY_PROBLEMS]:
             i = len(self._problem_items)
             self._problem_items.append(d)
             loc = f"{d.file}:{d.line}" if d.file and d.line else (d.file or "")
             if d.code == "no-start":
                 parts.append(self.problems.entry(i, launch_report(d.message, f"<span style='color:{c.error}; font-weight:600'>{label['error']}</span>")))
                 continue
-            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message))
+            msg = html.escape(re.sub(r"^(LaTeX|Package \S+|Class \S+) Warning: ", "", d.message[:2000]))
             entry = (
                 f"<p style='margin: 0 0 9px 0'><span style='color:{tint.get(d.severity, c.muted)}; font-weight:600'>"
                 f"{label.get(d.severity, '')}</span><br><a href='issue:{i}'>{msg}</a>"
@@ -1621,6 +1740,8 @@ class Workspace(QWidget):
                 + "</p>"
             )
             parts.append(self.problems.entry(i, entry))
+        if more := len(res.diagnostics) - MANY_PROBLEMS if len(res.diagnostics) > MANY_PROBLEMS else 0:
+            parts.append(f"<p style='color:{c.muted}'>{html.escape(tr('and {n} more, which are in the log', n=more))}</p>")
         clear = res.ok and not res.diagnostics
         if res.ok and not clear and all(d.severity == "badbox" for d in res.diagnostics):  # lines a little too full or empty: no complication
             parts.insert(1, f"<p align='center' style='margin: 6px 10px 18px 10px; color:{c.muted}'>{html.escape(tr(ALL_CLEAR))}</p>")
@@ -1856,46 +1977,35 @@ class Workspace(QWidget):
             self._find_roles()
         return self._roles[1].get(rel, "")
 
-    def _find_roles(self) -> None:
+    def _find_roles(self, files: list[str] | None = None) -> None:
         main = self.project.meta.main
-        files = [f for f in self.project.files() if f not in self.proxy.generated]
+        files = files if files is not None else [f for f in self.project.files() if f not in self.proxy.generated]
         self._roles = (main, roles.find(files, main, self._facts.get))
 
     def refresh_totals(self) -> None:
         """Lines and words of the project's documents, and the size of all its files."""
         self._centre_line()
-        lines = words = size = 0
-        files = [f for f in self.project.files() if f not in self.proxy.generated]
-        for rel in files:
-            try:
-                st = (self.project.root / rel).stat()
-            except OSError:
-                continue
-            size += st.st_size
-            if not (is_text_file(rel) or rel.endswith(".tm")) or st.st_size > 5_000_000:
-                continue
-            if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES, ".typ", ".tm")) and not in_format(rel, self.project):
-                continue  # the same document in another format
-            stamp = (st.st_mtime_ns, st.st_size)
-            if self._totals.get(rel, (None,))[0] != stamp:
-                text = self._glance(rel)
-                if text is None:
-                    continue
-                preamble = "\\begin{document}" not in text and re.search(r"\\(usepackage|RequirePackage)\b", text)
-                n = count_words(text).words if rel.endswith((*SOURCE_SUFFIXES, *CONTEXT_SUFFIXES)) and not preamble else 0
-                if rel.endswith(".typ"):
-                    prose = re.sub(
-                        r"//.*|/\*.*?\*/|\$[^$]*\$|^\s*#(?:set|let|show|import|include)\b.*$|[#@<][\w:.-]+>?", " ", text, flags=re.M
-                    )
-                    n = len(re.findall(r"[^\W\d_][\w'’-]*", prose))
-                elif rel.endswith(".tm"):
-                    n = count_texmacs((self.project.root / rel).read_bytes()).words
-                if rel.lower().endswith(roles.SOURCES):
-                    self._facts[rel] = roles.facts(rel, text, n)
-                self._totals[rel] = (stamp, text.count("\n") + (not text.endswith("\n") and bool(text)), n)
-            lines += self._totals[rel][1]
-            words += self._totals[rel][2]
-        self._find_roles()
+        project, generated = self.project, set(self.proxy.generated)
+        if len(self._names) > MANY_FILES:
+            self.aside.run("files", lambda: _look(project, generated), self._have_looked)
+        else:
+            self._have_looked(_look(project, generated))
+
+    def _have_looked(self, seen: tuple) -> None:
+        files, size, sources = seen
+        project = self.project
+        lines = words = 0
+        new = [(rel, stamp) for rel, stamp in sources if self._totals.get(rel, (None,))[0] != stamp]  # since it was last counted
+        much = sum(stamp[1] for _, stamp in new)
+        if much > BIG:
+            self.aside.run("totals", lambda: [_count(project, rel, stamp) for rel, stamp in new], self._take_counts)
+        else:
+            self._take_counts([_count(project, rel, stamp) for rel, stamp in new])
+        for rel, _stamp in sources:
+            if rel in self._totals:
+                lines += self._totals[rel][1]
+                words += self._totals[rel][2]
+        self._find_roles(files)
         self.tree.viewport().update()
         amount = f"{size}B" if size < 1024 else f"{size / 1024:.0f}KiB" if size < 1024**2 else f"{size / 1024**2:.1f}MiB"
         number = QLocale().toString
@@ -1907,6 +2017,16 @@ class Workspace(QWidget):
             words=number(words),
             size=f"<span style=\"font-family:'{mono_family()}'\">{amount}</span>",
         )
+
+    def _take_counts(self, counts: list[tuple]) -> None:
+        for rel, total, facts in counts:
+            if total is None:
+                if cloud.away(self.project.root / rel):
+                    self.fetcher.want(rel)
+                continue
+            self._totals[rel] = total
+            if facts:
+                self._facts[rel] = facts
 
     # ───────────────────────────── co-working ─────────────────────────────
 
@@ -2543,6 +2663,7 @@ class Workspace(QWidget):
             self.set_session(None)
         self.save_all(compile_after=False)
         self._over = True
+        self.aside.stop()
         for f in (self._root, *self._followed.values()):
             f.let_go()
         self.fetcher.stop()

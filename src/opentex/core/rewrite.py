@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from . import authors
+from .calm import calmly
 
 ARG = r"\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}"  # {…}, with two more levels inside
 OPTION = r"(?:\s*\[[^\]]*\])?"
@@ -164,6 +165,7 @@ def boxed_theorems(tex: str) -> str:
 # ── beamer ──
 
 
+@calmly
 def slides(tex: str) -> str:
     """Beamer's frames and blocks are unknown to Pandoc: a heading starts a slide."""
     tex = re.sub(r"\\(?:uncover|only|onslide|visible|invisible)\s*<[^<>]*>", "", tex)

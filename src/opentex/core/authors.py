@@ -26,7 +26,7 @@ _ALL = (*_AUTHOR, *_PLACE, *_OTHER)
 _COMMAND = re.compile(rf"\\(?P<name>{'|'.join(sorted({*_ALL, *_SUBJECT}, key=len, reverse=True))})(?![A-Za-z])\*?")
 
 # A key that joins an author to a place: $^{1,2}$, \textsuperscript{1}, \inst{1}.
-_KEY = re.compile(r"\s*(?:\$\s*\^\s*(?:\{(?P<a>[^{}$]*(?:\{\\?\w+\}[^{}$]*)?)\}|(?P<b>\\?\w+|\*))\s*\$|\\(?:textsuperscript|inst|IEEEauthorrefmark)\s*\{(?P<c>[^{}]*)\})")
+_KEY = re.compile(r"(?:(?<!\s)\s+)?(?:\$\s*\^\s*(?:\{(?P<a>[^{}$]*(?:\{\\?\w+\}[^{}$]*)?)\}|(?P<b>\\?\w+|\*))\s*\$|\\(?:textsuperscript|inst|IEEEauthorrefmark)\s*\{(?P<c>[^{}]*)\})")
 
 
 @dataclass
