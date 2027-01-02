@@ -60,7 +60,7 @@ def test_an_error_after_a_click_is_said_once(window, tmp_path, monkeypatch):
         except OSError:
             trouble._caught(*sys.exc_info())
     QTest.qWait(50)
-    assert said == ["Something went wrong: [Errno 5] Input/output error"]
+    assert len(said) == 1 and said[0].startswith("Something went wrong: [Errno 5] Input/output error. Help")
 
 
 def test_the_assistant_has_the_heading_of_the_command_palette(window, tmp_path):

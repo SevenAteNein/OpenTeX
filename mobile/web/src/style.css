@@ -255,6 +255,10 @@ dialog::backdrop { background: #0008; }
 #more span { font-size: 12px; line-height: 1.3; color: var(--muted); }
 #panel { width: min(480px, 92vw); }
 #panel[open] { display: flex; flex-direction: column; }
+.report { display: grid; gap: 12px; }
+.report textarea { width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: inherit; }
+.report .source { font: 12px/1.45 ui-monospace, monospace; }
+.report .row { display: flex; justify-content: flex-end; gap: 10px; }
 #panel h1 { font-size: 20px; outline: none; }
 #panel-body { margin-top: 12px; overflow: auto; }
 #panel-body > input { width: 100%; }

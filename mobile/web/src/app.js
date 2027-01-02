@@ -40,6 +40,7 @@ import { compile, stop as stopTex } from "./tex.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
 import { compile as compileTypst, stop as stopTypst } from "./typst.js";
 import { typst } from "./typst-mode.js";
+import * as R from "./report.js";
 import { COMMIT, FEEDBACK, newer, PAGE, REPOSITORY, VERSION, WEBLATE } from "./updates.js";
 import { restore, saveVersion, versions } from "./versions.js";
 import { dial, listen } from "./wire.js";
@@ -121,6 +122,7 @@ const guard = (do_) => async (...a) => {
     await do_(...a);
   } catch (e) {
     console.error(e);
+    R.note(e);
     tell(e);
   }
 };
@@ -947,6 +949,7 @@ function more() {
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
+    tile("warning", "Report a problem", "With what helps to find it", report),
     tile("info", "About OpenTeX", `Version ${VERSION}`, about),
   );
   document.body.style.setProperty("--top", `${$("nine").getBoundingClientRect().bottom}px`);
@@ -1070,6 +1073,7 @@ function commands() {
     ["Export as…", exportAs],
     ["Project options", options],
     ["Settings", preferences],
+    ["Report a problem", report],
     ["About OpenTeX", about],
     ["All projects", home],
   ];
@@ -1101,6 +1105,36 @@ function about() {
       p("Thank you for making use of our app! We want to make powerful typesetting as accessible and easy to approach as possible. If you don’t have experience contributing to open-source projects, feel free to send recommendations ", link("here", FEEDBACK), "!"),
       p("Visit and/or contribute to source at ", link(REPOSITORY, REPOSITORY), ", or help us achieve more natural and diverse translations on ", link("Weblate", WEBLATE), "!")),
   );
+}
+
+addEventListener("error", (e) => R.note(e.error ?? e.message));
+addEventListener("unhandledrejection", (e) => R.note(e.reason));
+async function report() {
+  const names = [settings.name, ...(await P.projects?.().catch(() => []) ?? []).map((p) => p.id ?? p.name), open?.meta.name, open?.id, ...(open?.names ?? []).map((n) => n.replace(/\.[^./]+$/, "")).filter((n) => !/^(main|references|formatting|bibliography)$/.test(n))];
+  const memory = navigator.deviceMemory ? `${navigator.deviceMemory} GB or more` : "";
+  const details = [
+    R.list("System", { OpenTeX: `${VERSION} (${COMMIT}), ${WEB ? "web" : "app"}`, Browser: navigator.userAgent, Screen: `${innerWidth} × ${innerHeight}, scale ${devicePixelRatio}`, Memory: memory, Language: navigator.language, Online: String(navigator.onLine) }),
+    open ? R.list("Project", { Format: open.meta.format ?? "latex", Engine: engine(), Files: R.kinds(open.names), "Co-working": live ? (live.hosting ? "hosting" : "guest") : "no" }) : "",
+    R.errors() ? `### Errors\n\`\`\`\n${R.errors()}\n\`\`\`\n` : "",
+  ].filter(Boolean).join("\n");
+  const area = (rows, set) => Object.assign(el("textarea", { rows, autocapitalize: "sentences", ...set }));
+  const title = el("input", { placeholder: "In a few words: what does not work?", ariaLabel: "Title", maxLength: 160, autocomplete: "off" });
+  const said = area(5, { placeholder: "What did you do, what happened, and what did you expect?", ariaLabel: "What happened" });
+  const more = area(9, { value: R.scrub(details, names), ariaLabel: "Details that help", className: "source", spellcheck: false });
+  const text = () => `### What happened\n${said.value.trim() || "…"}\n\n${more.value.trim()}\n`;
+  const keep = el("button", { type: "button", textContent: "Copy" });
+  keep.onclick = () => (copy(text()) ? state("Copied", "ok") : 0, (keep.textContent = "Copied"), setTimeout(() => (keep.textContent = "Copy"), 1600));
+  const send = el("button", { type: "button", className: "primary", textContent: "Continue on GitHub" });
+  send.onclick = guard(async () => {
+    const [page, whole] = R.address(title.value.trim(), text());
+    if (!whole && copy(text())) keep.textContent = "Copied: paste it there";
+    await visit(page);
+  });
+  const note = (t) => el("small", { className: "muted", textContent: t });
+  panel("Report a problem", el("div", { className: "report" },
+    note("Nothing is sent until you do it. The report then opens on GitHub, where you can send it with a GitHub account. Everyone can read it there."),
+    title, said, note("Details that help. Names, addresses, and invitations are taken out. Read it through: you can change or delete anything."), more,
+    el("div", { className: "row" }, keep, send)));
 }
 
 function automatic(auto) {

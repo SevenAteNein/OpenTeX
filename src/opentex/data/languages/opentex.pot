@@ -1006,6 +1006,10 @@ msgid "&Help"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Report a problem…"
+msgstr ""
+
+#: src/opentex/gui/app.py
 #, python-brace-format
 msgid "Send {app_name} feedback…"
 msgstr ""
@@ -1217,6 +1221,7 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 #: src/opentex/gui/pdfview.py
+#: src/opentex/gui/reporting.py
 #: src/opentex/gui/updates.py
 msgid "Copy"
 msgstr ""
@@ -1670,6 +1675,7 @@ msgstr ""
 #: src/opentex/gui/assets.py
 #: src/opentex/gui/formula.py
 #: src/opentex/gui/language.py
+#: src/opentex/gui/reporting.py
 #: src/opentex/gui/sidepanel.py
 #: src/opentex/gui/workspace.py
 msgid "Close"
@@ -2259,6 +2265,7 @@ msgid "Copy invitation"
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py
+#: src/opentex/gui/reporting.py
 msgid "Copied"
 msgstr ""
 
@@ -5018,6 +5025,76 @@ msgstr ""
 msgid "Only for TeX documents"
 msgstr ""
 
+#: src/opentex/gui/reporting.py
+msgid "Report a problem"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Nothing is sent until you do it. The report then opens on GitHub, where you can send it with a GitHub account. <b>Everyone can read it there.</b>"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Title"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "What did you do, what happened, and what did you expect?"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "What happened"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "DETAILS THAT HELP"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "This computer, and the programs that OpenTeX uses"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "How the open project is made, without names or text"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "The last errors that OpenTeX has written down"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Details that help"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Folders, names, addresses, and keys are taken out. Read it through: you can change or delete anything."
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Save as a file…"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "Continue on GitHub"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "In a few words: what does not work?"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "The report is too long for a link, so it was copied as well. Paste it into the text field on GitHub."
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "Could not save {name}: {error}"
+msgstr ""
+
+#: src/opentex/gui/reporting.py
+msgid "looking…"
+msgstr ""
+
 #: src/opentex/gui/signal_bars.py
 msgid "measuring the connection…"
 msgstr ""
@@ -5266,7 +5343,7 @@ msgstr ""
 
 #: src/opentex/gui/trouble.py
 #, python-brace-format
-msgid "Something went wrong: {error}"
+msgid "Something went wrong: {error}. Help → “Report a problem…” helps us to find out why."
 msgstr ""
 
 #: src/opentex/gui/undo.py
@@ -5663,11 +5740,6 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "PDF only"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-#, python-brace-format
-msgid "Could not save {name}: {error}"
 msgstr ""
 
 #: src/opentex/gui/workspace.py

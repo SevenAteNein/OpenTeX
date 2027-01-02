@@ -452,10 +452,11 @@ class MainWindow(QMainWindow):
         self._fill_macros()
         self.help_menu = m = top(tr("&Help"))
         m.aboutToShow.connect(lambda: native.drop_apples_feedback(m.title().replace("&", "")))
+        self.a_report = self._act(tr("Report a problem…"), self.report_problem)
         self.a_feedback = self._act(tr("Send {app_name} feedback…", app_name=APP_NAME), lambda: self._visit(FEEDBACK))
         self.a_github = self._act(tr("Visit the GitHub repository"), lambda: self._visit(REPOSITORY))
         self.a_weblate = self._act(tr("Help translate and localize {app_name} on Weblate", app_name=APP_NAME), lambda: self._visit(WEBLATE))
-        for a in (self.a_feedback, self.a_github, self.a_weblate):
+        for a in (self.a_report, self.a_feedback, self.a_github, self.a_weblate):
             m.addAction(a)
         m.addSeparator()
         for topic in TOPICS:
@@ -1910,6 +1911,13 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _visit(address: str) -> None:
         QDesktopServices.openUrl(QUrl(address))
+
+    def report_problem(self, *_):
+        from .reporting import ReportDialog
+
+        dialog = ReportDialog(self.workspace.project if self.workspace else None, self.settings.projects_dir, self)
+        sheet.run(dialog, self, self.colors.border)
+        dialog.deleteLater()
 
     def about(self):
         AboutDialog(self.colors, self).exec()

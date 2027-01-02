@@ -5116,11 +5116,6 @@ msgid ""
 msgstr "{name} konnte nicht kopiert werden:\n{error}"
 
 #: src/opentex/gui/trouble.py
-#, python-brace-format
-msgid "Something went wrong: {error}"
-msgstr "Etwas ist schiefgegangen: {error}"
-
-#: src/opentex/gui/trouble.py
 msgid "The drive did not send a file in time. If the folder is in OneDrive, iCloud Drive, or the like, check the connection, and try again."
 msgstr "Das Laufwerk hat eine Datei nicht rechtzeitig geliefert. Falls der Ordner in OneDrive, iCloud Drive, oder Ähnlichem liegt, prüfe die Verbindung und versuche es noch einmal."
 
@@ -6419,3 +6414,76 @@ msgstr "{who} hat {name} gelöscht. Die Datei ist im Papierkorb."
 #, python-brace-format
 msgid "{old} is called {new} now."
 msgstr "{old} heißt jetzt {new}."
+
+#: src/opentex/gui/app.py
+msgid "Report a problem…"
+msgstr "Problem melden …"
+
+#: src/opentex/gui/reporting.py
+msgid "Report a problem"
+msgstr "Problem melden"
+
+#: src/opentex/gui/reporting.py
+msgid "Nothing is sent until you do it. The report then opens on GitHub, where you can send it with a GitHub account. <b>Everyone can read it there.</b>"
+msgstr "Nichts wird gesendet, bevor du es tust. Der Bericht öffnet sich dann auf GitHub, wo du ihn mit einem GitHub-Konto absenden kannst. <b>Dort kann ihn jeder lesen.</b>"
+
+#: src/opentex/gui/reporting.py
+msgid "Title"
+msgstr "Titel"
+
+#: src/opentex/gui/reporting.py
+msgid "What did you do, what happened, and what did you expect?"
+msgstr "Was hast du getan, was ist passiert, und was hast du erwartet?"
+
+#: src/opentex/gui/reporting.py
+msgid "What happened"
+msgstr "Was passiert ist"
+
+#: src/opentex/gui/reporting.py
+msgid "DETAILS THAT HELP"
+msgstr "HILFREICHE ANGABEN"
+
+#: src/opentex/gui/reporting.py
+msgid "This computer, and the programs that OpenTeX uses"
+msgstr "Dieser Computer, und die Programme, die OpenTeX nutzt"
+
+#: src/opentex/gui/reporting.py
+msgid "How the open project is made, without names or text"
+msgstr "Wie das offene Projekt aufgebaut ist, ohne Namen oder Text"
+
+#: src/opentex/gui/reporting.py
+msgid "The last errors that OpenTeX has written down"
+msgstr "Die letzten Fehler, die OpenTeX notiert hat"
+
+#: src/opentex/gui/reporting.py
+msgid "Details that help"
+msgstr "Hilfreiche Angaben"
+
+#: src/opentex/gui/reporting.py
+msgid "Folders, names, addresses, and keys are taken out. Read it through: you can change or delete anything."
+msgstr "Ordner, Namen, Adressen, und Schlüssel sind entfernt. Lies alles durch: Du kannst jedes Wort ändern oder löschen."
+
+#: src/opentex/gui/reporting.py
+msgid "Save as a file…"
+msgstr "Als Datei sichern …"
+
+#: src/opentex/gui/reporting.py
+msgid "Continue on GitHub"
+msgstr "Weiter auf GitHub"
+
+#: src/opentex/gui/reporting.py
+msgid "In a few words: what does not work?"
+msgstr "In wenigen Worten: Was funktioniert nicht?"
+
+#: src/opentex/gui/reporting.py
+msgid "The report is too long for a link, so it was copied as well. Paste it into the text field on GitHub."
+msgstr "Der Bericht ist zu lang für einen Link und wurde deshalb auch kopiert. Füge ihn auf GitHub in das Textfeld ein."
+
+#: src/opentex/gui/reporting.py
+msgid "looking…"
+msgstr "wird gesucht …"
+
+#: src/opentex/gui/trouble.py
+#, python-brace-format
+msgid "Something went wrong: {error}. Help → “Report a problem…” helps us to find out why."
+msgstr "Etwas ist schiefgegangen: {error}. Mit Hilfe → „Problem melden …“ hilfst du uns, den Grund zu finden."

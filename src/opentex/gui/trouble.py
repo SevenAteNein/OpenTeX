@@ -61,7 +61,7 @@ def _caught(kind, e, trace) -> None:
     note(kind, e, trace)
     app = QApplication.instance()
     if app:
-        QTimer.singleShot(0, app, lambda: _say(tr("Something went wrong: {error}", error=words(e))))
+        QTimer.singleShot(0, app, lambda: _say(tr("Something went wrong: {error}. Help → “Report a problem…” helps us to find out why.", error=words(e).rstrip("."))))
 
 
 def listen() -> None:
