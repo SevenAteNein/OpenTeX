@@ -406,10 +406,13 @@ stays as it is, and the project opens as soon as it is done.
 - **Forms:** fields of a PDF form stay fields, and lines and boxes for a pen are known again. Underlined words, lines above
   footnotes, and those of tables and running heads are not taken for fields.
 - **Running heads and page numbers** are left out, as LaTeX makes its own, and so is the list of contents: `\tableofcontents` makes it.
-- **What does not work:** pages that are only pictures (scans) need a program for OCR first. Slides and posters, whose parts stand
+- **Scans:** OpenTeX recognizes the text of pages that are only pictures, with [Tesseract](https://github.com/tesseract-ocr/tesseract),
+  in 42 languages. English and German come with the app, and what another language needs is fetched once. With `opentex parse`, say
+  `--ocr de,en`. Compare the result with the original: no recognition is without mistakes, and pictures in a scan are not taken over.
+- **What does not work:** slides and posters, whose parts stand
   freely on the page, come out as text one after the other. Fonts and colours stay behind.
 
-Nothing of this leaves your computer.
+Nothing of your document leaves your computer.
 
 ### Formulas and macros
 
@@ -574,12 +577,18 @@ their own machine, and keeps the copy afterwards. There are no accounts and no p
   TCP port 6969 (or the next free one). OpenTeX does not encrypt these connections: Tailscale does, a local network does
   not.
 - Whoever has the invitation can read and change every file of the project until you stop, so send it privately. Each
-  session has its own. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
+  new session has its own. Hidden files and `latexmkrc` are never exchanged, and shell escape and R code stay off meanwhile.
 - *Sync*, under the clock → Provenance, gives everybody the host's list of who did what since the project was first
   shared, with the texts before and after each change. That includes what was written and deleted between sessions.
 - Three bars at the co-working symbol, and beside everybody's name, say how good the connection is: green up to 150 ms there and back, yellow up to
   400 ms, and red above. A red X means that it failed. Hold the mouse over the symbol for the ping. The host's symbol shows its best connection.
-- Deleting or renaming a file is not passed on, and undo also steps back through the others' edits.
+- If a connection is lost, or the host closes the project, go on writing: OpenTeX comes back by itself and puts the changes of
+  both sides together. The same invitation leads into the same copy, also on another day. Where both changed the same words, both
+  versions are there, one after the other.
+- To go on later, the host opens the project and chooses *Continue the last session*. *Stop co-working* ends an invitation for good.
+  Until then, what it consists of is kept in OpenTeX's settings folder, readable for you only, and for 30 days at most.
+- Files that somebody renames or deletes are renamed or deleted for everybody. What others delete goes to your trash.
+- Undo also steps back through the others' edits.
 
 iroh is not published for Windows on ARM and 32-bit systems. OpenTeX works there, but shares and joins only within a
 network or Tailscale. Its makers no longer publish it for Intel Macs either: OpenTeX brings

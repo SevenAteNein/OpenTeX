@@ -8,7 +8,7 @@ import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/
 import { tags } from "@lezer/highlight";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs"; // with what older tablets lack
 import { gotoLine, openSearchPanel } from "@codemirror/search";
-import { bars, Guest, Host, LOST, normal, parseInvitation, pinged } from "./cowork.js";
+import { bars, Guest, Host, LOST, nameOf, normal, parseInvitation, pinged } from "./cowork.js";
 import { files, incoming, pick, pickFolder, pickPicture, reveal, share, stay, stayAwake, visit, WEB, WHERE } from "./host.js";
 import { fileOf, issues } from "./log.js";
 import { barred } from "./bar.js";
@@ -366,7 +366,18 @@ async function save() {
   await live?.flush();
   await open?.notes.flush();
 }
-document.addEventListener("visibilitychange", () => (document.hidden ? guard(save)() : soon()));
+let slept = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    slept = Date.now();
+    guard(async () => (await save(), await remember()))(); // the page may not wake up again
+    return;
+  }
+  soon();
+  if (live && !live.hosting && Date.now() - slept > 15000) live.link.wake();
+  comeBack();
+});
+addEventListener("online", () => comeBack());
 
 // ── compiling by itself ──
 let waiting;
@@ -1481,6 +1492,7 @@ const listener = (mine) => ({
   said: () => mine() && (chat(), live.chat.at(-1).colour && news("notes")),
   ended(why) {
     if (!mine()) return;
+    if (live.failed && !live.hosting) return lostHost(live);
     cutOff = Boolean(live.failed);
     live = null;
     stayAwake(false);
@@ -1516,12 +1528,89 @@ async function host() {
   cutOff = false;
   began("Anyone with the invitation can join");
 }
-const join = (text) => built(() => joining(text));
-async function joining(text) {
+
+// ── coming back after the connection was lost ──
+
+const MEMORY = ".opentex/history/session.json";
+let back = null; // { text, before, id, tries, timer }: the session that was lost
+const PAUSES = [1, 3, 8, 15, 30, 60, 120, 300]; // seconds before each attempt; then every five minutes
+/** What the host had last, for when we come back, even on another day */
+async function remember() {
+  if (live && !live.hosting && live.project && live.docs.size) await files.write(`${live.project}/${MEMORY}`, JSON.stringify(live.memory)).catch(console.error);
+}
+setInterval(() => live && !live.hosting && remember(), 60_000);
+async function copyOf(code) {
+  for (const f of await files.list())
+    if (f.path.endsWith(`/${MEMORY}`) && f.path.split("/").length === 4) {
+      try {
+        const kept = JSON.parse(await files.text(f.path));
+        if (kept.session === nameOf(code)) return { id: f.path.split("/")[0], kept };
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  return null;
+}
+function lostHost(s) {
+  remember();
+  back = { text: s.invitation, before: s, id: s.project, tries: 0, timer: 0 };
+  live = null;
+  stayAwake(false);
+  people();
+  notes();
+  remark();
+  state(s.returns ? "The host has closed the project for now. Go on writing: your changes go to the others when it is back." : "The connection is lost. Go on writing: OpenTeX tries to come back.", "error");
+  back.timer = setTimeout(comeBack, 1000 * PAUSES[0]);
+}
+async function comeBack() {
+  const b = back;
+  if (!b || live || b.busy || document.hidden) return;
+  if (open?.id !== b.id) return void (back = null);
+  clearTimeout(b.timer);
+  b.busy = true;
+  try {
+    await joining(b.text, b);
+  } catch (e) {
+    console.error(e);
+    if (back !== b) return;
+    if (b.refused) {
+      back = null;
+      cutOff = true;
+      people();
+      state("Co-working has ended");
+      return tell(`Co-working has ended. ${e.message} Your copy of the project stays.`);
+    }
+    b.tries++;
+    b.timer = setTimeout(comeBack, 1000 * PAUSES[Math.min(b.tries, PAUSES.length - 1)]);
+    state("No connection to the others yet. Go on writing: OpenTeX tries to come back.", "error");
+  } finally {
+    b.busy = false;
+  }
+}
+/** The texts of both sides into a copy that was there before */
+async function intoCopy(s, id, before) {
+  await save();
+  const here = async (rel) => (open?.id === id && open.file === rel && editor ? editor.state.doc.toString() : files.text(`${id}/${rel}`).catch(() => undefined));
+  const there = new Set((await files.list()).map((f) => f.path));
+  const { texts, gone } = await s.comeBack(diskOf(id), before, async (rel) => (there.has(`${id}/${rel}`) ? here(rel) : undefined));
+  if (gone.length) await saveVersion(id, "Before files that others deleted went");
+  for (const rel of gone) await files.remove(`${id}/${rel}`);
+  for (const [rel, text] of texts)
+    if (open?.id === id && open.file === rel && editor) {
+      const was = editor.state.doc.toString();
+      const op = ot.diff(was, text);
+      if (op) editor.dispatch({ changes: ot.changes(op, was), annotations: [remote.of(true), Transaction.addToHistory.of(false)] });
+    } else await files.put(`${id}/${rel}`, text);
+  return texts;
+}
+const join = (text) => built(() => ((back = null), joining(text)));
+/** `again`: into the copy of this session, which was lost */
+async function joining(text, again = null) {
   const to = parseInvitation(text);
   await save();
-  state("Connecting…");
-  const { node, wire } = await dial(to).catch((e) => (state("Not joined", "error"), Promise.reject(e)));
+  if (!again) state("Connecting…");
+  const known = again ? { id: again.id, kept: again.before } : await copyOf(to.code);
+  const { node, wire } = await dial(to).catch((e) => (again || state("Not joined", "error"), Promise.reject(e)));
   let waiting;
   let telling;
   let s;
@@ -1530,12 +1619,30 @@ async function joining(text) {
     const on = listener(() => live === s && open?.id === s.project);
     const { ended } = on;
     s = new Guest(wire, node, to.code, settings.name, { ...on, ready: () => waiting.done(), ended: (why) => (waiting.failed(new Error(why)), ended(why)) });
+    s.invitation = text;
+    if (known) s.seat = known.kept.seat ?? s.seat;
     telling = setInterval(() => {
       const got = `Receiving the project… ${((s.link.received ?? 0) / 1e6).toFixed(1)} MB`;
       state(got);
     }, 500);
     await arrived;
     const { project, main, engine, format, bib } = s.info;
+    if (known) {
+      const texts = await intoCopy(s, known.id, known.kept);
+      s.project = known.id;
+      if (s.over) throw new Error("The connection was closed.");
+      if (live) await stop();
+      if (open?.id !== known.id) await show(known.id);
+      live = s;
+      [back, cutOff] = [null, false];
+      for (const [rel, both] of texts) s.localText(rel, rel === open.file ? editor.state.doc.toString() : both);
+      if (open.file) s.localText(open.file, editor.state.doc.toString()); // what was typed in the meantime
+      await remember();
+      await s.scan(open.file);
+      open.names = await P.contents(known.id);
+      list();
+      return began(again ? "The connection is back" : "You are back in your copy of the project", !again);
+    }
     const id = await P.free(String(project ?? "Project"));
     s.project = id;
     await s.settle(diskOf(id));
@@ -1552,25 +1659,29 @@ async function joining(text) {
     began("Joined");
     if (!["latex", "amslatex", "revtex"].includes(s.info.format)) tell("This is not a LaTeX project. You can edit it here, but compile it only in the desktop app so far.");
   } catch (e) {
+    if (again && s) again.refused = Boolean(s.refused);
     if (live && live === s) await stop();
     else if (s) await s.leave().catch(() => {});
     else node.close();
-    state("Not joined", "error");
+    if (!again) state("Not joined", "error");
     throw e;
   } finally {
     clearInterval(telling);
   }
 }
-function began(text) {
+function began(text, look = true) {
   stayAwake(true);
   state(text, "ok");
-  tab("people", true);
+  if (look) tab("people", true);
   people();
   notes();
   present();
 }
 async function stop() {
   const s = live;
+  if (back) clearTimeout(back.timer);
+  back = null;
+  await remember();
   live = null;
   stayAwake(false);
   people();

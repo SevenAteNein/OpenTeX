@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0
+
+- **Parse a file reads scans.** OpenTeX recognizes the text in them on your computer, in 42 languages, among them German in Fraktur. English and German come with the app; others are fetched once. Pages on their side or on their head are turned.
+- **Co-working goes on.** The same invitation leads into the same copy of a project, also on another day, and the changes of both sides are put together. Whoever shares can close OpenTeX, open the project again, and choose *Continue the last session*: the others come back by themselves. *Stop co-working* still ends an invitation for good.
+- Tablets come back by themselves as well, when they wake up or are online again.
+- *Help → Report a problem…*: with what helps to find a mistake, and nothing about who reports it. You read and change all of it first, and nothing is sent by itself. On tablets, it is under the nine dots.
+
 ## 0.29.2
 
 - **Co-working: a lost connection is no loss.** Go on writing: OpenTeX comes back by itself, into the same copy of the project, and puts your changes together with those of the others. So far on computers; tablets join again as before.

@@ -6,6 +6,7 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { base64, bytes } from "./host.js";
 import * as ot from "./ot.js";
 import { isText } from "./project.js";
+import { merge, union } from "./merge.js";
 import { decode } from "./textfile.js";
 
 const VERSION = 1;
@@ -46,6 +47,8 @@ export function parseInvitation(text) {
   throw new Error("That is not a complete OpenTeX invitation. Copy all of it; only the opentex:// at the start can be left out.");
 }
 
+/** Tells invitations apart without saying what they are, as in the desktop app */
+export const nameOf = (code) => bytesToHex(sha256(utf8ToBytes(`OpenTeX session ${code}`))).slice(0, 24);
 const random = (n) => bytesToHex(crypto.getRandomValues(new Uint8Array(n)));
 const mac = (code, who, ...nonces) => bytesToHex(hmac(sha256, utf8ToBytes(code), utf8ToBytes([who, ...nonces].join("|"))));
 function same(a, b) {
@@ -58,9 +61,9 @@ function same(a, b) {
 /** JSON messages over a wire: { read(), write(bytes), finish(), close() } */
 class Link {
   constructor(wire, message, closed, measured) {
-    Object.assign(this, { wire, message, closed, measured, limit: MAX_GREETING, silent: 0, done: false, queue: [], writing: null, sent: new Map(), pings: 0, took: [] });
+    Object.assign(this, { wire, message, closed, measured, limit: MAX_GREETING, silent: 0, patience: SILENT_PINGS, done: false, queue: [], writing: null, sent: new Map(), pings: 0, took: [] });
     this.pinging = setInterval(() => {
-      if (++this.silent > SILENT_PINGS) return this.close("The other side stopped answering.");
+      if (++this.silent > this.patience) return this.close("The other side stopped answering.");
       this.measure();
       this.measured();
     }, PING);
@@ -74,6 +77,12 @@ class Link {
     frame.set(data, 4);
     this.queue.push(frame);
     this.writing ??= this.write();
+  }
+  /** The tablet has slept: is the other side still there? */
+  wake() {
+    const before = this.received;
+    this.measure();
+    setTimeout(() => this.received === before && this.close("The connection was lost."), 5000);
   }
   measure() {
     this.sent.set(++this.pings, performance.now());
@@ -264,7 +273,7 @@ export class Host extends Session {
   /** node: what others knock on (wire.js); notes: { all(), authorOf(id), accept(action) } */
   constructor(node, meta, name, disk, notes, on) {
     super(name, disk, on);
-    Object.assign(this, { node, meta, notes, history: new Map(), guests: new Set(), next: 1, me: new Peer(0, this.name) });
+    Object.assign(this, { node, meta, notes, history: new Map(), guests: new Set(), accepted: new Map(), run: random(6), next: 1, me: new Peer(0, this.name) });
     const code = crypto.getRandomValues(new Uint8Array(12));
     this.code = base64(code).replaceAll("+", "-").replaceAll("/", "_");
     this.invitation = `opentex://${node.address}/${this.code}`;
@@ -279,7 +288,7 @@ export class Host extends Session {
     this.survey = setInterval(() => this.tellPings(), PING);
     this.node.each((wire) => {
       if (this.over || this.guests.size >= MAX_GUESTS * 2) return wire.close();
-      const g = { nonce: random(16), peer: null, epochs: new Map(), names: new Map(), able: false };
+      const g = { nonce: random(16), peer: null, epochs: new Map(), names: new Map(), able: false, seat: "" };
       g.link = new Link(wire, (m) => this.message(g, m), () => this.gone(g), () => this.measured(g));
       this.guests.add(g);
       setTimeout(() => g.peer || g.welcome || g.link.close(), 10000);
@@ -323,6 +332,7 @@ export class Host extends Session {
         return void g.link.close();
       }
       g.able = Array.isArray(m.can) && m.can.includes("files");
+      g.seat = String(m.seat ?? "").slice(0, 64); // the same when somebody comes back
       g.welcome = this.welcome(g, nonce, tidyName(m.name) || "Guest").catch((e) => (console.error(e), g.link.close()));
     } else if (m.t === "op") this.guestOp(g, m);
     else if (m.t === "file") this.guestFile(g, m).catch(console.error);
@@ -354,6 +364,7 @@ export class Host extends Session {
   }
   tellMoved(rel, to, author) {
     this.rename(rel, to);
+    for (const [k, n] of [...this.accepted]) if (k.endsWith(`\n${rel}`)) (this.accepted.delete(k), this.accepted.set(k.slice(0, -rel.length) + to, n));
     if (this.history.has(rel)) this.history.set(to, this.history.get(rel));
     else this.history.delete(to);
     this.history.delete(rel);
@@ -402,7 +413,7 @@ export class Host extends Session {
     // From here to the end without a pause: edits have to come before or after it.
     const { meta } = this;
     const proof = mac(this.code, "host", nonce, g.nonce);
-    g.link.send({ t: "welcome", mac: proof, project: meta.name, main: meta.main, engine: meta.engine, format: meta.format ?? "latex", bib: meta.bib_tool ?? "auto", share: "" });
+    g.link.send({ t: "welcome", mac: proof, project: meta.name, main: meta.main, engine: meta.engine, format: meta.format ?? "latex", bib: meta.bib_tool ?? "auto", share: "", run: this.run });
     for (const rel of this.texts.keys()) if (names.has(rel) || this.dirty.has(rel)) this.sendFile(g, rel);
     for (const [path, content] of others) if (content) this.sendFile(g, path, content);
     g.link.send({ t: "notes", notes: this.notes.all() });
@@ -415,7 +426,7 @@ export class Host extends Session {
   sendFile(g, rel, content, by = 0) {
     if (!this.texts.has(rel)) return void (content && g.link.send({ t: "file", f: rel, by, ...content }));
     g.epochs.set(rel, (g.epochs.get(rel) ?? 0) + 1);
-    g.link.send({ t: "file", f: rel, text: this.texts.get(rel), rev: this.history.get(rel)?.length ?? 0, epoch: g.epochs.get(rel), by });
+    g.link.send({ t: "file", f: rel, text: this.texts.get(rel), rev: this.history.get(rel)?.length ?? 0, epoch: g.epochs.get(rel), by, n: this.accepted.get(`${g.seat}\n${rel}`) ?? 0 });
   }
   commit(rel, op, author) {
     const before = this.texts.get(rel);
@@ -444,6 +455,7 @@ export class Host extends Session {
       if (!Number.isInteger(m.rev) || m.rev < 0 || m.rev > past.length) throw new Error("unknown revision");
       for (const p of past.slice(m.rev)) [op] = ot.transform(op, p);
       if (this.texts.get(rel).length + op.reduce((n, s) => n + (typeof s === "string" ? s.length : 0), 0) > MAX_FILE) throw new Error("too large");
+      this.accepted.set(`${g.seat}\n${rel}`, (this.accepted.get(`${g.seat}\n${rel}`) ?? 0) + 1);
       before = this.commit(rel, op, g);
     } catch {
       return this.sendFile(g, rel); // start this file afresh
@@ -502,8 +514,9 @@ export class Guest extends Session {
   }
   constructor(wire, node, code, name, on) {
     super(name, null, on);
-    Object.assign(this, { node, code, docs: new Map(), blobs: new Map(), info: null, comments: [], nonce: random(16), hostNonce: "" });
+    Object.assign(this, { node, code, docs: new Map(), blobs: new Map(), info: null, comments: [], nonce: random(16), hostNonce: "", seat: random(8), returns: false });
     this.link = new Link(wire, (m) => this.message(m), (why) => this.end(why), () => this.measured());
+    this.link.patience = SILENT_PINGS / 2; // a guest can come back: better soon
     setTimeout(() => this.info || this.link.close("The host did not answer."), 12000);
   }
   get ping() {
@@ -528,15 +541,52 @@ export class Guest extends Session {
     await this.flush();
     for (const { path, time, size } of await this.files()) this.stamps.set(path, `${time}/${size}`);
   }
+  /** What the host had last, for when we come back */
+  get memory() {
+    return { session: nameOf(this.code), seat: this.seat, run: String(this.info?.run ?? ""), clean: this.returns, texts: Object.fromEntries([...this.docs].map(([rel, d]) => [rel, d.base])) };
+  }
+  /**
+   * Into the copy that was made when `before` (a session, or its `memory`) was there. `here(rel)`: its text here now, if there is one.
+   * → { texts: with the changes of both, gone: files that the others have removed and nobody has changed here }
+   */
+  async comeBack(disk, before, here) {
+    this.disk = disk;
+    const docs = before.docs ?? new Map(Object.entries(before.texts ?? {}).map(([rel, base]) => [rel, { base, sent: null, count: -1 }]));
+    const broke = !(before.returns ?? before.clean) && String(before.info?.run ?? before.run ?? "") !== String(this.info.run ?? ""); // the host ended without a word
+    const texts = new Map();
+    for (const [rel, theirs] of this.texts) {
+      const mine = await here(rel);
+      const d = docs.get(rel);
+      if (mine === undefined) {
+        this.dirty.add(rel);
+        continue;
+      }
+      if (d?.sent && d.count >= 0 && d.count === this.docs.get(rel).count) [d.base, d.sent] = [ot.apply(d.sent, d.base), null]; // it did arrive, only the answer did not
+      const both = broke ? union(normal(mine), theirs) : merge(d?.base ?? "", normal(mine), theirs);
+      if (both !== normal(mine) || both !== theirs) texts.set(rel, both);
+    }
+    for (const [rel, data] of this.blobs) {
+      const old = await disk.read(rel).catch(() => null);
+      if (!old || old.length !== data.length || old.some((x, i) => x !== data[i])) await disk.write(rel, data);
+    }
+    this.blobs.clear();
+    await this.flush();
+    const gone = [];
+    if (!broke) for (const [rel, d] of docs) if (!this.texts.has(rel) && normal((await here(rel)) ?? "\0") === d.base) gone.push(rel);
+    return { texts, gone };
+  }
   message(m) {
-    if (m.t === "no") this.refused = true;
+    if (m.t === "no") {
+      this.returns = Boolean(m.later); // it will be back
+      this.refused = !this.returns;
+    }
     if (m.t === "no") return void this.link.close(tidyWhy(m.why) || "The host refused.");
     if (!this.info) {
       if (m.t === "hello") {
         if (m.v !== VERSION) return void this.link.close("The host runs an incompatible version of OpenTeX.");
         this.hostNonce = String(m.nonce ?? "");
         this.able = Array.isArray(m.can) && m.can.includes("files");
-        this.link.send({ t: "auth", can: CAN, nonce: this.nonce, mac: mac(this.code, "guest", this.hostNonce, this.nonce), name: this.name });
+        this.link.send({ t: "auth", can: CAN, seat: this.seat, nonce: this.nonce, mac: mac(this.code, "guest", this.hostNonce, this.nonce), name: this.name });
       } else if (m.t === "welcome") {
         if (!same(mac(this.code, "host", this.nonce, this.hostNonce), m.mac)) return void this.link.close("The host could not prove that the invitation is its own.");
         this.link.limit = MAX_FRAME;
@@ -595,7 +645,7 @@ export class Guest extends Session {
     if (this.docs.size + this.blobs.size >= MAX_FILES && !this.docs.has(m.f)) return;
     const data = this.take(m);
     if (!data) return;
-    if (this.texts.has(m.f)) this.docs.set(m.f, { rev: Number(m.rev), epoch: Number(m.epoch), sent: null, waiting: null });
+    if (this.texts.has(m.f)) this.docs.set(m.f, { rev: Number(m.rev), epoch: Number(m.epoch), sent: null, waiting: null, base: this.texts.get(m.f), count: Number(m.n ?? -1) });
     else if (!this.disk) this.blobs.set(m.f, data);
     if (!this.disk) return;
     if (this.texts.has(m.f)) {
@@ -614,6 +664,7 @@ export class Guest extends Session {
     return false;
   }
   sendOp(rel, d) {
+    if (d.count >= 0) d.count++; // how many changes the host has from us, with this one
     this.link.send({ t: "op", f: rel, rev: d.rev, epoch: d.epoch, op: d.sent });
   }
   remoteOp(m) {
@@ -623,6 +674,7 @@ export class Guest extends Session {
     let op;
     try {
       op = ot.check(m.op);
+      d.base = ot.apply(op, d.base); // what the host has, without what is on its way
       if (d.sent) [d.sent, op] = ot.transform(d.sent, op);
       if (d.waiting) [d.waiting, op] = ot.transform(d.waiting, op);
       this.texts.set(m.f, ot.apply(op, before));
@@ -637,6 +689,7 @@ export class Guest extends Session {
     const d = this.docs.get(m.f);
     if (!d || m.epoch !== d.epoch || !d.sent) return;
     d.rev++;
+    d.base = ot.apply(d.sent, d.base);
     [d.sent, d.waiting] = [d.waiting, null];
     if (d.sent) this.sendOp(m.f, d);
   }

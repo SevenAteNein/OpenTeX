@@ -262,3 +262,64 @@ test("files that are renamed and removed", async () => {
   assert.deepEqual(one.options, ["part/d.tex"]);
   await host.leave();
 });
+
+test("a guest comes back into the same copy", async () => {
+  const quiet = () => ({ edited: () => false, replaced() {}, people() {}, pings() {}, noted() {}, said() {}, ended() {}, moved() {}, removed() {}, optioned() {} });
+  const kept = { all: () => [], authorOf: () => null, accept: () => false };
+  const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+  const hd = disk({ "main.tex": "Main text. End.", "old.tex": "Old", "changed.tex": "Some" });
+  let knock;
+  const start = async (code) => {
+    const h = new Host({ address: "x", each: (f) => (knock = f), close() {} }, { name: "P", main: "main.tex", engine: "pdflatex" }, "Ada", hd, kept, quiet());
+    if (code) h.code = code;
+    await h.start();
+    return h;
+  };
+  let host = await start();
+  const enter = async (seat) => {
+    const [near, far] = wires();
+    let g;
+    await new Promise((done) => {
+      g = new Guest(far, { close() {} }, host.code, "G", { ...quiet(), ready: done });
+      if (seat) g.seat = seat;
+      knock(near);
+    });
+    return g;
+  };
+  const gd = disk();
+  const one = await enter();
+  await one.settle(gd);
+  one.localText("main.tex", "Before. Main text. End.");
+  await rest();
+  // The line breaks after this has arrived, and before the answer has
+  const d = one.docs.get("main.tex");
+  one.localText("main.tex", "Before. Sent. Main text. End.");
+  await rest();
+  [d.base, d.sent] = ["Before. Main text. End.", ot.diff("Before. Main text. End.", "Before. Sent. Main text. End.")];
+  one.link.close("gone");
+  assert.equal(one.failed, true);
+  host.localText("main.tex", host.texts.get("main.tex").replace("End.", "Ada went on. End."));
+  host.remove("old.tex");
+  hd.all.delete("old.tex");
+  host.remove("changed.tex");
+  const mine = new Map([["main.tex", "Before. Sent. Offline. Main text. End."], ["old.tex", "Old"], ["changed.tex", "Some more"]]);
+  const two = await enter(one.seat);
+  const got = await two.comeBack(gd, one, async (rel) => mine.get(rel));
+  assert.equal(got.texts.get("main.tex"), "Before. Sent. Offline. Main text. Ada went on. End.");
+  assert.deepEqual(got.gone, ["old.tex"]);
+  two.localText("main.tex", got.texts.get("main.tex"));
+  await rest();
+  assert.equal(host.texts.get("main.tex"), "Before. Sent. Offline. Main text. Ada went on. End.");
+  // Another day: only what was written down is left, and the host's app ended without a word, with an older text
+  const memory = JSON.parse(JSON.stringify(two.memory));
+  assert.ok(!JSON.stringify({ ...memory, texts: 0 }).includes(host.code));
+  const code = host.code;
+  await host.flush();
+  await host.leave();
+  hd.all.set("main.tex", { data: new TextEncoder().encode("Before. Main text. Ada went on. End."), time: 99 });
+  host = await start(code);
+  const three = await enter(memory.seat);
+  const again = await three.comeBack(gd, memory, async (rel) => (rel === "main.tex" ? memory.texts[rel] : undefined));
+  assert.equal(again.texts.get("main.tex"), "Before. Sent. Offline. Main text. Ada went on. End."); // nothing is taken for deleted
+  await host.leave();
+});
