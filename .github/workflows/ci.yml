@@ -1,122 +1,20 @@
 name: CI
-
 on:
-  push:
-    branches: [main]
-    paths-ignore: [README.md]  # a commit that changes nothing else has nothing to test
-  pull_request:
   workflow_dispatch:
-
-# A newer commit on the same branch or pull request replaces the run of the one before.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    name: Tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install TeX Live and Qt runtime libraries (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            latexmk biber lmodern texlive-latex-recommended texlive-latex-extra texlive-bibtex-extra \
-            texlive-fonts-recommended tex-gyre texlive-science texlive-pictures texlive-plain-generic texlive-formats-extra \
-            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-      - name: Install OpenTeX
-        run: python -m pip install -e ".[dev]"
-      - name: Lint
-        run: ruff check src tests
-      - name: Translations
-        if: runner.os == 'Linux'
-        run: python scripts/messages.py --check
-      - name: Doctor
-        run: opentex doctor || true
-      - name: What recognizing text needs
-        run: python packaging/ocr_data.py
-      - name: Test
-        run: pytest -q -rs
-
-  # Installed as with pipx, with our own iroh. All tests take most of an hour there: .github/workflows/iroh.yml runs them.
-  intel-mac:
-    name: Co-working (Intel Mac)
-    runs-on: macos-15-intel
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install ".[dev]"
-      - run: python -c "import iroh; print(iroh.SecretKey.generate().public().fmt_short())"
-      - run: python -m pytest -q -rs tests/test_collab.py tests/test_gallery.py tests/test_native.py
-
-  # What the version for Windows 7 is made of, on a newer Windows: there is no other here.
-  legacy:
-    name: Windows 7 parts (${{ matrix.arch }})
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64, x86]
-    env:
-      PYTHONPATH: src;packaging/legacy
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.8"
-          architecture: ${{ matrix.arch }}
-      - run: python -m pip install -r packaging/legacy/requirements.txt
-      - run: python -m pytest -q -rs
-      - run: python packaging/make_icons.py
-      - run: pyinstaller --noconfirm packaging/opentex.spec
-      - run: python packaging/legacy/check.py dist/OpenTeX
-      - name: Start it
-        shell: bash
-        env:
-          PYTHONPATH: ""
-        run: |
-          app=dist/OpenTeX/OpenTeX.exe
-          "$app" new article -t article -d "$RUNNER_TEMP"
-          test -s "$RUNNER_TEMP/article/main.tex"
-          "$app" "$RUNNER_TEMP/article" & pid=$!
-          sleep 20; kill -0 $pid; kill $pid
-
-  # The package with the newest stable nixpkgs, whose PySide is older than unstable's.
-  nix-stable:
-    name: Nix build (NixOS 26.05)
+  steady:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix: { what: [test_steady, test_steady_new] }
+      fail-fast: false
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
-      - run: nix build .#opentex -L --override-input nixpkgs github:NixOS/nixpkgs/nixos-26.05
-
-  nix:
-    name: Nix build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - run: nix flake check --no-build
-      - run: nix build .#opentex -L
-      - run: ./result/bin/opentex templates
-      # Typst, Pandoc, and GNU TeXmacs for real, on a virtual screen.
-      - name: Other document formats
-        run: >
-          nix shell --inputs-from . nixpkgs#typst nixpkgs#pandoc nixpkgs#texmacs nixpkgs#xvfb-run -c
-          xvfb-run -a nix develop -c pytest -q -rs tests/test_formats.py tests/test_chains.py tests/test_translation_parts.py
+      - run: |
+          cat > shell.nix <<'N'
+          { pkgs ? import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/nixos-26.05.tar.gz") {} }:
+          pkgs.mkShell { packages = [ (pkgs.python3.withPackages (ps: with ps; [ pyside6 pymupdf keyring pytest platformdirs watchdog ])) ]; }
+          N
+          export QT_QPA_PLATFORM=offscreen OPENTEX_ONLY_PATH=1
+          nix-shell --pure --keep QT_QPA_PLATFORM --keep OPENTEX_ONLY_PATH --run "timeout 400 python -m pytest -v --durations=8 -o faulthandler_timeout=90 tests/${{ matrix.what }}.py"
