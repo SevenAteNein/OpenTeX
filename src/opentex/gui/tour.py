@@ -482,20 +482,18 @@ class Tour(QWidget):
         if self.side in (BELOW, ABOVE):
             x = max(box.left() + RADIUS + half, min(t.x(), box.right() - RADIUS - half))
             y, inner = (box.top(), 2) if self.side == BELOW else (box.bottom(), -2)
-            mid = y + (t.y() - y) * 0.3
             point.moveTo(x - half, y + inner)
             point.lineTo(x - half, y)
-            point.quadTo(QPointF(x - 4, mid), t)
-            point.quadTo(QPointF(x + 4, mid), QPointF(x + half, y))
+            point.lineTo(t)
+            point.lineTo(x + half, y)
             point.lineTo(x + half, y + inner)
         else:
             y = max(box.top() + RADIUS + half, min(t.y(), box.bottom() - RADIUS - half))
             x, inner = (box.left(), 2) if self.side == RIGHT else (box.right(), -2)
-            mid = x + (t.x() - x) * 0.3
             point.moveTo(x + inner, y - half)
             point.lineTo(x, y - half)
-            point.quadTo(QPointF(mid, y - 4), t)
-            point.quadTo(QPointF(mid, y + 4), QPointF(x, y + half))
+            point.lineTo(t)
+            point.lineTo(x, y + half)
             point.lineTo(x + inner, y + half)
         point.closeSubpath()
         return path.united(point)

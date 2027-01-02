@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 
 import pytest
 
@@ -30,20 +31,22 @@ def window(tmp_path):
     w.close()
 
 
-def answer(kind, seen, do, tries=100):
-    """As soon as there is such a dialog, do this with it."""
+def answer(kind, seen, do, patience=60.0):
+    """As soon as there is such a dialog, do this with it. On a busy computer, that can take a while: whoever gives up too early
+    leaves a dialog open that nobody answers, and the tests never end."""
+    until = time.monotonic() + patience
 
     def look():
-        nonlocal tries
-        tries -= 1
         for d in QApplication.allWidgets():
             if isinstance(d, kind) and d.isVisible():
                 seen.append(d.windowTitle())
                 QTest.qWait(30)
                 do(d)
                 return
-        if tries:
+        if time.monotonic() < until:
             QTimer.singleShot(20, look)
+        elif QApplication.activeModalWidget():
+            QApplication.activeModalWidget().close()  # another one than was expected: fail, rather than wait
 
     QTimer.singleShot(0, look)
 

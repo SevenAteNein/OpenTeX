@@ -62,6 +62,7 @@ include = ["src", "tests", "scripts", "packaging", "README.md", "LICENSE", "NOTI
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+faulthandler_timeout = 600  # say where, if a test hangs
 
 [tool.ruff]
 line-length = 140

@@ -38,12 +38,10 @@ export function shape({ x, y, side, tip }, [w, h]) {
     if (s !== side) return "";
     if (s === "below" || s === "above") {
       const [c, edge, d] = [along(tip[0], x, X), s === "below" ? y : Y, s === "below" ? 1 : -1];
-      const mid = edge + (tip[1] - edge) * 0.3;
-      return `L${c - half * d} ${edge}Q${c - 4 * d} ${mid} ${tip[0]} ${tip[1]}Q${c + 4 * d} ${mid} ${c + half * d} ${edge}`;
+      return `L${c - half * d} ${edge}L${tip[0]} ${tip[1]}L${c + half * d} ${edge}`;
     }
     const [c, edge, d] = [along(tip[1], y, Y), s === "left" ? X : x, s === "left" ? 1 : -1];
-    const mid = edge + (tip[0] - edge) * 0.3;
-    return `L${edge} ${c - half * d}Q${mid} ${c - 4 * d} ${tip[0]} ${tip[1]}Q${mid} ${c + 4 * d} ${edge} ${c + half * d}`;
+    return `L${edge} ${c - half * d}L${tip[0]} ${tip[1]}L${edge} ${c + half * d}`;
   };
   return `M${x + r} ${y}${point("below")}L${X - r} ${y}Q${X} ${y} ${X} ${y + r}${point("left")}L${X} ${Y - r}Q${X} ${Y} ${X - r} ${Y}${point("above")}L${x + r} ${Y}Q${x} ${Y} ${x} ${Y - r}${point("right")}L${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 }
