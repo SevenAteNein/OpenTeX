@@ -54,13 +54,20 @@ def merge(base: str, mine: str, theirs: str) -> str:
         start = min(h[0] for h in (*a[i : i + 1], *b[k : k + 1]))
         end = start
         first, other = i, k
-        grown = True
-        while grown:  # everything that touches
-            grown = False
-            while i < len(a) and (a[i][0] < end or a[i][0] == start or a[i][0] == end and a[i][0] == a[i][1] and k > other):
-                end, i, grown = max(end, a[i][1]), i + 1, True
-            while k < len(b) and (b[k][0] < end or b[k][0] == start or b[k][0] == end and b[k][0] == b[k][1] and i > first):
-                end, k, grown = max(end, b[k][1]), k + 1, True
+        fresh = lambda h: h[0] == h[1] == start  # noqa: E731, B023 - something new before this place
+        if i < len(a) and fresh(a[i]) or k < len(b) and fresh(b[k]):  # that says nothing about what stands there
+            while i < len(a) and fresh(a[i]):
+                i += 1
+            while k < len(b) and fresh(b[k]):
+                k += 1
+        else:
+            grown = True
+            while grown:  # everything that overlaps
+                grown = False
+                while i < len(a) and (a[i][0] < end or a[i][0] == start):
+                    end, i, grown = max(end, a[i][1]), i + 1, True
+                while k < len(b) and (b[k][0] < end or b[k][0] == start):
+                    end, k, grown = max(end, b[k][1]), k + 1, True
         out.append(base[at:start])
         x, y = _with(base, start, end, a[first:i]), _with(base, start, end, b[other:k])
         was = base[start:end]
@@ -74,6 +81,27 @@ def merge(base: str, mine: str, theirs: str) -> str:
             out += [x, y]
         at = end
     return "".join([*out, base[at:]])
+
+
+def union(mine: str, theirs: str) -> str:
+    """Both, where nobody knows what both began with: nothing that only one of them has is taken for deleted. Lines that differ in
+    more than what was added are there twice."""
+    a, b = mine.splitlines(keepends=True), theirs.splitlines(keepends=True)
+    out, at = [], 0
+    for i, j, k, n in _hunks(a, b):
+        was, now = "".join(a[i:j]), "".join(b[k:n])
+        words = changes(was, now) if was and now else []
+        if was and now and all(x == y or not said for x, y, said in words):  # only added here and taken away there
+            whole, last = [], 0
+            for x, _, said in words:
+                whole += [was[last:x], said]
+                last = x
+            was, now = "".join([*whole, was[last:]]), ""
+        elif was and now and not was.endswith("\n"):
+            was += "\n"
+        out += ["".join(a[at:i]), was, now]
+        at = j
+    return "".join([*out, *a[at:]])
 
 
 def _with(base: str, start: int, end: int, hunks: list[Hunk]) -> str:
