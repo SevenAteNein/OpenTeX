@@ -1,6 +1,6 @@
 // "New Project", as in the desktop app: the kinds of templates on the left, their first pages beside them, and the name below.
 import { barred, ended } from "./bar.js";
-import { $, el } from "./dom.js";
+import { $, el, lying } from "./dom.js";
 
 const KINDS = { typst: "Typst" };
 export const engineOf = (t) => KINDS[t.format] ?? t.engine;
@@ -41,7 +41,7 @@ export function openGallery(known, create, choose) {
     if (way && !matchMedia("(prefers-reduced-motion: reduce)").matches) grid.animate({ transform: [`translateY(${24 * way}px)`, "none"], opacity: [0, 1] }, { duration: 220, easing: "ease-out" });
   };
   const card = (t) => {
-    const b = el("button", { type: "button", className: "card" }, el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "", loading: "lazy" }), el("b", { textContent: t.name }), el("span", { textContent: engineOf(t) }));
+    const b = el("button", { type: "button", className: "card" }, el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "", onload: lying, loading: "lazy" }), el("b", { textContent: t.name }), el("span", { textContent: engineOf(t) }));
     b.dataset.id = t.id;
     b.onclick = () => (template === t ? make("") : take(t)); // a second tap creates, as on the desktop
     return b;

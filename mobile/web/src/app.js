@@ -15,7 +15,7 @@ import { barred } from "./bar.js";
 import * as C from "./count.js";
 import { convert, EXPORTS } from "./convert.js";
 import { closeEnvironment, completion, index } from "./complete.js";
-import { $, el } from "./dom.js";
+import { $, el, lying } from "./dom.js";
 import { openGallery } from "./gallery.js";
 import { tree } from "./filelist.js";
 import { facts, find as rolesOf, prose } from "./roles.js";
@@ -154,7 +154,7 @@ async function home() {
       all.map(async (p) => {
         const meta = await P.about(p.id, [...p.files]);
         const t = templates.find((t) => t.id === meta.template);
-        const sheet = t ? el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "" }) : el("div", { className: "sheet" });
+        const sheet = t ? el("img", { className: "sheet", src: `templates/${t.id}/preview.png`, alt: "", onload: lying }) : el("div", { className: "sheet" });
         const card = el("button", { className: "card" }, sheet, el("b", { textContent: meta.name }), el("span", { textContent: new Date(p.time * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) }));
         card.onclick = guard(() => show(p.id));
         held(card, () =>
@@ -1825,7 +1825,7 @@ $("share").onclick = () =>
     ...(open.pdf ? [["Share the PDF", () => share(`${P.tidy(open.meta.name)}.pdf`, open.pdf)]] : []),
     ["Share the project as .zip", async () => (await save(), share(`${P.tidy(open.meta.name)}.zip`, await P.toZip(open.id)))],
     ["Export as…", exportAs],
-  ]);
+  ], $("share"), "below");
 apply();
 tab("files");
 view("split");

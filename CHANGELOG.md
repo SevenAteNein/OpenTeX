@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.29.1
+
+- **Documents that are not in UTF-8 are safe.** Opening and saving an older document in Latin-1, Windows-1252, Mac Roman, and the like replaced its umlauts and accents for good. OpenTeX now reads what `inputenc` says, and every file keeps its encoding, its line endings, and its byte order mark, on tablets too. If you type a letter that the old encoding does not have, the file becomes UTF-8, and OpenTeX tells you.
+- If a disk is full while a file is being saved, what was in the file is put back.
+- Choosing another document format and answering the question that follows crashed OpenTeX.
+- The topics in the Help menu did not open.
+- The Asset wizard and the search let go of a file whose tab is closed. A formula that you are still writing can go into another file.
+- Words at the right edge of the project options were cut off.
+- Checkboxes can be seen on dark backgrounds.
+- Settings, the command palette, and the AI assistant leave the source its room: in a smaller window only one of them is open at a time, and the sidebar makes way until you close it.
+- Renaming the document leaves the path below it in view. OK and Cancel have no stray icons on Linux. The list of plugins breaks its lines.
+- On Linux without a compositor, popovers and menus no longer sit in a black box.
+- Tablets: previews of slides are shown whole, the share menu opens at its button, and “Join live session” stays on one line.
+
 ## 0.29.0
 
 - *Parse a file*: a PDF, a Word file, or another document becomes a LaTeX project. Formulas are compared with the original, and forms stay forms.
