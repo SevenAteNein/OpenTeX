@@ -224,7 +224,7 @@ def test_another_kind_of_latex_offers_its_class(window, monkeypatch):
 
     pop = window.findChild(ProjectPopover)
     pop.format.setCurrentIndex(pop.format.findData("amslatex"))
-    QApplication.processEvents()  # the question waits until the list is done
+    QTest.qWait(80)  # the question waits until the list is gone
     assert "amsart" in asked[0] and ed.text().startswith("\\documentclass{amsart}\n")
     assert window.workspace.project.meta.format == "amslatex"
     ed.undo()

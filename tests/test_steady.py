@@ -111,11 +111,11 @@ def test_a_small_window_gives_the_source_room(window):
     window.resize(1100, 760)
     QTest.qWait(30)
     left = window.workspace.left
-    window.show_settings()
+    window.command_palette()
     assert left.isHidden()
     window._close_side()
     assert not left.isHidden()
     window.a_ai.setChecked(True)
     assert left.isHidden() and window.width() == 1100
-    window.command_palette()
+    window.quick_open()
     assert not any(d.isVisible() for d in window.docks)

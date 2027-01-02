@@ -1485,6 +1485,12 @@ class MainWindow(QMainWindow):
             return
         for pop in self.findChildren(ProjectPopover):
             pop.close()
+        QTimer.singleShot(30, self, lambda: self._ask_class(fmt, text, change))  # once it is really gone: Qt 5 crashes otherwise
+
+    def _ask_class(self, fmt: str, text: str, change: tuple) -> None:
+        ws = self.workspace
+        if not ws:
+            return
         old, new = " ".join(text[change[0] : change[1]].split()), change[2]
         say = tr("The document begins with {old}. Change that to {new}?", old=f"<tt>{html.escape(old)}</tt>", new=f"<tt>{html.escape(new)}</tt>")
         note = tr("You can undo it. The title and the authors may need other commands in the new class.")
