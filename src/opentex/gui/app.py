@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import os
 import sys
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QFileSystemWatcher, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
@@ -32,8 +33,8 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import access, cloud, history, opening, relaunch, sessions, templates
-from opentex.core.compiler import resolve_backend
+from opentex.core import access, cloud, history, opening, pandoc, relaunch, sessions, templates
+from opentex.core.compiler import resolve_backend, which
 from opentex.core.desktop import DESKTOP_ID, colour_icon, ensure_desktop_entry
 from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
 from opentex.core.i18n import ntr, tr
@@ -2105,6 +2106,8 @@ def run(argv: list[str] | None = None, open_path: str | None = None) -> int:
     updates.listen()
     QTimer.singleShot(0, lambda: native.name_in_dock(APP_NAME))
     QTimer.singleShot(300, win.offer_tex)
+    if pandoc.bundle():  # unpacked before somebody waits for it
+        threading.Thread(target=lambda: which("pandoc"), name="opentex-pandoc", daemon=True).start()
     if open_path:
         QTimer.singleShot(0, lambda: win.open_path(open_path))
     if isinstance(app, Application):

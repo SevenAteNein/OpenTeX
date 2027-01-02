@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import cloud, embedded, textfile, tinytex
+from . import cloud, embedded, pandoc, textfile, tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
 from .latex import comment_out_magic
@@ -166,6 +166,8 @@ def which(tool: str) -> str | None:
             roots = {os.environ.get(v) for v in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")} - {None}
             places = [Path(r) / sub / "bin/texmacs.exe" for r in sorted(roots) for sub in ("TeXmacs", "Programs/TeXmacs")]
         found = next((str(p) for p in places if p.is_file()), None)
+    if tool == "pandoc" and not found:
+        found = pandoc.own()  # an own installation wins
     return found
 
 

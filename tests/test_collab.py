@@ -521,7 +521,8 @@ def test_a_broken_connection_shows(host, tmp_path, monkeypatch):
     ws.compile = lambda *_a, **_k: None
     try:
         assert _until(lambda: ws.signal.ms is not None and ws.signal.ms >= 0)
-        monkeypatch.setattr(MainWindow, "WAITS", (0.05, 0.05))
+        monkeypatch.setattr(MainWindow, "WAITS", (0.05,))
+        monkeypatch.setattr(MainWindow, "MOST_TRIES", 2)
         host.server.close()  # nobody is there any more
         host._guests[0].link.wire.sock.abort()
         assert _until(lambda: ws.session is None) and "connecting" in ws.side_tabs.buttons[3].toolTip()
@@ -677,8 +678,8 @@ def test_it_goes_on_another_day(tmp_path, monkeypatch):
     two.workspace.save_all(compile_after=False)
     # The guest closes OpenTeX, too, and the host writes something and takes something away.
     two.close_project()
-    text = (p.root / "main.tex").read_text()
-    (p.root / "main.tex").write_text(text.replace("First day. ", "").replace("\\end{document}", "Ada alone.\n\\end{document}"))
+    text = (p.root / "main.tex").read_text(encoding="utf-8")
+    (p.root / "main.tex").write_text(text.replace("First day. ", "").replace("\\end{document}", "Ada alone.\n\\end{document}"), encoding="utf-8")
 
     one.open_project(str(p.root))
     panel = one.workspace.collab_panel
@@ -695,7 +696,7 @@ def test_it_goes_on_another_day(tmp_path, monkeypatch):
     # The host's OpenTeX breaks down before it has saved: what the guest still has is not taken for deleted.
     b.insertPlainText("Not saved by the host. ")
     assert _until(lambda: "Not saved" in a.text())
-    (p.root / "main.tex").write_text(a.text().replace("Not saved by the host. ", ""))
+    (p.root / "main.tex").write_text(a.text().replace("Not saved by the host. ", ""), encoding="utf-8")
     host = one.workspace.session
     host._over = True
     host.server.close()

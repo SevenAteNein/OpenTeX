@@ -37,6 +37,7 @@ jobs:
         run: |
           python packaging/make_icons.py
           python packaging/ocr_data.py
+          python packaging/pandoc.py
         env:
           QT_QPA_PLATFORM: offscreen
       - name: TinyTeX

@@ -23,7 +23,7 @@ class ReportDialog(QDialog):
         super().__init__(parent)
         self.project, self.projects = project, Path(projects) if projects else None
         self.found: dict[str, str] = {}
-        self._own = False  # somebody has changed the details by hand
+        self._filled = ""  # with what we have filled in the details; anything else somebody has written
         self.setWindowTitle(tr("Report a problem"))
         self.resize(660, 700)
         name = QLabel(tr("Report a problem"))
@@ -76,7 +76,6 @@ class ReportDialog(QDialog):
         lay.addLayout(row)
         for c in (self.system, self.about, self.errors):
             c.box.toggled.connect(self.fill)
-        self.details.textChanged.connect(self._changed)
         self._tools.connect(self._has_tools, Qt.QueuedConnection)
         self.fill()
         threading.Thread(target=self._look, name="opentex-report", daemon=True).start()
@@ -90,11 +89,8 @@ class ReportDialog(QDialog):
 
     def _has_tools(self, found: dict) -> None:
         self.found = found
-        if not self._own:
+        if self.details.toPlainText() == self._filled:
             self.fill()
-
-    def _changed(self) -> None:
-        self._own = True
 
     def _screen(self) -> dict[str, str]:
         s = self.screen() if hasattr(self, "screen") else QGuiApplication.primaryScreen()
@@ -110,7 +106,7 @@ class ReportDialog(QDialog):
         if self.errors.isChecked() and (said := report.last_errors()):
             parts.append(f"### Errors\n```\n{said}\n```\n")
         self.details.setPlainText(report.scrub("\n".join(parts), self.project.root if self.project is not None else None, self.projects))
-        self._own = False
+        self._filled = self.details.toPlainText()
 
     def text(self) -> str:
         said = self.happened.toPlainText().strip() or "…"

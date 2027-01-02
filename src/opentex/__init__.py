@@ -5,7 +5,7 @@ Both are licensed under the GNU Affero General Public License v3.0.
 """
 
 __version__ = "0.30.0"
-__commit__ = 194  # which change of the repository this is, counted from its first: scripts/version.py
+__commit__ = 195  # which change of the repository this is, counted from its first: scripts/version.py
 VERSION = f"{__version__} ({__commit__})"  # as people see it
 APP_NAME = "OpenTeX"
 APP_ID = "io.github.sevenatenein.OpenTeX"
