@@ -106,7 +106,8 @@ def composited() -> bool:
     if QGuiApplication.platformName() != "xcb":
         return True
     try:
-        x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        name = "X11"  # not as a literal in the call: PyInstaller would take the library along
+        x = ctypes.CDLL(ctypes.util.find_library(name) or f"lib{name}.so.6")
         x.XOpenDisplay.restype, x.XOpenDisplay.argtypes = c_void_p, [c_char_p]
         x.XDefaultScreen.argtypes = x.XCloseDisplay.argtypes = [c_void_p]
         x.XInternAtom.restype, x.XInternAtom.argtypes = c_ulong, [c_void_p, c_char_p, ctypes.c_int]
