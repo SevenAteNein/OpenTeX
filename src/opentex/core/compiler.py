@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import cloud, embedded, tinytex
+from . import cloud, embedded, textfile, tinytex
 from .background import without_dock_icon
 from .i18n import ntr, tr
 from .latex import comment_out_magic
@@ -440,7 +440,7 @@ class Compiler:
         for rel, text in embedded.weave(texts, pieces, ran, results, preamble).items():
             dest = out / Path(rel).with_suffix(".tex")
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(text, encoding="utf-8", newline="")
+            textfile.write(dest, text, self.project.encoding(), like=self.project.root / rel)
             if rel == self.project.meta.main:
                 self._source = str(dest)
         self._knit_dir = out
@@ -457,7 +457,7 @@ class Compiler:
             fixed = comment_out_todos(comment_out_magic(text))
             if fixed != text:
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_text(fixed, encoding="utf-8", newline="")
+                textfile.write(dest, fixed, self.project.encoding(), like=self.project.root / rel)
                 self._knit_dir = out
                 if rel == self.project.meta.main:
                     self._source = str(dest)
@@ -967,10 +967,9 @@ class Compiler:
     def _stamp(p: Path) -> int | None:
         return p.stat().st_mtime_ns if p.is_file() else None
 
-    @staticmethod
-    def _read(p: Path) -> str:
+    def _read(self, p: Path) -> str:
         try:
-            return p.read_text(encoding="utf-8", errors="replace")
+            return textfile.read(p, self.project.encoding())
         except OSError:
             return ""
 
@@ -1081,13 +1080,20 @@ class Compiler:
         return res
 
 
+def _said(log: Path) -> str:
+    try:
+        return textfile.read(log)
+    except OSError:
+        return ""
+
+
 def earlier_result(project: Project) -> CompileResult | None:
     """What the log of the last TeX run says, for a project that is only just being opened."""
     pdf = project.pdf_path()
-    log = Compiler._read(pdf.with_suffix(".log"))
+    log = _said(pdf.with_suffix(".log"))
     if not log or not pdf.is_file():
         return None
-    log += "\n" + Compiler._read(pdf.with_suffix(".blg"))
+    log += "\n" + _said(pdf.with_suffix(".blg"))
     found = parse_latex_log(log, project.files(), project.meta.main)
     return CompileResult(not any(d.severity == "error" for d in found), None, pdf=pdf, log=log, diagnostics=found)
 

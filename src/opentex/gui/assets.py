@@ -610,7 +610,7 @@ class AssetWizard(Attached):
             ("preset", N("Filled in already"), N("Nothing")),
             ("about", N("Description"), N("For those who cannot see the form")),
         ):
-            e = self._line(tr(name), lambda text, key=key: self._field(key, text), tr(hint) if " " in hint and not hint[0].isdigit() else hint)
+            e = self._line(tr(name), lambda text, key=key: self._field(key, text), hint if hint[0].isdigit() else tr(hint))
             self.q[key] = e
             self._row_of(key, tr(name), e)
         for key, name, most in (("most", N("Letters at most"), 200), ("count", N("Number of boxes"), 60)):

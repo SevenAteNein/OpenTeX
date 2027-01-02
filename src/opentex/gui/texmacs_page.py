@@ -771,7 +771,7 @@ class TexmacsPage(QWidget):
         self.canvas.comment_entered.connect(self.comment_entered)
         self.engine.said.connect(self._heard)
         self.engine.ended.connect(self._ended)
-        QTimer.singleShot(0, self.engine.start)
+        QTimer.singleShot(0, self, self.engine.start)
         self.bar_changed.emit()
 
     def _typed(self) -> None:
@@ -816,7 +816,7 @@ class TexmacsPage(QWidget):
         elif kind == "selection":
             self.canvas.on_selection(m[1])
         elif kind == "choose-font":
-            QTimer.singleShot(0, lambda: self.font_wanted.emit(m[1]))
+            QTimer.singleShot(0, self, lambda: self.font_wanted.emit(m[1]))
         elif kind == "copied" and m[1]:
             QGuiApplication.clipboard().setText(m[1])
         elif kind == "copied-as" and m[2]:
@@ -834,9 +834,9 @@ class TexmacsPage(QWidget):
         elif kind == "exported":
             self.exported.emit(m[1])
         elif kind == "ask":
-            QTimer.singleShot(0, lambda: self._ask(m[1:]))
+            QTimer.singleShot(0, self, lambda: self._ask(m[1:]))
         elif kind == "file":
-            QTimer.singleShot(0, lambda: self._file(*m[1:3]))
+            QTimer.singleShot(0, self, lambda: self._file(*m[1:3]))
         elif kind == "window":
             self.failed.emit(tr("TeXmacs shows this only in a window of its own: open the document in TeXmacs for it."))
         elif kind == "error":

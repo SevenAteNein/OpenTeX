@@ -15,7 +15,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from . import formula, rewrite
+from . import formula, rewrite, textfile
 from .project import CONTEXT_SUFFIXES
 
 AUTO, BARE = "opentex-ref-auto:", "opentex-ref-bare:"  # a reference with its word ("Section 1") or without
@@ -149,7 +149,7 @@ def whole(tex: str, folder: Path, root: Path, depth: int = 0) -> str:
         for path in (p for place in dict.fromkeys((folder, root)) for p in (place / name, *(place / (name + s) for s in (".tex", *CONTEXT_SUFFIXES)))):
             try:
                 if path.suffix in (".tex", *CONTEXT_SUFFIXES) and root.resolve() in path.resolve().parents and path.is_file():
-                    text = path.read_text(encoding="utf-8", errors="replace")
+                    text = textfile.read(path)
                     # A part that can also stand by itself.
                     if inside := re.search(r"\\begin\s*\{document\}(.*?)\\end\s*\{document\}", text, re.S):
                         text = inside[1]

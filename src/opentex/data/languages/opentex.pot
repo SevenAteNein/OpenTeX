@@ -2802,6 +2802,13 @@ msgid "Shown to the others, and on your comments"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+#, python-brace-format
+msgid ""
+"\n"
+"  error: {error}"
+msgstr ""
+
+#: src/opentex/gui/dialogs.py
 #: src/opentex/gui/theme.py
 msgid "Desktop"
 msgstr ""
@@ -2895,13 +2902,6 @@ msgstr ""
 
 #: src/opentex/gui/dialogs.py
 msgid "Copied."
-msgstr ""
-
-#: src/opentex/gui/dialogs.py
-#, python-brace-format
-msgid ""
-"\n"
-"  error: {error}"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
@@ -4017,6 +4017,10 @@ msgstr ""
 
 #: src/opentex/gui/formula.py
 msgid "Nothing here has that name. TeX commands can be typed into the formula itself."
+msgstr ""
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s file is closed. The formula was copied instead."
 msgstr ""
 
 #: src/opentex/gui/formula.py
@@ -5533,6 +5537,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "unknown error"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} is in UTF-8 now: {old} has no “{letter}”. If TeX shows wrong letters, change the option of inputenc to utf8."
 msgstr ""
 
 #: src/opentex/gui/workspace.py

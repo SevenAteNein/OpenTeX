@@ -37,7 +37,7 @@ from opentex.core.settings import LIVE, Settings
 from opentex.core.translate import FAMILY, needs_translation
 
 from .about_tools import InfoDot
-from .bubble import ABOVE, BELOW, RIGHT, SHADE, draw, room, shape
+from .bubble import ABOVE, BELOW, RIGHT, SHADE, draw, room, shape, trim
 from .motion import fade_in
 from .theme import Colors, display_family, mono_family
 from .widgets import Dropdown, FadeLine, Menu
@@ -157,7 +157,9 @@ class Popover(QWidget):
         self.update()
 
     def paintEvent(self, _ev):  # noqa: N802
-        draw(QPainter(self), shape(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE), self.c.toolbar, self.c.faint, self.EDGE, self.c.dark)
+        path = shape(self.size(), self._side, self._tip, self.ARROW, 10, self.EDGE)
+        trim(self, path)
+        draw(QPainter(self), path, self.c.toolbar, self.c.faint, self.EDGE, self.c.dark)
 
 
 class PopMenu(Menu):
@@ -189,8 +191,10 @@ class PopMenu(Menu):
             self.aboutToHide.connect(lambda: b.setDown(False))
 
     def paintEvent(self, ev):  # noqa: N802
+        path = shape(self.size(), self.side, self._tip, Popover.ARROW, 10, Popover.EDGE)
+        trim(self, path)
         p = QPainter(self)
-        draw(p, shape(self.size(), self.side, self._tip, Popover.ARROW, 10, Popover.EDGE), self.c.toolbar, self.c.faint, Popover.EDGE, self.c.dark)
+        draw(p, path, self.c.toolbar, self.c.faint, Popover.EDGE, self.c.dark)
         p.end()
         super().paintEvent(ev)
 
@@ -445,7 +449,7 @@ class ProjectPopover(Popover):
         for title, box in self._titles:
             title.setFixedWidth(half)
             box.setFixedWidth(half - DOT)
-        self.setFixedWidth(2 * half + 40)
+        self.setFixedWidth(2 * half + 40 + 2 * SHADE * self._shaded)
         for lab in self._options:  # a wrapped text has its height from its width
             lab.setFixedWidth(2 * half - 26 - 10)
             lab.setMinimumHeight(0)  # else the answer would not be less than last time

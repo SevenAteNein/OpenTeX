@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QBoxLayout,
     QButtonGroup,
-    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -56,7 +55,7 @@ from .net import relay_host
 from .texsetup import has_tex
 from .theme import colors_for, colors_from_roles, default_font, families, mono_family, resolve, title_family
 from .updates import Updater
-from .widgets import Dropdown, FadeLine, FlowLayout, LogoLabel, Stepper, soft
+from .widgets import Check, Dropdown, FadeLine, FlowLayout, LogoLabel, Stepper, soft
 
 
 def _swatch(pal, dark: bool) -> QIcon:
@@ -178,7 +177,7 @@ class TextCheck(QWidget):
 
     def __init__(self, text: str, checked: bool):
         super().__init__()
-        self.box = QCheckBox(checked=checked)
+        self.box = Check(checked=checked)
         self.box.setAccessibleName(text)
         self.label = QLabel(text)
         self.label.setWordWrap(True)
@@ -492,21 +491,19 @@ class SettingsForm(QWidget):
         # Plugins
         p = QWidget()
         pl = QVBoxLayout(p)
-        self.plugins = QListWidget()
+        pl.setSpacing(12)
+        self.plugins: dict[str, TextCheck] = {}
         for info in plugins:
-            it = QListWidgetItem(
-                f"{tr(info.name)}  ({tr(info.source)})"
-                + (tr("\n  error: {error}", error=info.error) if info.error else f"\n  {tr(info.description)}")
+            more = tr("\n  error: {error}", error=info.error) if info.error else f"\n{tr(info.description)}"
+            self.plugins[info.id] = box = TextCheck(
+                f"{tr(info.name)}  ({tr(info.source)}){more}", info.id not in settings.disabled_plugins and not info.error
             )
-            it.setData(Qt.UserRole, info.id)
-            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-            it.setCheckState(Qt.Checked if info.id not in settings.disabled_plugins and not info.error else Qt.Unchecked)
-            self.plugins.addItem(it)
-        pl.addWidget(self.plugins)
+            pl.addWidget(box)
         note = QLabel(tr("Changes to plugins apply after a restart. User plugins live in the 'plugins' folder of the config directory."))
         note.setWordWrap(True)
         note.setObjectName("muted")
         pl.addWidget(note)
+        pl.addStretch(1)
         tabs.addTab(_Page(p), tr("Plugins"))
 
         # In the narrow column, the tabs take several rows.
@@ -831,9 +828,7 @@ class SettingsForm(QWidget):
         s.ai_base_url = self.base_url.text().strip()
         s.ai_model = self.model.text().strip()
         ai.set_key(s.ai_provider, self.key.text().strip())
-        s.disabled_plugins = [
-            self.plugins.item(i).data(Qt.UserRole) for i in range(self.plugins.count()) if self.plugins.item(i).checkState() != Qt.Checked
-        ]
+        s.disabled_plugins = [name for name, box in self.plugins.items() if not box.isChecked()]
         s.save()
 
 

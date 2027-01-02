@@ -251,7 +251,7 @@ def apply_theme(app: QApplication, source: str = "opentex:OpenTeX", appearance: 
         (QPalette.ButtonText, c.text), (QPalette.ToolTipBase, c.surface2), (QPalette.ToolTipText, c.text),
         (QPalette.PlaceholderText, c.faint), (QPalette.Highlight, c.selection), (QPalette.HighlightedText, c.text),
         (QPalette.Link, c.accent), (QPalette.Light, c.hover), (QPalette.Midlight, c.border), (QPalette.Mid, c.border),
-        (QPalette.Dark, c.border), (QPalette.Shadow, "#000000"),
+        (QPalette.Dark, c.border), (QPalette.Shadow, "#000000"), (QPalette.BrightText, c.on_accent),
     ):  # fmt: skip
         pal.setColor(role, QColor(col))
     if hasattr(QPalette, "Accent"):
@@ -340,6 +340,8 @@ def stylesheet(c: Colors) -> str:
     QComboBox QAbstractItemView {{ background: {c.surface2}; border: 1px solid {c.border}; border-radius: 8px; padding: 4px;
         selection-background-color: {c.accent}; selection-color: {c.on_accent}; }}
     QCheckBox {{ spacing: 8px; color: {c.text}; }}
+    QDialogButtonBox {{ dialogbuttonbox-buttons-have-icons: 0; }}
+    QLineEdit#titleField {{ padding: 0 8px; }}
 
     /* sidebar and lists */
     QWidget#sidebar, QWidget#sidebar QTreeView, QWidget#sidebar QTreeWidget, QWidget#sidebar QListWidget {{ background: {c.sidebar}; border: none; }}

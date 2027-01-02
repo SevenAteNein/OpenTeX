@@ -1885,9 +1885,14 @@ class FormulaEditor(Attached):
         tex, kind = self.tex.toPlainText().strip(), self.kind.currentData()
         if not self.b_ok.isEnabled():
             return
-        ed = self.target
+        ed, old, window = self.target, self.found, self.parent()
+        if ed is None:  # its file was closed
+            ed, old = window.ed if window is not None else None, None
+            if ed is None or window._dialect(ed) != self.dialect:
+                self._copy()
+                window.flash(tr("The formula’s file is closed. The formula was copied instead."), 9000)
+                return super().accept()
         text = ed.text()
-        old = self.found
         if old and F.formula_at(text, old.inner[0], self.dialect) is not None and text[old.inner[0] : old.inner[1]] == old.body:
             if kind != old.kind:
                 ed.replace_range(old.start, old.end, F.wrap(tex, kind, self.dialect))
@@ -1900,7 +1905,6 @@ class FormulaEditor(Attached):
             if kind != "inline" and line.strip():
                 new = "\n" + new + "\n"
             ed.textCursor().insertText(new)
-        window = self.parent()
         if self.dialect == "latex" and window is not None:
             window.need_packages(ed, F.packages(self.canvas.root))
         super().accept()

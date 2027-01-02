@@ -6371,3 +6371,12 @@ msgstr "Memorandum im Senat der Vereinigten Staaten"
 #: src/opentex/data/templates/memo-us-senate/template.json
 msgid "A staff memo to a United States Senator on a bill: bottom line, recommendation, background, arguments on both sides, and where others stand."
 msgstr "Ein Memo aus dem Büro eines Mitglieds des US-Senats zu einem Gesetzentwurf: das Wichtigste, Empfehlung, Hintergrund, Argumente beider Seiten, und wie andere dazu stehen."
+
+#: src/opentex/gui/formula.py
+msgid "The formula’s file is closed. The formula was copied instead."
+msgstr "Die Datei der Formel ist geschlossen. Die Formel wurde stattdessen kopiert."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{name} is in UTF-8 now: {old} has no “{letter}”. If TeX shows wrong letters, change the option of inputenc to utf8."
+msgstr "{name} ist jetzt in UTF-8: {old} kennt kein „{letter}“. Zeigt TeX falsche Buchstaben, ändere die Option von inputenc in utf8."

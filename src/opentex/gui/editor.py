@@ -28,7 +28,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QCompleter,
     QHBoxLayout,
     QLabel,
@@ -1155,6 +1154,7 @@ class CodeEditor(QPlainTextEdit):
 class FindBar(QWidget):
     found = Signal(object, bool)  # the passages (texts), and whether the current one has just been gone to
     said = Signal(str)  # for the status line
+    _watched: CodeEditor | None = None  # whose hits are shown
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1164,13 +1164,15 @@ class FindBar(QWidget):
         lay.setContentsMargins(6, 4, 6, 4)
         self.find = QLineEdit(placeholderText=tr("Find"))
         self.replace = QLineEdit(placeholderText=tr("Replace"))
+        for field in (self.find, self.replace):
+            field.setMinimumWidth(84)
         self.count = QLabel()
         self.count.setObjectName("muted")
         self.count.setMinimumWidth(56)
         self.count.setAlignment(Qt.AlignCenter)
-        self.case = QCheckBox("Aa")
+        self.case = QToolButton(text="Aa", checkable=True)
         self.case.setToolTip(tr("Match case"))
-        self.regex = QCheckBox(".*")
+        self.regex = QToolButton(text=".*", checkable=True)
         self.regex.setToolTip(tr("Regular expression"))
         lay.addWidget(self.find, 2)
         lay.addWidget(self.count)
@@ -1209,29 +1211,30 @@ class FindBar(QWidget):
 
     def _watch(self, editor: CodeEditor | None) -> None:
         """Whose hits are shown"""
-        if self.editor and self.editor is not editor:
+        if self._watched is editor:
+            return
+        if self._watched:
             try:
-                self.editor.textChanged.disconnect(self._soon.start)
-            except (RuntimeError, TypeError):
+                self._watched.textChanged.disconnect(self._soon.start)
+                self._watched.set_hits([])
+            except (RuntimeError, TypeError):  # it was closed
                 pass
-            self.editor.set_hits([])
+        self._watched = editor
+        if editor:
+            editor.textChanged.connect(self._soon.start)
 
-    def attend(self, editor: CodeEditor) -> None:
-        """Another file is in front."""
-        self._watch(editor)
-        if self.editor is not editor or not self.isVisible():
-            self.editor = editor
+    def attend(self, editor: CodeEditor | None) -> None:
+        """Another file is in front, or none."""
+        if editor is None:
+            self.hide()
+        self._watch(editor if self.isVisible() else None)
+        self.editor = editor
         if self.isVisible():
             self.look()
 
     def open(self, editor: CodeEditor, replace: bool = False) -> None:
         self._watch(editor)
         self.editor = editor
-        try:
-            editor.textChanged.disconnect(self._soon.start)
-        except (RuntimeError, TypeError):
-            pass
-        editor.textChanged.connect(self._soon.start)
         sel = editor.textCursor().selectedText()
         if sel and "\u2029" not in sel:
             self.find.setText(sel)

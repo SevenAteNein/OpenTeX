@@ -11,7 +11,6 @@ from PySide6.QtCore import QFile, QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QPainter
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -48,7 +47,7 @@ from .dashboard import CARD, KINDS, _Grid, _scroll, pdf_thumbnail, template_pixm
 from .importbox import ImportBox
 from .motion import SmoothTabBar
 from .theme import Colors
-from .widgets import Dropdown, FadeLine, LogoLabel, Menu, TiltCard, icon
+from .widgets import Check, Dropdown, FadeLine, LogoLabel, Menu, TiltCard, icon
 
 ALL, BUILTIN, CUSTOM = "", "@builtin", "@custom"  # what is not a category
 INDENT = Qt.UserRole + 1
@@ -158,9 +157,9 @@ class TemplateForm(QDialog):
         boxes = QGridLayout()
         boxes.setHorizontalSpacing(22)
         boxes.setVerticalSpacing(7)
-        self.boxes: dict[str, QCheckBox] = {}
+        self.boxes: dict[str, Check] = {}
         for i, c in enumerate(tpl.open_categories()):
-            box = self.boxes[c["id"]] = QCheckBox(tr(c["label"]).replace("&", "&&"), checked=c["id"] in (into or []))
+            box = self.boxes[c["id"]] = Check(tr(c["label"]).replace("&", "&&"), checked=c["id"] in (into or []))
             boxes.addWidget(box, i // 2, i % 2)
         f.addRow(tr("Categories"), boxes)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -638,7 +637,7 @@ class NewProjectDialog(QDialog):
         self.search.clear()
         self._fill_categories(CUSTOM)
         self._select(card)
-        QTimer.singleShot(0, lambda: self.area.ensureWidgetVisible(card))
+        QTimer.singleShot(0, self, lambda: self.area.ensureWidgetVisible(card))
 
     def _remove(self, card: TiltCard) -> None:
         t = card.template

@@ -38,6 +38,7 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -46,10 +47,13 @@ from PySide6.QtWidgets import (
     QMenu,
     QSizePolicy,
     QSpinBox,
+    QStyle,
+    QStyleOptionButton,
     QToolButton,
     QWidget,
 )
 
+from . import native
 from .motion import Pill
 
 DATA = resources.files("opentex") / "data"
@@ -136,7 +140,36 @@ class LogoLabel(QWidget):
 def soft(win: QWidget) -> None:
     """A window that is only what its style sheet draws: otherwise its square corners show behind the round ones."""
     win.setWindowFlags(win.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-    win.setAttribute(Qt.WA_TranslucentBackground)
+    win.setAttribute(Qt.WA_TranslucentBackground, native.composited())
+
+
+class Check(QCheckBox):
+    """Its box is seen on a dark background, too: Qt's own has an edge that is darker than what it lies on."""
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self.setAttribute(Qt.WA_Hover)
+
+    def paintEvent(self, _ev):  # noqa: N802
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        style, pal, on = self.style(), self.palette(), self.isChecked()
+        box = QRectF(style.subElementRect(QStyle.SE_CheckBoxIndicator, opt, self)).adjusted(0.75, 0.75, -0.75, -0.75)
+        p = QPainter(self)
+        label = QStyleOptionButton(opt)
+        label.rect = style.subElementRect(QStyle.SE_CheckBoxContents, opt, self)
+        style.drawControl(QStyle.CE_CheckBoxLabel, label, p, self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setOpacity(1.0 if self.isEnabled() else 0.45)
+        accent = pal.color(QPalette.Link)
+        edge = accent if on or self.hasFocus() or self.underMouse() else pal.color(QPalette.PlaceholderText)
+        p.setPen(QPen(edge, 1.3))
+        p.setBrush(accent if on else pal.color(QPalette.Base))
+        p.drawRoundedRect(box, 3.5, 3.5)
+        if on:
+            p.setPen(QPen(pal.color(QPalette.BrightText), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            x, y, w, h = box.x(), box.y(), box.width(), box.height()
+            p.drawPolyline([QPointF(x + 0.24 * w, y + 0.53 * h), QPointF(x + 0.43 * w, y + 0.72 * h), QPointF(x + 0.77 * w, y + 0.31 * h)])
 
 
 class Menu(QMenu):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QPlainTextEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QPlainTextEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from opentex.core.comments import Comment
 from opentex.core.i18n import tr
@@ -12,6 +12,7 @@ from opentex.core.i18n import tr
 from .notes_panel import _plain, _short, when
 from .popover import Popover
 from .theme import Colors
+from .widgets import Check
 
 WIDE, HIGH = 300, 240
 
@@ -49,7 +50,7 @@ class TodoBox(Popover):
         self.text.setFixedSize(WIDE - 28, 64)  # its width is that of the box
         self.text.setTabChangesFocus(True)
         lay.addWidget(self.text)
-        self.private = QCheckBox(tr("Only for me"))
+        self.private = Check(tr("Only for me"))
         self.private.setToolTip(tr("Never sent to the people you co-work with, and left out of git"))
         lay.addWidget(self.private)
         foot = QHBoxLayout()
@@ -100,7 +101,7 @@ class TodoBox(Popover):
         self.text.setPlaceholderText(tr("Reply") if self.now else tr("Comment on this to-do"))
         if self.isVisible():
             self.settle()
-        QTimer.singleShot(0, self._to_the_end)
+        QTimer.singleShot(0, self, self._to_the_end)
 
     def _to_the_end(self) -> None:
         bar = self.scroll.verticalScrollBar()

@@ -2,6 +2,7 @@
 // iPadOS answers through a message handler, Android through a Java object. In a browser, the web version keeps files in
 // a database (shelf.js).
 import { shelf, table } from "./shelf.js";
+import { declared, decode, encode } from "./textfile.js";
 
 const ios = globalThis.webkit?.messageHandlers?.opentex;
 const android = globalThis.opentexAndroid;
@@ -95,14 +96,24 @@ export function base64(bytes) {
   return btoa(s);
 }
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-const utf8 = new TextDecoder();
+const ways = new Map(); // path → how a file is written that is not in plain UTF-8
+const usual = new Map(); // project → what its documents say that they are in
+const projectOf = (path) => path.split("/")[0];
 
 /** Paths are relative to the app's folder: "<project>/main.tex". */
 export const files = {
   list: () => call("list"),
   read: async (path) => bytes(await call("read", { path })),
-  text: async (path) => utf8.decode(await files.read(path)),
-  write: (path, content) => call("write", { path, data: base64(typeof content === "string" ? new TextEncoder().encode(content) : content) }),
+  text: async (path) => {
+    const { text, way } = decode(await files.read(path), usual.get(projectOf(path)));
+    if (/\.(tex|Rnw|Rtex)$/.test(path) && declared(text)) usual.set(projectOf(path), declared(text));
+    if (way) ways.set(path, way);
+    else ways.delete(path);
+    return text;
+  },
+  /** How it is written; undefined for plain UTF-8 */
+  way: (path) => ways.get(path),
+  write: (path, content) => call("write", { path, data: base64(typeof content === "string" ? encode(content, ways.get(path)) : content) }),
   move: (path, to) => call("move", { path, to }),
   remove: (path) => call("remove", { path }),
 };

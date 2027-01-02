@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterator
 
-from . import cloud
+from . import cloud, textfile
 from .latex import parse_magic_comments
 from .naming import title_in
 from .templates import ENGINES, Template, get_template, write_template
@@ -200,7 +200,7 @@ class Project:
         self.meta.updated = time.time()
         self.meta_dir.mkdir(exist_ok=True)
         if not self.undecided:  # a guess would count as what somebody has chosen
-            (self.meta_dir / META_FILE).write_text(json.dumps(asdict(self.meta), indent=2) + "\n", encoding="utf-8")
+            textfile.whole(self.meta_dir / META_FILE, json.dumps(asdict(self.meta), indent=2) + "\n")
         gi = self.meta_dir / ".gitignore"
         if not gi.exists():
             gi.write_text("build/\nhistory/\n", encoding="utf-8")
@@ -288,8 +288,16 @@ class Project:
     def tex_files(self) -> list[str]:
         return [f for f in self.files() if f.endswith(SOURCE_SUFFIXES) or f.lower().endswith(".tex")]
 
+    def encoding(self) -> str:
+        """What the main document says that its files are written in; nothing if it says nothing"""
+        try:
+            with open(self.main_path, "rb") as f:
+                return textfile.declared(f.read(20000).decode("latin_1"))
+        except OSError:
+            return ""
+
     def read_text(self, rel: str) -> str:
-        return (self.root / rel).read_text(encoding="utf-8", errors="replace")
+        return textfile.read(self.root / rel, self.encoding())
 
     def glance(self, rel: str) -> str | None:
         """The same, but None at once where the file is only online or cannot be read."""
@@ -303,7 +311,7 @@ class Project:
     def write_text(self, rel: str, content: str) -> None:
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content, encoding="utf-8", newline="")
+        textfile.write(p, content, self.encoding())
 
     def effective_engine(self) -> str:
         """`% !TEX program = …` in the main file wins over the project setting."""
@@ -349,7 +357,7 @@ def format_of(path: Path, otherwise: str = "latex") -> str:
     if path.suffix in OTHER_FORMATS:
         return OTHER_FORMATS[path.suffix]
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")[:20000]
+        text = textfile.read(path)[:20000]
     except OSError:
         return otherwise
     if m := _CLASS.search(text):
@@ -371,7 +379,7 @@ def detect_main_file(root: Path) -> str | None:
     for rel in names:
         if rel.endswith(SOURCE_SUFFIXES) and not cloud.away(root / rel):
             try:
-                texts[rel] = (root / rel).read_text(encoding="utf-8", errors="replace")
+                texts[rel] = textfile.read(root / rel)
             except OSError:
                 continue
     named, parts, cands = set(), set(), []
@@ -416,7 +424,7 @@ def guess_main_file(root: Path) -> str | None:
 
 def detect_engine(main: Path) -> str | None:
     try:
-        text = main.read_text(encoding="utf-8", errors="replace")[:20000]
+        text = textfile.read(main)[:20000]
     except OSError:
         return None
     if prog := _program(parse_magic_comments(text).get("program", "").strip().lower()):

@@ -8,7 +8,6 @@ import time
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -28,6 +27,7 @@ from opentex.core.comments import Comment
 from opentex.core.i18n import tr
 
 from .theme import Colors, mono_family
+from .widgets import Check
 
 
 def when(t: float) -> str:
@@ -97,7 +97,7 @@ class NotesPanel(QWidget):
         self.text.setFixedHeight(84)
         self.text.setTabChangesFocus(True)
         cl.addWidget(self.text)
-        self.private = QCheckBox(tr("Only for me"))
+        self.private = Check(tr("Only for me"))
         self.private.setToolTip(tr("Never sent to the people you co-work with, and left out of git"))
         cl.addWidget(self.private)
         row = QHBoxLayout()

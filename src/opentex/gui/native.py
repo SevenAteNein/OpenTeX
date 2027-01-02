@@ -100,6 +100,28 @@ def name_in_dock(name: str) -> None:
         pass
 
 
+@cache
+def composited() -> bool:
+    """Whether windows can be translucent. On X11, that needs a program of its own, which not everyone runs."""
+    if QGuiApplication.platformName() != "xcb":
+        return True
+    try:
+        x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        x.XOpenDisplay.restype, x.XOpenDisplay.argtypes = c_void_p, [c_char_p]
+        x.XDefaultScreen.argtypes = x.XCloseDisplay.argtypes = [c_void_p]
+        x.XInternAtom.restype, x.XInternAtom.argtypes = c_ulong, [c_void_p, c_char_p, ctypes.c_int]
+        x.XGetSelectionOwner.restype, x.XGetSelectionOwner.argtypes = c_ulong, [c_void_p, c_ulong]
+        display = x.XOpenDisplay(None)
+        if not display:
+            return True
+        try:
+            return bool(x.XGetSelectionOwner(display, x.XInternAtom(display, b"_NET_WM_CM_S%d" % x.XDefaultScreen(display), 0)))
+        finally:
+            x.XCloseDisplay(display)
+    except (OSError, AttributeError):
+        return True
+
+
 def extend(window) -> str:
     """Before a window is shown: let it reach up behind its buttons, without a bar of the system's. Needs
     Qt 6.9. Returns the platform where that is so, else nothing."""

@@ -517,7 +517,7 @@ class PdfView(QWidget):
             self.vbox.addWidget(pg, 0, Qt.AlignHCenter)
             self.pages.append(pg)
         if self.fit_width:
-            QTimer.singleShot(0, self.fit_to_width)
+            QTimer.singleShot(0, self, self.fit_to_width)
         self._show_cogs()
         QTimer.singleShot(30, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
@@ -562,7 +562,7 @@ class PdfView(QWidget):
         self.zoom = max(0.2, min(6.0, z))
         for p in self.pages:
             p.invalidate()
-        QTimer.singleShot(0, lambda: vbar.setValue(int(frac * vbar.maximum())))
+        QTimer.singleShot(0, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
 
     def zoom_at(self, z: float, at: QPointF) -> None:
@@ -620,7 +620,7 @@ class PdfView(QWidget):
         super().resizeEvent(ev)
         self._show_cogs()
         if self.fit_width and self.renderer:
-            QTimer.singleShot(0, self.fit_to_width)
+            QTimer.singleShot(0, self, self.fit_to_width)
 
     # ── selecting text ──
 

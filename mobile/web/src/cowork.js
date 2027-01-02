@@ -6,6 +6,7 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { base64, bytes } from "./host.js";
 import * as ot from "./ot.js";
 import { isText } from "./project.js";
+import { decode } from "./textfile.js";
 
 const VERSION = 1;
 const MAX_FILE = 20 * 1024 * 1024;
@@ -181,7 +182,7 @@ class Session {
   async content(path) {
     const raw = await this.disk.read(path);
     if (raw.length > MAX_FILE) return null;
-    return isText(path) ? { text: normal(new TextDecoder().decode(raw)) } : { b64: base64(raw) };
+    return isText(path) ? { text: normal(decode(raw).text) } : { b64: base64(raw) };
   }
   /** A file that a peer sent, as bytes for the disk; null if it isn't acceptable */
   take(m) {

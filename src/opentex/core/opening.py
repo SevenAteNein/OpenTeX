@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
+from . import textfile
 from .project import META_DIR, META_FILE, OTHER_FORMATS, SOURCE_SUFFIXES, Project, detect_engine, format_of, unique_dir
 
 
@@ -23,7 +24,7 @@ def is_crowded(folder: Path, common: list[Path]) -> bool:
 def _lead(project: Project, name: str) -> None:
     """In a folder that was no project until now, the file that was opened is the main one, if it can be."""
     path = project.root / name
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = textfile.read(path)
     if path.suffix in OTHER_FORMATS or (path.suffix in SOURCE_SUFFIXES and re.search(r"\\(?:documentclass|starttext)\b", text)):
         project.meta.main = name
         project.meta.format = format_of(path)

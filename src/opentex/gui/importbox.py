@@ -141,7 +141,7 @@ class ImportBox(QWidget):
             return
         self._say("")
         self.drawer.slide(True)
-        QTimer.singleShot(0, self.link.setFocus)
+        QTimer.singleShot(0, self, self.link.setFocus)
 
     def fetch(self) -> None:
         if not self.link.text().strip() or not self.link.isEnabled():

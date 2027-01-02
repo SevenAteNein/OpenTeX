@@ -1,3 +1,4 @@
+import { encode } from "./textfile.js";
 import { bytes } from "./host.js";
 import { NotStarted } from "./trouble.js";
 
@@ -83,7 +84,7 @@ export async function compile(sources, main, engine, say) {
         done({ pdf: data.pdf?.length ? data.pdf : null, synctex: data.synctex?.length ? data.synctex : null, log: run?.log ?? data.log, partly: bibtex && !ask.bibtex });
       }
     };
-    let ask = { files: all, main_tex_path: main, bibtex, biber: biblatex, makeindex: null, rerun: true, verbose: "silent", driver: DRIVERS[engine] ?? DRIVERS.pdflatex };
+    let ask = { files: all.map(({ path, contents, way }) => ({ path, contents: way && typeof contents === "string" ? encode(contents, way) : contents })), main_tex_path: main, bibtex, biber: biblatex, makeindex: null, rerun: true, verbose: "silent", driver: DRIVERS[engine] ?? DRIVERS.pdflatex };
     worker.postMessage(ask);
   });
 }

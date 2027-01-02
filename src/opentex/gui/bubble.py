@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPainterPathStroker, QPen, QRegion
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QLabel, QTabBar, QVBoxLayout, QWidget
 
+from . import native
 from .motion import fade_in
 from .theme import Colors
 
@@ -66,6 +67,17 @@ def draw(p: QPainter, path: QPainterPath, fill: str, line: str, edge: float, dar
     p.setBrush(QColor(fill))
     p.setPen(QPen(QColor(line), edge, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     p.drawPath(path)
+
+
+def trim(window: QWidget, path: QPainterPath) -> None:
+    """Without a compositor, as with some window managers on Linux, nothing is translucent: cut away what would be black."""
+    if native.composited():
+        return
+    line = QPainterPathStroker()
+    line.setWidth(2)
+    mask = QRegion(path.united(line.createStroke(path)).toFillPolygon().toPolygon())
+    if window.mask() != mask:
+        window.setMask(mask)
 
 
 def shape(size: QSize, side: str, tip: float, arrow: float, radius: float, edge: float) -> QPainterPath:
@@ -133,11 +145,13 @@ class Tip(QWidget):
         self.move(spot.topLeft())
 
     def paintEvent(self, _ev):  # noqa: N802
+        path = outline(self.size(), self.side, self.tip, self.ARROW, self.RADIUS, self.EDGE)
+        trim(self, path)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setBrush(QColor(self.c.surface2))
         p.setPen(QPen(QColor(self.c.faint), self.EDGE, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPath(outline(self.size(), self.side, self.tip, self.ARROW, self.RADIUS, self.EDGE))
+        p.drawPath(path)
 
 
 class Tips(QObject):

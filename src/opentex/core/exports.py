@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from . import asciimath, drawings, readers, rewrite, tree
+from . import asciimath, drawings, readers, rewrite, textfile, tree
 from .i18n import ntr, tr
 from .outline_yaml import as_yaml
 from .project import SOURCE_SUFFIXES, Project
@@ -164,7 +164,7 @@ def _draw(drawn: drawings.Drawings, sources: list[Path]) -> None:
         return
     made = drawn.pictures(list(range(1, len(drawn.codes) + 1)), "latex")
     for source in sources:
-        text = source.read_text(encoding="utf-8", errors="replace")
+        text = textfile.read(source)
         for n, file in made.items():
             wide = "[width=\\linewidth]" if file and drawn.is_wide(file) else ""
             shown = f"\\includegraphics{wide}{{{(drawn.folder / file).as_posix()}}}" if file else drawn.codes[n - 1]
@@ -178,7 +178,7 @@ def _all_text(main: Path, seen: set[Path] | None = None) -> str:
     if main in seen or not main.is_file():
         return ""
     seen.add(main)
-    text = re.sub(r"(?<!\\)%.*", "", main.read_text(encoding="utf-8", errors="replace"))
+    text = re.sub(r"(?<!\\)%.*", "", textfile.read(main))
     root = min((p.parent for p in seen), key=lambda p: len(p.parts))
     for name in re.findall(r"\\(?:input|include|subfile)\s*\{([^{}]+)\}", text):
         text += _all_text(root / (name if name.endswith(SOURCE_SUFFIXES) else name + ".tex"), seen)
@@ -387,7 +387,7 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
         if language in ("context", "plain"):
             copy = copies / "main.tex"
             copies.mkdir()
-            whole = tree.whole(main.read_text(encoding="utf-8", errors="replace"), main.parent, project.root)
+            whole = tree.whole(textfile.read(main), main.parent, project.root)
             text, unknown = readers.read(whole if fmt in FORMULAS else drawn.take_other(whole, language), language)
             copy.write_text(text, encoding="utf-8", newline="")
             lost += tree.named(unknown)
@@ -404,7 +404,7 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
                     (copies / rel).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(project.root / rel, copies / rel)
             sources = [copy]
-            text = tree.whole(copy.read_text(encoding="utf-8", errors="replace"), copy.parent, copies)
+            text = tree.whole(textfile.read(copy), copy.parent, copies)
             slides = bool(re.search(r"\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}", text))
             copy.write_text(tree.prepare_latex(text, None if fmt in FORMULAS else drawn.take), encoding="utf-8", newline="")
         _draw(drawn, sources)
@@ -413,7 +413,7 @@ def _export_text(project: Project, made: Path, fmt: str) -> list[str]:
         for named in re.findall(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}", tex):
             folders += [main.parent / p for p in re.findall(r"\{([^{}]*)\}", named)]
         for source in sources:
-            text = source.read_text(encoding="utf-8", errors="replace")
+            text = textfile.read(source)
             text = _ease(text, folders, work)
             source.write_text(text, encoding="utf-8", newline="")
         heading = rewrite.in_language(rewrite.REFERENCES, tex, "References")

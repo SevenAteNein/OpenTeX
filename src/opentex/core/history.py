@@ -11,6 +11,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import textfile
 from .project import IGNORED_DIRS, Project, is_text_file
 
 
@@ -59,10 +60,10 @@ def list_versions(project: Project) -> list[Version]:
     return out
 
 
-def version_text(version: Version, rel: str) -> str | None:
+def version_text(version: Version, rel: str, project_encoding: str = "") -> str | None:
     with zipfile.ZipFile(version.path) as zf:
         try:
-            return zf.read(rel).decode("utf-8", errors="replace")
+            return textfile.decode(zf.read(rel), project_encoding)
         except KeyError:
             return None
 
@@ -75,9 +76,9 @@ def diff_version(project: Project, version: Version) -> str:
         for rel in sorted(old | set(project.files())):
             if not is_text_file(rel):
                 continue
-            a = zf.read(rel).decode("utf-8", "replace").splitlines(keepends=True) if rel in old else []
+            a = textfile.decode(zf.read(rel), project.encoding()).splitlines(keepends=True) if rel in old else []
             b_path = project.root / rel
-            b = b_path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True) if b_path.is_file() else []
+            b = textfile.read(b_path, project.encoding()).splitlines(keepends=True) if b_path.is_file() else []
             chunks.extend(difflib.unified_diff(a, b, f"{version.id}/{rel}", f"current/{rel}"))
     return "".join(chunks)
 

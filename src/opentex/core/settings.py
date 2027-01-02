@@ -7,6 +7,7 @@ import secrets
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import textfile
 from .paths import config_dir, default_projects_dir
 
 LIVE = 1.5  # seconds: what one run may take for compiling while someone types
@@ -93,7 +94,7 @@ class Settings:
     def save(self) -> None:
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+        textfile.whole(p, json.dumps(asdict(self), indent=2) + "\n")
 
     def who(self) -> str:
         if not self.person:

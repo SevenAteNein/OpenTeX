@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import cloud, ot
+from . import cloud, ot, textfile
 from .project import Project, detect_main_file, is_text_file
 
 KEEP = 400  # entries
@@ -401,7 +401,7 @@ class Provenance:
             st = path.stat()
             if st.st_size > LARGEST or cloud.away(path):
                 return None
-            text = normal(path.read_text(encoding="utf-8", errors="replace"))
+            text = normal(textfile.read(path, self.p.encoding()))
         except OSError:
             return None
         self._stamps[rel] = (st.st_mtime_ns, st.st_size)
@@ -455,7 +455,7 @@ class Provenance:
             to = dest / rel
             if text is not None and dest.resolve() in to.resolve().parents:
                 to.parent.mkdir(parents=True, exist_ok=True)
-                to.write_text(text, encoding="utf-8", newline="")
+                textfile.write(to, text, self.p.encoding(), like=self.p.root / rel)
         copy = Project(dest)
         meta = asdict(self.p.meta)
         copy.meta = type(self.p.meta).from_dict(meta)

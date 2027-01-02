@@ -315,6 +315,7 @@ def test_the_palette_in_the_column(window):
     assert page.list.count() == 1
     hidden = window.workspace.left.isHidden()
     QTest.keyClick(page.query, Qt.Key_Return)
+    QTest.qWait(1)  # it runs once the palette is closed
     assert window.workspace.left.isHidden() != hidden and window.side.isHidden()
     window.a_quick.trigger()
     page = window.side.page

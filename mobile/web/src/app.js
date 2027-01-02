@@ -424,7 +424,7 @@ async function compiled(quiet) {
     for (const f of open.names) {
       const contents = await (P.isText(f) ? files.text : files.read)(`${id}/${f}`);
       if (typeof contents === "string") texts.set(f, contents);
-      sources.push({ path: f, contents: typeof contents === "string" && /\.(tex|Rnw|Rtex)$/.test(f) ? commentOutTodos(P.commentOutMagic(contents)) : contents });
+      sources.push({ path: f, contents: typeof contents === "string" && /\.(tex|Rnw|Rtex)$/.test(f) ? commentOutTodos(P.commentOutMagic(contents)) : contents, way: files.way(`${id}/${f}`) });
     }
     const start = performance.now();
     const isTypst = P.isTypst(meta.main);
@@ -1383,7 +1383,7 @@ function present() {
 const diskOf = (id) => ({
   list: async () => (await files.list()).filter((f) => f.path.startsWith(id + "/")).map((f) => ({ ...f, path: f.path.slice(id.length + 1) })),
   read: (path) => files.read(`${id}/${path}`),
-  write: (path, data) => files.write(`${id}/${path}`, data),
+  write: (path, data) => files.write(`${id}/${path}`, files.way(`${id}/${path}`) && P.isText(path) ? new TextDecoder().decode(data) : data),
 });
 /** What a session tells. `mine` says whether it is the one that goes on here. */
 const listener = (mine) => ({

@@ -10,6 +10,8 @@ import os
 import sys
 from pathlib import Path
 
+from . import textfile
+
 F_GETPATH = 50  # of macOS
 
 
@@ -133,7 +135,7 @@ def newest_like(root: Path, files: list[str], open_: set[str], rel: str, text: s
     its.sort(key=lambda f: -_born(root / f))
     for f in its[:5]:
         try:
-            other = (root / f).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+            other = textfile.read(root / f).replace("\r\n", "\n")
         except OSError:
             continue
         if other == text or difflib.SequenceMatcher(None, other[:6000], text[:6000], autojunk=False).quick_ratio() > 0.9 and abs(len(other) - len(text)) < 0.3 * max(len(text), 1):

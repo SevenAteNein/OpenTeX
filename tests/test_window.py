@@ -390,6 +390,7 @@ def test_export_from_the_toolbar(window, monkeypatch, tmp_path):
         at = getattr(pop, column)
         QTest.mouseClick(at.viewport(), Qt.LeftButton, pos=at.visualItemRect(at.item(row)).center())
         assert not pop.isVisible()
+        QTest.qWait(1)
     assert wanted == [FORMATS[1], "tar.gz", "asciimath"]
     monkeypatch.undo()
     said = []

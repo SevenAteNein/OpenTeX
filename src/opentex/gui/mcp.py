@@ -369,7 +369,7 @@ class McpHost(QObject):
             raise ToolError(f"{rel!r} exists already. Use edit_file.")
         ws.distrust()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(normal(a["text"]), encoding="utf-8", newline="")
+        ws.project.write_text(rel, normal(a["text"]))
         ws.prov.added([rel], self._who())
         ws.rebuild_index()
         ws.refresh_totals()

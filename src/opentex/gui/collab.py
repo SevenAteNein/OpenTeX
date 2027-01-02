@@ -34,7 +34,7 @@ from time import monotonic, time
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, QTcpServer, QTcpSocket
 
-from opentex.core import dialogue, ot
+from opentex.core import dialogue, ot, textfile
 from opentex.core.comments import clean_text
 from opentex.core.i18n import N, tr
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
@@ -343,7 +343,7 @@ class Session(QObject):
         if len(raw) > MAX_FILE:
             return None
         if is_text_file(rel):
-            return {"text": normal(raw.decode("utf-8", errors="replace"))}
+            return {"text": normal(textfile.decode(raw, self.project.encoding()))}
         return {"b64": base64.b64encode(raw).decode()}
 
     def write(self, rel: str, data: bytes) -> bool:
@@ -355,8 +355,15 @@ class Session(QObject):
         self._stamps[rel] = self._stamp(rel)
         return True
 
+    def _bytes(self, rel: str) -> bytes:
+        """A text that is shared, in the encoding that its file has here"""
+        if self.project is None:
+            return self.texts[rel].encode("utf-8", "replace")
+        path = inside(self.project.root, rel)
+        return textfile.encode(self.texts[rel], path.read_bytes() if path and path.is_file() else None, self.project.encoding())[0]
+
     def write_text(self, rel: str) -> None:
-        self.write(rel, self.texts[rel].encode("utf-8", "replace"))
+        self.write(rel, self._bytes(rel))
 
     def _accept_file(self, msg: dict) -> str | None:
         """Store a file that a peer sent. Returns its name if it was acceptable."""
@@ -365,7 +372,7 @@ class Session(QObject):
             return None
         if isinstance(msg.get("text"), str) and is_text_file(rel) and len(msg["text"]) <= MAX_FILE:
             self.texts[rel] = normal(msg["text"])
-            data = self.texts[rel].encode("utf-8", "replace")
+            data = self._bytes(rel)
         elif isinstance(msg.get("b64"), str) and not is_text_file(rel):
             try:
                 data = base64.b64decode(msg["b64"], validate=True)

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 
-from . import authors, drawings, readers, rewrite, tree, writers
+from . import authors, drawings, readers, rewrite, textfile, tree, writers
 from .compiler import program, tool_env
 from .dialects import changed_class, fits, with_class
 from .i18n import ntr, tr
@@ -118,7 +118,7 @@ def _preamble(tex: str, folder: Path) -> str:
     for name in re.findall(r"\\(?:input|include)\{([^}]+)\}", preamble):
         part = folder / (name if name.endswith(".tex") else name + ".tex")
         if part.is_file():
-            preamble += re.sub(r"(?<!\\)%.*", "", part.read_text(encoding="utf-8", errors="replace"))
+            preamble += re.sub(r"(?<!\\)%.*", "", textfile.read(part))
     return preamble
 
 
@@ -237,7 +237,7 @@ def _beside(text: str, folder: Path, work: Path) -> None:
         if ".." in Path(name).parts or Path(name).is_absolute() or copy.exists() or not source.is_file():
             continue
         copy.parent.mkdir(parents=True, exist_ok=True)
-        part = source.read_text(encoding="utf-8", errors="replace")
+        part = textfile.read(source)
         copy.write_text(part, encoding="utf-8", newline="")
         _beside(part, source.parent, copy.parent)
 
@@ -399,7 +399,7 @@ def _step(source: Path, target: Path, root: Path, a: str = "", b: str = "", fmt:
     """Translate one file into another. Returns what did not come along, if that is known."""
     a, b = a or family_of(source.name), b or family_of(target.name)
     if (a, b) == ("tex", "texmacs"):
-        text = source.read_text(encoding="utf-8", errors="replace")
+        text = textfile.read(source)
         drawn, gone = drawings.Drawings(target.parent, target.stem), []
         shown = drawn.take(tree.whole(text, source.parent, root))
         if drawn.codes:
@@ -428,7 +428,7 @@ def _step(source: Path, target: Path, root: Path, a: str = "", b: str = "", fmt:
         _from_texmacs(source, target)
         if target.is_file():
             drawn = drawings.Drawings(target.parent, target.stem)
-            text = drawn.take(target.read_text(encoding="utf-8", errors="replace"))
+            text = drawn.take(textfile.read(target))
             if drawn.codes:
                 target.write_text(drawn.into_latex(text), encoding="utf-8", newline="")
     else:
@@ -456,7 +456,7 @@ def _through_tree(source: Path, target: Path, root: Path, a: str, b: str, fmt: s
     lost: list[str] = []
     folder = source.parent
     drawn = drawings.Drawings(target.parent, target.stem)
-    text = _texmacs_as_latex(source) if a == "texmacs" else source.read_text(encoding="utf-8", errors="replace")
+    text = _texmacs_as_latex(source) if a == "texmacs" else textfile.read(source)
     if a == "typst":
         doc = _read_typst(text, folder, work, drawn)
     else:
@@ -487,7 +487,7 @@ def _through_tree(source: Path, target: Path, root: Path, a: str, b: str, fmt: s
 def _to_texmacs(source: Path, target: Path, tex: str | None = None) -> None:
     """`tex` is what the source says, if it is not to be read as it is."""
     eased = source.with_name(".opentex-eased.tex")
-    tex = source.read_text(encoding="utf-8", errors="replace") if tex is None else tex
+    tex = textfile.read(source) if tex is None else tex
     if re.match("ams|aom", authors.class_of(tex)) and any(a.detailed for a in authors.read(tex)[0]):
         tex = changed_class(tex, "latex")  # its own style for AMS-LaTeX prints errors where addresses belong
     try:
@@ -543,7 +543,7 @@ def _from_texmacs(source: Path, target: Path) -> None:
         if copy != source:
             copy.unlink(missing_ok=True)
     if target.is_file():
-        tex = tree.clean_texmacs(target.read_text(encoding="utf-8", errors="replace"))
+        tex = tree.clean_texmacs(textfile.read(target))
         if m := re.search(rb"<\\?bibliography\|[^|<>]*\|(?:tm-)?([\w-]+)\|([^|<>\s][^|<>]*)>", tm):  # only what it made of the list came along
             name = re.sub(r"\.bib$", "", m[2].decode("utf-8", "replace"))
             ours = f"\\bibliographystyle{{{m[1].decode()}}}\n\\bibliography{{{name}}}"

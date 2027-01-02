@@ -140,7 +140,7 @@ class TitleText(QWidget):
         wide = min(g.width(), max(260, self.title.fontMetrics().horizontalAdvance(self.title.text()) + 60))
         self.field.setFont(self.title.font())
         self.field.setText(self.title.text())
-        self.field.setGeometry(g.center().x() - wide // 2, max(0, g.center().y() - 14), wide, 28)
+        self.field.setGeometry(g.center().x() - wide // 2, g.top() - 2, wide, g.height() + 2)  # the path below it stays in view
         self.field.show()
         self.field.raise_()
         self.field.setFocus()
@@ -201,6 +201,7 @@ FOLLOW = QSize(28, 20)  # binoculars and a cursor side by side: wider than the o
 
 class MainWindow(QMainWindow):
     _shown = False
+    _folded: Workspace | None = None  # whose sidebar is hidden for want of room
     joined = ""  # "cocoa" or "windows": the window's buttons are within the title row
 
     def __init__(self, settings: Settings, app: QApplication):
@@ -457,7 +458,7 @@ class MainWindow(QMainWindow):
             m.addAction(a)
         m.addSeparator()
         for topic in TOPICS:
-            m.addAction(self._act(tr(topic), lambda topic=topic: self.show_help(topic)))
+            m.addAction(self._act(tr(topic), lambda _=False, topic=topic: self.show_help(topic)))
         m.addSeparator()
         m.addAction(self.a_about)
 
@@ -718,15 +719,26 @@ class MainWindow(QMainWindow):
         self.a_ai.setChecked(True)
         self.ai_panel.explain_issue(d)
 
+    ROOM = 900  # what the sidebar, the editor, and the PDF need together, before two columns stand to the right of them
+
     def _slide_dock(self, dock: QDockWidget, on: bool) -> None:
         """Like the sidebar and the command palette, which are no docks."""
         if on != dock.isHidden():
             return
+        if on and not dock.isFloating() and not self.side.isHidden() and self.dockWidgetArea(dock) == Qt.RightDockWidgetArea:
+            if self.stack.width() - dock.sizeHint().width() < self.ROOM:
+                self._close_side()
         side = self.dockWidgetArea(dock)
         beside = [d for d in self.docks if d is not dock and d.isVisible() and not d.isFloating()]
 
         def do():
+            if on and not dock.isFloating():  # before it comes, or the window would have to grow for it
+                self._fold_sidebar(max(dock.width(), dock.sizeHint().width()))
+                if self.workspace:
+                    self.workspace.settle()
             dock.setVisible(on)
+            QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+            self._fold_sidebar()
             for _ in range(3):  # each may make the next necessary
                 QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
             if self.workspace:
@@ -935,11 +947,27 @@ class MainWindow(QMainWindow):
             self.formula_window.raise_()
             self.formula_window.activateWindow()
             return
+        if self.formula_window:
+            self.formula_window.deleteLater()
         self.formula_window = FormulaEditor(ed, self._dialect(ed), self.colors, self, self.settings)
         if self.b_formula.isVisible():
             self.formula_window.attach(self.b_formula)
         else:
             self.formula_window.show()
+
+    def _let_go(self, ed=None) -> None:
+        """This file is being closed, or all are: nobody can change it any more."""
+        if self.asset_window and (ed is None or self.asset_window.target is ed):
+            self.asset_window.close()
+            self.asset_window.deleteLater()
+            self.asset_window = None
+        if self.formula_window and (ed is None or self.formula_window.target is ed):
+            if ed is None or self.formula_window.isHidden():
+                self.formula_window.close()
+                self.formula_window.deleteLater()
+                self.formula_window = None
+            else:
+                self.formula_window.target = None  # the formula is not lost: another file can have it
 
     def assets(self) -> None:
         """Figures, tables, and ornaments: the one at the cursor, or a new one"""
@@ -950,6 +978,8 @@ class MainWindow(QMainWindow):
             self.asset_window.raise_()
             self.asset_window.activateWindow()
             return
+        if self.asset_window:
+            self.asset_window.deleteLater()
         self.asset_window = AssetWizard(ed, self.workspace, self.colors, self, self._dialect(ed))
         if self.b_assets.isVisible():
             self.asset_window.attach(self.b_assets)
@@ -1101,6 +1131,7 @@ class MainWindow(QMainWindow):
         self.workspace.status.connect(lambda m: self.workspace and self.workspace.flash(m))
         self.workspace.title_changed.connect(self._sync_ui)
         self.workspace.moved.connect(self._moved)
+        self.workspace.closing.connect(self._let_go)
         self.workspace.layout_changed.connect(self._layout_changed)
         self.workspace.undo_changed.connect(self._show_undo)
         self.auto_status.set_state("ok")
@@ -1226,6 +1257,9 @@ class MainWindow(QMainWindow):
         if not self.workspace:
             return
         self.ask_name()
+        if not self.workspace:
+            return
+        self._let_go()
         self.registry.emit("project-closed", self.workspace)
         self.workspace.shutdown()
 
@@ -1374,7 +1408,7 @@ class MainWindow(QMainWindow):
 
     def _show_exports(self) -> None:
         pop = ExportPopover(self.colors, self)
-        pop.chosen.connect(self.exporter.ask)
+        pop.chosen.connect(lambda fmt: QTimer.singleShot(0, self, lambda: self.exporter.ask(fmt)))  # its dialog closes the popover
         pop.show_below(self.toolbar.widgetForAction(self.a_share) or self.toolbar)
 
     def _exports_menu(self, menu: QMenu) -> QMenu:
@@ -1422,8 +1456,9 @@ class MainWindow(QMainWindow):
             pop.changed.connect(self.workspace.refresh_generated)
             pop.changed.connect(self._sync_ui)
             pop.changed.connect(self.workspace.options_changed)
-            pop.format_wanted.connect(self.change_format)
-            pop.class_wanted.connect(self._offer_class)
+            # Later: a question closes the popover, which then must not be in the middle of telling us.
+            pop.format_wanted.connect(self.change_format, Qt.QueuedConnection)
+            pop.class_wanted.connect(self._offer_class, Qt.QueuedConnection)
             pop.format.setEnabled(self.workspace.translation is None)
             pop.show_below(self.toolbar.widgetForAction(self.a_options) or self.toolbar)
 
@@ -1685,6 +1720,10 @@ class MainWindow(QMainWindow):
 
     def _open_side(self, page, title: str) -> None:
         """`page()` makes what it shows from now on."""
+        if self.side.isHidden() and self.stack.width() - 380 < self.ROOM:
+            for dock in self.docks:
+                if dock.isVisible() and not dock.isFloating() and self.dockWidgetArea(dock) == Qt.RightDockWidgetArea:
+                    dock.hide()
         old = self.side.take() if not self.side.isHidden() else None
         if old is not None and old is not self.form:
             old.deleteLater()
@@ -1715,6 +1754,18 @@ class MainWindow(QMainWindow):
         if self.ed:
             self.ed.setFocus()
 
+    def _fold_sidebar(self, coming: int = 0) -> None:
+        """In a small window, the sidebar makes room for what opens at the right edge, and comes back after it."""
+        ws = self.workspace
+        beside = coming or not self.side.isHidden() or any(d.isVisible() and not d.isFloating() for d in self.docks)
+        if ws and beside and not ws.left.isHidden() and self.stack.width() - coming < self.ROOM - 100:
+            ws.left.hide()
+            self._folded = ws
+        elif not beside:
+            if ws and self._folded is ws:
+                ws.left.show()
+            self._folded = None
+
     def _slide_side(self, do) -> None:
         def change():
             do()
@@ -1722,6 +1773,7 @@ class MainWindow(QMainWindow):
                 wide = max(self.side.minimumWidth(), 380)
                 self.split.setSizes([max(1, self.split.width() - wide - 1), wide])
             QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
+            self._fold_sidebar()
             if self.workspace:
                 self.workspace.settle()
 
@@ -1773,8 +1825,12 @@ class MainWindow(QMainWindow):
             return
         page = CommandPalette(entries, hint, self.colors)
         page.kind = kind
-        page.chosen.connect(lambda e: (self._close_side(), e.run()))
+        page.chosen.connect(self._run_entry)
         self._open_side(lambda: page, title)
+
+    def _run_entry(self, entry: PaletteEntry) -> None:
+        self._close_side()
+        QTimer.singleShot(0, self, entry.run)  # it may ask something, and the palette, which is still telling us, would be gone then
 
     def quick_open(self):
         if not self.workspace:

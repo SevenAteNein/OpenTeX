@@ -53,7 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import autosave, cloud, roles, synctex
+from opentex.core import autosave, cloud, roles, synctex, textfile
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
@@ -184,6 +184,7 @@ class Workspace(QWidget):
     compiled = Signal(object)
     saved = Signal()
     title_changed = Signal()
+    closing = Signal(object)  # this editor
     moved = Signal(object)  # the project's folder, to this path
     layout_changed = Signal(int)
     undo_changed = Signal()
@@ -636,7 +637,7 @@ class Workspace(QWidget):
             s = self.settings
             ed.apply_settings(s.editor_font, s.editor_font_size, s.word_wrap, s.tab_width, s.auto_close_brackets)
             shared = self.session.texts.get(rel) if self.session else None
-            ed.setPlainText(path.read_text(encoding="utf-8", errors="replace") if shared is None else shared)
+            ed.setPlainText(textfile.read(path, self.project.encoding()) if shared is None else shared)
             ed.document().setModified(False)
             ed.document().modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
             ed.textChanged.connect(lambda e=ed: self._on_text_changed(e))
@@ -659,7 +660,7 @@ class Workspace(QWidget):
             ed.text_replaced.connect(lambda e=ed: self._place_comments(e))
             self._place_comments(ed)
         if line:
-            QTimer.singleShot(0, lambda: ed.go_to_line(line))
+            QTimer.singleShot(0, ed, lambda: ed.go_to_line(line))
         return ed
 
     def _add_tab(self, w: QWidget, rel: str) -> None:
@@ -701,7 +702,7 @@ class Workspace(QWidget):
     def _texmacs_saved(self, path: Path) -> None:
         self.refresh_totals()
         try:
-            self.prov.wrote(self.rel(path), path.read_text(encoding="utf-8", errors="replace"), self._me())
+            self.prov.wrote(self.rel(path), textfile.read(path, self.project.encoding()), self._me())
         except OSError:
             pass
 
@@ -743,6 +744,7 @@ class Workspace(QWidget):
 
     def close_tab(self, i: int) -> bool:
         ed = self.tabs.widget(i)
+        self.closing.emit(ed)
         if isinstance(ed, CodeEditor) and ed.document().isModified():
             self.save_editor(ed)
         if isinstance(ed, TexmacsPage):
@@ -760,8 +762,7 @@ class Workspace(QWidget):
     def _tab_changed(self, _i):
         self._show_panes()
         ed = self.current_editor()
-        if ed:
-            self.findbar.attend(ed)
+        self.findbar.attend(ed)
         self.position.moved(own=False)
         self.proxy.current = self.made.current = self.current_rel()
         self.tree.viewport().update()
@@ -785,10 +786,15 @@ class Workspace(QWidget):
             return
         try:
             ed.path.parent.mkdir(parents=True, exist_ok=True)
-            ed.path.write_text(ed.text(), encoding="utf-8", newline="")
+            was, letter = textfile.write(ed.path, ed.text(), self.project.encoding())
         except OSError as e:
             self.flash(tr("Could not save {name}: {error}", name=ed.path.name, error=e.strerror or e), 15000)
             return
+        if was:
+            self.flash(
+                tr("{name} is in UTF-8 now: {old} has no “{letter}”. If TeX shows wrong letters, change the option of inputenc to utf8.", name=ed.path.name, old=was, letter=letter),
+                20000,
+            )
         if f := self._followed.get(ed):
             f.grasp(ed.path)
         self._touched = True
@@ -881,7 +887,7 @@ class Workspace(QWidget):
             return
         text, changed = ed.text(), ed.document().isModified()
         if changed:
-            to.write_text(text, encoding="utf-8", newline="")
+            textfile.write(to, text, self.project.encoding())
             ed.document().setModified(False)
         self.close_tab(self.tabs.indexOf(ed))
         if box.clickedButton() is there and hasattr(self.window(), "open_path"):
@@ -1471,7 +1477,7 @@ class Workspace(QWidget):
             # The reload restores the PDF's scroll position: keep the editor where it is,
             # then line the new PDF up with it.
             self.linked.quiet(150)
-            QTimer.singleShot(160, self.linked.pdf_to_editor)
+            QTimer.singleShot(160, self, self.linked.pdf_to_editor)
         self.pdf.load(pdf)
         self._syncdata = None
         self.linked.forget()
@@ -1561,8 +1567,8 @@ class Workspace(QWidget):
             self.save_editor(ed, who)
             return
         there = path.is_file()
-        text = change(path.read_text(encoding="utf-8") if there else "")
-        path.write_text(text, encoding="utf-8", newline="")
+        text = change(self.project.read_text(rel) if there else "")
+        self.project.write_text(rel, text)
         if there:
             self.prov.wrote(rel, text, who)
         else:
@@ -1669,6 +1675,7 @@ class Workspace(QWidget):
     def toggle_sidebar(self) -> None:
         def do():
             self.left.setVisible(self.left.isHidden())
+            self.window()._folded = None  # it is now as somebody wants it
             self.settle()
 
         motion.drawer(self.hsplit, self.left, do, left=True, page=self.fitted_page())
