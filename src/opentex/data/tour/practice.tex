@@ -1,0 +1,32 @@
+% What follows a percent sign is a note for you. TeX leaves it out.
+\documentclass[11pt]{article}
+\input{formatting}  % packages, layout, and macros: formatting.tex
+
+\title{My First Document}
+\author{Your Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Writing}
+You write plain text, and TeX takes care of lines, pages, and
+hyphens. Words can be \emph{emphasized} or \textbf{bold}.
+
+An empty line starts a new paragraph.
+
+\section{Formulas}
+A formula stands in the text, such as $a^2 + b^2 = c^2$, or on a line
+of its own:
+\[
+  \int_0^1 x^2 \, dx = \frac{1}{3}
+\]
+
+\section{Lists}
+\begin{itemize}
+  \item Change something here,
+  \item compile, and
+  \item look at the page.
+\end{itemize}
+
+\end{document}

@@ -31,6 +31,7 @@
   its own icon set. Dark by default.
 - **A file tree that knows what your files are for!** Main document, formatting, aliases and macros, bibliography, and, in documents that
   are spread over folders, the branches, their leaves, and the files that set them up (see [The files of a project](#the-files-of-a-project)).
+- **A guided walkthrough!** On the first start, or from the Help menu, OpenTeX shows you around, whether you are new to TeX or only to OpenTeX.
 - **Live co-working!** Edit a project together, live, with anyone who has OpenTeX, wherever they are (see [Co-working](#co-working)).
 - **Comments and notes!** Notes on any passage, for yourself or for the people you share with (see [Comments](#comments-and-chat)).
 - **Community-made palattes and colours!** *Desktop* follows the system's light/dark mode and accent colour, and

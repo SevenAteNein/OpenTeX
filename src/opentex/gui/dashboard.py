@@ -35,6 +35,7 @@ from .updates import UpdateNotice
 from .widgets import FlowLayout, LogoLabel, Menu, ShortLabel, TiltCard, icon
 
 CARD = QSize(176, 228)
+NEW, FAMILIAR = "new", "familiar"  # to TeX altogether; only to OpenTeX
 
 
 def pdf_thumbnail(pdf: Path, box: QSize = CARD) -> QPixmap | None:
@@ -121,7 +122,40 @@ class _Equal(QPushButton):
         return size
 
 
+class Welcome(QWidget):
+    """In the middle of the empty page when OpenTeX starts for the first time"""
+
+    chosen = Signal(str)  # how much somebody wants to be told: a level of the tour, or nothing
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        title = QLabel(tr("Welcome to {app_name}!", app_name="OpenTeX"))
+        title.setObjectName("h1")
+        text = QLabel(tr("Since this looks like your first time using the app, would you like a quick walkthrough of its affordances, and if so, how much would you like to be filled in?"))
+        text.setObjectName("muted")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        for label in (title, text):
+            label.setAlignment(Qt.AlignCenter)
+            label.setWordWrap(True)
+            lay.addWidget(label)
+        lay.addSpacing(10)
+        self.buttons = []
+        for words, level in (
+            (tr("I'm new to TeX altogether!"), NEW),
+            (tr("I'm familiar with TeX, but not with OpenTeX."), FAMILIAR),
+            (tr("I know what I'm doing!"), ""),
+        ):
+            b = QPushButton(words)
+            b.setMinimumWidth(320)
+            b.clicked.connect(lambda _=False, level=level: self.chosen.emit(level))
+            lay.addWidget(b, 0, Qt.AlignHCenter)
+            self.buttons.append(b)
+
+
 class Dashboard(QWidget):
+    welcomed = Signal(str)
     open_project = Signal(str)
     new_project = Signal()
     join_session = Signal()
@@ -183,6 +217,8 @@ class Dashboard(QWidget):
         self.empty.setObjectName("muted")
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setWordWrap(True)
+        self.welcome = Welcome(self)
+        self.welcome.chosen.connect(self._welcomed)
         self.where = ShortLabel()
         self.where.setObjectName("muted")
         self.where.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -257,6 +293,16 @@ class Dashboard(QWidget):
         box = QRect(0, 0, width, max(self.empty.heightForWidth(width), 0))
         box.moveCenter(self.rect().center())
         self.empty.setGeometry(box)
+        width = min(560, width)
+        box = QRect(0, 0, width, max(self.welcome.heightForWidth(width), self.welcome.minimumSizeHint().height()))
+        box.moveCenter(self.rect().center())
+        self.welcome.setGeometry(box)
+
+    def _welcomed(self, level: str) -> None:
+        self.settings.welcomed = True
+        self.settings.save()
+        self.refresh()
+        self.welcomed.emit(level)
 
     def refresh(self):
         foldericon.dress(self.settings)
@@ -273,8 +319,11 @@ class Dashboard(QWidget):
             card.activated.connect(lambda r=str(p.root): self.open_project.emit(r))
             card.context_requested.connect(lambda pos, r=p.root: self._menu(r, pos))
             self.grid.add(card)
-        self.empty.setVisible(not projects)
+        first = not self.settings.welcomed and not projects
+        self.empty.setVisible(not projects and not first)
         self.empty.raise_()
+        self.welcome.setVisible(first)
+        self.welcome.raise_()
         self._centre()
         self.section.setVisible(bool(projects))
         self.where.setText(tr("Projects folder: {projects_dir}", projects_dir=self.settings.projects_dir))

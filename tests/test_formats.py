@@ -217,7 +217,7 @@ def test_window(tmp_path, monkeypatch, copying):
     assert ed.text().splitlines()[2] == "// == Two"
 
     topics = [a.text() for a in w.help_menu.actions() if a.text()]
-    assert topics[:2] == ["Report a problem…", "Send OpenTeX feedback…"] and topics[4:8] == list(pages.TOPICS)
+    assert topics[:2] == ["Report a problem…", "Send OpenTeX feedback…"] and topics[4] == "Guided walkthrough…" and topics[5:9] == list(pages.TOPICS)
     for t in pages.TOPICS:
         w.show_help(t)
         assert not {"{iroh}", "{typst}", "{texmacs}"} & set(pages.page(t).split())

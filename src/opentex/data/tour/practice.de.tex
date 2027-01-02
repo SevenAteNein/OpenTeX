@@ -1,0 +1,32 @@
+% Was hinter einem Prozentzeichen steht, ist eine Notiz für dich. TeX lässt es weg.
+\documentclass[11pt]{article}
+\input{formatting}  % Pakete, Layout und Makros: formatting.tex
+
+\title{Mein erstes Dokument}
+\author{Dein Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Schreiben}
+Du schreibst einfachen Text, und TeX kümmert sich um Zeilen, Seiten, und
+Trennstriche. Wörter können \emph{hervorgehoben} oder \textbf{fett} sein.
+
+Eine leere Zeile beginnt einen neuen Absatz.
+
+\section{Formeln}
+Eine Formel steht im Text, wie $a^2 + b^2 = c^2$, oder auf einer
+eigenen Zeile:
+\[
+  \int_0^1 x^2 \, dx = \frac{1}{3}
+\]
+
+\section{Listen}
+\begin{itemize}
+  \item Ändere hier etwas,
+  \item kompiliere, und
+  \item sieh dir die Seite an.
+\end{itemize}
+
+\end{document}

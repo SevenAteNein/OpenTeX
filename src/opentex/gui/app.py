@@ -73,6 +73,7 @@ from .texmacs_bar import TexmacsBar
 from .texmacs_page import TexmacsPage
 from .texsetup import TexNotice, has_tex
 from .theme import apply_theme, mono_family, set_fonts
+from .tour import Tour
 from .undo import HoldButton, StepsPopover
 from .updates import Updater
 from .widgets import FadeLine, Menu, icon
@@ -229,6 +230,7 @@ class MainWindow(QMainWindow):
         if settings.mcp_server:
             self.mcp.follow()
 
+        self.touring: Tour | None = None
         self.stack = _Pages()
         self.dashboard = Dashboard(settings, self.colors)
         self.dashboard.open_project.connect(self.open_project)
@@ -237,6 +239,7 @@ class MainWindow(QMainWindow):
         self.dashboard.import_zip.connect(self.import_zip)
         self.dashboard.open_folder.connect(self.open_folder)
         self.dashboard.parse_file.connect(self.parse_file)
+        self.dashboard.welcomed.connect(lambda level: level and self.tour(level))
         shared = app.findChild(Updater, options=Qt.FindDirectChildrenOnly)
         self.updates = shared if shared and shared.settings is settings else Updater(settings, self)
         self.dashboard.updates.follow(self.updates)
@@ -460,6 +463,8 @@ class MainWindow(QMainWindow):
         for a in (self.a_report, self.a_feedback, self.a_github, self.a_weblate):
             m.addAction(a)
         m.addSeparator()
+        self.a_tour = self._act(tr("Guided walkthrough…"), lambda: self.tour())
+        m.addAction(self.a_tour)
         for topic in TOPICS:
             m.addAction(self._act(tr(topic), lambda _=False, topic=topic: self.show_help(topic)))
         m.addSeparator()
@@ -1155,6 +1160,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.workspace)
         motion.change(self, lambda: (self.stack.setCurrentWidget(self.workspace), self._sync_ui()))
         self.settings.add_recent(str(project.root))
+        self.settings.welcomed = True
         self.settings.save()
         self._watch()
         self._sync_ui()
@@ -1326,6 +1332,16 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(300, lambda: self.workspace and self.workspace.change_format(dlg.format))
             else:
                 QTimer.singleShot(300, lambda: self.workspace and self.workspace.compile())
+
+    def tour(self, level: str = "") -> None:
+        """The guided walkthrough. Without a `level`, it asks how much somebody wants to be told."""
+        if self.touring and not self.touring.over:
+            return
+        if self.workspace and self.workspace.session:
+            self.flash(tr("The walkthrough opens a project of its own. Stop co-working first."), 8000)
+            return
+        self._close_side()
+        self.touring = Tour(self, level)
 
     def save_as_template(self):
         if not self.workspace:

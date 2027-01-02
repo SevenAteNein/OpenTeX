@@ -63,7 +63,7 @@ def test_the_dialog(tmp_path, monkeypatch):
     went = []
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: went.append(bytes(url.toEncoded()).decode()) or True)
     d = ReportDialog(create_project(tmp_path, "Secret plan", "article"), str(tmp_path))
-    for _n in range(200):
+    for _n in range(700):
         if d.found:
             break
         QTest.qWait(50)

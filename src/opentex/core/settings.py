@@ -23,6 +23,7 @@ class Settings:
     check_updates: bool = True  # when OpenTeX starts
     update_on_close: bool = False  # install a newer version after the window has closed
     update_flake: str = ""  # the folder of the flake that OpenTeX is part of (NixOS, nix-darwin, home-manager)
+    welcomed: bool = True  # False only from the very first start on, until somebody has answered the welcome or opened a project
     recent_projects: list[str] = field(default_factory=list)
     # Colours: where they come from, and light or dark.
     #   theme_source: "desktop" (Noctalia's palette, else the system's),
@@ -85,11 +86,19 @@ class Settings:
     def load(cls) -> "Settings":
         try:
             data = json.loads(cls.path().read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return cls(welcomed=cls._used_before())
         except (OSError, ValueError):
             return cls()
         if "theme" in data and "appearance" not in data:  # settings from 0.1
             data["appearance"] = data["theme"]
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
+
+    @staticmethod
+    def _used_before() -> bool:
+        """Every OpenTeX before has written its settings when it was closed, so an update is not a first start. If they are
+        missing, they may also have been deleted: then something else is left of it."""
+        return any((config_dir() / name).exists() for name in ("attendance.json", "sessions.json", "templates", "palettes"))
 
     def save(self) -> None:
         p = self.path()

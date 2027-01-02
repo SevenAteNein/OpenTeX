@@ -9,6 +9,7 @@ import platform
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 from pathlib import Path
 from urllib.parse import quote
@@ -99,14 +100,18 @@ def tools() -> dict[str, str]:
 
     found = [t for t in TOOLS if which(t)]
     said = {"Found": ", ".join(found) or "none", "Not found": ", ".join(t for t in TOOLS if t not in found) or "none"}
-    for name, flag in (("pdflatex", "--version"), ("typst", "--version"), ("pandoc", "--version")):
-        if name in found:
-            kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-            try:
-                done = subprocess.run([which(name), flag], env=tool_env(), stdin=subprocess.DEVNULL, capture_output=True, timeout=10, **kwargs)
-                said[name] = done.stdout.decode("utf-8", "replace").strip().split("\n")[0][:100]
-            except (OSError, subprocess.TimeoutExpired):
-                said[name] = "does not answer"
+    asked = [t for t in ("pdflatex", "typst", "pandoc") if t in found]
+
+    def version(name: str) -> str:
+        kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+        try:
+            done = subprocess.run([which(name), "--version"], env=tool_env(), stdin=subprocess.DEVNULL, capture_output=True, timeout=10, **kwargs)
+            return done.stdout.decode("utf-8", "replace").strip().split("\n")[0][:100]
+        except (OSError, subprocess.TimeoutExpired):
+            return "does not answer"
+
+    with ThreadPoolExecutor(3) as at_once:  # the first start of a program can take seconds on Windows
+        said.update(zip(asked, at_once.map(version, asked)))  # noqa: B905 - Python 3.8
     return said
 
 

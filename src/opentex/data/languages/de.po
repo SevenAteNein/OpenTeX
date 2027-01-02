@@ -3970,7 +3970,7 @@ msgid ""
 "opened on such a computer.</p>\n"
 "<h3>“The host cannot be reached”</h3>\n"
 "<ul>\n"
-"<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
+"<li>Is the host still sharing? The host can go on with the last session, and the invitation stays the same. “Stop co-working” ends it for good.</li>\n"
 "<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>\n"
 "<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
 "<li>Some company, school, and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
@@ -3988,7 +3988,7 @@ msgid ""
 "<h3>What to expect</h3>\n"
 "<ul>\n"
 "<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>\n"
-"<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>\n"
+"<li>Files that somebody renames or deletes are renamed or deleted for everybody. Undo can also step back through the others' edits.</li>\n"
 "<li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>\n"
 "<li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>\n"
 "<li>The people you share with can see your IP address. Relays see it too, but never your text.</li>\n"
@@ -4003,7 +4003,7 @@ msgstr ""
 "auf so einem Computer nicht öffnen.</p>\n"
 "<h3>„Der Gastgeber ist nicht erreichbar“</h3>\n"
 "<ul>\n"
-"<li>Teilt der Gastgeber noch? Eine Einladung endet mit ihrer Sitzung, und jede Sitzung hat eine neue.</li>\n"
+"<li>Teilt der Gastgeber noch? Der Gastgeber kann die letzte Sitzung fortsetzen, und die Einladung bleibt dieselbe. „Sitzung beenden“ beendet sie endgültig.</li>\n"
 "<li>Wurde die ganze Einladung kopiert? Sie ist etwa 100 Zeichen lang. Nur das <tt>opentex://</tt> am Anfang darf fehlen.</li>\n"
 "<li>Haben beide Seiten OpenTeX 0.5.0 oder neuer?</li>\n"
 "<li>Manche Netze in Firmen, Schulen, und Hotels sperren, was iroh braucht. Versuche ein anderes, etwa den Hotspot eines Telefons.</li>\n"
@@ -4021,7 +4021,7 @@ msgstr ""
 "<h3>Was zu erwarten ist</h3>\n"
 "<ul>\n"
 "<li>Bis zu {guests} Gäste zugleich und Dateien bis je {size} MB.</li>\n"
-"<li>Löschen und Umbenennen einer Datei wird nicht weitergegeben. „Rückgängig“ kann auch Änderungen der anderen zurücknehmen.</li>\n"
+"<li>Dateien, die jemand umbenennt oder löscht, werden bei allen umbenannt oder gelöscht. „Rückgängig“ kann auch Änderungen der anderen zurücknehmen.</li>\n"
 "<li>Shell-Escape und R-Code sind während der Zusammenarbeit aus; Dokumente, die sie brauchen, kompilieren dann anders.</li>\n"
 "<li>Jeder kompiliert auf dem eigenen Computer: Ein fehlendes Paket oder eine fehlende Schrift fehlt nur dort.</li>\n"
 "<li>Wer mit dir teilt, kann deine IP-Adresse sehen. Relays sehen sie auch, aber nie deinen Text.</li>\n"
@@ -6611,3 +6611,258 @@ msgstr "Die Einladung, die du verschickt hast, gilt dann wieder. Wer dabei war, 
 #: src/opentex/gui/collab_panel.py
 msgid "Start anew"
 msgstr "Neu beginnen"
+
+#: src/opentex/gui/app.py
+msgid "Guided walkthrough…"
+msgstr "Geführter Rundgang …"
+
+#: src/opentex/gui/app.py
+msgid "The walkthrough opens a project of its own. Stop co-working first."
+msgstr "Der Rundgang öffnet ein eigenes Projekt. Beende zuerst die Zusammenarbeit."
+
+#: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "Welcome to {app_name}!"
+msgstr "Willkommen bei {app_name}!"
+
+#: src/opentex/gui/dashboard.py
+msgid "Since this looks like your first time using the app, would you like a quick walkthrough of its affordances, and if so, how much would you like to be filled in?"
+msgstr "Du scheinst die App zum ersten Mal zu benutzen. Möchtest du einen kurzen Rundgang durch ihre Möglichkeiten, und wenn ja, wie viel sollen wir dir erklären?"
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/tour.py
+msgid "I'm new to TeX altogether!"
+msgstr "TeX ist für mich ganz neu!"
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/tour.py
+msgid "I'm familiar with TeX, but not with OpenTeX."
+msgstr "Ich kenne TeX, aber OpenTeX noch nicht."
+
+#: src/opentex/gui/dashboard.py
+msgid "I know what I'm doing!"
+msgstr "Ich weiß, was ich tue!"
+
+#: src/opentex/gui/tour.py
+msgid "First steps"
+msgstr "Erste Schritte"
+
+#: src/opentex/gui/tour.py
+msgid "How much would you like to be filled in?"
+msgstr "Wie viel sollen wir dir erklären?"
+
+#: src/opentex/gui/tour.py
+msgid "End"
+msgstr "Beenden"
+
+#: src/opentex/gui/tour.py
+msgid "End the walkthrough (Esc)"
+msgstr "Den Rundgang beenden (Esc)"
+
+#: src/opentex/gui/tour.py
+msgid "Next"
+msgstr "Weiter"
+
+#: src/opentex/gui/tour.py
+msgid "Guided walkthrough"
+msgstr "Geführter Rundgang"
+
+#: src/opentex/gui/tour.py
+msgid "Your project is saved and closed for the walkthrough, and opened again afterwards."
+msgstr "Dein Projekt wird für den Rundgang gespeichert und geschlossen, und danach wieder geöffnet."
+
+#: src/opentex/gui/tour.py
+msgid "Every document starts here"
+msgstr "Hier beginnt jedes Dokument"
+
+#: src/opentex/gui/tour.py
+msgid "Or bring something along"
+msgstr "Oder bring etwas mit"
+
+#: src/opentex/gui/tour.py
+msgid "“Parse a file” makes a project of a PDF or a Word file, even of a scan. “Import .zip” takes what you have on Overleaf, and “Open Folder” any folder with .tex files."
+msgstr "„Datei einlesen“ macht aus einer PDF- oder Word-Datei ein Projekt, sogar aus einem Scan. „.zip importieren“ nimmt, was du auf Overleaf hast, und „Ordner öffnen“ jeden Ordner mit .tex-Dateien."
+
+#: src/opentex/gui/tour.py
+msgid "Now a look inside"
+msgstr "Jetzt ein Blick hinein"
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "For this, OpenTeX makes a small practice project, “{name}”, among your projects. Try what you like in it, and throw it away whenever you want."
+msgstr "Dafür legt OpenTeX ein kleines Übungsprojekt an, „{name}“, bei deinen Projekten. Probiere darin aus, was du möchtest, und wirf es weg, wann immer du willst."
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "Double-click a word, and the source goes to the same place. The other way, it is {shortcut}."
+msgstr "Klicke doppelt auf ein Wort, und der Quelltext springt an dieselbe Stelle. In die andere Richtung geht es mit {shortcut}."
+
+#: src/opentex/gui/tour.py
+msgid "As much of each as you like"
+msgstr "So viel von beidem, wie du magst"
+
+#: src/opentex/gui/tour.py
+msgid "Only the source, both, both scrolling together, or only the pages."
+msgstr "Nur der Quelltext, beides, beides mit gemeinsamem Scrollen, oder nur die Seiten."
+
+#: src/opentex/gui/tour.py
+msgid "Files and outline"
+msgstr "Dateien und Gliederung"
+
+#: src/opentex/gui/tour.py
+msgid "If something goes wrong"
+msgstr "Wenn etwas schiefgeht"
+
+#: src/opentex/gui/tour.py
+msgid "Write together"
+msgstr "Gemeinsam schreiben"
+
+#: src/opentex/gui/tour.py
+msgid "Press “Start co-working” here, and send the invitation to somebody. You then write in the same document at the same time, without an account."
+msgstr "Klicke hier auf „Sitzung beginnen“, und schicke jemandem die Einladung. Dann schreibt ihr gleichzeitig im selben Dokument, ohne Konto."
+
+#: src/opentex/gui/tour.py
+msgid "Formulas, tables, pictures, and more"
+msgstr "Formeln, Tabellen, Bilder, und mehr"
+
+#: src/opentex/gui/tour.py
+msgid "Nothing gets lost"
+msgstr "Nichts geht verloren"
+
+#: src/opentex/gui/tour.py
+msgid "Earlier versions of your document are behind the clock. You can compare them, and go back to one."
+msgstr "Hinter der Uhr sind frühere Fassungen deines Dokuments. Du kannst sie vergleichen und zu einer zurückkehren."
+
+#: src/opentex/gui/tour.py
+msgid "Hand it out"
+msgstr "Gib es weiter"
+
+#: src/opentex/gui/tour.py
+msgid "As a PDF, a Word file, a web page, and more, or with all its files as an archive."
+msgstr "Als PDF, Word-Datei, Webseite, und mehr, oder mit allen Dateien als Archiv."
+
+#: src/opentex/gui/tour.py
+msgid "When you look for something"
+msgstr "Wenn du etwas suchst"
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "The command palette finds everything that OpenTeX can do by its name. {shortcut} opens it."
+msgstr "Die Befehlspalette findet alles, was OpenTeX kann, nach seinem Namen. {shortcut} öffnet sie."
+
+#: src/opentex/gui/tour.py
+msgid "That is all you need!"
+msgstr "Mehr brauchst du nicht!"
+
+#: src/opentex/gui/tour.py
+msgid "“New Project” shows the templates: letters, articles, theses, slides, and more. Choose one, and put your own words in place of its text."
+msgstr "„Neues Projekt“ zeigt die Vorlagen: Briefe, Artikel, Abschlussarbeiten, Folien, und mehr. Wähle eine aus, und ersetze ihren Text durch deinen."
+
+#: src/opentex/gui/tour.py
+msgid "“New Project” shows the templates, for LaTeX, ConTeXt, Typst, and GNU TeXmacs. Your own can be among them."
+msgstr "„Neues Projekt“ zeigt die Vorlagen, für LaTeX, ConTeXt, Typst, und GNU TeXmacs. Auch deine eigenen können dabei sein."
+
+#: src/opentex/gui/tour.py
+msgid "Open it"
+msgstr "Öffnen"
+
+#: src/opentex/gui/tour.py
+msgid "You write on this side…"
+msgstr "Auf dieser Seite schreibst du …"
+
+#: src/opentex/gui/tour.py
+msgid "This is the source: your text, with commands that say what something is. TeX makes the pages on the other side of it. So you think about the content, and the layout comes out right by itself."
+msgstr "Das ist der Quelltext: dein Text, mit Befehlen, die sagen, was etwas ist. TeX macht daraus die Seiten auf der anderen Seite. So denkst du an den Inhalt, und das Layout ergibt sich von selbst."
+
+#: src/opentex/gui/tour.py
+msgid "Commands begin with a backslash"
+msgstr "Befehle beginnen mit einem Backslash"
+
+#: src/opentex/gui/tour.py
+msgid "This one begins a section, and its title stands in the braces. TeX gives it its number, its size, and its place in the table of contents. Type a backslash, and OpenTeX suggests what could follow."
+msgstr "Dieser beginnt einen Abschnitt, und in den Klammern steht sein Titel. TeX gibt ihm seine Nummer, seine Größe, und seinen Platz im Inhaltsverzeichnis. Tippe einen Backslash, und OpenTeX schlägt vor, was folgen könnte."
+
+#: src/opentex/gui/tour.py
+msgid "Formulas are what TeX is famous for"
+msgstr "Für Formeln ist TeX berühmt"
+
+#: src/opentex/gui/tour.py
+msgid "Between these signs, TeX sets mathematics. You need not know the commands by heart: the formula editor writes them for you. We come to it in a moment."
+msgstr "Zwischen diesen Zeichen setzt TeX Mathematik. Du musst die Befehle nicht auswendig können: Der Formeleditor schreibt sie für dich. Zu ihm kommen wir gleich."
+
+#: src/opentex/gui/tour.py
+msgid "Try it: your name"
+msgstr "Probiere es: dein Name"
+
+#: src/opentex/gui/tour.py
+msgid "Put your own name between these braces. OpenTeX saves by itself."
+msgstr "Schreibe deinen eigenen Namen zwischen diese Klammern. OpenTeX speichert von selbst."
+
+#: src/opentex/gui/tour.py
+msgid "Make pages of it"
+msgstr "Mach Seiten daraus"
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "OpenTeX compiles by itself, shortly after you have stopped typing. A click here, or {shortcut}, does it at once. Try it!"
+msgstr "OpenTeX kompiliert von selbst, kurz nachdem du aufgehört hast zu tippen. Ein Klick hier, oder {shortcut}, tut es sofort. Probiere es!"
+
+#: src/opentex/gui/tour.py
+msgid "TeX itself is still missing"
+msgstr "TeX selbst fehlt noch"
+
+#: src/opentex/gui/tour.py
+msgid "It makes the pages, and it is free. Press “Set Up TeX”, and OpenTeX takes care of it. That takes a while, and we can go on in the meantime."
+msgstr "Es macht die Seiten, und es ist kostenlos. Klicke auf „TeX einrichten“, und OpenTeX kümmert sich darum. Das dauert eine Weile, und wir können inzwischen weitermachen."
+
+#: src/opentex/gui/tour.py
+msgid "…and the pages are here"
+msgstr "… und hier sind die Seiten"
+
+#: src/opentex/gui/tour.py
+msgid "The PDF"
+msgstr "Das PDF"
+
+#: src/opentex/gui/tour.py
+msgid "The files of your project are here, and beside them, the outline of your document. Click on a heading to go there."
+msgstr "Hier sind die Dateien deines Projekts, und daneben die Gliederung deines Dokuments. Klicke auf eine Überschrift, um dorthin zu springen."
+
+#: src/opentex/gui/tour.py
+msgid "It does for everybody. Here, OpenTeX says what the matter is, in plain words, and leads you to the line."
+msgstr "Das passiert allen. Hier sagt OpenTeX in einfachen Worten, was los ist, und führt dich zu der Zeile."
+
+#: src/opentex/gui/tour.py
+msgid "Errors and warnings in plain words, with the line they are about. TeX's own output is behind the button at the bottom."
+msgstr "Fehler und Warnungen in einfachen Worten, mit der Zeile, um die es geht. Die Ausgabe von TeX selbst ist hinter dem Knopf ganz unten."
+
+#: src/opentex/gui/tour.py
+msgid "The formula editor and the Asset wizard let you put these together with the mouse, and write the code for you."
+msgstr "Mit dem Formeleditor und dem Medien-Assistenten setzt du das mit der Maus zusammen, und sie schreiben den Code für dich."
+
+#: src/opentex/gui/tour.py
+msgid "The formula editor and the Asset wizard (figures, tables, TikZ, form fields) write plain LaTeX into your source, without a package of their own."
+msgstr "Der Formeleditor und der Medien-Assistent (Abbildungen, Tabellen, TikZ, Formularfelder) schreiben gewöhnliches LaTeX in deinen Quelltext, ohne ein eigenes Paket."
+
+#: src/opentex/gui/tour.py
+msgid "Engine, citations, and permissions"
+msgstr "Engine, Zitate, und Berechtigungen"
+
+#: src/opentex/gui/tour.py
+msgid "pdfTeX, XeTeX, LuaTeX, and others, BibTeX or Biber, and whether this project may run other programs."
+msgstr "pdfTeX, XeTeX, LuaTeX, und andere, BibTeX oder Biber, und ob dieses Projekt andere Programme ausführen darf."
+
+#: src/opentex/gui/tour.py
+msgid "“What is TeX and LaTeX?” in the Help menu tells you more, and this walkthrough is there, too."
+msgstr "„Was sind TeX und LaTeX?“ im Hilfe-Menü erzählt dir mehr, und auch dieser Rundgang ist dort."
+
+#: src/opentex/gui/tour.py
+msgid "This walkthrough is in the Help menu if you want to see it again."
+msgstr "Dieser Rundgang ist im Hilfe-Menü, wenn du ihn noch einmal sehen möchtest."
+
+#: src/opentex/gui/tour.py
+msgid "Done"
+msgstr "Fertig"
+
+#: src/opentex/gui/tour.py
+msgid "The files are here, with the main file marked, and beside them, the outline. If you rename a file, the source follows."
+msgstr "Hier sind die Dateien, die Hauptdatei ist gekennzeichnet, und daneben ist die Gliederung. Benennst du eine Datei um, zieht der Quelltext nach."

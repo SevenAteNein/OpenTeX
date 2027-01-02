@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0
+
+- **A welcome, and a guided walkthrough.** On the very first start, OpenTeX asks how much you want to be told, and then shows you around: everything gets dark but what matters, and a popover points at it. There is one for whoever is new to TeX, and a shorter one for whoever is not. It runs in a small practice project, so your own documents are not touched, and it is in the Help menu, too. Whoever only updates is not asked.
+- *Help → Co-working* says what is now true of renamed and deleted files, and of sessions that go on.
+
 ## 0.30.0
 
 - **Parse a file reads scans.** OpenTeX recognizes the text in them on your computer, in 42 languages, among them German in Fraktur. English and German come with the app; others are fetched once. Pages on their side or on their head are turned.

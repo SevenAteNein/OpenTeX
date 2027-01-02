@@ -93,7 +93,7 @@ Tailscale or within a local network. The host has to choose one of those address
 opened on such a computer.</p>
 <h3>“The host cannot be reached”</h3>
 <ul>
-<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>
+<li>Is the host still sharing? The host can go on with the last session, and the invitation stays the same. “Stop co-working” ends it for good.</li>
 <li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>
 <li>Do both sides have OpenTeX 0.5.0 or newer?</li>
 <li>Some company, school, and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>
@@ -111,7 +111,7 @@ these connections: Tailscale does, a local network does not.</p>
 <h3>What to expect</h3>
 <ul>
 <li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>
-<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>
+<li>Files that somebody renames or deletes are renamed or deleted for everybody. Undo can also step back through the others' edits.</li>
 <li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>
 <li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>
 <li>The people you share with can see your IP address. Relays see it too, but never your text.</li>

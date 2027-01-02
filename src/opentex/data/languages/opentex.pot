@@ -1071,6 +1071,10 @@ msgid "Help translate and localize {app_name} on Weblate"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "Guided walkthrough…"
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Toolbar"
 msgstr ""
 
@@ -1333,6 +1337,10 @@ msgstr ""
 #: src/opentex/gui/app.py
 #, python-brace-format
 msgid "The project was moved, and OpenTeX follows it: {folder}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The walkthrough opens a project of its own. Stop co-working first."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1855,6 +1863,7 @@ msgid "In this cell"
 msgstr ""
 
 #: src/opentex/gui/assets.py
+#: src/opentex/gui/tour.py
 msgid "Back"
 msgstr ""
 
@@ -2450,6 +2459,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/opentex/gui/dashboard.py
+#, python-brace-format
+msgid "Welcome to {app_name}!"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "Since this looks like your first time using the app, would you like a quick walkthrough of its affordances, and if so, how much would you like to be filled in?"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
 msgid "Simple but powerful typesetting for all."
 msgstr ""
 
@@ -2521,6 +2539,20 @@ msgstr ""
 
 #: src/opentex/gui/dashboard.py
 msgid "Zip archive (*.zip)"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/tour.py
+msgid "I'm new to TeX altogether!"
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+#: src/opentex/gui/tour.py
+msgid "I'm familiar with TeX, but not with OpenTeX."
+msgstr ""
+
+#: src/opentex/gui/dashboard.py
+msgid "I know what I'm doing!"
 msgstr ""
 
 #: src/opentex/gui/dashboard.py
@@ -3071,6 +3103,7 @@ msgid "Macros"
 msgstr ""
 
 #: src/opentex/gui/editor.py
+#: src/opentex/gui/tour.py
 #, python-brace-format
 msgid "{n} of {total}"
 msgstr ""
@@ -4391,7 +4424,7 @@ msgid ""
 "opened on such a computer.</p>\n"
 "<h3>“The host cannot be reached”</h3>\n"
 "<ul>\n"
-"<li>Is the host still sharing? An invitation ends with its session, and each session has a new one.</li>\n"
+"<li>Is the host still sharing? The host can go on with the last session, and the invitation stays the same. “Stop co-working” ends it for good.</li>\n"
 "<li>Was the whole invitation copied? It is about 100 characters long. Only the <tt>opentex://</tt> at its start can be left out.</li>\n"
 "<li>Do both sides have OpenTeX 0.5.0 or newer?</li>\n"
 "<li>Some company, school, and hotel networks block what iroh needs. Try another network, such as a phone's hotspot.</li>\n"
@@ -4409,7 +4442,7 @@ msgid ""
 "<h3>What to expect</h3>\n"
 "<ul>\n"
 "<li>Up to {guests} guests at a time, and files of up to {size} MB each.</li>\n"
-"<li>Deleting or renaming a file is not passed on. Undo can also step back through the others' edits.</li>\n"
+"<li>Files that somebody renames or deletes are renamed or deleted for everybody. Undo can also step back through the others' edits.</li>\n"
 "<li>Shell escape and R code are off while you co-work, so documents that need them compile differently.</li>\n"
 "<li>Everybody compiles on their own computer: a missing package or font is missing only there.</li>\n"
 "<li>The people you share with can see your IP address. Relays see it too, but never your text.</li>\n"
@@ -5460,6 +5493,230 @@ msgstr ""
 
 #: src/opentex/gui/todobox.py
 msgid "resolved"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "First steps"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "How much would you like to be filled in?"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "End"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "End the walkthrough (Esc)"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Next"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Guided walkthrough"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Your project is saved and closed for the walkthrough, and opened again afterwards."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Every document starts here"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Or bring something along"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "“Parse a file” makes a project of a PDF or a Word file, even of a scan. “Import .zip” takes what you have on Overleaf, and “Open Folder” any folder with .tex files."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Now a look inside"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "For this, OpenTeX makes a small practice project, “{name}”, among your projects. Try what you like in it, and throw it away whenever you want."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "Double-click a word, and the source goes to the same place. The other way, it is {shortcut}."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "As much of each as you like"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Only the source, both, both scrolling together, or only the pages."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Files and outline"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "If something goes wrong"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Write together"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Press “Start co-working” here, and send the invitation to somebody. You then write in the same document at the same time, without an account."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Formulas, tables, pictures, and more"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Nothing gets lost"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Earlier versions of your document are behind the clock. You can compare them, and go back to one."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Hand it out"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "As a PDF, a Word file, a web page, and more, or with all its files as an archive."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "When you look for something"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "The command palette finds everything that OpenTeX can do by its name. {shortcut} opens it."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "That is all you need!"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "“New Project” shows the templates: letters, articles, theses, slides, and more. Choose one, and put your own words in place of its text."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "“New Project” shows the templates, for LaTeX, ConTeXt, Typst, and GNU TeXmacs. Your own can be among them."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Open it"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "You write on this side…"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "This is the source: your text, with commands that say what something is. TeX makes the pages on the other side of it. So you think about the content, and the layout comes out right by itself."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Commands begin with a backslash"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "This one begins a section, and its title stands in the braces. TeX gives it its number, its size, and its place in the table of contents. Type a backslash, and OpenTeX suggests what could follow."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Formulas are what TeX is famous for"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Between these signs, TeX sets mathematics. You need not know the commands by heart: the formula editor writes them for you. We come to it in a moment."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Try it: your name"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Put your own name between these braces. OpenTeX saves by itself."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Make pages of it"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+#, python-brace-format
+msgid "OpenTeX compiles by itself, shortly after you have stopped typing. A click here, or {shortcut}, does it at once. Try it!"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "TeX itself is still missing"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "It makes the pages, and it is free. Press “Set Up TeX”, and OpenTeX takes care of it. That takes a while, and we can go on in the meantime."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "…and the pages are here"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "The PDF"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "The files of your project are here, and beside them, the outline of your document. Click on a heading to go there."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "The files are here, with the main file marked, and beside them, the outline. If you rename a file, the source follows."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "It does for everybody. Here, OpenTeX says what the matter is, in plain words, and leads you to the line."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Errors and warnings in plain words, with the line they are about. TeX's own output is behind the button at the bottom."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "The formula editor and the Asset wizard let you put these together with the mouse, and write the code for you."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "The formula editor and the Asset wizard (figures, tables, TikZ, form fields) write plain LaTeX into your source, without a package of their own."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Engine, citations, and permissions"
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "pdfTeX, XeTeX, LuaTeX, and others, BibTeX or Biber, and whether this project may run other programs."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "“What is TeX and LaTeX?” in the Help menu tells you more, and this walkthrough is there, too."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "This walkthrough is in the Help menu if you want to see it again."
+msgstr ""
+
+#: src/opentex/gui/tour.py
+msgid "Done"
 msgstr ""
 
 #: src/opentex/gui/trouble.py
