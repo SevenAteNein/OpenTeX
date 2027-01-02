@@ -35,10 +35,11 @@ def answer(kind, seen, do, patience=60.0):
     """As soon as there is such a dialog, do this with it. On a busy computer, that can take a while: whoever gives up too early
     leaves a dialog open that nobody answers, and the tests never end."""
     until = time.monotonic() + patience
+    before = [d for d in QApplication.allWidgets() if isinstance(d, kind) and d.isVisible()]
 
     def look():
         for d in QApplication.allWidgets():
-            if isinstance(d, kind) and d.isVisible():
+            if isinstance(d, kind) and d.isVisible() and d not in before:
                 seen.append(d.windowTitle())
                 QTest.qWait(30)
                 do(d)
