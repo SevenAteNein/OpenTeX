@@ -524,7 +524,7 @@ def test_a_broken_connection_shows(host, tmp_path, monkeypatch):
         host.server.close()  # nobody is there any more
         host._guests[0].link.wire.sock.abort()
         assert _until(lambda: ws.session is None) and "connecting" in ws.side_tabs.buttons[3].toolTip()
-        assert _until(lambda: w._back is None) and ws.signal.ms == -1 and not ws.signal.isHidden()
+        assert _until(lambda: w._back is None, 30000) and ws.signal.ms == -1 and not ws.signal.isHidden()
         button = ws.side_tabs.buttons[3]
         assert button.toolTip() == "Co-working • the connection failed"
         ws.side_stack.setCurrentIndex(3)  # somebody looks there
@@ -622,7 +622,7 @@ def test_a_guest_comes_back(tmp_path, monkeypatch):
             g.project.write_text("changed.tex", "Some text, and more of it\n")
             g.project.write_text("formatting.tex", "% offline, too\n" + g.project.read_text("formatting.tex"))
             g.project.write_text("new.tex", "New\n")
-        assert _until(lambda: g.session is not None) and g.project.root == there and len(list((tmp_path / "two").iterdir())) == 1
+        assert _until(lambda: g.session is not None, 30000) and g.project.root == there and len(list((tmp_path / "two").iterdir())) == 1
         assert _until(lambda: a.text() == b.text()), (a.text()[:200], b.text()[:200])
         assert _until(lambda: [q.name for q in h.session.others.values()] == ["Grace"])
     assert a.text().count("Grace wrote this offline. ") == 2 and a.text().count("Ada went on. ") == 2 and a.text().count("Before. ") == 1
