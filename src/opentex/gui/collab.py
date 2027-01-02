@@ -863,7 +863,7 @@ class Guest(Session):
     def settle(self, project: Project) -> None:
         """Write what arrived into the new project folder."""
         self.project = project
-        for rel in self.texts:
+        for rel in sorted(self.texts, key=lambda r: r != project.meta.main):
             self.write_text(rel)
         for rel, data in self.blobs.items():
             self.write(rel, data)

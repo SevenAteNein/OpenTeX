@@ -90,6 +90,25 @@ def test_files_edits_and_presence(host, tmp_path):
     assert _until(lambda: ended) and "ended" in ended[0]
 
 
+def test_a_latin_1_project_stays_one_for_guests(tmp_path):
+    _ = QApplication.instance() or QApplication([])
+    p = create_project(tmp_path, "Old", "blank")
+    (p.root / "main.tex").write_bytes("\\documentclass{article}\n\\usepackage[latin1]{inputenc}\n\\begin{document}\\input{a}ß\\end{document}\n".encode("latin-1"))
+    (p.root / "a.tex").write_bytes("Größe\r\n".encode("latin-1"))
+    h = collab.Host(p, "Ada", "127.0.0.1", 0)
+    try:
+        g = _join(h, tmp_path, 1)
+        assert g.texts["a.tex"] == "Größe\n" and (g.project.root / "a.tex").read_bytes() == "Größe\n".encode("latin-1")
+        g.edited.connect(lambda rel, _op: g.write_text(rel))
+        h.edited.connect(lambda rel, _op: h.write_text(rel))
+        g.local_text("a.tex", "Größe ä\n")
+        assert _until(lambda: (p.root / "a.tex").read_bytes() == "Größe ä\r\n".encode("latin-1"))
+        h.local_text("a.tex", "Größe äö\n")
+        assert _until(lambda: (g.project.root / "a.tex").read_bytes() == "Größe äö\n".encode("latin-1"))
+    finally:
+        h.leave()
+
+
 def _over_iroh(tmp_path, parent=None):
     """A host that is reached through iroh, without the internet: no relay, addresses told directly."""
     pytest.importorskip("iroh")

@@ -460,6 +460,7 @@ export class Guest extends Session {
   async settle(disk) {
     this.disk = disk; // from here on, what arrives goes there by itself
     for (const [rel, data] of this.blobs) await disk.write(rel, data);
+    if (this.texts.has(this.info?.main)) this.dirty.add(this.info.main); // first: it says what encoding the others are in
     for (const rel of this.texts.keys()) this.dirty.add(rel);
     await this.flush();
     for (const { path, time, size } of await this.files()) this.stamps.set(path, `${time}/${size}`);

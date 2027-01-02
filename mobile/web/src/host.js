@@ -111,6 +111,13 @@ export const files = {
     else ways.delete(path);
     return text;
   },
+  /** A text from somebody else, in the encoding that the file has here, or that the project's documents say */
+  put: (path, text) => {
+    const says = /\.(tex|Rnw|Rtex|bib)$/.test(path) && (declared(text) || usual.get(projectOf(path)));
+    if (says && declared(text)) usual.set(projectOf(path), says);
+    if (says && says !== "utf-8" && !ways.has(path)) ways.set(path, { label: says, mark: [], crlf: false });
+    return files.write(path, text);
+  },
   /** How it is written; undefined for plain UTF-8 */
   way: (path) => ways.get(path),
   write: (path, content) => call("write", { path, data: base64(typeof content === "string" ? encode(content, ways.get(path)) : content) }),

@@ -1575,9 +1575,11 @@ class MainWindow(QMainWindow):
             project = Project(root)
             m = project.meta
             m.name = str(info.get("project") or m.name)[:120]
-            guest.settle(project)
             main = info.get("main")
-            if main in guest.texts or (shareable(main) and (root / main).is_file()):
+            if main in guest.texts:
+                m.main = main  # known before the files are written: it says what encoding they are in
+            guest.settle(project)
+            if shareable(main) and (root / main).is_file():
                 m.main = main
             for key, field, allowed in (("engine", "engine", ENGINES), ("format", "format", FORMATS), ("bib", "bib_tool", BIB_TOOLS)):
                 if info.get(key) in allowed:

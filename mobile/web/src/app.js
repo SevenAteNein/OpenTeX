@@ -1383,7 +1383,7 @@ function present() {
 const diskOf = (id) => ({
   list: async () => (await files.list()).filter((f) => f.path.startsWith(id + "/")).map((f) => ({ ...f, path: f.path.slice(id.length + 1) })),
   read: (path) => files.read(`${id}/${path}`),
-  write: (path, data) => files.write(`${id}/${path}`, files.way(`${id}/${path}`) && P.isText(path) ? new TextDecoder().decode(data) : data),
+  write: (path, data) => (P.isText(path) ? files.put(`${id}/${path}`, new TextDecoder().decode(data)) : files.write(`${id}/${path}`, data)),
 });
 /** What a session tells. `mine` says whether it is the one that goes on here. */
 const listener = (mine) => ({
