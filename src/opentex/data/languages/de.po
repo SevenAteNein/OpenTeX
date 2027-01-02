@@ -6401,3 +6401,21 @@ msgstr "Diese Datei ist beschädigt, oder sie ist keine {kind}-Datei."
 #: src/opentex/core/parse.py
 msgid "This file is damaged, or it is no PDF."
 msgstr "Diese Datei ist beschädigt, oder sie ist kein PDF."
+
+#: src/opentex/gui/app.py
+msgid "The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."
+msgstr "Die Verbindung ist abgebrochen. Schreib ruhig weiter: OpenTeX versucht zurückzukommen, und führt deine Änderungen mit denen der anderen zusammen."
+
+#: src/opentex/gui/app.py
+msgid "The connection is back, and everybody has all changes."
+msgstr "Die Verbindung steht wieder, und alle haben alle Änderungen."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{who} has deleted {name}. It is in the trash."
+msgstr "{who} hat {name} gelöscht. Die Datei ist im Papierkorb."
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{old} is called {new} now."
+msgstr "{old} heißt jetzt {new}."

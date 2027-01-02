@@ -209,3 +209,56 @@ test("names of relays", async () => {
   assert.equal(undotted("https://a.example.:443/ping?x=1./"), "https://a.example:443/ping?x=1./");
   assert.equal(undotted("https://a.example/x./"), "https://a.example/x./");
 });
+
+test("files that are renamed and removed", async () => {
+  const quiet = () => ({ edited: () => false, replaced() {}, people() {}, pings() {}, noted() {}, said() {}, ended() {}, moved() {}, removed() {}, optioned() {} });
+  const follow = (d) => ({
+    ...quiet(),
+    moved: (rel, to) => d.all.has(rel) && (d.all.set(to, d.all.get(rel)), d.all.delete(rel)),
+    removed: (rel) => d.all.delete(rel),
+  });
+  const kept = { all: () => [], authorOf: () => null, accept: () => false };
+  const hd = disk({ "main.tex": "Main", "a.tex": "Chapter", "b.tex": "Bye", "p.png": new Uint8Array([1, 2]) });
+  let knock;
+  const host = new Host({ address: "x", each: (f) => (knock = f), close() {} }, { name: "P", main: "main.tex", engine: "pdflatex" }, "Ada", hd, kept, follow(hd));
+  await host.start();
+  const guests = [];
+  for (const n of [1, 2]) {
+    const [near, far] = wires();
+    const gd = disk();
+    const options = [];
+    const ready = new Promise((done) => {
+      const g = new Guest(far, { close() {} }, host.code, `G${n}`, { ...follow(gd), ready: () => done(g), optioned: (o) => options.push(o.main) });
+      guests.push({ g, d: gd, options });
+    });
+    knock(near);
+    await (await ready).settle(gd);
+  }
+  const [one, two] = guests;
+  const rest = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+  two.g.localText("a.tex", "Chapter, typed by two");
+  assert.equal(host.move("a.tex", "c.tex"), true); // before that has arrived
+  (hd.all.set("c.tex", hd.all.get("a.tex")), hd.all.delete("a.tex"));
+  await rest();
+  two.g.localText("c.tex", "Chapter, typed by two, and more");
+  one.g.localText("c.tex", "One: " + one.g.texts.get("c.tex"));
+  await rest();
+  for (const s of [host, one.g, two.g]) {
+    assert.equal(s.texts.get("c.tex"), "One: Chapter, typed by two, and more");
+    assert.equal(s.texts.has("a.tex"), false);
+  }
+  assert.equal(one.g.move("c.tex", "part/d.tex"), false); // the host has to agree
+  two.g.localText("c.tex", "!" + two.g.texts.get("c.tex"));
+  await rest();
+  for (const s of [host, one.g, two.g]) assert.equal(s.texts.get("part/d.tex"), "!One: Chapter, typed by two, and more");
+  assert.equal(one.g.remove("b.tex"), false);
+  one.g.link.send({ t: "move", f: "main.tex", to: "../x.tex" });
+  one.g.link.send({ t: "move", f: "main.tex", to: "part/d.tex" });
+  await rest();
+  for (const { g, d } of guests) assert.deepEqual([g.texts.has("b.tex"), d.all.has("b.tex"), g.texts.has("main.tex"), d.all.has("part/d.tex")], [false, false, true, true]);
+  assert.equal(hd.all.has("b.tex"), false);
+  host.tellOptions({ main: "part/d.tex" });
+  await rest();
+  assert.deepEqual(one.options, ["part/d.tex"]);
+  await host.leave();
+});

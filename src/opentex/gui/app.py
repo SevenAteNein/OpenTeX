@@ -201,6 +201,7 @@ FOLLOW = QSize(28, 20)  # binoculars and a cursor side by side: wider than the o
 
 class MainWindow(QMainWindow):
     _shown = False
+    _back: tuple | None = None  # the session that was lost, whose workspace it was, and how often we have tried to come back
     _folded: Workspace | None = None  # whose sidebar is hidden for want of room
     joined = ""  # "cocoa" or "windows": the window's buttons are within the title row
 
@@ -1567,8 +1568,55 @@ class MainWindow(QMainWindow):
         if self.workspace:
             self.workspace.show_signal(cut_off=False, joining=True)
 
+    WAITS = (2, 4, 8, 15, 30, 30, 60, 60, 120, 120, 300, 300, 300)  # seconds before each attempt to come back: about twenty minutes
+
+    def _lost_host(self, before: Guest) -> None:
+        """The connection broke. What is typed meanwhile stays here, and goes to the others when it is back."""
+        self._back = (before, self.workspace, 0)
+        self._sync_ui()
+        self.workspace.show_signal(cut_off=False, joining=True)
+        self.flash(tr("The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."), 30000)
+        QTimer.singleShot(1000 * self.WAITS[0], self, lambda: self._come_back(before))
+
+    def _come_back(self, before: Guest) -> None:
+        if not self._back or self._back[0] is not before:
+            return
+        _, ws, n = self._back
+        if self.workspace is not ws or ws.session or self.guest:
+            self._back = None
+            return
+        self._back = (before, ws, n + 1)
+        guest = Guest(before.invitation, self.settings.collab_name, relay=self.settings.collab_relay, parent=self, person=self.settings.who())
+        guest.seat = before.seat
+
+        def failed(why: str) -> None:
+            if not self._back or self._back[0] is not before or ws.session:
+                return
+            guest.deleteLater()
+            if guest._refused or self._back[2] >= len(self.WAITS):  # the host has ended it, or nobody is there
+                self._back = None
+                ws.show_signal(cut_off=True)
+                self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
+            else:
+                QTimer.singleShot(1000 * self.WAITS[self._back[2]], self, lambda: self._come_back(before))
+
+        def joined(_info: dict) -> None:
+            if not self._back or self._back[0] is not before or self.workspace is not ws:
+                guest.leave()
+                return
+            self._back = None
+            guest.ended.disconnect(failed)
+            guest.ended.connect(self._session_ended)
+            ws.come_back(guest, before)
+            self._sync_ui()
+            self.flash(tr("The connection is back, and everybody has all changes."), 9000)
+
+        guest.ended.connect(failed)
+        guest.ready.connect(joined)
+
     def _joined(self, info: dict):
         guest, self.guest = self.guest, None
+        self._back = None
         try:
             root = unique_dir(Path(self.settings.projects_dir), tr("{project} - shared", project=info.get("project") or tr("Project")))
             root.mkdir(parents=True)
@@ -1602,7 +1650,11 @@ class MainWindow(QMainWindow):
         failed = self.guest is not None and self.guest.failed
         self.guest = None
         if self.workspace and self.workspace.session and not self.workspace.session.hosting:
+            before = self.workspace.session
             self.workspace.set_session(None)
+            if before.failed:
+                self._lost_host(before)
+                return
             self._sync_ui()
             self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
         else:
@@ -1614,6 +1666,9 @@ class MainWindow(QMainWindow):
 
     def stop_collab(self):
         ws = self.workspace
+        if self._back:  # no more attempts
+            self._back = None
+            ws.show_signal()
         if ws and ws.session:
             ws.session.leave()
             ws.set_session(None)

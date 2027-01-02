@@ -90,6 +90,114 @@ def test_files_edits_and_presence(host, tmp_path):
     assert _until(lambda: ended) and "ended" in ended[0]
 
 
+def test_files_are_renamed_and_removed_for_everybody(host, tmp_path):
+    """While all of them type, in files whose names change under their hands"""
+    guests = [_join(host, tmp_path, 1), _join(host, tmp_path, 2)]
+    guests[1].able = False  # somebody with an older OpenTeX: the host sends that one a new file
+    host._guests[1].able = False
+    for s in (host, guests[0]):  # what the workspace does on the disk
+        root = s.project.root
+        s.moved.connect(lambda rel, to, root=root, s=s: ((root / rel).rename(root / to) if (root / rel).exists() else None, s.settled(to)))
+        s.removed.connect(lambda rel, root=root, s=s: ((root / rel).unlink() if (root / rel).exists() else None, s.settled(rel)))
+    rng = random.Random(5)
+    names = ["formatting.tex"]
+    for n in range(60):
+        for s in (host, *guests):
+            for rel in [names[-1], "main.tex"]:
+                if rel in s.texts:
+                    t = s.texts[rel]
+                    i = rng.randint(0, 30)
+                    s.local_text(rel, t[:i] + rng.choice("xyz\n") + t[i + rng.randint(0, 1) :])
+        if n % 9 == 4:
+            new = f"part/{n}.tex"
+            (host.project.root / "part").mkdir(exist_ok=True)
+            (guests[0].project.root / "part").mkdir(exist_ok=True)
+            if rng.random() < 0.5:
+                (host.project.root / names[-1]).rename(host.project.root / new)
+                host.move(names[-1], new)
+                host.settled(new)
+            else:
+                assert not guests[0].move(names[-1], new)  # the host has to agree
+            names.append(new)
+            assert _until(lambda new=new: new in host.texts)
+        if rng.random() < 0.3:
+            _until(lambda: False, 10)
+    same = lambda: all(s.texts[r] == host.texts[r] for s in guests for r in (names[-1], "main.tex"))  # noqa: E731
+    assert _until(lambda: all(names[-1] in s.texts for s in guests)) and _until(same)
+    for old in names[:-1]:
+        assert old not in host.texts and old not in guests[0].texts
+        assert not (host.project.root / old).exists() and not (guests[0].project.root / old).exists()
+    # What an older one still says about the old name does not bring it back.
+    guests[1].local_text(names[0], "zombie")
+    assert not guests[0].remove("references.bib")
+    assert _until(lambda: "references.bib" not in host.texts and not (guests[0].project.root / "references.bib").exists())
+    _until(lambda: False, 200)
+    assert names[0] not in host.texts and not (host.project.root / names[0]).exists()
+    # Names that lead out of the project, or are taken
+    for bad in ("../x.tex", ".latexmkrc", "main.tex", "logo.tex"):
+        guests[0].link.send(t="move", f="logo.png" if bad == "logo.tex" else names[-1], to=bad)
+    _until(lambda: False, 200)
+    assert names[-1] in host.texts and (host.project.root / "logo.png").exists()
+
+
+def test_a_window_follows_what_the_others_do_with_files(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+    from opentex.gui.workspace import Workspace
+
+    monkeypatch.setattr(Workspace, "compile", lambda *a, **k: None)
+    monkeypatch.setattr("opentex.gui.workspace.QFile", type("NoTrash", (), {"moveToTrash": staticmethod(lambda _path: False)}))  # not the one of whoever runs this
+    app = QApplication.instance() or QApplication([])
+    made = lambda name, who: MainWindow(Settings(projects_dir=str(tmp_path / name), collab_name=who, tex_declined=True, auto_compile=False), app)  # noqa: E731
+    one, two = made("one", "Ada"), made("two", "Grace")
+    p = create_project(tmp_path / "one", "Paper", "article")
+    (p.root / "chapter.tex").write_text("Chapter text\n")
+    one.open_project(str(p.root))
+    h = one.workspace
+    try:
+        h.set_session(collab.Host(h.project, "Ada", "127.0.0.1", 0, parent=h))
+    except OSError as e:
+        pytest.skip(f"cannot listen here: {e}")
+    two.join(h.session.invitation)
+    assert _until(lambda: two.workspace is not None and two.workspace.session is not None)
+    g = two.workspace
+    root, there = h.project.root, g.project.root
+    ed = g.open_file("chapter.tex")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
+
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("intro.tex", True))
+    h.rename(root / "chapter.tex")
+    assert _until(lambda: "intro.tex" in g.editors) and g.editors["intro.tex"] is ed and not (there / "chapter.tex").exists()
+    ed.insertPlainText("From Grace. ")
+    assert _until(lambda: "From Grace" in (root / "intro.tex").read_text()) and not (root / "chapter.tex").exists()
+
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("start.tex", True))
+    g.rename(there / "intro.tex")
+    ed.insertPlainText("At once. ")  # before the host has agreed
+    assert _until(lambda: (root / "start.tex").is_file() and "start.tex" in g.editors and not (there / "intro.tex").exists())
+    assert _until(lambda: "At once" in (root / "start.tex").read_text()) and not (root / "intro.tex").exists()
+
+    h.set_main("start.tex")
+    h.project.meta.engine = "lualatex"
+    h.options_changed()
+    assert _until(lambda: (g.project.meta.main, g.project.meta.engine) == ("start.tex", "lualatex"))
+
+    g.trash(there / "formatting.tex")
+    assert _until(lambda: not (root / "formatting.tex").exists() and not (there / "formatting.tex").exists())
+    h.session.scan(set(h.editors))
+    g.session.scan(set(g.editors))
+    _until(lambda: False, 200)
+    assert not (root / "formatting.tex").exists() and not (there / "formatting.tex").exists()
+    assert (root / ".opentex" / "removed" / "formatting.tex").is_file()  # without a trash, it is still there
+    one.close_project()
+    assert _until(lambda: g.session is None)
+    two.close_project()
+    one.close()
+    two.close()
+
+
 def test_a_latin_1_project_stays_one_for_guests(tmp_path):
     _ = QApplication.instance() or QApplication([])
     p = create_project(tmp_path, "Old", "blank")
@@ -399,7 +507,7 @@ def test_two_windows(tmp_path):
     two.close()
 
 
-def test_a_broken_connection_shows(host, tmp_path):
+def test_a_broken_connection_shows(host, tmp_path, monkeypatch):
     from opentex.core.settings import Settings
     from opentex.gui.app import MainWindow
 
@@ -412,8 +520,11 @@ def test_a_broken_connection_shows(host, tmp_path):
     ws.compile = lambda *_a, **_k: None
     try:
         assert _until(lambda: ws.signal.ms is not None and ws.signal.ms >= 0)
+        monkeypatch.setattr(MainWindow, "WAITS", (0.05, 0.05))
+        host.server.close()  # nobody is there any more
         host._guests[0].link.wire.sock.abort()
-        assert _until(lambda: ws.session is None) and ws.signal.ms == -1 and not ws.signal.isHidden()
+        assert _until(lambda: ws.session is None) and "connecting" in ws.side_tabs.buttons[3].toolTip()
+        assert _until(lambda: w._back is None) and ws.signal.ms == -1 and not ws.signal.isHidden()
         button = ws.side_tabs.buttons[3]
         assert button.toolTip() == "Co-working • the connection failed"
         ws.side_stack.setCurrentIndex(3)  # somebody looks there
@@ -462,3 +573,65 @@ def test_the_bars_run_while_a_connection_is_built(monkeypatch):
     assert not badge.building and badge.glow() == ()
     badge.gone()
     assert badge.isHidden()
+
+
+def test_a_guest_comes_back(tmp_path, monkeypatch):
+    """The connection breaks while both go on writing."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+    from opentex.gui.workspace import Workspace
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(Workspace, "compile", lambda *a, **k: None)
+    monkeypatch.setattr("opentex.gui.workspace.QFile", type("NoTrash", (), {"moveToTrash": staticmethod(lambda _path: False)}))  # not the one of whoever runs this
+    monkeypatch.setattr(MainWindow, "WAITS", (0.3, 0.3, 0.3))
+    made = lambda name, who: MainWindow(Settings(projects_dir=str(tmp_path / name), collab_name=who, tex_declined=True, auto_compile=False), app)  # noqa: E731
+    one, two = made("one", "Ada"), made("two", "Grace")
+    p = create_project(tmp_path / "one", "Paper", "article")
+    for name in ("old.tex", "changed.tex"):
+        (p.root / name).write_text("Some text\n")
+    one.open_project(str(p.root))
+    h = one.workspace
+    try:
+        h.set_session(collab.Host(h.project, "Ada", "127.0.0.1", 0, parent=h))
+    except OSError as e:
+        pytest.skip(f"cannot listen here: {e}")
+    two.join(h.session.invitation)
+    assert _until(lambda: two.workspace is not None and two.workspace.session is not None)
+    g = two.workspace
+    root, there = h.project.root, g.project.root
+    a, b = h.open_file("main.tex"), g.open_file("main.tex")
+    b.insertPlainText("Before. ")
+    assert _until(lambda: a.text() == b.text())
+
+    for _ in range(2):  # it happens again
+        g.session.link.wire.sock.abort()
+        assert _until(lambda: g.session is None) and two._back
+        b.go_to_line(3)
+        b.insertPlainText("Grace wrote this offline. ")
+        a.go_to_line(1)
+        a.insertPlainText("Ada went on. ")
+        if (root / "old.tex").exists():
+            h.session.remove("old.tex")
+            (root / "old.tex").unlink()
+            h.session.remove("changed.tex")
+            (root / "changed.tex").unlink()
+            g.project.write_text("changed.tex", "Some text, and more of it\n")
+            g.project.write_text("formatting.tex", "% offline, too\n" + g.project.read_text("formatting.tex"))
+            g.project.write_text("new.tex", "New\n")
+        assert _until(lambda: g.session is not None) and g.project.root == there and len(list((tmp_path / "two").iterdir())) == 1
+        assert _until(lambda: a.text() == b.text()), (a.text()[:200], b.text()[:200])
+        assert _until(lambda: [q.name for q in h.session.others.values()] == ["Grace"])
+    assert a.text().count("Grace wrote this offline. ") == 2 and a.text().count("Ada went on. ") == 2 and a.text().count("Before. ") == 1
+    assert _until(lambda: (root / "new.tex").is_file() and (root / "formatting.tex").read_text().startswith("% offline, too"))
+    assert not (there / "old.tex").exists() and _until(lambda: (root / "changed.tex").is_file()) and "more of it" in (root / "changed.tex").read_text()
+
+    h.session.leave()  # on purpose: nobody tries to come back
+    h.set_session(None)
+    assert _until(lambda: g.session is None) and two._back is None
+    for w in (one, two):
+        w.close_project()
+        w.close()

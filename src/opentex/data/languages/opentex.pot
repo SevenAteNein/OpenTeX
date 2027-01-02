@@ -1169,6 +1169,10 @@ msgid "Joining…"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."
+msgstr ""
+
+#: src/opentex/gui/app.py
 #: src/opentex/gui/history.py
 msgid "Save version"
 msgstr ""
@@ -1312,6 +1316,10 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Getting an address that can be reached from anywhere…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The connection is back, and everybody has all changes."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -5487,6 +5495,11 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
+msgid "{who} has deleted {name}. It is in the trash."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+#, python-brace-format
 msgid "Main document: {rel}"
 msgstr ""
 
@@ -5584,16 +5597,17 @@ msgid "{name} already exists."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
+#, python-brace-format
+msgid "{old} is called {new} now."
+msgstr ""
+
+#: src/opentex/gui/workspace.py
 msgid "Move to trash"
 msgstr ""
 
 #: src/opentex/gui/workspace.py
 #, python-brace-format
 msgid "Move “{rel}” to the trash?"
-msgstr ""
-
-#: src/opentex/gui/workspace.py
-msgid "The system trash is not available; the file was left in place."
 msgstr ""
 
 #: src/opentex/gui/workspace.py
@@ -5663,6 +5677,10 @@ msgstr ""
 
 #: src/opentex/gui/workspace.py
 msgid "Set as main document"
+msgstr ""
+
+#: src/opentex/gui/workspace.py
+msgid "The system trash is not available; the file was left in place."
 msgstr ""
 
 #: src/opentex/gui/workspace.py

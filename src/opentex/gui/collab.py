@@ -37,6 +37,7 @@ from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, 
 from opentex.core import dialogue, ot, textfile
 from opentex.core.comments import clean_text
 from opentex.core.i18n import N, tr
+from opentex.core.merge import merge
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 from opentex.core.provenance import LARGEST, is_id
 
@@ -44,6 +45,7 @@ from . import net
 from .signal_bars import LOST
 
 VERSION = 1
+CAN = ["files"]  # what this one understands, and older ones do not: files that are renamed or removed, and changed options
 PORT = 6969
 MAX_FILE = 20 * 1024 * 1024
 MAX_FRAME = 40 * 1024 * 1024
@@ -180,6 +182,7 @@ class Link(QObject):
         self.limit = MAX_GREETING
         self._buf = bytearray()
         self._silent = 0
+        self.patience = SILENCE_PINGS
         self._done = False
         self._sent: dict[int, float] = {}  # pings on their way
         self._count = 0
@@ -197,7 +200,7 @@ class Link(QObject):
 
     def _tick(self) -> None:
         self._silent += 1
-        if self._silent > SILENCE_PINGS:
+        if self._silent > self.patience:
             self.close(tr("The other side stopped answering."))
         else:
             self.measure()
@@ -298,6 +301,9 @@ class Session(QObject):
     author: Peer | None = None  # who did what `edited` or `replaced` is just telling
     peers_changed = Signal()
     ended = Signal(str)
+    moved = Signal(str, str)  # file, its new name: the workspace renames it on the disk
+    removed = Signal(str)  # file: the workspace puts it into the trash
+    optioned = Signal(dict)  # the host's main document, engine, format, and bibliography
     noted = Signal(dict)  # somebody else's change to the comments (core/comments.py)
     said = Signal()  # there is a new message in `chat`
     measured = Signal()  # the pings are new
@@ -409,6 +415,32 @@ class Session(QObject):
                     self.texts[rel] = content["text"]
                 self._share_file(rel, content)
 
+    # ── names ──
+
+    def _rename(self, rel: str, to: str) -> None:
+        """What is known about a file goes on under its new name."""
+        for known in (self.texts, self._stamps):
+            if rel in known:
+                known[to] = known.pop(rel)
+        for p in self.others.values():
+            if p.file == rel:
+                p.file = to
+
+    def settled(self, rel: str) -> None:
+        """This file was written, renamed, or removed by what the session itself has told."""
+        if self.project is not None and (self.project.root / rel).is_file():
+            self._stamps[rel] = self._stamp(rel)
+        else:
+            self._stamps.pop(rel, None)
+
+    def move(self, rel: str, to: str) -> bool:
+        """Somebody here gives a file another name. Whether that can be done here at once; else it happens when the host has agreed"""
+        raise NotImplementedError
+
+    def remove(self, rel: str) -> bool:
+        """The same for a file that goes"""
+        raise NotImplementedError
+
     # ── for the two ends to fill in ──
 
     def local_text(self, rel: str, text: str) -> None:
@@ -474,6 +506,9 @@ class _Guest:
     nonce: str
     peer: Peer | None = None  # set once authenticated
     epochs: dict[str, int] = field(default_factory=dict)
+    names: dict[str, str] = field(default_factory=dict)  # old → new: renamed files that the guest may still call by the old name
+    seat: str = ""  # the same when somebody comes back after the connection was lost
+    able: bool = False  # knows that files can be renamed and removed
 
 
 class Host(Session):
@@ -485,6 +520,7 @@ class Host(Session):
         self.code = secrets.token_urlsafe(12)
         self.me = Peer(0, self.name)
         self.history: dict[str, list[ot.Op]] = {}
+        self.accepted: dict[tuple[str, str], int] = {}  # (seat, file) → how many changes have arrived from there
         self._guests: list[_Guest] = []
         self._next = 1
         # The workspace, which keeps the comments, fills these in.
@@ -560,7 +596,7 @@ class Host(Session):
         g.link.closed.connect(lambda _why, g=g: self._gone(g))
         g.link.measured.connect(lambda g=g: self._measured(g))
         QTimer.singleShot(10000, g.link, lambda g=g: g.peer or g.link.close("No greeting."))
-        g.link.send(t="hello", v=VERSION, nonce=g.nonce)
+        g.link.send(t="hello", v=VERSION, nonce=g.nonce, can=CAN)
 
     def _gone(self, g: _Guest) -> None:
         if g in self._guests:
@@ -600,11 +636,27 @@ class Host(Session):
                 g.link.send(t="no", why=N("The invitation is not valid any more.") if not good else N("The session is full."))
                 g.link.close()
                 return
+            g.able = "files" in (m.get("can") or ())
+            g.seat = str(m.get("seat") or "")[:64]
             self._welcome(g, nonce, _name(m.get("name")) or tr("Guest"))
         elif kind == "op":
             self._guest_op(g, m)
         elif kind == "file":
             self._guest_file(g, m)
+        elif kind == "move":
+            rel, to = g.names.get(m.get("f"), m.get("f")), m.get("to")
+            if self._has(rel) and shareable(to) and is_text_file(rel) == is_text_file(to) and inside(self.project.root, to) and not self._has(to):
+                self._move(rel, to, g)
+                self.author = g.peer
+                self.moved.emit(rel, to)
+        elif kind == "moved":  # they know it
+            g.names.pop(m.get("f"), None)
+        elif kind == "remove":
+            rel = g.names.get(m.get("f"), m.get("f"))
+            if self._has(rel):
+                self._remove(rel, g)
+                self.author = g.peer
+                self.removed.emit(rel)
         elif kind == "at":
             self._place(g.peer, m)
             for other in self._active():
@@ -615,6 +667,9 @@ class Host(Session):
             self._guest_note(g, m.get("a"))
         elif kind == "who" and is_id(m.get("id")):
             g.peer.person = m["id"]
+            for old in self._active():  # the same person came back before the lost connection was noticed
+                if old is not g and old.peer.person == m["id"] and old.link._silent >= 2:
+                    old.link.close()
             self.peers_changed.emit()
         elif kind == "sync":
             if not self._sync_timer.isActive():
@@ -695,11 +750,56 @@ class Host(Session):
     def _send_file(self, g: _Guest, rel: str, content: dict | None = None, by: int = 0) -> None:
         if rel in self.texts:
             g.epochs[rel] = g.epochs.get(rel, 0) + 1
-            g.link.send(t="file", f=rel, text=self.texts[rel], rev=len(self.history.get(rel, [])), epoch=g.epochs[rel], by=by)
+            g.link.send(t="file", f=rel, text=self.texts[rel], rev=len(self.history.get(rel, [])), epoch=g.epochs[rel], by=by, n=self.accepted.get((g.seat, rel), 0))
         else:
             content = content or self._read_file(rel)
             if content:
                 g.link.send(t="file", f=rel, by=by, **content)
+
+    # ── names ──
+
+    def _has(self, rel) -> bool:
+        return shareable(rel) and (rel in self.texts or (path := inside(self.project.root, rel)) is not None and path.is_file())
+
+    def _move(self, rel: str, to: str, author: _Guest | None) -> None:
+        self._rename(rel, to)
+        for seat, its in [k for k in self.accepted if k[1] == rel]:
+            self.accepted[seat, to] = self.accepted.pop((seat, its))
+        if rel in self.history:
+            self.history[to] = self.history.pop(rel)
+        else:
+            self.history.pop(to, None)
+        for g in self._active():
+            if not g.able:
+                self._send_file(g, to)  # they get it as a new file
+                continue
+            if rel in g.epochs:
+                g.epochs[to] = g.epochs[rel]
+            g.names = {**{old: to if new == rel else new for old, new in g.names.items()}, rel: to}
+            g.link.send(t="moved", f=rel, to=to, by=author.peer.id if author else 0)
+
+    def _remove(self, rel: str, author: _Guest | None) -> None:
+        for known in (self.texts, self.history, self._stamps):
+            known.pop(rel, None)
+        for g in self._active():
+            if g.able:
+                g.link.send(t="removed", f=rel, by=author.peer.id if author else 0)
+
+    def move(self, rel: str, to: str) -> bool:
+        if not self._over and shareable(rel) and shareable(to):
+            self._move(rel, to, None)
+        return True
+
+    def remove(self, rel: str) -> bool:
+        if not self._over and shareable(rel):
+            self._remove(rel, None)
+        return True
+
+    def tell_options(self) -> None:
+        meta = self.project.meta
+        for g in self._active():
+            if g.able:
+                g.link.send(t="options", main=meta.main, engine=meta.engine, format=meta.format, bib=meta.bib_tool)
 
     # ── edits ──
 
@@ -721,7 +821,7 @@ class Host(Session):
             self._commit(rel, op, None)
 
     def _guest_op(self, g: _Guest, m: dict) -> None:
-        rel = m.get("f")
+        rel = g.names.get(m.get("f"), m.get("f"))
         if rel not in self.texts or m.get("epoch") != g.epochs.get(rel):
             return  # made on a text that was replaced since
         history = self.history.setdefault(rel, [])
@@ -733,6 +833,7 @@ class Host(Session):
                 op, _ = ot.transform(op, past)
             if len(self.texts[rel]) + sum(len(s) for s in op if isinstance(s, str)) > MAX_FILE:
                 raise ot.OpError("too large")
+            self.accepted[g.seat, rel] = self.accepted.get((g.seat, rel), 0) + 1
             self._commit(rel, op, g)
         except ot.OpError:
             self._send_file(g, rel)  # start this file afresh
@@ -787,6 +888,8 @@ class _Doc:
     epoch: int
     sent: ot.Op | None = None  # on its way to the host
     waiting: ot.Op | None = None  # made since
+    count: int = -1  # how many changes the host has from us, with the one on its way; less than 0: it does not say
+    base: str = ""  # what the host has, as far as we know: without the two
 
 
 class Guest(Session):
@@ -801,12 +904,15 @@ class Guest(Session):
         self.adopt = lambda _log, _later: []  # take the host's provenance; returns the texts that are missing
         self.receive = lambda _hash, _text: None
         self.notes: list[dict] = []  # the comments there were when we joined
+        self.invitation = invitation
         self.docs: dict[str, _Doc] = {}
         self.blobs: dict[str, bytes] = {}  # files that arrive before the project folder exists
         self.info: dict = {}
         self._nonce = secrets.token_hex(16)
         self._host_nonce = ""
         self._refused = False  # the host said goodbye
+        self.seat = secrets.token_hex(8)
+        self.able = False  # the host knows that files can be renamed and removed
         self.link: Link | None = None
         if far:
             key, via, self.code = far
@@ -835,6 +941,7 @@ class Guest(Session):
 
     def _linked(self, wire) -> None:
         self.link = Link(wire, self)
+        self.link.patience = SILENCE_PINGS // 2  # a guest can come back: better soon
         self.link.message.connect(self._message)
         self.link.closed.connect(self._end)
         self.link.measured.connect(self._measured)
@@ -860,6 +967,29 @@ class Guest(Session):
     def route(self, _peer_id: int) -> str:
         return self.link.wire.route() if self.link else ""
 
+    def come_back(self, project: Project, before: Guest, here) -> dict[str, str]:
+        """Into the copy that was made when `before` joined. `here(rel)`: its text here now. → the texts with the changes of both"""
+        self.project = project
+        made = {}
+        for rel, theirs in self.texts.items():
+            mine, doc = here(rel), before.docs.get(rel)
+            if doc and doc.sent and 0 <= doc.count == self.docs[rel].count:  # it did arrive, only the answer did not
+                doc.base, doc.sent = ot.apply(doc.sent, doc.base), None
+            if mine is None:
+                self.write_text(rel)
+            elif (both := merge(doc.base if doc else "", normal(mine), theirs)) != normal(mine) or both != theirs:
+                made[rel] = both
+        for rel, data in self.blobs.items():
+            path = inside(project.root, rel)
+            if path and (not path.is_file() or path.read_bytes() != data):
+                self.write(rel, data)
+        self.blobs.clear()
+        return made
+
+    def gone_since(self, before: Guest, here) -> list[str]:
+        """Files that the others have removed or renamed meanwhile, and that nobody has changed here"""
+        return [rel for rel, doc in before.docs.items() if rel not in self.texts and here(rel) is not None and normal(here(rel)) == doc.base]
+
     def settle(self, project: Project) -> None:
         """Write what arrived into the new project folder."""
         self.project = project
@@ -880,7 +1010,8 @@ class Guest(Session):
                     self.link.close(tr("The host runs an incompatible version of OpenTeX."))
                     return
                 self._host_nonce = str(m.get("nonce", ""))
-                self.link.send(t="auth", nonce=self._nonce, mac=_mac(self.code, "guest", self._host_nonce, self._nonce), name=self.name)
+                self.able = "files" in (m.get("can") or ())
+                self.link.send(t="auth", can=CAN, seat=self.seat, nonce=self._nonce, mac=_mac(self.code, "guest", self._host_nonce, self._nonce), name=self.name)
             elif kind == "welcome":
                 if not hmac.compare_digest(
                     _mac(self.code, "host", self._nonce, self._host_nonce).encode(), str(m.get("mac", "")).encode("utf-8", "replace")
@@ -929,6 +1060,11 @@ class Guest(Session):
             self._remote_op(m)
         elif kind == "ack":
             self._ack(m)
+        elif kind in ("moved", "removed"):
+            self._renamed(m, m.get("f"), m.get("to") if kind == "moved" else None)
+        elif kind == "options":
+            self.info = {**self.info, **{k: m[k] for k in ("main", "engine", "format", "bib") if isinstance(m.get(k), str)}}
+            self.optioned.emit(self.info)
         elif kind == "peers":
             before, self.others = self.others, {}
             for d in m["peers"][: MAX_GUESTS + 1]:
@@ -942,20 +1078,49 @@ class Guest(Session):
             self.peers_changed.emit()
 
     def _file(self, m: dict) -> None:
-        if len(self.docs) + len(self.blobs) >= MAX_FILES:
+        if len(self.docs) + len(self.blobs) >= MAX_FILES and m.get("f") not in self.docs:
             return
         rel = self._accept_file(m)
         if rel is None:
             return
         if rel in self.texts:
-            self.docs[rel] = _Doc(int(m["rev"]), int(m["epoch"]))
+            self.docs[rel] = _Doc(int(m["rev"]), int(m["epoch"]), base=self.texts[rel], count=int(m.get("n", -1)))
         elif self.project is None:
             self.blobs[rel] = base64.b64decode(m["b64"])
         if self.project is not None:
             self.author = self.others.get(int(m.get("by", 0)))
             self.replaced.emit(rel)
 
+    def _renamed(self, m: dict, rel, to) -> None:
+        if not shareable(rel) or to is not None and not shareable(to):
+            return
+        if to is not None:
+            self._rename(rel, to)
+            for known in (self.docs, self.blobs):
+                if rel in known:
+                    known[to] = known.pop(rel)
+            self.link.send(t="moved", f=rel)  # from here on, what we send has the new name
+        else:
+            for known in (self.texts, self.docs, self.blobs, self._stamps):
+                known.pop(rel, None)
+        if self.project is not None:
+            self.author = self.others.get(int(m.get("by", 0)))
+            self.moved.emit(rel, to) if to is not None else self.removed.emit(rel)
+
+    def move(self, rel: str, to: str) -> bool:
+        if not self.able or self._over or not shareable(rel) or not shareable(to):
+            return True  # only here
+        self.link.send(t="move", f=rel, to=to)
+        return False
+
+    def remove(self, rel: str) -> bool:
+        if not self.able or self._over or not shareable(rel):
+            return True
+        self.link.send(t="remove", f=rel)
+        return False
+
     def _send(self, rel: str, d: _Doc) -> None:
+        d.count += d.count >= 0
         self.link.send(t="op", f=rel, rev=d.rev, epoch=d.epoch, op=d.sent)
 
     def _remote_op(self, m: dict) -> None:
@@ -965,6 +1130,7 @@ class Guest(Session):
             return
         try:
             op = ot.check(m.get("op"))
+            d.base = ot.apply(op, d.base)
             if d.sent:
                 d.sent, op = ot.transform(d.sent, op)
             if d.waiting:
@@ -983,6 +1149,7 @@ class Guest(Session):
         if d is None or m.get("epoch") != d.epoch or d.sent is None:
             return
         d.rev += 1
+        d.base = ot.apply(d.sent, d.base)
         d.sent, d.waiting = d.waiting, None
         if d.sent:
             self._send(m["f"], d)

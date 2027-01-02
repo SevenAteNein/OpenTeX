@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.29.2
+
+- **Co-working: a lost connection is no loss.** Go on writing: OpenTeX comes back by itself, into the same copy of the project, and puts your changes together with those of the others. So far on computers; tablets join again as before.
+- Co-working: a file that somebody renames or deletes is renamed or deleted for everybody, while they work in it. The main document, the engine, and the format follow the host. What others delete goes to your trash, and on tablets a version is saved first.
+- *Parse a file* reads scans that went through a program for OCR: paragraphs, headings, lists, and tables instead of one block of code.
+- PDFs from Word and LibreOffice: bullets, checkboxes, and tables with lines around their cells, also where cells were merged. Pages that lie on their side are turned.
+- A table or figure between two halves of a paragraph is no longer lost, and OpenTeX says which pages may have lost much of their text.
+- Word files: captions belong to their table or figure, highlighted text compiles, and files with a wrong ending are recognized.
+- Cyrillic, Greek, Chinese, Japanese, Arabic, and other scripts are printed with a font that has them.
+- Damaged files and those with a password get a clear answer.
+
 ## 0.29.1
 
 - **Documents that are not in UTF-8 are safe.** Opening and saving an older document in Latin-1, Windows-1252, Mac Roman, and the like replaced its umlauts and accents for good. OpenTeX now reads what `inputenc` says, and every file keeps its encoding, its line endings, and its byte order mark, on tablets too. If you type a letter that the old encoding does not have, the file becomes UTF-8, and OpenTeX tells you.

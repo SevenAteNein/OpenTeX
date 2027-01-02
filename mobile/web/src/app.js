@@ -227,9 +227,11 @@ function list() {
           if (!to || to === n) return;
           if (open.names.includes(to)) throw new Error(`There is a file called ${to} already.`);
           await save();
+          if (live && !live.hosting && !live.move(n, to)) return state("Renaming it for everybody…");
           await files.move(`${open.id}/${n}`, `${open.id}/${to}`);
+          if (live?.hosting) live.move(n, to);
           open.notes.renamed(n, to);
-          if (n === open.meta.main) await P.remember(open.id, (open.meta = { ...open.meta, main: to }));
+          if (n === open.meta.main) await change({ main: to });
           await again(open.file === n ? to : open.file);
         }],
         ["Duplicate", async () => {
@@ -242,11 +244,12 @@ function list() {
         ["Delete…", async () => {
           if (!(await ask(`Delete ${n}? This can't be undone.`, undefined, "Delete"))) return;
           await save();
+          if (live && !live.remove(n)) return state("Deleting it for everybody…");
           await files.remove(`${open.id}/${n}`);
           await again(open.file === n ? open.meta.main : open.file);
         }, true],
       ];
-      if (P.isMain(n)) options.unshift(["Use as the main file", async () => (await P.remember(open.id, (open.meta = { ...open.meta, ...asMain(n) })), list())]);
+      if (P.isMain(n)) options.unshift(["Use as the main file", async () => (await change(asMain(n)), list())]);
       held(b, () => choose(options, b, true));
       return b;
     },
@@ -1004,6 +1007,7 @@ async function history() {
 
 const change = async (changes) => {
   await P.remember(open.id, (open.meta = { ...open.meta, ...changes }));
+  if (live?.hosting) live.tellOptions({ main: open.meta.main, engine: engine(), format: open.meta.format, bib_tool: open.meta.bib_tool });
   $("title").textContent = open.meta.name;
   list();
 };
@@ -1404,6 +1408,33 @@ const listener = (mine) => ({
     open.names = [...new Set([...open.names, rel])].sort();
     list();
     sums();
+  })(),
+  moved: (rel, to, peer) => mine() && guard(async () => {
+    await save();
+    if (open.file === rel) open.file = to; // at once: what is typed from now on belongs there
+    if (open.names.includes(rel)) await files.move(`${open.id}/${rel}`, `${open.id}/${to}`);
+    open.notes.renamed(rel, to);
+    if (rel === open.meta.main) await change({ main: to });
+    open.names = await P.contents(open.id);
+    list();
+    state(`${rel} is called ${to} now${peer ? ` (${peer.name})` : ""}`);
+  })(),
+  removed: (rel, peer) => mine() && guard(async () => {
+    if (open.names.includes(rel) && live.hosting) await saveVersion(open.id, `Before ${peer?.name ?? "somebody"} deleted ${rel}`); // tablets have no trash
+    if (open.file === rel) {
+      clearTimeout(unsaved);
+      unsaved = null;
+    }
+    await files.remove(`${open.id}/${rel}`).catch(() => {}); // it may be gone already
+    await again(open.file === rel ? open.meta.main : open.file);
+    state(`${peer?.name ?? "You"} deleted ${rel}`);
+  })(),
+  optioned: (info) => mine() && guard(async () => {
+    const said = {};
+    if (info.main !== open.meta.main && open.names.includes(info.main)) Object.assign(said, asMain(info.main));
+    if (info.engine in ENGINES) said.engine = info.engine;
+    await change(said);
+    list();
   })(),
   people: () => mine() && (people(), remark()),
   pings: () => mine() && people(),

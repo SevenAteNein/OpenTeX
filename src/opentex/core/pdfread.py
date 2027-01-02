@@ -384,6 +384,11 @@ def _by_pymupdf(path: Path, seen) -> Pdf:
                     if not white:
                         _sort_box(page, Box(*d["rect"]))
             page.pictures = [Box(*i["bbox"]) for i in p.get_image_info() if i["bbox"][2] - i["bbox"][0] > 8 and i["bbox"][3] - i["bbox"][1] > 8]
+            if page.chars and any(b.w > 0.8 * page.w for b in page.pictures) and not any(c.hidden for c in page.chars):  # older ones do not say it of the letters
+                ways = [t.get("type") == 3 for t in p.get_texttrace() for _ in t["chars"]]
+                if sum(ways) > 0.6 * len(ways):
+                    for c in page.chars:
+                        c.hidden = True
             _recognized(page)
             for w in p.widgets() or ():
                 env = {"Text": "text", "CheckBox": "check", "RadioButton": "check", "ComboBox": "choice", "ListBox": "choice"}.get(w.field_type_string)

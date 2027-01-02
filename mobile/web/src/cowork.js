@@ -15,6 +15,7 @@ const MAX_GREETING = 4096; // until a peer has proved that it was invited
 const MAX_GUESTS = 16;
 const MAX_FILES = 5000;
 const MAX_SAID = 4000;
+const CAN = ["files"]; // what this one understands, and older ones do not: files that are renamed or removed, and changed options
 const [PING, SILENT_PINGS, FAREWELL] = [5000, 12, 3000];
 const QUIET = 4; // pings without a sign of life: no connection, as far as anybody can tell
 export const LOST = -1; // in place of a ping: there is no answer
@@ -231,6 +232,19 @@ class Session {
     this.chat.splice(0, this.chat.length - 500);
     this.on.said();
   }
+  /** What is known about a file goes on under its new name. */
+  rename(rel, to) {
+    for (const known of [this.texts, this.stamps])
+      if (known.has(rel)) {
+        known.set(to, known.get(rel));
+        known.delete(rel);
+      }
+    if (this.dirty.delete(rel)) this.dirty.add(to);
+    for (const p of this.others.values()) if (p.file === rel) p.file = to;
+  }
+  forget(rel) {
+    for (const known of [this.texts, this.stamps, this.dirty]) known.delete(rel);
+  }
   shift(rel, op, author) {
     for (const p of this.others.values()) if (p.file === rel && p.id !== author) p.pos = ot.move(p.pos, op);
   }
@@ -265,11 +279,11 @@ export class Host extends Session {
     this.survey = setInterval(() => this.tellPings(), PING);
     this.node.each((wire) => {
       if (this.over || this.guests.size >= MAX_GUESTS * 2) return wire.close();
-      const g = { nonce: random(16), peer: null, epochs: new Map() };
+      const g = { nonce: random(16), peer: null, epochs: new Map(), names: new Map(), able: false };
       g.link = new Link(wire, (m) => this.message(g, m), () => this.gone(g), () => this.measured(g));
       this.guests.add(g);
       setTimeout(() => g.peer || g.welcome || g.link.close(), 10000);
-      g.link.send({ t: "hello", v: VERSION, nonce: g.nonce });
+      g.link.send({ t: "hello", v: VERSION, nonce: g.nonce, can: CAN });
     });
   }
   measured(g) {
@@ -308,10 +322,22 @@ export class Host extends Session {
         g.link.send({ t: "no", why: good ? "The session is full." : "The invitation is not valid any more." });
         return void g.link.close();
       }
+      g.able = Array.isArray(m.can) && m.can.includes("files");
       g.welcome = this.welcome(g, nonce, tidyName(m.name) || "Guest").catch((e) => (console.error(e), g.link.close()));
     } else if (m.t === "op") this.guestOp(g, m);
     else if (m.t === "file") this.guestFile(g, m).catch(console.error);
-    else if (m.t === "at") {
+    else if (m.t === "move") {
+      const rel = g.names.get(m.f) ?? m.f;
+      if (!this.knows(rel) || !shareable(m.to) || this.knows(m.to) || isText(rel) !== isText(m.to)) return;
+      this.tellMoved(rel, m.to, g);
+      this.on.moved(rel, m.to, g.peer);
+    } else if (m.t === "moved") g.names.delete(m.f); // they know it
+    else if (m.t === "remove") {
+      const rel = g.names.get(m.f) ?? m.f;
+      if (!this.knows(rel)) return;
+      this.tellRemoved(rel, g);
+      this.on.removed(rel, g.peer);
+    } else if (m.t === "at") {
       g.peer.place(m);
       this.passOn(g, { t: "at", ...g.peer.public });
       this.on.people();
@@ -322,6 +348,43 @@ export class Host extends Session {
       this.passOn(g, { t: "say", by: g.peer.id, text });
       this.hear(g.peer, text);
     }
+  }
+  knows(rel) {
+    return shareable(rel) && (this.texts.has(rel) || this.stamps.has(rel));
+  }
+  tellMoved(rel, to, author) {
+    this.rename(rel, to);
+    if (this.history.has(rel)) this.history.set(to, this.history.get(rel));
+    else this.history.delete(to);
+    this.history.delete(rel);
+    for (const g of this.active) {
+      if (!g.able) {
+        if (this.texts.has(to)) this.sendFile(g, to); // they get it as a new file
+        continue;
+      }
+      if (g.epochs.has(rel)) g.epochs.set(to, g.epochs.get(rel));
+      for (const [old, now] of g.names) if (now === rel) g.names.set(old, to); // what they may still call it
+      g.names.set(rel, to);
+      g.link.send({ t: "moved", f: rel, to, by: author?.peer.id ?? 0 });
+    }
+  }
+  tellRemoved(rel, author) {
+    this.forget(rel);
+    this.history.delete(rel);
+    for (const g of this.active) if (g.able) g.link.send({ t: "removed", f: rel, by: author?.peer.id ?? 0 });
+  }
+  /** Somebody here renames a file or removes it. Whether that can be done here at once; else it happens when the host has agreed */
+  move(rel, to) {
+    if (!this.over && shareable(rel) && shareable(to)) this.tellMoved(rel, to, null);
+    return true;
+  }
+  remove(rel) {
+    if (!this.over && shareable(rel)) this.tellRemoved(rel, null);
+    return true;
+  }
+  tellOptions(meta) {
+    this.meta = { ...this.meta, ...meta };
+    for (const g of this.active) if (g.able) g.link.send({ t: "options", main: this.meta.main, engine: this.meta.engine, format: this.meta.format ?? "latex", bib: this.meta.bib_tool ?? "auto" });
   }
   passOn(author, msg) {
     for (const g of this.active) if (g !== author) g.link.send(msg);
@@ -372,7 +435,7 @@ export class Host extends Session {
     if (op) this.commit(rel, op, null);
   }
   guestOp(g, m) {
-    const rel = m.f;
+    const rel = g.names.get(m.f) ?? m.f;
     if (!this.texts.has(rel) || m.epoch !== g.epochs.get(rel)) return; // made on a text that was replaced since
     let op, before;
     try {
@@ -472,7 +535,8 @@ export class Guest extends Session {
       if (m.t === "hello") {
         if (m.v !== VERSION) return void this.link.close("The host runs an incompatible version of OpenTeX.");
         this.hostNonce = String(m.nonce ?? "");
-        this.link.send({ t: "auth", nonce: this.nonce, mac: mac(this.code, "guest", this.hostNonce, this.nonce), name: this.name });
+        this.able = Array.isArray(m.can) && m.can.includes("files");
+        this.link.send({ t: "auth", can: CAN, nonce: this.nonce, mac: mac(this.code, "guest", this.hostNonce, this.nonce), name: this.name });
       } else if (m.t === "welcome") {
         if (!same(mac(this.code, "host", this.nonce, this.hostNonce), m.mac)) return void this.link.close("The host could not prove that the invitation is its own.");
         this.link.limit = MAX_FRAME;
@@ -494,6 +558,24 @@ export class Guest extends Session {
     else if (m.t === "file") this.file(m);
     else if (m.t === "op") this.remoteOp(m);
     else if (m.t === "ack") this.ack(m);
+    else if (m.t === "moved" && shareable(m.f) && shareable(m.to)) {
+      this.rename(m.f, m.to);
+      for (const known of [this.docs, this.blobs])
+        if (known.has(m.f)) {
+          known.set(m.to, known.get(m.f));
+          known.delete(m.f);
+        }
+      this.link.send({ t: "moved", f: m.f }); // from here on, what we send has the new name
+      if (this.disk) this.on.moved(m.f, m.to, this.others.get(m.by));
+    } else if (m.t === "removed" && shareable(m.f)) {
+      this.forget(m.f);
+      this.docs.delete(m.f);
+      this.blobs.delete(m.f);
+      if (this.disk) this.on.removed(m.f, this.others.get(m.by));
+    } else if (m.t === "options") {
+      for (const k of ["main", "engine", "format", "bib"]) if (typeof m[k] === "string") this.info[k] = m[k];
+      if (this.disk) this.on.optioned(this.info);
+    }
     else if (m.t === "peers") {
       const before = new Map(this.others);
       this.others.clear();
@@ -510,7 +592,7 @@ export class Guest extends Session {
     }
   }
   file(m) {
-    if (this.docs.size + this.blobs.size >= MAX_FILES) return;
+    if (this.docs.size + this.blobs.size >= MAX_FILES && !this.docs.has(m.f)) return;
     const data = this.take(m);
     if (!data) return;
     if (this.texts.has(m.f)) this.docs.set(m.f, { rev: Number(m.rev), epoch: Number(m.epoch), sent: null, waiting: null });
@@ -520,6 +602,16 @@ export class Guest extends Session {
       this.later(m.f);
       this.on.replaced(m.f);
     } else this.disk.write(m.f, data).then(() => this.on.replaced(m.f), console.error);
+  }
+  move(rel, to) {
+    if (!this.able || this.over || !shareable(rel) || !shareable(to)) return true; // only here
+    this.link.send({ t: "move", f: rel, to });
+    return false;
+  }
+  remove(rel) {
+    if (!this.able || this.over || !shareable(rel)) return true;
+    this.link.send({ t: "remove", f: rel });
+    return false;
   }
   sendOp(rel, d) {
     this.link.send({ t: "op", f: rel, rev: d.rev, epoch: d.epoch, op: d.sent });

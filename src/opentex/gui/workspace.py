@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import html
 import os
 import re
@@ -14,6 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import (
     QDir,
     QEvent,
+    QFile,
     QLocale,
     QModelIndex,
     QObject,
@@ -53,7 +55,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentex.core import autosave, cloud, roles, synctex, textfile
+from opentex.core import autosave, cloud, ot, roles, synctex, textfile
 from opentex.core.attendance import Attendance
 from opentex.core.comments import Comment, Comments
 from opentex.core.compiler import CODE, MAY_RUN, Compiler, CompileResult, earlier_result
@@ -63,9 +65,21 @@ from opentex.core.latex import analyze_latex, count_words, lint_latex, parse_bib
 from opentex.core.logparser import Diagnostic, resolve_project_path
 from opentex.core.notstarted import NAMES as PROGRAMS
 from opentex.core.progress import Progress
-from opentex.core.project import CONTEXT_SUFFIXES, IGNORED_DIRS, SOURCE_SUFFIXES, TEX, Project, copy_of, format_of, is_text_file
+from opentex.core.project import (
+    BIB_TOOLS,
+    CONTEXT_SUFFIXES,
+    FORMATS,
+    IGNORED_DIRS,
+    SOURCE_SUFFIXES,
+    TEX,
+    Project,
+    copy_of,
+    format_of,
+    is_text_file,
+)
 from opentex.core.provenance import Author, Provenance
 from opentex.core.settings import LIVE, Settings
+from opentex.core.templates import ENGINES
 from opentex.core.texmacs_words import count_texmacs
 from opentex.core.todos import Todo, find_todos
 from opentex.core.translate import FAMILY, NAMES, SYNCED, Outcome, TranslateError, in_format, translate
@@ -863,6 +877,8 @@ class Workspace(QWidget):
         i = self.tabs.indexOf(ed)
         self.tabs.setTabToolTip(i, new)
         self._update_tab_title(ed)
+        if self.session and shareable(rel):
+            self.session.move(rel, new)
         self.prov.renamed([(rel, new)], self._me())
         if self.comments.renamed(rel, new):
             self._comments_changed()
@@ -926,6 +942,13 @@ class Workspace(QWidget):
 
     def options_changed(self) -> None:
         self._slow = 0
+        self._tell_options()
+
+    def _tell_options(self) -> None:
+        """Hosting: everybody compiles the same document with the same engine."""
+        if self.session and self.session.hosting:
+            self.session.scan(set(self.editors))  # a new main document has to arrive first
+            self.session.tell_options()
 
     def save_all(self, compile_after: bool | None = None, wait: bool = False, live: bool = False) -> None:
         if not self.project.root.is_dir():
@@ -1090,29 +1113,105 @@ class Workspace(QWidget):
         if new.exists():
             QMessageBox.warning(self, tr("Rename"), tr("{name} already exists.", name=new.name))
             return
-        old_rel = self.rel(target)
+        old_rel, new_rel = self.rel(target), self.rel(new)
+        names = [(r, new_rel + r[len(old_rel) :]) for r in self._files_in(target)]
+        if self.session and not self.session.hosting and names:
+            # A guest's file gets its new name when the host has agreed: everybody then has the same names.
+            if not all([self.session.move(r, to) for r, to in names]):
+                return
+        try:
+            self._rename(target, new, self._me())
+        except OSError as e:
+            QMessageBox.warning(self, tr("Rename"), e.strerror or str(e))
+            return
+        for r, to in names if self.session else ():
+            if self.session.hosting:
+                self.session.move(r, to)
+            self.session.settled(to)
+
+    def _rename(self, target: Path, new: Path, who: Author) -> None:
+        old_rel, new_rel = self.rel(target), self.rel(new)
         self.track_comments()
         reopen = self._close_texmacs(target)
         inside = self._files_in(target)
         for rel in inside:
             if rel in self.editors:
                 self.prov.wrote(rel, self.editors[rel].text(), self._me())
+        new.parent.mkdir(parents=True, exist_ok=True)
         target.rename(new)
-        self.prov.renamed([(rel, self.rel(new) + rel[len(old_rel) :]) for rel in inside], self._me())
+        self.prov.renamed([(rel, new_rel + rel[len(old_rel) :]) for rel in inside], who)
         for rel, ed in list(self.editors.items()):
             if rel == old_rel or rel.startswith(old_rel + "/"):
-                nrel = self.rel(new) + rel[len(old_rel) :]
+                nrel = new_rel + rel[len(old_rel) :]
                 ed.path = self.project.root / nrel
                 self.editors[nrel] = self.editors.pop(rel)
                 self._follow_file(ed)
                 self._update_tab_title(ed)
-        if self.comments.renamed(old_rel, self.rel(new)):
+        if self.comments.renamed(old_rel, new_rel):
             self._comments_changed()
         if self.project.meta.main == old_rel:
-            self.set_main(self.rel(new))
+            self.set_main(new_rel)
         for path in reopen:
-            self.open_file(self.rel(new / path.relative_to(target)) if path != target else self.rel(new))
+            self.open_file(self.rel(new / path.relative_to(target)) if path != target else new_rel)
         self.rebuild_index()
+
+    def _peer_moved(self, rel: str, to: str) -> None:
+        """Somebody in the session has renamed a file, or the host agrees that we do."""
+        old, new = self.project.root / rel, self.project.root / to
+        if old.is_file() and not new.exists():
+            try:
+                self._rename(old, new, self._them())
+            except OSError as e:
+                self.flash(tr("Could not save {name}: {error}", name=new.name, error=e.strerror or e), 15000)
+            with contextlib.suppress(OSError):  # only if nothing else is in it
+                old.parent.rmdir() if old.parent != self.project.root else None
+        self.session.settled(to)
+        if to in self.editors:
+            self.session.local_text(to, self.editors[to].text())
+        self.title_changed.emit()
+        self.flash(tr("{old} is called {new} now, and stays open.", old=rel, new=to) if to in self.editors else tr("{old} is called {new} now.", old=rel, new=to), 8000)
+
+    def _peer_removed(self, rel: str) -> None:
+        path = self.project.root / rel
+        self._close_all(path)
+        if path.is_file():
+            self._discard(path)
+            self.prov.deleted([rel], self._them())
+        self.session.settled(rel)
+        self.rebuild_index()
+        self.flash(tr("{who} has deleted {name}. It is in the trash.", who=self._them().name, name=rel), 12000)
+
+    def _peer_options(self, info: dict) -> None:
+        """What the host compiles, and how"""
+        m = self.project.meta
+        main = info.get("main")
+        if main != m.main and shareable(main) and (self.project.root / main).is_file():
+            self.set_main(main)
+        for key, field, allowed in (("engine", "engine", ENGINES), ("format", "format", FORMATS), ("bib", "bib_tool", BIB_TOOLS)):
+            if info.get(key) in allowed:
+                setattr(m, field, info[key])
+        self.project.save_meta()
+        self.refresh_generated()
+        self.title_changed.emit()
+
+    def _discard(self, path: Path) -> None:
+        """Into the trash, or where there is none, into a folder of OpenTeX's own: never gone for good"""
+        if not QFile.moveToTrash(str(path)):
+            place = self.project.meta_dir / "removed"
+            place.mkdir(parents=True, exist_ok=True)
+            to, n = place / path.name, 2
+            while to.exists():
+                to, n = place / f"{path.stem}-{n}{path.suffix}", n + 1
+            shutil.move(str(path), str(to))
+
+    def _close_all(self, target: Path) -> None:
+        """What is open of this file or folder, without saving it again"""
+        rel = self.rel(target)
+        self._close_texmacs(target)
+        for r, ed in list(self.editors.items()):
+            if r == rel or r.startswith(rel + "/"):
+                ed.document().setModified(False)
+                self.close_tab(self.tabs.indexOf(ed))
 
     def _files_in(self, target: Path) -> list[str]:
         """The file itself, or all in the folder."""
@@ -1123,15 +1222,17 @@ class Workspace(QWidget):
         rel = self.rel(target)
         if QMessageBox.question(self, tr("Move to trash"), tr("Move “{rel}” to the trash?", rel=rel)) != QMessageBox.Yes:
             return
-        from PySide6.QtCore import QFile
-
-        self._close_texmacs(target)
-        for r, ed in list(self.editors.items()):
-            if r == rel or r.startswith(rel + "/"):
-                ed.document().setModified(False)
-                self.close_tab(self.tabs.indexOf(ed))
         gone = self._files_in(target)
+        if self.session:
+            alone = [self.session.remove(r) for r in gone]
+            if alone and not all(alone):
+                return  # it goes when the host has agreed
+        self._close_all(target)
         if QFile.moveToTrash(str(target)):
+            self.prov.deleted(gone, self._me())
+        elif self.session:  # the others have let it go: it must not come back
+            for r in gone:
+                self._discard(self.project.root / r)
             self.prov.deleted(gone, self._me())
         else:
             QMessageBox.warning(self, tr("Move to trash"), tr("The system trash is not available; the file was left in place."))
@@ -1149,6 +1250,7 @@ class Workspace(QWidget):
             self._idle()
         self.status.emit(tr("Main document: {rel}", rel=rel))
         self.title_changed.emit()
+        self._tell_options()
 
     # ───────────────────────────── analysis ─────────────────────────────
 
@@ -1319,6 +1421,7 @@ class Workspace(QWidget):
         self.refresh_generated()
         self.refresh_totals()
         self.title_changed.emit()
+        self._tell_options()
         self.compile()
         said = tr("Translated into {main}: read it through.", main=new.main) if new.translated else tr("Back in {main}.", main=new.main)
         if new.lost:
@@ -1820,6 +1923,9 @@ class Workspace(QWidget):
         self.notes_panel.set_session(session)
         if session:
             session.noted.connect(self._peer_comment)
+            session.moved.connect(self._peer_moved)
+            session.removed.connect(self._peer_removed)
+            session.optioned.connect(self._peer_options)
             session.said.connect(self._heard)
             session.reachable.connect(self._measured)
             if session.hosting:
@@ -1838,6 +1944,31 @@ class Workspace(QWidget):
             self._scan_timer.stop()
         self.show_signal(cut_off=failed)
         self._show_carets()
+
+    def come_back(self, guest, before) -> None:
+        """Into a session whose connection was lost: both sides may have gone on writing."""
+        here = lambda rel: self.editors[rel].text() if rel in self.editors else self.project.glance(rel)  # noqa: E731
+        gone = guest.gone_since(before, here)
+        texts = guest.come_back(self.project, before, here)
+        guest.setParent(self)
+        for rel, text in texts.items():
+            ed = self.editors.get(rel)
+            if ed:
+                if op := ot.diff(ed.text(), text):
+                    ed.apply_operation(op)
+                self.save_editor(ed)
+            else:
+                self.project.write_text(rel, text)
+        self.set_session(guest)
+        for rel in gone:
+            self._close_all(self.project.root / rel)
+            self._discard(self.project.root / rel)
+        for rel, text in texts.items():
+            guest.local_text(rel, text)
+            guest.settled(rel)
+        self._peer_options(guest.info)
+        guest.scan(set(self.editors))
+        self.rebuild_index()
 
     def _measured(self) -> None:
         self.collab_panel.refresh()
