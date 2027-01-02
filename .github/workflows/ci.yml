@@ -44,6 +44,8 @@ jobs:
         run: python scripts/messages.py --check
       - name: Doctor
         run: opentex doctor || true
+      - name: What recognizing text needs
+        run: python packaging/ocr_data.py
       - name: Test
         run: pytest -q -rs
 

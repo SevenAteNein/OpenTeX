@@ -16,14 +16,32 @@
   # GNU TeXmacs, run in the background for TeXmacs documents. An own installation wins.
   withTexmacs ? true,
   texmacs,
-  # Writes pages as SVG where PyMuPDF is missing.
+  # Writes pages as SVG, and recognizes the text of scans, where PyMuPDF is missing.
   poppler-utils,
+  tesseract,
+  fetchurl,
+  linkFarm,
   # PDF rendering. On Linux nixpkgs' PySide6 includes QtPdf, so PyMuPDF (whose
   # nixpkgs build pulls in tesseract with every OCR language) is not needed.
   withPyMuPDF ? !stdenv.hostPlatform.isLinux,
 }:
 
 let
+  # What recognizing English and German needs. OpenTeX fetches other languages when somebody wants them.
+  tessdata = linkFarm "opentex-tessdata" (
+    lib.mapAttrs'
+      (language: sha256: {
+        name = "${language}.traineddata";
+        value = fetchurl {
+          url = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/${language}.traineddata";
+          inherit sha256;
+        };
+      })
+      {
+        eng = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2";
+        deu = "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d";
+      }
+  );
   # On macOS it would show in the Dock.
   quietTexmacs =
     if stdenv.hostPlatform.isDarwin then callPackage ./texmacs-darwin.nix { inherit texmacs; } else texmacs;
@@ -81,6 +99,9 @@ python3Packages.buildPythonApplication {
     "--set"
     "OPENTEX_PACKAGE"
     (if tex == null then "opentex" else "opentex-full")
+    "--set"
+    "OPENTEX_TESSDATA"
+    "${tessdata}"
   ]
   ++ lib.optionals (tex != null) [
     "--prefix"
@@ -101,7 +122,10 @@ python3Packages.buildPythonApplication {
     "--suffix"
     "PATH"
     ":"
-    (lib.makeBinPath [ poppler-utils ])
+    (lib.makeBinPath [
+      poppler-utils
+      (tesseract.override { enableLanguages = [ "eng" ]; })
+    ])
   ]
   ++ lib.optionals withTexmacs [
     "--suffix"

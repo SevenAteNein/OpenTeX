@@ -214,7 +214,7 @@ def _recognized(page: Page) -> None:
     plain = Font.named("Recognized")
     words: list[list[Char]] = []
     for c in page.chars:
-        if c.space or not words or abs(c.y - words[-1][-1].y) > 0.5 * c.size or c.x0 < words[-1][-1].x0:
+        if c.space or not words or c.x0 - words[-1][-1].x1 > 0.12 * c.size or abs(c.y - words[-1][-1].y) > 0.5 * c.size or c.x0 < words[-1][-1].x0:
             words.append([])
         words[-1].append(c)
     lines: list[list[list[Char]]] = []

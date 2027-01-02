@@ -15,7 +15,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import pdfread, pdftree, translate, tree
+from . import ocr, pdfread, pdftree, translate, tree
 from .compiler import program, tool_env, which
 from .fields import FORM
 from .i18n import ntr, tr
@@ -59,14 +59,23 @@ class ParseError(Exception):
     pass
 
 
+class NeedsOcr(ParseError):
+    """Pages are only pictures: somebody has to say in which language, or that they are left out."""
+
+    def __init__(self, pages: int, total: int):
+        super().__init__(tr("The pages of this PDF are pictures, and have no text."))
+        self.pages, self.total = pages, total
+
+
 @dataclass
 class Parsed:
     root: Path
     notes: list[str] = field(default_factory=list)  # what is to be looked at
 
 
-def parse(file: str | Path, projects_dir: str | Path, seen=lambda step, share: None, check: bool = True) -> Parsed:
-    """A new project with what `file` says. `seen` is told what goes on, and how far it is (0 to 1). `check`: formulas, by TeX"""
+def parse(file: str | Path, projects_dir: str | Path, seen=lambda step, share: None, check: bool = True, languages: list[str] | None = ()) -> Parsed:
+    """A new project with what `file` says. `seen` is told what goes on, and how far it is (0 to 1). `check`: formulas, by TeX.
+    `languages`: in which to recognize pages that are pictures (ocr.py). Empty: leave them out; None: raise NeedsOcr if there are any"""
     file = Path(file).resolve()
     kind = file.suffix.lower()
     if kind not in SUFFIXES:
@@ -78,7 +87,7 @@ def parse(file: str | Path, projects_dir: str | Path, seen=lambda step, share: N
     try:
         with tempfile.TemporaryDirectory(prefix="opentex-") as d:
             work = Path(d).resolve()
-            job = _Job(file, root, work, seen, check)
+            job = _Job(file, root, work, seen, check, languages)
             job.pdf() if kind == PDF else job.text(kind)
     except BaseException:
         import shutil
@@ -114,7 +123,8 @@ def by_office(file: Path, to: str, work: Path) -> Path:
 
 
 class _Job:
-    def __init__(self, file: Path, root: Path, work: Path, seen, check: bool):
+    def __init__(self, file: Path, root: Path, work: Path, seen, check: bool, languages: list[str] | None = ()):
+        self.languages = languages
         self.file, self.root, self.work, self.seen, self.check = file, root, work, seen, check
         self.notes: list[str] = []
 
@@ -215,15 +225,26 @@ class _Job:
     def pdf(self) -> None:
         self.seen(tr("Reading the pages…"), 0.05)
         try:
-            pdf = pdfread.read(self.file, lambda n, all_: self.seen(tr("Reading page {n} of {total}…", n=n, total=all_), 0.05 + 0.45 * n / all_))
+            pdf = pdfread.read(self.file, lambda n, all_: self.seen(tr("Reading page {n} of {total}…", n=n, total=all_), 0.05 + (0.05 if self.languages else 0.45) * n / all_))
         except PdfError as e:
             raise ParseError({
                 "locked": tr("This PDF wants a password. Save a copy without one, and parse that."),
                 "reader": tr("Nothing that can read PDFs is installed here: neither PyMuPDF nor pdfminer.six."),
             }.get(e.what) or tr("This file is damaged, or it is no PDF.")) from None  # fmt: skip
+        blind = [p.n for p in pdf.pages if len(p.chars) < 15 and any(b.w * b.h > 0.3 * p.w * p.h for b in p.pictures)]
+        if blind and self.languages is None:
+            raise NeedsOcr(len(blind), len(pdf.pages))
+        if blind and self.languages:
+            try:
+                self.file = ocr.recognize(self.file, blind, list(self.languages), self.work, lambda what, share: self.seen(what, 0.1 + 0.4 * share))
+                pdf = pdfread.read(self.file)
+            except ocr.OcrError as e:
+                raise ParseError(str(e)) from None
         signs = sum(len(p.chars) for p in pdf.pages)
-        if signs < 15 * len(pdf.pages):
-            raise ParseError(tr("The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."))
+        if signs < 15 and not blind:
+            raise ParseError(tr("There is no text in this PDF."))
+        if signs < 15 * len(pdf.pages) and (len(blind) == len(pdf.pages) or not signs):
+            raise ParseError(tr("No text was recognized on the pages of this PDF.") if self.languages else str(NeedsOcr(0, 0)))
         if any(p.recognized for p in pdf.pages):
             self.notes.append(tr("This PDF is a scan. Its text is what a program for OCR took it for: compare it with the original. Pictures and lines are not in it."))
         empty = [p.n + 1 for p in pdf.pages if len(p.chars) < 5 and (p.pictures or p.drawings)]
@@ -659,4 +680,4 @@ def _converted(source: Path, to: Path, work: Path) -> bool:
     return True
 
 
-__all__ = ["SUFFIXES", "ParseError", "Parsed", "differs", "parse"]
+__all__ = ["SUFFIXES", "NeedsOcr", "ParseError", "Parsed", "differs", "parse"]

@@ -6024,10 +6024,6 @@ msgid "LibreOffice reads the file…"
 msgstr "LibreOffice liest die Datei …"
 
 #: src/opentex/core/parse.py
-msgid "The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."
-msgstr "Die Seiten dieses PDFs sind Bilder und haben keinen Text. Lass ihn zuerst von einem Programm zur Texterkennung (OCR) erkennen, und lies dann das Ergebnis ein."
-
-#: src/opentex/core/parse.py
 #, python-brace-format
 msgid "{n} formula could not be read for certain. It is a picture, with a to-do beside it."
 msgid_plural "{n} formulas could not be read for certain. They are pictures, with a to-do beside each."
@@ -6487,3 +6483,99 @@ msgstr "wird gesucht …"
 #, python-brace-format
 msgid "Something went wrong: {error}. Help → “Report a problem…” helps us to find out why."
 msgstr "Etwas ist schiefgegangen: {error}. Mit Hilfe → „Problem melden …“ hilfst du uns, den Grund zu finden."
+
+#: src/opentex/core/ocr.py
+#: src/opentex/gui/parsing.py
+msgid "Nothing that recognizes text is installed here: neither PyMuPDF nor Tesseract."
+msgstr "Hier ist nichts installiert, das Text erkennt: weder PyMuPDF noch Tesseract."
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "Fetching what is needed for {language}…"
+msgstr "Was für {language} nötig ist, wird geladen …"
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "The text could not be recognized: {error}"
+msgstr "Der Text konnte nicht erkannt werden: {error}"
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "What was downloaded for {language} is not what it should be. Try it again later."
+msgstr "Was für {language} geladen wurde, ist nicht das, was es sein sollte. Versuche es später noch einmal."
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "What is needed to recognize {language} could not be downloaded: {error}"
+msgstr "Was zum Erkennen von {language} nötig ist, konnte nicht geladen werden: {error}"
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "About {minutes} min left"
+msgstr "Noch etwa {minutes} min"
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "Recognizing the text of page {n} of {total}…"
+msgstr "Der Text von Seite {n} von {total} wird erkannt …"
+
+#: src/opentex/core/ocr.py
+msgid "Recognizing the text took too long and was stopped."
+msgstr "Die Texterkennung dauerte zu lange, und wurde abgebrochen."
+
+#: src/opentex/core/parse.py
+msgid "The pages of this PDF are pictures, and have no text."
+msgstr "Die Seiten dieses PDF sind Bilder, und haben keinen Text."
+
+#: src/opentex/core/parse.py
+msgid "There is no text in this PDF."
+msgstr "In diesem PDF steht kein Text."
+
+#: src/opentex/core/parse.py
+msgid "No text was recognized on the pages of this PDF."
+msgstr "Auf den Seiten dieses PDF wurde kein Text erkannt."
+
+#: src/opentex/gui/parsing.py
+msgid "Recognize the text"
+msgstr "Text erkennen"
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "“{name}” is a scan: its pages are pictures."
+msgstr "„{name}“ ist ein Scan: Seine Seiten sind Bilder."
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "{n} page of “{name}” is only a picture."
+msgid_plural "{n} pages of “{name}” are only pictures."
+msgstr[0] "{n} Seite von „{name}“ ist nur ein Bild."
+msgstr[1] "{n} Seiten von „{name}“ sind nur Bilder."
+
+#: src/opentex/gui/parsing.py
+msgid "Another language in it"
+msgstr "Eine weitere Sprache darin"
+
+#: src/opentex/gui/parsing.py
+msgid "No other language"
+msgstr "Keine weitere Sprache"
+
+#: src/opentex/gui/parsing.py
+msgid "Recognize"
+msgstr "Erkennen"
+
+#: src/opentex/gui/parsing.py
+msgid "Leave these pages out"
+msgstr "Diese Seiten weglassen"
+
+#: src/opentex/gui/parsing.py
+msgid "It takes a few seconds per page. Compare the result with the original: no recognition is without mistakes."
+msgstr "Das dauert ein paar Sekunden pro Seite. Vergleiche das Ergebnis mit dem Original: Keine Texterkennung ist ohne Fehler."
+
+#: src/opentex/gui/parsing.py
+msgid "OpenTeX can read the text in them, on this computer. In which language is it?"
+msgstr "OpenTeX kann den Text darin lesen, auf diesem Computer. In welcher Sprache ist er?"
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "{size} MB are downloaded once for it, from the Tesseract project."
+msgstr "Dafür werden einmal {size} MB vom Tesseract-Projekt geladen."

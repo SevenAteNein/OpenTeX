@@ -11,3 +11,4 @@ result-*
 .ruff_cache/
 .opentex/
 .DS_Store
+src/opentex/data/ocr/

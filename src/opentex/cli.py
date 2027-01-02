@@ -24,7 +24,7 @@ from pathlib import Path
 
 from opentex import APP_NAME, VERSION, __version__
 
-_COMMANDS = ("new", "templates", "compile", "import", "parse", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch")
+_COMMANDS = ("new", "templates", "compile", "import", "parse", "export", "doctor", "gui", "install-tex", "install-desktop-entry", "update", "relaunch", "recognize")
 
 
 def _projects_dir(arg: str | None) -> Path:
@@ -125,12 +125,22 @@ def cmd_export(a) -> int:
     return 0
 
 
+def cmd_recognize(a) -> int:
+    """For core/ocr.py, which runs it several times at once"""
+    from opentex.core.ocr import work_on
+
+    work_on(Path(a.pdf), Path(a.out), [int(n) for n in a.pages.split(",")], a.languages, Path(a.data))
+    return 0
+
+
 def cmd_parse(a) -> int:
+    from opentex.core.ocr import OF_LOCALE
     from opentex.core.parse import ParseError, parse
     from opentex.core.settings import Settings
 
     try:
-        made = parse(a.file, a.dir or Settings.load().projects_dir, lambda what, share: what and print(f"{share:4.0%} {what}", file=sys.stderr))
+        made = parse(a.file, a.dir or Settings.load().projects_dir, lambda what, share: what and print(f"{share:4.0%} {what}", file=sys.stderr),
+                     languages=[OF_LOCALE.get(x.strip(), x.strip()) for x in a.ocr.split(",")] if a.ocr else ())
     except (ParseError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -308,6 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("parse", help="make a LaTeX project of a PDF, .docx, .odt, .rtf, .epub, .html, .md, or (with LibreOffice) .doc file")
     p.add_argument("file")
     p.add_argument("-d", "--dir", help="where the project's folder goes")
+    p.add_argument("--ocr", metavar="LANGUAGES", help="recognize the text of scanned pages in these, such as de,en")
+    p = sub.add_parser("recognize")
+    for name in ("pdf", "out", "--pages", "--languages", "--data"):
+        p.add_argument(name)
     p = sub.add_parser("export", help="export a project as .zip, .tar, .tar.gz, .tar.bz2, or .tar.xz, or its document: .pdf, .svg, .docx, .html, .xml, … (see --format)")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("-o", "--output")
@@ -337,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         "compile": cmd_compile,
         "import": cmd_import,
         "parse": cmd_parse,
+        "recognize": cmd_recognize,
         "export": cmd_export,
         "doctor": cmd_doctor,
         "gui": cmd_gui,

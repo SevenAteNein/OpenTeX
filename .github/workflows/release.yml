@@ -34,7 +34,9 @@ jobs:
       - name: Install
         run: python -m pip install ".[all]" pyinstaller ${{ matrix.also }}
       - name: Icons
-        run: python packaging/make_icons.py
+        run: |
+          python packaging/make_icons.py
+          python packaging/ocr_data.py
         env:
           QT_QPA_PLATFORM: offscreen
       - name: TinyTeX
@@ -75,6 +77,8 @@ jobs:
           "$app" new fetch -t blank -d "$RUNNER_TEMP"
           cp packaging/fetch.tex "$RUNNER_TEMP/fetch/main.tex"
           "$app" compile "$RUNNER_TEMP/fetch"; echo "RESULT fetch ok"
+          "$app" parse packaging/scan.pdf --ocr en,de -d "$RUNNER_TEMP/scan"
+          grep "lighthouse keeper" "$RUNNER_TEMP/scan/scan/main.tex"; grep "Größere Schiffe" "$RUNNER_TEMP/scan/scan/main.tex"; echo "RESULT scan ok"
       # A real window, which the tests never have: it has to be there still after a while.
       - name: Open it
         if: runner.os != 'Linux'
@@ -125,6 +129,7 @@ jobs:
           architecture: ${{ matrix.arch }}
       - run: python -m pip install -r packaging/legacy/requirements.txt
       - run: python packaging/make_icons.py
+      - run: python packaging/ocr_data.py
       - name: TinyTeX
         if: matrix.arch == 'x64'
         run: python packaging/make_tinytex.py

@@ -308,6 +308,49 @@ msgstr ""
 msgid "What you can do:"
 msgstr ""
 
+#: src/opentex/core/ocr.py
+#: src/opentex/gui/parsing.py
+msgid "Nothing that recognizes text is installed here: neither PyMuPDF nor Tesseract."
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "Fetching what is needed for {language}…"
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "The text could not be recognized: {error}"
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "What was downloaded for {language} is not what it should be. Try it again later."
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "What is needed to recognize {language} could not be downloaded: {error}"
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "About {minutes} min left"
+msgstr ""
+
+#: src/opentex/core/ocr.py
+#, python-brace-format
+msgid "Recognizing the text of page {n} of {total}…"
+msgstr ""
+
+#: src/opentex/core/ocr.py
+msgid "Recognizing the text took too long and was stopped."
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "The pages of this PDF are pictures, and have no text."
+msgstr ""
+
 #: src/opentex/core/parse.py
 #, python-brace-format
 msgid "OpenTeX does not know how to read {kind} files."
@@ -365,7 +408,7 @@ msgid "There is nothing in this document."
 msgstr ""
 
 #: src/opentex/core/parse.py
-msgid "The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."
+msgid "There is no text in this PDF."
 msgstr ""
 
 #: src/opentex/core/parse.py
@@ -397,6 +440,10 @@ msgstr ""
 #: src/opentex/core/parse.py
 #, python-brace-format
 msgid "Left out: {what}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "No text was recognized on the pages of this PDF."
 msgstr ""
 
 #: src/opentex/core/parse.py
@@ -2484,6 +2531,7 @@ msgid "The system's"
 msgstr ""
 
 #: src/opentex/gui/dialogs.py
+#: src/opentex/gui/parsing.py
 msgid "Language"
 msgstr ""
 
@@ -4827,8 +4875,53 @@ msgid "The file is a LaTeX project now. Please look at this:"
 msgstr ""
 
 #: src/opentex/gui/parsing.py
+msgid "Recognize the text"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "“{name}” is a scan: its pages are pictures."
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "{n} page of “{name}” is only a picture."
+msgid_plural "{n} pages of “{name}” are only pictures."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/opentex/gui/parsing.py
+msgid "Another language in it"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "No other language"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "Recognize"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "Leave these pages out"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "It takes a few seconds per page. Compare the result with the original: no recognition is without mistakes."
+msgstr ""
+
+#: src/opentex/gui/parsing.py
 #, python-brace-format
 msgid "Reading {name}"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+msgid "OpenTeX can read the text in them, on this computer. In which language is it?"
+msgstr ""
+
+#: src/opentex/gui/parsing.py
+#, python-brace-format
+msgid "{size} MB are downloaded once for it, from the Tesseract project."
 msgstr ""
 
 #: src/opentex/gui/parsing.py
