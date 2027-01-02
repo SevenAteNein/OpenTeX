@@ -1,6 +1,7 @@
 """What once crashed OpenTeX, or raised an error, in the hands of somebody who clicks on everything."""
 
 import os
+import sys
 
 import pytest
 
@@ -47,6 +48,7 @@ def answer(kind, seen, do, tries=100):
     QTimer.singleShot(0, look)
 
 
+@pytest.mark.skipif(sys.platform == "win32" and sys.version_info < (3, 9), reason="Qt 5 crashes with any message box there, if the screen is a simulated one")
 def test_a_question_after_choosing_a_format(window):
     seen = []
     window.project_options()
