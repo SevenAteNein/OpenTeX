@@ -27,6 +27,7 @@ BULLETS = "•◦▪‣·–—∗*▸►○●■➢⋄⁃∙"
 ENUM = re.compile(r"\(?(\d{1,3}|[a-zA-Z]|[ivxIVX]{1,5})[.)]\)?")
 ABSTRACT = {"abstract", "zusammenfassung", "kurzfassung", "résumé", "resumen", "sommario", "resumo", "samenvatting", "streszczenie", "summary"}
 REFERENCES = {"references", "bibliography", "literatur", "literaturverzeichnis", "referencias", "références", "bibliographie", "bibliografia", "referências", "works cited", "literature"}
+LISTS = {"list of figures": "\\listoffigures", "list of tables": "\\listoftables", "abbildungsverzeichnis": "\\listoffigures", "tabellenverzeichnis": "\\listoftables", "table des figures": "\\listoffigures", "liste des tableaux": "\\listoftables", "índice de figuras": "\\listoffigures", "índice de tablas": "\\listoftables"}
 CONTENTS = {"contents", "table of contents", "inhaltsverzeichnis", "inhalt", "table des matières", "índice", "indice", "sommaire", "inhoudsopgave", "spis treści"}
 NUMBER = re.compile(r"^((?:chapter|kapitel|chapitre|capítulo|section|§|appendix|anhang)\s+)?((?:[A-Z]|\d{1,2})(?:\.\d{1,2})*|[IVX]{1,5})[.:]?\s+(?=\S)", re.I)
 
@@ -235,6 +236,9 @@ class Reader:
             chars = [c for c in chars if not box.holds(c.mid, c.y - 0.2 * c.size)]
             rules = [r for r in rules if not box.near(r, 0.5)]
         gutter = self._gutter(page, chars)
+        for box in self._in_rows(chars) if page.recognized and gutter is None else ():
+            blocks.append(Block("table", page.n, 0, box, [c for c in chars if box.holds(c.mid, c.y - 0.2 * c.size)], []))
+            chars = [c for c in chars if not box.holds(c.mid, c.y - 0.2 * c.size)]
         x0, x1 = self._edges(chars, page)
         cols = [(x0, x1)] if gutter is None else [(x0, gutter - 2), (gutter + 2, x1)]
         parts: list[list[Char]] = [[], [], []]  # left or only one, right, across
@@ -312,7 +316,9 @@ class Reader:
         if best is None:
             return None
         # In a list with short lines nothing crosses either: both sides have to be full.
+        # And lines from edge to edge say nothing about columns.
         x = best[1]
+        rows = [r for r in rows if not any(c.x0 < x + 3 and c.x1 > x - 3 for c in r) and not any(a.x1 < x < b.x0 and b.x0 - a.x1 < 0.9 * a.size for a, b in zip(r, r[1:]))]  # noqa: B905 - Python 3.8
         full = lambda side: sum(1 for r in rows if sum(c.x1 - c.x0 for c in r if (c.mid < x) == side) > 0.3 * (hi - lo))  # noqa: E731
         return x if min(full(True), full(False)) >= 4 else None
 
@@ -438,7 +444,8 @@ class Reader:
             row = [c for c in chars if below and abs(c.y - _mode((round(c.y, 1), 1) for c in below)) < 0.5] if below else []
             short = bool(row) and max(c.x1 for c in below) - min(c.x0 for c in below) < r.w + 12 and len(below) < 60
             alone = not [c for c in row if c not in below and (-14 < r.x0 - c.x1 < 0 or -14 < c.x0 - r.x1 < 0)]
-            if before or after and not below:
+            heading = bool(on) and r.w > 0.8 * body and not any(c.c in ":_" for c in on[-1:]) and max(c.size for c in on) > 1.15 * self.size
+            if (before or after and not below) and not heading:
                 y = (before or after)[0].y
                 room = Box(max([r.x0, *(c.x1 for c in on)]), r.y0, r.x1, r.y1)
                 if on:
@@ -535,8 +542,15 @@ class Reader:
         lines = [r for r in lines if r.w > 45]
         out = []
         used: set[int] = set()
+        upright = [r for r in rules if r.h > r.w]
         for i, a in enumerate(lines):
             if i in used:
+                continue
+            net = self._net(a, lines[i + 1 :], upright)
+            if net is not None:  # lines all around each cell: a table, whatever is in it
+                used |= {j for j, k in enumerate(lines) if k.y0 < net.y1 + 2 and k.y0 > a.y0 - 2 and k.x0 > net.x0 - 4 and k.x1 < net.x1 + 4}
+                if any(net.holds(c.mid, c.y - 0.2 * c.size) for c in chars):
+                    out.append((net, [r for r in rules if net.near(r)]))
                 continue
             group = [a]
             for j in range(i + 1, len(lines)):
@@ -554,6 +568,42 @@ class Reader:
             if len(group) > 1 and len(self._rows(inside)) > 1 and self._grid_like(inside, 2):
                 out.append((box, [r for r in rules if box.near(r)]))
         return out
+
+    def _in_rows(self, chars: list[Char]) -> list[Box]:
+        """Tables of a scan, whose lines nobody knows: at least three rows with wide gaps, one below the other"""
+        out: list[Box] = []
+        group: list[list[Char]] = []
+
+        def end() -> None:
+            its = [c for r in group for c in r]
+            if sum(len(self._chunks(r, 1.6)) > 1 for r in group) >= 3:
+                out.append(Box(min(c.x0 for c in its) - 2, min(c.top for c in its) - 1, max(c.x1 for c in its) + 2, max(c.bottom for c in its) + 1))
+            group.clear()
+
+        for r in self._rows(chars):
+            parts = self._chunks(r, 1.6)
+            listed = len(parts) == 2 and len(parts[0]) < 4  # the sign of a list
+            if group and (r[0].y - group[-1][0].y > 2.6 * r[0].size or len(parts) < 2 and not (len(group) > 2 and r[0].y - group[-1][0].y < 1.6 * r[0].size and len(r) < 30 and not CAPTION.match(self._said(r) + " "))) or listed:
+                end()
+            if len(parts) > 1 and not listed or group:
+                group.append(r)
+        if group:
+            end()
+        return out
+
+    @staticmethod
+    def _net(a: Box, below: list[Box], upright: list[Box]) -> Box | None:
+        """The table that has `a` for its upper edge, if lines are drawn around its cells: at least two rows of two"""
+        ends = [a.y0]
+        for b in below:
+            if b.x0 < a.x0 - 4 or b.x1 > a.x1 + 4 or b.y0 - ends[-1] < 4:
+                continue
+            bars = {round(r.x0 / 3) for r in upright if a.x0 - 4 < r.x0 < a.x1 + 4 and r.y0 < ends[-1] + 3 and r.y1 > b.y0 - 3}
+            if len(bars) < 2:
+                break
+            ends.append(b.y0)
+        inner = {round(r.x0 / 3) for r in upright if a.x0 + 8 < r.x0 < a.x1 - 8 and a.y0 - 3 < r.y0 and r.y1 < ends[-1] + 3}
+        return Box(a.x0 - 2, a.y0 - 1, a.x1 + 2, ends[-1] + 2) if len(ends) > 2 and inner else None
 
     def _grid_like(self, chars: list[Char], columns: int) -> bool:
         rows = self._rows(chars)
@@ -890,8 +940,9 @@ class Reader:
         return best if score[best] > max(3, 1.25 * score["en"]) else "en"
 
     def _without_contents(self, flow: list) -> list:
-        """A list of contents is made again, and not copied."""
+        """A list of contents is made again, and not copied. So are those of figures and tables."""
         out = []
+        lists = []
         n = 0
         while n < len(flow):
             i = flow[n]
@@ -903,8 +954,18 @@ class Reader:
                     self.contents = True
                     n = m
                     continue
+            if isinstance(i, Line) and (made := LISTS.get(i.text.strip().lower())):
+                m = n + 1
+                while m < len(flow) and isinstance(flow[m], Line) and re.search(r"(?:\.\s*){3,}\s*\w+\s*$|^\s*\d[\d.]*\s+\S.*\s\d{1,3}\s*$", flow[m].text):
+                    m += 1
+                if m - n > 1:
+                    lists.append(made)
+                    n = m
+                    continue
             out.append(i)
             n += 1
+        if lists:
+            self.lists = lists
         return [i for i in out if not (isinstance(i, Line) and re.search(r"(?:\.\s*){6,}\s*(?:\d{1,3}|[ivxl]+)\s*$", i.text))]
 
     def _take_notes(self, flow: list) -> list:
@@ -1009,6 +1070,9 @@ class Reader:
                     level = known.get(round(i.size * 2) / 2)
                     if level and (key[0] > 1.05 * self.size or key[1]):
                         self.level[id(i)] = level
+        for a, b in zip(lines, lines[1:]):  # noqa: B905 - Python 3.8
+            if id(a) not in self.level and self.level.get(id(b)) == 1 and a.page == b.page and re.fullmatch(r"\s*(chapter|kapitel|chapitre|capítulo|capitolo|appendix|anhang)\s+\w{1,4}\s*", a.text, re.I):
+                self.level[id(a)] = 1  # the number above the name: bookmarks only have the name
         top = [i for i in lines if self.level.get(id(i)) == 1]
         self.chapters = sum(bool(re.match(r"\s*(chapter|kapitel|chapitre|capítulo|capitolo)\b", i.text, re.I)) for i in lines if i.size > 1.3 * self.size) > 0 and len(top) > 1
 
@@ -1322,7 +1386,8 @@ class Reader:
                 text.append("")
             s = ""
             for c in sorted(i.chars, key=lambda c: c.x0):
-                s += " " * max(0, round((c.x0 - left) / wide) - len(s)) + {"’": "'", "‘": "`", "−": "-"}.get(c.c, c.c)
+                sign = "_" * max(3, round((c.x1 - c.x0) / wide)) if ord(c.c) >= FIELD else {"’": "'", "‘": "`", "−": "-"}.get(c.c, c.c)
+                s += " " * max(0, round((c.x0 - left) / wide) - len(s)) + sign
             text.append(s)
         out.append(el("CodeBlock", [["", [], []], "\n".join(text)]))
         return m
@@ -1445,12 +1510,8 @@ class Reader:
                 k = m
                 while k < len(flow) and (isinstance(flow[k], Block) or CAPTION.match(flow[k].text) or flow[k].size < 0.95 * last.size and k > m):
                     k += 1
-                if k < len(flow) and isinstance(flow[k], Line) and id(flow[k]) not in self.level and self._open(last) and abs(flow[k].size - last.size) < 0.6 and flow[k].x0 < flow[k].left + 0.5 * last.size and k - m < 8:
-                    flow[m:k], flow[k] = [flow[k]], flow[k]
-                    block = flow[m]
-                    rest = [x for x in flow[m + 1 :] if x is not block]
-                    self._later = [*getattr(self, "_later", [])]
-                    flow[m + 1 :] = rest
+                if k < len(flow) and isinstance(flow[k], Line) and id(flow[k]) not in self.level and self._open(last) and not (last.text.rstrip().endswith((".", "!", "?", ":")) and not flow[k].text.lstrip()[:1].islower()) and abs(flow[k].size - last.size) < 0.6 and flow[k].x0 < flow[k].left + 0.5 * last.size and k - m < 8:
+                    flow[m : k + 1] = [flow[k], *flow[m:k]]  # behind the paragraph
                     continue
                 break
             if id(i) in self.level or abs(i.size - last.size) > 0.6 or self._is_display(i) or self._is_code(i) and not self._is_code(last) or CAPTION.match(i.text) and i.top - last.bottom > 0.3 * i.size:
@@ -1555,7 +1616,67 @@ class Reader:
         image = el("Image", [["", [], [["width", f"{share}%"]]], [], [file, ""]])
         out.append(el("Figure", [[name, [], []], [None, said], [el("Plain", [image])]]) if said else el("Div", [["", ["center"], []], [el("Para", [image])]]))
 
+    def _netted(self, b: Block, name: str, caption: list[dict]) -> dict | None:
+        """A table with lines around its cells: these say what belongs together, also where cells were merged"""
+        def places(values) -> list[float]:
+            out: list[float] = []
+            for v in sorted(values):
+                if not out or v - out[-1] > 4:
+                    out.append(v)
+            return out
+
+        flat = [r for r in b.rules if r.w > r.h and r.w > 6]
+        bars = [r for r in b.rules if r.h > r.w and r.h > 3]
+        ys, xs = places(r.y0 for r in flat), places(r.x0 for r in bars)
+        if len(ys) < 3 or len(xs) < 3 or len(xs) * len(ys) > 4000:
+            return None
+        rows, cols = len(ys) - 1, len(xs) - 1
+        right = [[any(abs(r.x0 - xs[x + 1]) < 4 and r.y0 < (ys[y] + ys[y + 1]) / 2 < r.y1 for r in bars) for x in range(cols)] for y in range(rows)]
+        under = [[any(abs(r.y0 - ys[y + 1]) < 4 and r.x0 < (xs[x] + xs[x + 1]) / 2 < r.x1 for r in flat) for x in range(cols)] for y in range(rows)]
+        if sum(map(sum, right)) < 0.6 * rows * cols or sum(map(sum, under)) < 0.6 * rows * cols:
+            return None
+        none = ["", [], []]
+        gone: set[tuple[int, int]] = set()
+        made, bold, sides = [], [], [[] for _ in range(cols)]
+        for y in range(rows):
+            row = []
+            strong = []
+            for x in range(cols):
+                if (y, x) in gone:
+                    continue
+                wide = high = 1
+                while x + wide < cols and not right[y][x + wide - 1] and (y, x + wide) not in gone:
+                    wide += 1
+                while y + high < rows and not any(under[y + high - 1][x : x + wide]):
+                    high += 1
+                gone |= {(y + i, x + k) for i in range(high) for k in range(wide)}
+                box = Box(xs[x], ys[y], xs[x + wide], ys[y + high])
+                its = [c for c in b.chars if box.holds(c.mid, c.y - 0.2 * c.size)]
+                lines = self._lines(self.pdf.pages[b.page], its, []) if its else []
+                for i in lines:
+                    i.left, i.right = box.x0, box.x1
+                tokens = self._joined(sorted(lines, key=lambda i: i.y))
+                if its:
+                    strong.append(all(c.font.bold for c in its))
+                    if wide == 1:
+                        sides[x].append((min(c.x0 for c in its) - box.x0, box.x1 - max(c.x1 for c in its)))
+                row.append([none, el("AlignDefault"), high, wide, [el("Plain", self._inlines(tokens))] if tokens else []])
+            made.append([none, row])
+            bold.append(bool(strong) and all(strong))
+        heads = 1 if bold[0] and not all(bold) and all(c[2] == 1 for c in made[0][1]) else 0
+
+        def side(its: list[tuple[float, float]]) -> str:
+            left, right_ = max((a for a, _ in its), default=0), max((z for _, z in its), default=99)
+            return "AlignLeft" if left < 12 or not its else "AlignRight" if right_ < 12 else "AlignCenter" if all(abs(a - z) < 6 for a, z in its) else "AlignLeft"
+
+        whole = xs[-1] - xs[0]
+        full = any(len(c[4]) and len(plain_text(c[4][0])) > 40 for _, r in made for c in r)  # text that has to be broken into lines
+        widths = [el("ColWidth", round(0.97 * (xs[x + 1] - xs[x]) / max(whole, b.right - b.left), 3)) if full else el("ColWidthDefault") for x in range(cols)]
+        return el("Table", [[name, [], []], [None, caption], [[el(side(sides[x])), widths[x]] for x in range(cols)], [none, made[:heads]], [[none, 0, [], made[heads:]]], [none, []]])
+
     def _table(self, b: Block, name: str, caption: list[dict]) -> dict | None:
+        if made := self._netted(b, name, caption):
+            return made
         rows = []
         page = self.pdf.pages[b.page]
         lines = self._lines(page, b.chars, [])

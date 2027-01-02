@@ -6070,11 +6070,6 @@ msgid "Reading page {n} of {total}…"
 msgstr "Seite {n} von {total} wird gelesen …"
 
 #: src/opentex/core/parse.py
-#, python-brace-format
-msgid "This PDF could not be read: {error}"
-msgstr "Dieses PDF ließ sich nicht lesen: {error}"
-
-#: src/opentex/core/parse.py
 msgid "This PDF wants a password. Save a copy without one, and parse that."
 msgstr "Dieses PDF verlangt ein Passwort. Speichere eine Kopie ohne Passwort, und lies diese ein."
 
@@ -6380,3 +6375,29 @@ msgstr "Die Datei der Formel ist geschlossen. Die Formel wurde stattdessen kopie
 #, python-brace-format
 msgid "{name} is in UTF-8 now: {old} has no “{letter}”. If TeX shows wrong letters, change the option of inputenc to utf8."
 msgstr "{name} ist jetzt in UTF-8: {old} kennt kein „{letter}“. Zeigt TeX falsche Buchstaben, ändere die Option von inputenc in utf8."
+
+#: src/opentex/core/parse.py
+msgid "There is nothing in this document."
+msgstr "In diesem Dokument steht nichts."
+
+#: src/opentex/core/parse.py
+msgid "This PDF is a scan. Its text is what a program for OCR took it for: compare it with the original. Pictures and lines are not in it."
+msgstr "Dieses PDF ist ein Scan. Sein Text ist das, was ein Programm zur Texterkennung gelesen hat: Vergleiche ihn mit dem Original. Bilder und Linien fehlen darin."
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Much of the text may be missing from page {pages}. Compare it with the original."
+msgstr "Von Seite {pages} fehlt vielleicht viel Text. Vergleiche das Ergebnis mit dem Original."
+
+#: src/opentex/core/parse.py
+msgid "This file wants a password. Save a copy without one, and parse that."
+msgstr "Diese Datei verlangt ein Passwort. Sichere eine Kopie ohne Passwort, und lies diese ein."
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "This file is damaged, or it is no {kind} file."
+msgstr "Diese Datei ist beschädigt, oder sie ist keine {kind}-Datei."
+
+#: src/opentex/core/parse.py
+msgid "This file is damaged, or it is no PDF."
+msgstr "Diese Datei ist beschädigt, oder sie ist kein PDF."

@@ -54,6 +54,7 @@ class Char:
     space: bool = False  # a space was typed before it
     up: float = 0.0  # how far it reaches above and below that line
     down: float = 0.0
+    hidden: bool = False  # not to be seen: the text behind a scan
 
     @property
     def top(self) -> float:
@@ -133,6 +134,7 @@ class Page:
     drawings: list[Box] = field(default_factory=list)  # anything else that is drawn
     links: list[Link] = field(default_factory=list)
     entries: list[Entry] = field(default_factory=list)
+    recognized: bool = False  # a scan, with what an OCR program read in it
 
 
 @dataclass
@@ -196,10 +198,66 @@ def _hanging(c: str, size: float) -> tuple[float, float]:
     return 0.04 * size, _DEEP.get(code, 1.2) * size
 
 
+_SYMBOLS = {0xB7: "•", 0xA7: "▪", 0xD8: "➢", 0xFC: "✓", 0x6F: "○", 0x2D: "–", 0xA8: "□", 0x6E: "■", 0xFE: "☑", 0xFD: "☒", 0xDE: "⇒", 0xAE: "→", 0xB0: "°", 0xB1: "±", 0xA3: "≤", 0xB3: "≥", 0xB4: "×", 0xB9: "≠", 0xBB: "≈", 0xA5: "∞", 0x76: "•"}
+_DINGS = {**_SYMBOLS, 0xA8: "☐", 0x6F: "☐", 0x71: "☐", 0x72: "☐", 0x78: "☒", 0xFB: "✗", 0x6C: "●", 0xE0: "→", 0xF0: "→", 0xA1: "○", 0xB7: "•", 0x9F: "•", 0xAE: "→"}
+_RECOGNIZED = re.compile(r"GlyphLess|HiddenHorz|invisible|OCR[-_ ]?(?:hidden|font)", re.I)  # the fonts in which OCR programs hide the text
+
+
+def _recognized(page: Page) -> None:
+    """The text behind a picture of the page: what an OCR program thinks that it says. Where its words are is known, but neither
+    the width of a letter nor the exact size of a line is."""
+    whole = [p for p in page.pictures if p.w > 0.8 * page.w and p.h > 0.8 * page.h]
+    if not whole or not page.chars or sum(bool(c.hidden or _RECOGNIZED.search(c.font.name)) for c in page.chars) < 0.6 * len(page.chars):
+        return
+    page.recognized = True
+    page.pictures, page.drawings, page.rules = [], [], []
+    plain = Font.named("Recognized")
+    words: list[list[Char]] = []
+    for c in page.chars:
+        if c.space or not words or abs(c.y - words[-1][-1].y) > 0.5 * c.size or c.x0 < words[-1][-1].x0:
+            words.append([])
+        words[-1].append(c)
+    lines: list[list[list[Char]]] = []
+    for w in sorted(words, key=lambda w: w[0].y):
+        mine = next((i for i in reversed(lines[-4:]) if abs(i[-1][0].y - w[0].y) < 0.35 * w[0].size), None)
+        mine.append(w) if mine is not None else lines.append([w])
+    sizes: dict[float, int] = {}
+    for i in lines:
+        many = sum(map(len, i))
+        size = round(sorted(c.size for w in i for c in w)[many // 2])
+        sizes[size] = sizes.get(size, 0) + many
+    body = max(sizes, key=lambda s: sizes[s])
+    heads: list[float] = []  # of the larger lines: what is nearly the same size is the same
+    for s in sorted(sizes, reverse=True):
+        if s > 1.22 * body and (not heads or s < 0.84 * heads[-1]):
+            heads.append(s)
+    out = []
+    for i in lines:
+        i.sort(key=lambda w: w[0].x0)
+        many = sum(map(len, i))
+        size = sorted(c.size for w in i for c in w)[many // 2]
+        size = float(body if abs(size - body) < 0.22 * body else min(heads, key=lambda s: abs(s - size)) if size > body and heads else round(size))  # noqa: B023
+        y = sorted(w[0].y for w in i)[len(i) // 2]
+        for n, w in enumerate(i):
+            if not n and len(w) == 1 and w[0].c in "e¢©*°«o®" and len(i) > 1 and i[1][0].x0 - w[0].x1 > 0.7 * size:
+                w[0].c = "•"  # which they seldom know
+            for a, b in zip(w, w[1:]):  # noqa: B905 - Python 3.8
+                a.x1 = b.x0
+            for c in w:
+                c.font, c.size, c.y, c.space = plain, size, y, c is w[0] and n > 0
+                c.up, c.down = _reach(c.c, plain, size)
+            if n and w[0].x0 - out[-1].x1 < 0.2 * size:
+                out[-1].x1 = w[0].x0 - 0.2 * size
+            out += w
+    page.chars = out
+
+
 def _char(c: str, font: Font, size: float, x0: float, x1: float, y: float, space: bool) -> list[Char]:
     if font.extension:
         c = _PIECES.get(ord(c), c)
         return [Char(c, font, size, x0, x1, y, space, *_reach(c, font, size))]
+    if "\uf020" <= c <= "\uf0ff":  # the numbers of fonts that have signs instead of letters, as Word writes them
+        c = (_DINGS if "ding" in font.name.lower() else _SYMBOLS).get(ord(c) - 0xF000, c)
     c = _LIGATURES.get(c, c)
     if c == "\x88" and not font.math:  # the number of the bullet in TeX's font of text signs
         c = "•"
@@ -259,6 +317,18 @@ def read(path: Path, seen=lambda done, all_: None, only: str = "") -> Pdf:
     raise PdfError("reader")
 
 
+def _lying(p) -> int:
+    """By how much a page has to be turned so that most of its text is upright"""
+    ways: dict[tuple[int, int], int] = {}
+    for block in p.get_text("dict")["blocks"]:
+        for line in block.get("lines", ()):
+            way = round(line["dir"][0]), round(line["dir"][1])
+            ways[way] = ways.get(way, 0) + sum(len(s["text"]) for s in line["spans"])
+    if not ways or sum(ways.values()) < 40:
+        return 0
+    return {(0, 1): 270, (0, -1): 90, (-1, 0): 180}.get(max(ways, key=lambda w: ways[w]), 0)
+
+
 def _by_pymupdf(path: Path, seen) -> Pdf:
     import pymupdf
 
@@ -270,11 +340,16 @@ def _by_pymupdf(path: Path, seen) -> Pdf:
     with doc:
         if doc.needs_pass:
             raise PdfError("locked")
+        if not len(doc):
+            raise PdfError("broken", "no pages")
         fonts: dict[tuple[str, int], Font] = {}
         flags = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_INHIBIT_SPACES | pymupdf.TEXT_MEDIABOX_CLIP | getattr(pymupdf, "TEXT_CID_FOR_UNKNOWN_UNICODE", 128)
         pages = []
         for n, p in enumerate(doc):
             if p.rotation:
+                p.remove_rotation()
+            if turn := _lying(p):
+                p.set_rotation(turn)
                 p.remove_rotation()
             page = Page(n, p.rect.width, p.rect.height)
             space = False
@@ -292,7 +367,11 @@ def _by_pymupdf(path: Path, seen) -> Pdf:
                                 space = True
                                 continue
                             x0, _, x1, _ = ch["bbox"]
-                            page.chars += _char(c, font, span["size"], x0, x1, ch["origin"][1], space)
+                            made = _char(c, font, span["size"], x0, x1, ch["origin"][1], space)
+                            if not span.get("alpha", 255):
+                                for k in made:
+                                    k.hidden = True
+                            page.chars += made
                             space = False
             page.chars = _accents(page.chars)
             for d in p.get_cdrawings():
@@ -305,6 +384,7 @@ def _by_pymupdf(path: Path, seen) -> Pdf:
                     if not white:
                         _sort_box(page, Box(*d["rect"]))
             page.pictures = [Box(*i["bbox"]) for i in p.get_image_info() if i["bbox"][2] - i["bbox"][0] > 8 and i["bbox"][3] - i["bbox"][1] > 8]
+            _recognized(page)
             for w in p.widgets() or ():
                 env = {"Text": "text", "CheckBox": "check", "RadioButton": "check", "ComboBox": "choice", "ListBox": "choice"}.get(w.field_type_string)
                 if env:
@@ -363,6 +443,8 @@ def _by_pdfminer(path: Path, seen) -> Pdf:
             raise PdfError("locked") from None
         except Exception as e:  # noqa: BLE001
             raise PdfError("broken", str(e)) from None
+        if not found:
+            raise PdfError("broken", "no pages")
         tools = PDFResourceManager()
         device = Device(tools, laparams=None)
         run = PDFPageInterpreter(tools, device)
@@ -408,6 +490,7 @@ def _by_pdfminer(path: Path, seen) -> Pdf:
                 elif hasattr(x, "__iter__"):
                     items[:0] = list(x)
             page.chars = _accents(page.chars)
+            _recognized(page)
             for note in resolve1(p.annots) or ():
                 try:
                     a = resolve1(note)

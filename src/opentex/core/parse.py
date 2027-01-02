@@ -35,6 +35,26 @@ _OFFICES = ("/Applications/LibreOffice.app/Contents/MacOS/soffice", r"C:\Program
 PAPERS = {"a4paper": (595.3, 841.9), "letterpaper": (612, 792), "legalpaper": (612, 1008), "a5paper": (419.5, 595.3), "b5paper": (498.9, 708.7), "executivepaper": (522, 756)}
 
 
+OTHER_SCRIPTS = r"[\u0370-\u03ff]{3}|[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]"  # which pdfTeX's usual fonts do not have
+_KNOWN = set("–—‘’‚“”„†‡•…‰‹›€™ŒœŠšŽžŸƒˆ˜\u00a0\u200b\u2009\u202f\u2212\ufeff\ufffd")  # beside Latin letters: what LaTeX prints by itself
+SIGNS = {  # and what it prints with a word from us
+    "☐": "$\\square$", "□": "$\\square$", "☑": "\\rlap{\\,$\\checkmark$}$\\square$", "☒": "$\\boxtimes$", "✓": "$\\checkmark$", "✔": "$\\checkmark$", "✗": "$\\times$", "✘": "$\\times$", "■": "$\\blacksquare$", "▪": "$\\blacksquare$",
+    "●": "$\\bullet$", "○": "$\\circ$", "◦": "$\\circ$", "★": "$\\bigstar$", "➢": "$\\triangleright$", "▶": "$\\blacktriangleright$", "→": "$\\to$", "←": "$\\leftarrow$", "↔": "$\\leftrightarrow$", "⇒": "$\\Rightarrow$", "⇐": "$\\Leftarrow$", "⇔": "$\\Leftrightarrow$", "↑": "$\\uparrow$", "↓": "$\\downarrow$",
+    "≤": "$\\leq$", "≥": "$\\geq$", "≠": "$\\neq$", "≈": "$\\approx$", "≡": "$\\equiv$", "∞": "$\\infty$", "√": "$\\surd$", "∑": "$\\sum$", "∏": "$\\prod$", "∫": "$\\int$", "∂": "$\\partial$", "∆": "$\\Delta$", "∇": "$\\nabla$", "∈": "$\\in$", "∉": "$\\notin$", "∅": "$\\emptyset$", "∩": "$\\cap$", "∪": "$\\cup$", "⊂": "$\\subset$", "⊆": "$\\subseteq$", "∀": "$\\forall$", "∃": "$\\exists$", "∝": "$\\propto$", "∼": "$\\sim$", "⋅": "$\\cdot$", "∙": "$\\cdot$", "′": "$'$", "″": "$''$", "⅓": "$\\frac13$", "⅔": "$\\frac23$", "⅛": "$\\frac18$", "№": "No.", "ℓ": "$\\ell$", "ℝ": "$\\mathbb{R}$", "ℕ": "$\\mathbb{N}$", "ℤ": "$\\mathbb{Z}$", "\u2011": "\\mbox{-}", "\u2010": "-", "₂": "$_2$", "₃": "$_3$", "⁴": "$^4$", "⁻": "$^-$", "⁺": "$^+$",
+    **{c: f"$\\{n}$" for c, n in zip("αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΥΦΨΩ", "alpha beta gamma delta varepsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega".split())},  # noqa: B905 - Python 3.8
+}  # fmt: skip
+FONTS = r"""% Letters that the main font does not have come from the first of these that is installed.
+\directlua{others = {}}
+\newcommand{\otherfont}[1]{\IfFontExistsTF{#1}{\directlua{table.insert(others, "#1:mode=harf;")}}{}}
+\otherfont{CMU Serif}\otherfont{FreeSerif}\otherfont{Noto Serif}\otherfont{DejaVu Serif}
+\otherfont{Noto Naskh Arabic}\otherfont{Noto Serif Hebrew}\otherfont{Amiri}
+\otherfont{Noto Serif CJK SC}\otherfont{FandolSong}\otherfont{HaranoAjiMincho-Regular.otf}\otherfont{Noto Serif CJK KR}\otherfont{UnBatang}
+\directlua{luaotfload.add_fallback("others", others)}
+\setmainfont{Latin Modern Roman}[RawFeature={fallback=others}]"""
+_CAPTION_STYLES = {"caption", "beschriftung", "table caption", "image caption", "légende", "epígrafe", "didascalia", "bildunterschrift", "tabellenbeschriftung", "figure caption"}
+_CAPTION = re.compile(r"\s*(?P<word>tab(?:le|elle|leau|la|ela)?|fig(?:ure|ura)?|abb(?:ildung)?|bild|diagram(?:m)?|chart|schema)\b\.?\s*(?P<n>[\dA-Z]+(?:[.\-–]\d+)*)?\s*[:.–—-]?\s*", re.I)
+
+
 class ParseError(Exception):
     pass
 
@@ -104,22 +124,39 @@ class _Job:
         file = self.file
         if not program("pandoc"):
             raise ParseError(tr("{name} does the translation, and it was not found on this computer. It is free: {site}", name="Pandoc", site="pandoc.org"))
+        begin = file.open("rb").read(8)
+        if kind in (".docx", ".docm", ".dotx", ".odt", ".ott", ".epub") and begin[:2] != b"PK":
+            if begin == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":  # an old Word file by another name, or one with a password
+                if "EncryptedPackage".encode("utf-16-le") in file.read_bytes():
+                    raise ParseError(tr("This file wants a password. Save a copy without one, and parse that."))
+                self.seen(tr("LibreOffice reads the file…"), 0.1)
+                file, kind = by_office(file, "docx", self.work), ".docx"
+            elif begin.startswith(b"{\\rtf"):
+                kind = ".rtf"
+            else:
+                raise ParseError(tr("This file is damaged, or it is no {kind} file.", kind=kind))
         if kind in OFFICE:
             self.seen(tr("LibreOffice reads the file…"), 0.1)
             file = by_office(file, OFFICE[kind], self.work)
             kind = file.suffix
         self.seen(tr("Reading the document…"), 0.3)
         reader = PANDOC[kind]
-        args = ["-f", reader, str(file)]
+        args = ["-f", "docx+styles" if reader == "docx" else reader, str(file)]
         if reader in ("docx", "odt", "rtf", "epub", "fb2", "ipynb"):  # the others only name their pictures, which may be on the internet
             args.append(f"--extract-media={self.work / 'media'}")
         try:
             doc, _ = translate._tree(args, self.work, self.work)
         except translate.TranslateError as e:
+            if "unpack" in str(e):
+                raise ParseError(tr("This file is damaged, or it is no {kind} file.", kind=kind)) from None
             raise ParseError(str(e)) from None
         looks = _looks(file, kind)
         self.seen(tr("Writing LaTeX…"), 0.6)
         doc["blocks"] = tree.walk(doc["blocks"], lambda row: self._pictures(row, file))
+        if reader == "docx":
+            doc["blocks"] = _captioned(tree.walk(doc["blocks"], _unstyled))
+        if not any(plain_text(b).strip() or "Image" in str(b) for b in doc["blocks"]) and not doc["meta"].get("title"):
+            raise ParseError(tr("There is nothing in this document."))
         doc = tree.tidy(doc)
         numbered = _numbers(doc) or looks.numbered
         self._write(doc, looks, numbered)
@@ -183,10 +220,12 @@ class _Job:
             raise ParseError({
                 "locked": tr("This PDF wants a password. Save a copy without one, and parse that."),
                 "reader": tr("Nothing that can read PDFs is installed here: neither PyMuPDF nor pdfminer.six."),
-            }.get(e.what) or tr("This PDF could not be read: {error}", error=e)) from None  # fmt: skip
+            }.get(e.what) or tr("This file is damaged, or it is no PDF.")) from None  # fmt: skip
         signs = sum(len(p.chars) for p in pdf.pages)
         if signs < 15 * len(pdf.pages):
             raise ParseError(tr("The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."))
+        if any(p.recognized for p in pdf.pages):
+            self.notes.append(tr("This PDF is a scan. Its text is what a program for OCR took it for: compare it with the original. Pictures and lines are not in it."))
         empty = [p.n + 1 for p in pdf.pages if len(p.chars) < 5 and (p.pictures or p.drawings)]
         self.seen(tr("Finding headings, paragraphs, and tables…"), 0.55)
         reader = pdftree.Reader(pdf)
@@ -216,14 +255,37 @@ class _Job:
         doc = pdftree.finish(reader, found, "tex", picture)
         if stand:
             self.notes.append(ntr("{n} formula could not be read for certain. It is a picture, with a to-do beside it.", "{n} formulas could not be read for certain. They are pictures, with a to-do beside each.", len(stand)))
+        if lost := self._lost(pdf, found, doc):
+            self.notes.append(tr("Much of the text may be missing from page {pages}. Compare it with the original.", pages=", ".join(map(str, lost[:20]))))
         if empty:
             self.notes.append(tr("Without text, and left out: page {pages}", pages=", ".join(map(str, empty[:20]))))
         if found.strange:
             self.notes.append(tr("Some signs have no meaning in the PDF, only a shape. They are shown as �: {fonts}", fonts=", ".join(sorted(found.strange)[:5])))
-        looks = Looks(found.size, found.two, found.chapters, found.contents, found.paper, found.margins, found.numbered)
+        looks = Looks(found.size, found.two, found.chapters, "\n".join([*(["\\tableofcontents"] if found.contents else []), *getattr(reader, "lists", [])]), found.paper, found.margins, found.numbered)
         said = "".join(plain_text(b) for b in doc["blocks"][:400])
-        looks.unicode = bool(re.search(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", said))
+        looks.unicode = bool(re.search(OTHER_SCRIPTS, said))
         self._write(tree.tidy(doc), looks, found.numbered)
+
+    @staticmethod
+    def _lost(pdf, found, doc: dict) -> list[int]:
+        """Pages whose words are not in the document, apart from those that are in a picture"""
+        from collections import Counter
+
+        words = lambda s: re.findall(r"[^\W\d_]{4,}", s.lower())  # noqa: E731
+        made = Counter(words(re.sub(r"[-\u00ad]\s+", "", " ".join(plain_text(b) for b in [*doc["blocks"], *doc["meta"].values()]))))
+        pages = []
+        everywhere = Counter(w for p in pdf.pages for w in set(words(pdftree.Reader._said(p.chars[:120]))))
+        for p in pdf.pages:
+            boxes = [box for page, box, _ in found.pictures if page == p.n]
+            rows: dict[int, list[Char]] = {}
+            for c in p.chars:
+                if not any(b.holds(c.mid, c.y - 0.25 * c.size, 2) for b in boxes):
+                    rows.setdefault(round(c.y), []).append(c)
+            its = [w for r in rows.values() for w in words(pdftree.Reader._said(r)) if everywhere[w] < 3]
+            gone = sum(made[w] == 0 for w in its)
+            if gone > 25 and gone > 0.3 * len(its):
+                pages.append(p.n + 1)
+        return pages
 
     def _doubtful(self, formulas: list) -> dict[int, str]:
         """Those that do not look like the original when they are compiled, or that say themselves that something did not fit"""
@@ -287,6 +349,8 @@ class _Job:
                 return row
 
             doc["blocks"] = tree.walk(doc["blocks"], plain)
+        said = str([doc["meta"], doc["blocks"]])
+        looks.unicode = looks.unicode or any(ord(c) > 0x17F and c not in _KNOWN and c not in SIGNS and not 0x300 <= ord(c) < 0x370 and not 0x1E00 <= ord(c) < 0x1F00 for c in set(said))
         engine = "lualatex" if looks.unicode else "pdflatex"
         main = self.root / "main.tex"
         more = ["--top-level-division=chapter"] if looks.chapters else []
@@ -296,6 +360,8 @@ class _Job:
             raise ParseError(str(e)) from None
         text = main.read_text(encoding="utf-8")
         text, form = dress(text, looks, numbered)
+        # A picture of a formula stands in the numbered environment itself
+        text = re.sub(r"(\\begin\{equation\}(?:\\label\{[^}]*\})?)\s*\\\[\n(.*?)\n\\\]\n(% #TODO[^\n]*\n)\s*(?=\\end\{equation\})", lambda m: f"{m[1]}\n{m[2]}\n{m[3]}", text, flags=re.S)
         main.write_text(text, encoding="utf-8", newline="")
         (self.root / "formatting.tex").write_text(form, encoding="utf-8", newline="")
         if lost:
@@ -313,7 +379,7 @@ class Looks:
     size: float = 11
     two: bool = False
     chapters: bool = False
-    contents: bool = False
+    contents: str | bool = False
     paper: tuple[float, float] = (595.3, 841.9)
     margins: tuple[float, float, float, float] | None = None  # left, right, top, bottom, in points
     numbered: bool = False
@@ -346,17 +412,24 @@ def dress(text: str, looks: Looks, numbered: bool) -> tuple[str, str]:
     extra = []
     if "\\mathscr" in body:
         extra.append("\\usepackage{mathrsfs}")
+    if "\\hl{" in body:
+        extra.append("\\usepackage{xcolor}\n\\IfFileExists{soulutf8.sty}{\\usepackage{soulutf8}}{\\usepackage{soul}}  % \\hl: highlighted")
     if re.search(r"\\(?:TextField|CheckBox|ChoiceMenu)\b", body):
         form = form.rstrip() + "\n" + FORM + "\n"
     if extra:
         form = form.replace("\\usepackage{graphicx}", "\n".join(["\\usepackage{graphicx}", *extra]))
+    if looks.unicode and "fontspec" in form:
+        form = form.replace("\\usepackage{fontspec}", "\\usepackage{fontspec}\n" + FONTS)
+    if signs := sorted({c for c in text if c in SIGNS}):
+        new = (lambda c: f"\\newunicodechar{{{c}}}{{\\ensuremath{{{SIGNS[c].strip('$')}}}}}" if SIGNS[c].startswith("$") and SIGNS[c].count("$") == 2 else f"\\newunicodechar{{{c}}}{{{SIGNS[c]}}}")
+        form = form.rstrip() + "\n\\usepackage{newunicodechar}\n" + "\n".join(map(new, signs)) + "\n"
     if not numbered:
         form += "\n\\setcounter{secnumdepth}{0}  % headings have no numbers\n"
     note = "% Formatting for main.tex: packages and page layout, as far as the original could tell.\n% main.tex loads this file with \\input{formatting}, right after \\documentclass.\n\n"
     form = note + re.sub(r"\n{3,}", "\n\n", form).strip() + "\n"
     kind = "report" if looks.chapters else "article"
     if looks.contents:
-        body = re.sub(r"(\\maketitle\n|\A)", lambda m: m[0] + "\n\\tableofcontents\n", body, count=1)
+        body = re.sub(r"(\\maketitle\n|\A)", lambda m: m[0] + f"\n{looks.contents if isinstance(looks.contents, str) else chr(92) + 'tableofcontents'}\n", body, count=1)
     about_text = re.sub(r"\n{3,}", "\n\n", "\n".join(about)).strip()
     main = f"\\documentclass[{','.join(options)}]{{{kind}}}\n\\input{{formatting}}  % packages and page layout: formatting.tex\n\n{about_text + chr(10) * 2 if about_text else ''}\\begin{{document}}{body}"
     return main, form
@@ -406,6 +479,83 @@ def differs(a: list[Char], b: list[Char]) -> str:
     return "signs in other places" if far > max(1, 0.12 * many) else ""
 
 
+# ───────────────────────────── Word's styles ─────────────────────────────
+
+
+def _style_of(x: dict) -> str | None:
+    return next((v for k, v in x["c"][0][2] if k == "custom-style"), None) if x.get("t") in ("Div", "Span") else None
+
+
+def _unstyled(row: list[dict]) -> list[dict]:
+    """Without the names of styles, which Pandoc puts around everything, except for captions"""
+    out = []
+    for x in row:
+        name = _style_of(x)
+        if name is None or x["t"] == "Div" and name.lower() in _CAPTION_STYLES:
+            out.append(x)
+        else:
+            out += x["c"][1]
+    while out and out[0]["t"] == "Space":  # after the mark of a footnote
+        out.pop(0)
+    return out
+
+
+def _captioned(blocks: list[dict]) -> list[dict]:
+    """Captions go to the table or picture that they are about"""
+    def image(b: dict | None) -> bool:
+        return bool(b) and b["t"] in ("Para", "Plain") and any(x["t"] == "Image" for x in b["c"]) and all(x["t"] in ("Image", "Space", "SoftBreak", "LineBreak") for x in b["c"])
+
+    out: list[dict] = []
+    waiting: tuple[list[dict], str] | None = None
+    known: set[str] = set()
+
+    def give(b: dict, said: list[dict], n: str) -> dict:
+        kind = "tab" if b["t"] == "Table" else "fig"
+        name = f"{kind}:{n or sum(k.startswith(kind) for k in known) + 1}"
+        name = name if name not in known else ""
+        known.add(name)
+        caption = [None, [el("Plain", said)]] if said else [None, []]
+        if b["t"] == "Table":
+            b["c"][0][0], b["c"][1] = name or b["c"][0][0], caption
+            return b
+        return el("Figure", [[name, [], []], caption, [el("Plain", [x for x in b["c"] if x["t"] == "Image"])]])
+
+    for at, b in enumerate(blocks):
+        if _style_of(b) is not None:
+            said = [x for p in b["c"][1] if p["t"] in ("Para", "Plain") for x in p["c"]]
+            if not said:  # an empty one, or one with a picture of its own
+                out += b["c"][1]
+                continue
+            m = _CAPTION.match(plain_text(said))
+            tabular = bool(m) and m["word"].lower().startswith("tab")
+            rest, many = list(said), len(re.sub(r"\s", "", m[0])) if m else 0
+            while rest and many > 0:
+                if rest[0]["t"] == "Str":
+                    word = rest[0]["c"]
+                    many, rest[0] = many - len(word), el("Str", word[many:])
+                    if rest[0]["c"]:
+                        break
+                elif rest[0]["t"] not in ("Space", "SoftBreak"):
+                    break
+                rest.pop(0)
+            while rest and rest[0]["t"] == "Space":
+                rest.pop(0)
+            n = (m["n"] or "") if m else ""
+            after = blocks[at + 1] if at + 1 < len(blocks) else None
+            fits = lambda x, tabular=tabular, m=m: bool(x) and (x["t"] == "Table" if tabular else image(x) or not m and x["t"] == "Table")  # noqa: E731
+            if out and fits(out[-1]) and not (tabular and out[-1]["c"][1][1]):
+                out[-1] = give(out[-1], rest, n)
+            elif fits(after):
+                waiting = rest, n
+            else:
+                out.append(el("Para", said))
+            continue
+        if waiting:
+            b, waiting = give(b, *waiting), None
+        out.append(b)
+    return out
+
+
 # ───────────────────────────── how a text document looks ─────────────────────────────
 
 
@@ -451,7 +601,7 @@ def _looks(file: Path, kind: str) -> Looks:
                 head = re.search(r'<w:style\b[^>]*w:styleId="(?:Heading1|berschrift1|Titre1|Ttulo1)".*?</w:style>', styles, re.S)
                 looks.numbered = bool(head and "<w:numPr>" in head[0]) or bool(re.search(r'<w:pStyle w:val="(?:Heading|berschrift)1"/>(?:(?!</w:pPr>).)*<w:numPr>(?:(?!</w:pPr>).)*<w:numId w:val="[1-9]', text, re.S))
                 looks.contents = bool(re.search(r"<w:instrText[^>]*>\s*TOC\b", text))
-                looks.unicode = bool(re.search(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", re.sub(r"<[^>]+>", "", text)))
+                looks.unicode = bool(re.search(OTHER_SCRIPTS, re.sub(r"<[^>]+>", "", text)))
             elif "styles.xml" in names and "content.xml" in names:
                 styles, text = z.read("styles.xml").decode("utf-8", "replace"), z.read("content.xml").decode("utf-8", "replace")
                 page = re.search(r"<style:page-layout-properties\b[^>]*>", styles)
@@ -463,12 +613,12 @@ def _looks(file: Path, kind: str) -> Looks:
                 looks.size = float(size[1]) if size else 12
                 looks.numbered = bool(re.search(r'<text:outline-level-style\b[^>]*text:level="1"[^>]*style:num-format="[^"]', styles))
                 looks.contents = "<text:table-of-content" in text
-                looks.unicode = bool(re.search(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", re.sub(r"<[^>]+>", "", text)))
+                looks.unicode = bool(re.search(OTHER_SCRIPTS, re.sub(r"<[^>]+>", "", text)))
     except (OSError, zipfile.BadZipFile, ValueError, KeyError):
         if kind not in (".docx", ".odt"):
             try:
                 text = file.read_text(encoding="utf-8", errors="replace")[:200_000]
-                looks.unicode = bool(re.search(r"[\u0400-\u06ff\u0900-\u0dff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", text))
+                looks.unicode = bool(re.search(OTHER_SCRIPTS, text))
             except OSError:
                 pass
     return looks

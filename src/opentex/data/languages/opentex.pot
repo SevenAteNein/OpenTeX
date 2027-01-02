@@ -361,7 +361,15 @@ msgid "LibreOffice reads the file…"
 msgstr ""
 
 #: src/opentex/core/parse.py
+msgid "There is nothing in this document."
+msgstr ""
+
+#: src/opentex/core/parse.py
 msgid "The pages of this PDF are pictures, and have no text. Have it recognized by a program for OCR first, and then parse the result."
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "This PDF is a scan. Its text is what a program for OCR took it for: compare it with the original. Pictures and lines are not in it."
 msgstr ""
 
 #: src/opentex/core/parse.py
@@ -370,6 +378,11 @@ msgid "{n} formula could not be read for certain. It is a picture, with a to-do 
 msgid_plural "{n} formulas could not be read for certain. They are pictures, with a to-do beside each."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "Much of the text may be missing from page {pages}. Compare it with the original."
+msgstr ""
 
 #: src/opentex/core/parse.py
 #, python-brace-format
@@ -384,6 +397,15 @@ msgstr ""
 #: src/opentex/core/parse.py
 #, python-brace-format
 msgid "Left out: {what}"
+msgstr ""
+
+#: src/opentex/core/parse.py
+msgid "This file wants a password. Save a copy without one, and parse that."
+msgstr ""
+
+#: src/opentex/core/parse.py
+#, python-brace-format
+msgid "This file is damaged, or it is no {kind} file."
 msgstr ""
 
 #: src/opentex/core/parse.py
@@ -402,8 +424,7 @@ msgid "Reading page {n} of {total}…"
 msgstr ""
 
 #: src/opentex/core/parse.py
-#, python-brace-format
-msgid "This PDF could not be read: {error}"
+msgid "This file is damaged, or it is no PDF."
 msgstr ""
 
 #: src/opentex/core/parse.py

@@ -7,7 +7,9 @@ import subprocess
 import pytest
 
 from opentex.core import parse as P
+from opentex.core.parse import ParseError, parse
 from opentex.core.project import Project
+from opentex.core.tree import plain_text
 
 pandoc = pytest.mark.skipif(not shutil.which("pandoc"), reason="Pandoc is not installed")
 tex = pytest.mark.skipif(not shutil.which("pdflatex"), reason="TeX is not installed")
@@ -186,3 +188,97 @@ def test_forms_and_what_only_looks_like_a_field(tmp_path, monkeypatch, reader):
     assert fields.FORM in (made.root / "formatting.tex").read_text(encoding="utf-8")
     done = subprocess.run(["pdflatex", "-interaction=nonstopmode", "main.tex"], cwd=made.root, capture_output=True, timeout=60)
     assert b"\n!" not in done.stdout
+
+
+# ── documents that TeX did not make ──
+
+
+def _fitz():
+    return pytest.importorskip("pymupdf")
+
+
+def test_the_signs_of_word_s_fonts():
+    from opentex.core.pdfread import Font, _char
+
+    say = lambda c, font: _char(c, Font.named(font), 10, 0, 5, 0, False)[0].c  # noqa: E731
+    assert say("\uf0b7", "OpenSymbol") == "•" and say("\uf0a7", "Wingdings") == "▪" and say("\uf0fe", "Wingdings") == "☑" and say("\uf06f", "Wingdings-Regular") == "☐"
+
+
+def _table_pdf(tmp_path):
+    fitz = _fitz()
+    d = fitz.open()
+    p = d.new_page()
+    p.insert_text((72, 100), "Before the table there is a line of text, long enough to be one.", fontsize=11)
+    xs, ys = (72, 200, 300, 400), (120, 134, 148, 162)
+    for y in ys:
+        p.draw_line((72, y), (400, y))
+    for x in xs:
+        p.draw_line((x, 120), (x, 162 if x != 200 else 148))
+    for r, row in enumerate((("Street", "", ""), ("City", "Lisbon", "7"), ("All of them", "", "9"))):
+        for k, said in enumerate(row):
+            p.insert_text((xs[k] + 4, ys[r] + 11), said, fontsize=11)
+    p.insert_text((72, 200), "And another line of text below it, which is not in the table.", fontsize=11)
+    d.save(tmp_path / "table.pdf")
+    return tmp_path / "table.pdf"
+
+
+@pandoc
+def test_lines_around_cells_make_a_table(tmp_path):
+    text = (parse(_table_pdf(tmp_path), tmp_path / "out", check=False).root / "main.tex").read_text(encoding="utf-8")
+    assert re.search(r"Street & *& *\\\\", text) and "City & Lisbon & 7" in text
+    assert re.search(r"\\multicolumn\{2\}\{[^&]*All of them\} & 9", text, re.S) and "below it" in text.split("\\end{")[-2]
+
+
+@pandoc
+def test_a_recognized_scan(tmp_path):
+    fitz = _fitz()
+    d = fitz.open()
+    p = d.new_page()
+    p.insert_image(p.rect, pixmap=fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 60, 80), False))
+    for y, size, said in ((90, 19, "A Scanned Letter"), (130, 10.3, "The first line of this text was read by a machine,"), (144, 11.2, "and so was the second one, in another size."), (170, 10.6, "e    One thing"), (184, 10.9, "e    Another thing")):
+        x = 72
+        for word in re.findall(r"\S+\s*", said):
+            p.insert_text((x, y), word, fontsize=size, fontname="cour", render_mode=3)
+            x += fitz.get_text_length(word, "cour", size)
+    d.save(tmp_path / "scan.pdf")
+    made = parse(tmp_path / "scan.pdf", tmp_path / "out", check=False)
+    text = (made.root / "main.tex").read_text(encoding="utf-8")
+    assert "scan" in made.notes[0] and "verbatim" not in text
+    assert "read by a machine, and so was the second one, in another size." in text and re.search(r"\\item\s+One thing\s+\\item\s+Another thing", text)
+
+
+def test_captions_of_word():
+    from opentex.core.parse import _captioned, _unstyled
+    from opentex.core.tree import el, walk
+
+    words = lambda s: [x for w in s.split() for x in (el("Str", w), el("Space"))][:-1]  # noqa: E731
+    styled = lambda name, *b: el("Div", [["", [], [["custom-style", name]]], list(b)])  # noqa: E731
+    none = ["", [], []]
+    table = el("Table", [["", [], []], [None, []], [], [none, []], [], [none, []]])
+    image = el("Para", [el("Image", [["", [], []], [], ["a.png", ""]])])
+    blocks = [styled("Body Text", el("Para", words("Some text"))), styled("caption", el("Para", words("Tabelle 3: What was found"))), table, image, styled("caption", el("Para", words("Figure 1. Two bars"))), styled("caption", el("Para", words("Alone")))]
+    made = _captioned(walk(blocks, _unstyled))
+    assert [b["t"] for b in made] == ["Para", "Table", "Figure", "Para"]
+    assert made[1]["c"][0][0] == "tab:3" and plain_text(made[1]["c"][1][1]) == "What was found"
+    assert made[2]["c"][0][0] == "fig:1" and plain_text(made[2]["c"][1][1]) == "Two bars"
+
+
+@pandoc
+def test_files_that_are_something_else(tmp_path):
+    for name, data, said in (("a.docx", b"", "damaged"), ("b.docx", b"PK\x03\x04 and nonsense", "damaged"), ("c.pdf", b"no", "damaged"), ("d.docx", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "EncryptedPackage".encode("utf-16-le"), "password")):
+        (tmp_path / name).write_bytes(data)
+        with pytest.raises(ParseError, match=said):
+            parse(tmp_path / name, tmp_path / "out")
+    assert not list((tmp_path / "out").iterdir())
+    (tmp_path / "e.docx").write_bytes(b"{\\rtf1 Hello there\\par}")
+    assert "Hello there" in (parse(tmp_path / "e.docx", tmp_path / "out").root / "main.tex").read_text(encoding="utf-8")
+
+
+@pandoc
+def test_signs_that_latex_has_to_be_told_about(tmp_path):
+    (tmp_path / "a.md").write_text("☐ Member → μ ≤ 3\n", encoding="utf-8")
+    form = (parse(tmp_path / "a.md", tmp_path / "out").root / "formatting.tex").read_text(encoding="utf-8")
+    assert "\\newunicodechar{☐}" in form and "fontspec" not in form
+    (tmp_path / "b.md").write_text("Привет, мир\n", encoding="utf-8")
+    made = parse(tmp_path / "b.md", tmp_path / "out").root
+    assert "CMU Serif" in (made / "formatting.tex").read_text(encoding="utf-8") and "lualatex" in (made / ".opentex" / "project.json").read_text(encoding="utf-8")
