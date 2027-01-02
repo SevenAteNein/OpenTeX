@@ -497,7 +497,8 @@ def test_two_windows(tmp_path):
     guest.session.say("Hello there")
     assert _until(lambda: host.session.chat) and "Hello there" in host.notes_panel.talk.toPlainText()
 
-    one.close_project()  # ends the session for everybody
+    one.stop_collab()  # ends the session for everybody
+    one.close_project()
     assert _until(lambda: guest.session is None) and guest.signal.isHidden()  # that was no failure
     assert "from the host" in guest.editors["main.tex"].text()
     assert Compiler(guest.project).permits == set()
@@ -635,3 +636,98 @@ def test_a_guest_comes_back(tmp_path, monkeypatch):
     for w in (one, two):
         w.close_project()
         w.close()
+
+
+def test_it_goes_on_another_day(tmp_path, monkeypatch):
+    """The host closes the project, both go on writing, and everybody finds everything, with the same invitation in the same copy"""
+    from PySide6.QtWidgets import QMessageBox
+
+    from opentex.core import sessions
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+    from opentex.gui.workspace import Workspace
+
+    app = QApplication.instance() or QApplication([])
+    told = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: told.append(a))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: told.append(a))
+    monkeypatch.setattr(Workspace, "compile", lambda *a, **k: None)
+    monkeypatch.setattr(MainWindow, "WAITS", (0.3,))
+    made = lambda name, who: MainWindow(Settings(projects_dir=str(tmp_path / name), collab_name=who, tex_declined=True, auto_compile=False), app)  # noqa: E731
+    one, two = made("one", "Ada"), made("two", "Grace")
+    p = create_project(tmp_path / "one", "Paper", "article")
+    one.open_project(str(p.root))
+    try:
+        one.share("127.0.0.1")
+    except OSError as e:
+        pytest.skip(f"cannot listen here: {e}")
+    if one.workspace.session is None:
+        pytest.skip("cannot listen here")
+    invitation = one.workspace.session.invitation
+    two.join(invitation)
+    assert _until(lambda: two.workspace is not None and two.workspace.session is not None)
+    there = two.workspace.project.root
+    two.workspace.open_file("main.tex").insertPlainText("First day. ")
+    assert _until(lambda: "First day" in one.workspace.session.texts["main.tex"])
+
+    # The host closes the project: the guest goes on, and waits.
+    one.close_project()
+    assert _until(lambda: two.workspace.session is None) and two._back is not None
+    two.workspace.open_file("main.tex").insertPlainText("Grace alone. ")
+    two.workspace.save_all(compile_after=False)
+    # The guest closes OpenTeX, too, and the host writes something and takes something away.
+    two.close_project()
+    text = (p.root / "main.tex").read_text()
+    (p.root / "main.tex").write_text(text.replace("First day. ", "").replace("\\end{document}", "Ada alone.\n\\end{document}"))
+
+    one.open_project(str(p.root))
+    panel = one.workspace.collab_panel
+    assert not panel.b_again.isHidden()
+    panel.b_again.click()
+    assert _until(lambda: one.workspace.session is not None and one.workspace.session.invitation == invitation)
+    two.join(invitation)
+    assert _until(lambda: two.workspace is not None and two.workspace.session is not None)
+    assert two.workspace.project.root == there and [d.name for d in (tmp_path / "two").iterdir()] == [there.name]
+    a, b = one.workspace.open_file("main.tex"), two.workspace.open_file("main.tex")
+    assert _until(lambda: a.text() == b.text() and "Grace alone. " in a.text())
+    assert "Ada alone." in a.text() and "First day" not in a.text()
+
+    # The host's OpenTeX breaks down before it has saved: what the guest still has is not taken for deleted.
+    b.insertPlainText("Not saved by the host. ")
+    assert _until(lambda: "Not saved" in a.text())
+    (p.root / "main.tex").write_text(a.text().replace("Not saved by the host. ", ""))
+    host = one.workspace.session
+    host._over = True
+    host.server.close()
+    for g in list(host._guests):
+        g.link.wire.sock.abort()
+    one.workspace.set_session(None)
+    a.document().setModified(False)
+    one.close_project()
+    assert _until(lambda: two.workspace.session is None)
+    one.open_project(str(p.root))
+    one.workspace.collab_panel.b_again.click()
+    assert _until(lambda: two.workspace.session is not None, 20000)  # by itself
+    a = one.workspace.open_file("main.tex")
+    assert _until(lambda: "Not saved by the host. " in a.text() and a.text() == two.workspace.editors["main.tex"].text())
+
+    one.stop_collab()  # for good: the invitation does not count any more
+    assert _until(lambda: two.workspace.session is None) and two._back is None and not sessions.hosted(p.root)
+    for w in (one, two):
+        w.close_project()
+        w.close()
+
+
+def test_what_is_remembered_is_for_its_owner_only(tmp_path):
+    from opentex.core import sessions
+
+    (tmp_path / "Copy" / ".opentex").mkdir(parents=True)
+    sessions.keep_hosted(tmp_path, code="verysecret", key="00", address="anywhere", port=0)
+    sessions.keep_joined("othersecret", tmp_path / "Copy", "seat")
+    sessions.snapshot(tmp_path / "h", "othersecret", "r", True, {"a.tex": "ä\ud800"})
+    assert sessions.hosted(tmp_path)["code"] == "verysecret" and sessions.joined("othersecret") == (tmp_path / "Copy", "seat")
+    assert sessions.last_seen(tmp_path / "h", "othersecret") == ("r", True, {"a.tex": "ä\ud800"}) and sessions.last_seen(tmp_path / "h", "another") is None
+    f = sessions._file()
+    assert "othersecret" not in f.read_text() and (os.name != "posix" or f.stat().st_mode & 0o077 == 0)
+    sessions.end_hosted(tmp_path)
+    assert not sessions.hosted(tmp_path)

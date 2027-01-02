@@ -34,10 +34,10 @@ from time import monotonic, time
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QHostAddress, QNetworkInterface, QTcpServer, QTcpSocket
 
-from opentex.core import dialogue, ot, textfile
+from opentex.core import dialogue, ot, sessions, textfile
 from opentex.core.comments import clean_text
 from opentex.core.i18n import N, tr
-from opentex.core.merge import merge
+from opentex.core.merge import merge, union
 from opentex.core.project import IGNORED_DIRS, Project, is_text_file
 from opentex.core.provenance import LARGEST, is_id
 
@@ -514,10 +514,16 @@ class _Guest:
 class Host(Session):
     hosting = True
 
-    def __init__(self, project: Project, name: str, address: str, port: int = PORT, relay: str = "", parent=None):
+    def __init__(self, project: Project, name: str, address: str, port: int = PORT, relay: str = "", parent=None, before: dict | None = None):
+        """`before`: what sessions.hosted() says, to go on with an invitation that the others have already"""
         super().__init__(name, parent)
         self.project = project
-        self.code = secrets.token_urlsafe(12)
+        before = before or {}
+        self.again = bool(before)
+        self.code = str(before.get("code") or secrets.token_urlsafe(12))
+        self.key = bytes.fromhex(before["key"]) if before.get("key") else sessions.new_key()
+        self.where = address
+        self.run = secrets.token_hex(6)  # tells guests whether this is still the same, with all that it knew
         self.me = Peer(0, self.name)
         self.history: dict[str, list[ot.Op]] = {}
         self.accepted: dict[tuple[str, str], int] = {}  # (seat, file) → how many changes have arrived from there
@@ -536,11 +542,13 @@ class Host(Session):
         self.server: QTcpServer | None = None
         if address == ANYWHERE:
             self.node = net.Node(relay, self)
+            self.node.key = self.key
             self.node.online.connect(self._online)
             self.node.failed.connect(self._end)
             self.node.connected.connect(self._iroh_guest)
         else:
-            self._listen(address, port)
+            self._listen(address, int(before.get("port") or port))
+            self.remember()
         for rel in self._files():
             self._stamps[rel] = self._stamp(rel)
             if is_text_file(rel):
@@ -565,7 +573,12 @@ class Host(Session):
     def _online(self, key: str, relay: str) -> None:
         self.address = f"{key[:10]}…"
         self.invitation = f"opentex://{key}{'@' + relay if relay else ''}/{self.code}"
+        self.remember()
         self.reachable.emit()
+
+    def remember(self) -> None:
+        """So that the invitation still counts after OpenTeX was closed. `leave` forgets it"""
+        sessions.keep_hosted(self.project.root, address=self.where, code=self.code, key=self.key.hex(), port=self.server.serverPort() if self.server else 0)
 
     def _active(self) -> list[_Guest]:
         return [g for g in self._guests if g.peer]
@@ -734,7 +747,7 @@ class Host(Session):
         meta = self.project.meta
         g.link.send(
             t="welcome", mac=_mac(self.code, "host", nonce, g.nonce), project=meta.name, main=meta.main, engine=meta.engine,
-            format=meta.format, bib=meta.bib_tool, share=self.share,
+            format=meta.format, bib=meta.bib_tool, share=self.share, run=self.run,
         )  # fmt: skip
         self.scan(self.texts)  # anything new on disk
         for rel in self._files():
@@ -865,13 +878,20 @@ class Host(Session):
         for g in self._active():
             g.link.send(t="at", **self.me.public())
 
-    def leave(self) -> None:
+    def leave(self, for_now: bool = False) -> None:
+        """`for_now`: OpenTeX or the project is closed. Who has the invitation can come back when it is open again"""
+        if self._over:
+            return
         self._over = True
+        if for_now:
+            self.remember()
+        else:
+            sessions.end_hosted(self.project.root)
         self._survey.stop()
         if self.server:
             self.server.close()
         for g in list(self._guests):
-            g.link.send(t="no", why=tr("The host ended the session."))
+            g.link.send(t="no", why=tr("The host has closed the project for now.") if for_now else tr("The host ended the session."), later=for_now)
             g.link.wire.patient = True
             g.link.close()
         if self.node:
@@ -890,6 +910,16 @@ class _Doc:
     waiting: ot.Op | None = None  # made since
     count: int = -1  # how many changes the host has from us, with the one on its way; less than 0: it does not say
     base: str = ""  # what the host has, as far as we know: without the two
+
+
+class Then:
+    """A session of another day: what Guest.come_back wants to know of it"""
+
+    later = False
+
+    def __init__(self) -> None:
+        self.docs: dict[str, _Doc] = {}
+        self.info: dict = {"run": "?"}
 
 
 class Guest(Session):
@@ -912,6 +942,7 @@ class Guest(Session):
         self._host_nonce = ""
         self._refused = False  # the host said goodbye
         self.seat = secrets.token_hex(8)
+        self.later = False  # the host has said goodbye, and will be back
         self.able = False  # the host knows that files can be renamed and removed
         self.link: Link | None = None
         if far:
@@ -973,6 +1004,11 @@ class Guest(Session):
         made = {}
         for rel, theirs in self.texts.items():
             mine, doc = here(rel), before.docs.get(rel)
+            if mine is not None and not before.later and before.info.get("run") != self.info.get("run"):
+                # The host's OpenTeX ended without a word, perhaps before it had saved everything
+                if (both := union(normal(mine), theirs)) != normal(mine) or both != theirs:
+                    made[rel] = both
+                continue
             if doc and doc.sent and 0 <= doc.count == self.docs[rel].count:  # it did arrive, only the answer did not
                 doc.base, doc.sent = ot.apply(doc.sent, doc.base), None
             if mine is None:
@@ -986,8 +1022,27 @@ class Guest(Session):
         self.blobs.clear()
         return made
 
+    def remember(self) -> None:
+        """What the host had last, for when we come back"""
+        if self.project is not None and self.docs:
+            sessions.keep_joined(self.code, self.project.root, self.seat)
+            sessions.snapshot(self.project.history_dir, self.code, str(self.info.get("run", "")), self.later, {rel: d.base for rel, d in self.docs.items()})
+
+    def last_time(self, folder: Path) -> Guest | None:
+        """What `remember` has kept in this copy, as if it were that session"""
+        known = sessions.last_seen(folder, self.code)
+        if known is None:
+            return None
+        then = Then()
+        run, then.later, texts = known
+        then.info = {"run": run}
+        then.docs = {rel: _Doc(0, 0, base=text) for rel, text in texts.items()}
+        return then
+
     def gone_since(self, before: Guest, here) -> list[str]:
         """Files that the others have removed or renamed meanwhile, and that nobody has changed here"""
+        if not before.later and before.info.get("run") != self.info.get("run"):
+            return []
         return [rel for rel, doc in before.docs.items() if rel not in self.texts and here(rel) is not None and normal(here(rel)) == doc.base]
 
     def settle(self, project: Project) -> None:
@@ -1002,7 +1057,8 @@ class Guest(Session):
     def _message(self, m: dict) -> None:
         kind = m.get("t")
         if kind == "no":
-            self._refused = True
+            self.later = bool(m.get("later"))  # it will be back
+            self._refused = not self.later
             self.link.close(tr(_name(m.get("why"))) or tr("The host refused."))
         elif not self.info:
             if kind == "hello":
@@ -1188,7 +1244,7 @@ class Guest(Session):
             self.link.send(t="say", text=text)
             self._hear(None, text)
 
-    def leave(self) -> None:
+    def leave(self, for_now: bool = False) -> None:
         self._over = True
         if self.link:
             self.link.close()

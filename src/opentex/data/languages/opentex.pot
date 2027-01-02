@@ -1220,10 +1220,6 @@ msgid "Joining…"
 msgstr ""
 
 #: src/opentex/gui/app.py
-msgid "The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."
-msgstr ""
-
-#: src/opentex/gui/app.py
 #: src/opentex/gui/history.py
 msgid "Save version"
 msgstr ""
@@ -1318,6 +1314,10 @@ msgid "Source at {size} pt"
 msgstr ""
 
 #: src/opentex/gui/app.py
+msgid "This project was shared when it was last open. “Continue the last session” in the Co-working column lets the others back in."
+msgstr ""
+
+#: src/opentex/gui/app.py
 msgid "Your system does not let OpenTeX read this folder."
 msgstr ""
 
@@ -1368,6 +1368,18 @@ msgstr ""
 
 #: src/opentex/gui/app.py
 msgid "Getting an address that can be reached from anywhere…"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "Sharing again: the invitation that the others have works as before."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The host has closed the project for now. Go on writing: OpenTeX comes back as soon as it is open again, and puts your changes together with those of the others."
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -1468,6 +1480,10 @@ msgstr ""
 msgid ""
 "Could not start sharing at {address}:\n"
 "{error}"
+msgstr ""
+
+#: src/opentex/gui/app.py
+msgid "You are back in your copy of the project, and everybody has all changes."
 msgstr ""
 
 #: src/opentex/gui/app.py
@@ -2240,10 +2256,6 @@ msgid "The other side sent something too large."
 msgstr ""
 
 #: src/opentex/gui/collab.py
-msgid "The host ended the session."
-msgstr ""
-
-#: src/opentex/gui/collab.py
 msgid "The host refused."
 msgstr ""
 
@@ -2263,6 +2275,14 @@ msgstr ""
 
 #: src/opentex/gui/collab.py
 msgid "The other side sent something unreadable."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host has closed the project for now."
+msgstr ""
+
+#: src/opentex/gui/collab.py
+msgid "The host ended the session."
 msgstr ""
 
 #: src/opentex/gui/collab.py
@@ -2293,6 +2313,14 @@ msgstr ""
 
 #: src/opentex/gui/collab_panel.py
 msgid "The invitation address, with or without opentex:// at the start."
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Continue the last session"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "The invitation that you gave out counts again. Who was there comes back by itself."
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py
@@ -2347,6 +2375,10 @@ msgstr ""
 
 #: src/opentex/gui/collab_panel.py
 msgid "HERE NOW"
+msgstr ""
+
+#: src/opentex/gui/collab_panel.py
+msgid "Start anew"
 msgstr ""
 
 #: src/opentex/gui/collab_panel.py

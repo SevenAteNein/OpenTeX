@@ -32,6 +32,7 @@ def _note(text: str = "") -> QLabel:
 
 class CollabPanel(QWidget):
     share = Signal(str)  # address
+    share_again = Signal()  # with the last invitation
     join = Signal(str)  # invitation
     leave = Signal()
     go_to = Signal(int)  # peer id
@@ -51,6 +52,13 @@ class CollabPanel(QWidget):
         lay.addWidget(self.name)
         lay.addSpacing(8)
         lay.addWidget(_title(tr("SHARE THIS PROJECT")))
+        self.b_again = QPushButton(tr("Continue the last session"))
+        self.b_again.setObjectName("primary")
+        self.b_again.clicked.connect(lambda: (self._save_name(), self.share_again.emit()))
+        self.again_note = _note(tr("The invitation that you gave out counts again. Who was there comes back by itself."))
+        for w in (self.b_again, self.again_note):
+            w.hide()
+            lay.addWidget(w)
         self.address = Dropdown()
         self.address.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         lay.addWidget(self.address)
@@ -109,6 +117,14 @@ class CollabPanel(QWidget):
     def showEvent(self, ev):  # noqa: N802
         self.refresh_addresses()
         super().showEvent(ev)
+
+    def offer_again(self, there: bool) -> None:
+        for w in (self.b_again, self.again_note):
+            w.setVisible(there)
+        self.b_share.setObjectName("" if there else "primary")
+        self.b_share.style().unpolish(self.b_share)
+        self.b_share.style().polish(self.b_share)
+        self.b_share.setText(tr("Start anew") if there else tr("Start co-working"))
 
     def refresh_addresses(self) -> None:
         now = self.address.currentData()

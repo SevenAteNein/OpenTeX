@@ -226,7 +226,10 @@ def test_another_kind_of_latex_offers_its_class(window, monkeypatch):
     pop.format.setCurrentIndex(pop.format.findData("amslatex"))
     from PySide6.QtTest import QTest
 
-    QTest.qWait(80)  # the question waits until the list is gone
+    for _ in range(100):  # the question waits until the list is gone
+        if asked:
+            break
+        QTest.qWait(50)
     assert "amsart" in asked[0] and ed.text().startswith("\\documentclass{amsart}\n")
     assert window.workspace.project.meta.format == "amslatex"
     ed.undo()

@@ -6579,3 +6579,35 @@ msgstr "OpenTeX kann den Text darin lesen, auf diesem Computer. In welcher Sprac
 #, python-brace-format
 msgid "{size} MB are downloaded once for it, from the Tesseract project."
 msgstr "Dafür werden einmal {size} MB vom Tesseract-Projekt geladen."
+
+#: src/opentex/gui/app.py
+msgid "This project was shared when it was last open. “Continue the last session” in the Co-working column lets the others back in."
+msgstr "Dieses Projekt war geteilt, als es zuletzt offen war. „Letzte Sitzung fortsetzen“ in der Spalte Zusammenarbeit lässt die anderen wieder herein."
+
+#: src/opentex/gui/app.py
+msgid "Sharing again: the invitation that the others have works as before."
+msgstr "Das Projekt wird wieder geteilt: Die Einladung der anderen gilt wie zuvor."
+
+#: src/opentex/gui/app.py
+msgid "The host has closed the project for now. Go on writing: OpenTeX comes back as soon as it is open again, and puts your changes together with those of the others."
+msgstr "Der Gastgeber hat das Projekt vorerst geschlossen. Schreib ruhig weiter: OpenTeX kommt zurück, sobald es wieder offen ist, und führt deine Änderungen mit denen der anderen zusammen."
+
+#: src/opentex/gui/app.py
+msgid "You are back in your copy of the project, and everybody has all changes."
+msgstr "Du bist zurück in deiner Kopie des Projekts, und alle haben alle Änderungen."
+
+#: src/opentex/gui/collab.py
+msgid "The host has closed the project for now."
+msgstr "Der Gastgeber hat das Projekt vorerst geschlossen."
+
+#: src/opentex/gui/collab_panel.py
+msgid "Continue the last session"
+msgstr "Letzte Sitzung fortsetzen"
+
+#: src/opentex/gui/collab_panel.py
+msgid "The invitation that you gave out counts again. Who was there comes back by itself."
+msgstr "Die Einladung, die du verschickt hast, gilt dann wieder. Wer dabei war, kommt von selbst zurück."
+
+#: src/opentex/gui/collab_panel.py
+msgid "Start anew"
+msgstr "Neu beginnen"

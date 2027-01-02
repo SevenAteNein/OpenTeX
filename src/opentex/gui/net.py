@@ -180,6 +180,7 @@ class Node(QObject):
     def __init__(self, relay: str = "", parent=None):
         super().__init__(parent)
         self.relay = relay
+        self.key: bytes | None = None  # of an address that is to be the same as before
         self.direct: list[str] = []
         self._ep = None
         self._closed = False
@@ -216,6 +217,8 @@ class Node(QObject):
             opts["relay_mode"] = iroh.RelayMode.custom_from_urls([f"https://{self.relay}/"])
         if accept:
             opts["alpns"] = [PROTOCOL]
+            if self.key:
+                opts["secret_key"] = self.key  # the address that it had before
         self._ep = await iroh.Endpoint.bind(iroh.EndpointOptions(**opts))
         return self._ep
 

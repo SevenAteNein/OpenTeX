@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from opentex import APP_NAME, __version__
-from opentex.core import access, cloud, history, opening, relaunch, templates
+from opentex.core import access, cloud, history, opening, relaunch, sessions, templates
 from opentex.core.compiler import resolve_backend
 from opentex.core.desktop import DESKTOP_ID, colour_icon, ensure_desktop_entry
 from opentex.core.dialects import AROUND, lacks_package, load_package, preamble_end, with_class
@@ -53,7 +53,7 @@ from .ai_panel import AIPanel
 from .assets import AssetWizard
 from .autostatus import AutoStatus
 from .bubble import Tips
-from .collab import Guest, Host, shareable
+from .collab import Guest, Host, Then, shareable
 from .dashboard import Dashboard
 from .dialogs import AboutDialog, ProjectSettingsDialog, SettingsDialog, SettingsForm
 from .editor import CodeEditor
@@ -1142,7 +1142,11 @@ class MainWindow(QMainWindow):
         self.workspace.not_translated.connect(self._not_translated)
         self.workspace.compiled.connect(lambda _r: self._watch())  # new files, too
         self.workspace.collab_panel.share.connect(self.share)
+        self.workspace.collab_panel.share_again.connect(self.share_again)
         self.workspace.collab_panel.join.connect(self.join)
+        if sessions.hosted(project.root):
+            self.workspace.collab_panel.offer_again(True)
+            self.flash(tr("This project was shared when it was last open. “Continue the last session” in the Co-working column lets the others back in."), 15000)
         self.workspace.collab_panel.leave.connect(self.stop_collab)
         self.workspace.compiled.connect(lambda r: self.registry.emit("compiled", self.workspace, r))
         self.workspace.compiled.connect(lambda r: self.offer_tex(True) if any(d.code == "no-tex" for d in r.diagnostics) else None)
@@ -1515,13 +1519,20 @@ class MainWindow(QMainWindow):
 
     # ───────────────────────────── co-working ─────────────────────────────
 
-    def share(self, address: str):
+    def share_again(self):
+        """With the invitation that the others have already"""
+        ws = self.workspace
+        before = sessions.hosted(ws.project.root) if ws else {}
+        if before:
+            self.share(str(before.get("address", "")), before)
+
+    def share(self, address: str, before: dict | None = None):
         ws = self.workspace
         if not ws or ws.session or not address:
             return
         ws.save_all(compile_after=False)
         try:
-            session = Host(ws.project, self.settings.collab_name, address, relay=self.settings.collab_relay, parent=ws)
+            session = Host(ws.project, self.settings.collab_name, address, relay=self.settings.collab_relay, parent=ws, before=before)
         except OSError as e:
             QMessageBox.warning(self, tr("Co-working"), tr("Could not start sharing at {address}:\n{error}", address=address, error=e))
             return
@@ -1536,6 +1547,9 @@ class MainWindow(QMainWindow):
 
     def _sharing(self):
         self._sync_ui()
+        if self.workspace and self.workspace.session and self.workspace.session.again:
+            self.flash(tr("Sharing again: the invitation that the others have works as before."), 8000)
+            return
         self.flash(tr("Sharing. Copy the invitation in the Co-working column and send it to the others."), 8000)
 
     def _hosting_failed(self, why: str):
@@ -1563,21 +1577,29 @@ class MainWindow(QMainWindow):
         except ValueError as e:
             QMessageBox.warning(self, tr("Co-working"), str(e))
             return
+        if known := sessions.joined(self.guest.code):
+            self.guest.seat = known[1] or self.guest.seat
         self.guest.ready.connect(self._joined)
         self.guest.ended.connect(self._session_ended)
         self.flash(tr("Joining…"), 12000)
         if self.workspace:
             self.workspace.show_signal(cut_off=False, joining=True)
 
-    WAITS = (2, 4, 8, 15, 30, 30, 60, 60, 120, 120, 300, 300, 300)  # seconds before each attempt to come back: about twenty minutes
+    WAITS = (2, 4, 8, 15, 30, 30, 60, 60, 120, 120, 300)  # seconds before each attempt to come back; then every five minutes,
+    MOST_TRIES = 150  # for half a day
 
     def _lost_host(self, before: Guest) -> None:
         """The connection broke. What is typed meanwhile stays here, and goes to the others when it is back."""
         self._back = (before, self.workspace, 0)
         self._sync_ui()
         self.workspace.show_signal(cut_off=False, joining=True)
-        self.flash(tr("The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."), 30000)
-        QTimer.singleShot(1000 * self.WAITS[0], self, lambda: self._come_back(before))
+        self.flash(
+            tr("The host has closed the project for now. Go on writing: OpenTeX comes back as soon as it is open again, and puts your changes together with those of the others.")
+            if before.later
+            else tr("The connection is lost. Go on writing: OpenTeX tries to come back, and puts your changes together with those of the others."),
+            30000,
+        )
+        QTimer.singleShot(round(1000 * self.WAITS[0]), self, lambda: self._come_back(before))
 
     def _come_back(self, before: Guest) -> None:
         if not self._back or self._back[0] is not before:
@@ -1594,12 +1616,15 @@ class MainWindow(QMainWindow):
             if not self._back or self._back[0] is not before or ws.session:
                 return
             guest.deleteLater()
-            if guest._refused or self._back[2] >= len(self.WAITS):  # the host has ended it, or nobody is there
+            tries = self._back[2]
+            if guest._refused or tries >= self.MOST_TRIES:  # the host has ended it, or nobody is there
                 self._back = None
                 ws.show_signal(cut_off=True)
                 self.flash(tr("Co-working ended. {why} Your copy of the project stays.", why=why), 12000)
             else:
-                QTimer.singleShot(1000 * self.WAITS[self._back[2]], self, lambda: self._come_back(before))
+                if tries == len(self.WAITS):
+                    ws.show_signal(cut_off=True)  # it goes on trying, but nobody should wait for it
+                QTimer.singleShot(round(1000 * self.WAITS[min(tries, len(self.WAITS) - 1)]), self, lambda: self._come_back(before))
 
         def joined(_info: dict) -> None:
             if not self._back or self._back[0] is not before or self.workspace is not ws:
@@ -1618,6 +1643,16 @@ class MainWindow(QMainWindow):
     def _joined(self, info: dict):
         guest, self.guest = self.guest, None
         self._back = None
+        if known := sessions.joined(guest.code):  # we were there before: the same copy goes on
+            self.open_project(str(known[0]))
+            ws = self.workspace
+            if ws and ws.project.root == known[0].resolve() or ws and ws.project.root == known[0]:
+                guest.ended.connect(self._session_ended)
+                ws.come_back(guest, guest.last_time(ws.project.history_dir) or Then())
+                self._sync_ui()
+                self.flash(tr("You are back in your copy of the project, and everybody has all changes."), 9000)
+                QTimer.singleShot(300, ws, ws.compile)
+                return
         try:
             root = unique_dir(Path(self.settings.projects_dir), tr("{project} - shared", project=info.get("project") or tr("Project")))
             root.mkdir(parents=True)
@@ -1671,8 +1706,11 @@ class MainWindow(QMainWindow):
             self._back = None
             ws.show_signal()
         if ws and ws.session:
+            hosting = ws.session.hosting
             ws.session.leave()
             ws.set_session(None)
+            if hosting:
+                ws.collab_panel.offer_again(False)
             self._sync_ui()
 
     def clean_build(self):

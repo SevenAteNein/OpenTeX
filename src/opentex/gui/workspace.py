@@ -530,6 +530,7 @@ class Workspace(QWidget):
         self._time_copies()
 
         # Co-working: look for changed files, and tell the others where the caret is.
+        self._remember_timer = QTimer(self, interval=60000, timeout=lambda: self.session and not self.session.hosting and self.session.remember())
         self._scan_timer = QTimer(self, interval=2000, timeout=lambda: self.session and self.session.scan(set(self.editors)))
         self._presence_timer = QTimer(self, singleShot=True, interval=120, timeout=self._send_presence)
         self._comment_timer = QTimer(self, singleShot=True, interval=800, timeout=self.track_comments)
@@ -1915,6 +1916,8 @@ class Workspace(QWidget):
             self.attendance = None
             self._visit_timer.stop()
         failed = bool(self.session and self.session.failed)
+        if self.session and not self.session.hosting:
+            self.session.remember()
         self.session = session
         if session:
             session.measured.connect(self._measured)
@@ -1939,9 +1942,11 @@ class Workspace(QWidget):
             session.replaced.connect(self._remote_file)
             session.peers_changed.connect(self._peers_changed)
             self._scan_timer.start()
+            self._remember_timer.start()
             self._presence_timer.start()
         else:
             self._scan_timer.stop()
+            self._remember_timer.stop()
         self.show_signal(cut_off=failed)
         self._show_carets()
 
@@ -2534,7 +2539,7 @@ class Workspace(QWidget):
 
     def shutdown(self):
         if self.session:
-            self.session.leave()
+            self.session.leave(for_now=True)
             self.set_session(None)
         self.save_all(compile_after=False)
         self._over = True
