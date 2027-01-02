@@ -3,14 +3,16 @@ import { contrast, readable, tint } from "./oklch.js";
 import { tinted } from "./host.js";
 
 const KEY = "opentex";
-const DEFAULTS = { size: 15, look: "system", accent: "", tint: null, updates: true, follow: false, auto: true, shades: true, macros: [], formulas: [], name: "", runs: [] };
+const DEFAULTS = { size: 15, look: "system", accent: "", tint: null, updates: true, follow: false, auto: true, shades: true, macros: [], formulas: [], name: "", runs: [], welcomed: null };
 let kept = {};
 try {
   kept = JSON.parse(localStorage.getItem(KEY)) ?? {};
 } catch {
   // private, or damaged: the defaults
 }
-export const settings = { ...DEFAULTS, ...kept };
+export const settings = { ...DEFAULTS, ...kept }; // welcomed: whether somebody has answered the welcome, or needs none; null: nobody has looked yet
+/** Whether the app has been here before, as far as the settings tell. An older version kept none until somebody changed one. */
+export const USED = Object.keys(kept).length > 0 || Boolean(globalThis.navigator?.serviceWorker?.controller);
 
 const dark = globalThis.matchMedia?.("(prefers-color-scheme: dark)"); // not in the tests
 dark?.addEventListener("change", () => apply());

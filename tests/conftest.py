@@ -23,6 +23,27 @@ def isolated_home(tmp_path, monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True, scope="session")
+def waiting_lets_others_work():
+    """PySide's own qWait keeps Python's lock while it waits: a thread got 20 turns a second instead of 18000, and what a test
+    was waiting for could take minutes."""
+    try:
+        from PySide6.QtCore import QEventLoop, QTimer
+        from PySide6.QtTest import QTest
+    except ImportError:
+        yield
+        return
+
+    def wait(ms: int) -> None:
+        loop = QEventLoop()
+        QTimer.singleShot(ms, loop.quit)
+        loop.exec() if hasattr(loop, "exec") else loop.exec_()
+
+    before, QTest.qWait = QTest.qWait, staticmethod(wait)
+    yield
+    QTest.qWait = before
+
+
 @pytest.fixture(autouse=True)
 def no_windows_left():
     """What a test leaves open would burden all that come after it: a thousand windows once took half a second of every turn."""

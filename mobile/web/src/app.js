@@ -33,10 +33,11 @@ import { cogs } from "./cogs.js";
 import * as P from "./project.js";
 import { asTex, hasR, knit, stop as stopR } from "./r.js";
 import { CHROMAS, HUES, LEVELS, nearest, shown as exists, toHex } from "./oklch.js";
-import { allow, apply, choose as set, mayRun, paint as setAccent, settings } from "./settings.js";
+import { allow, apply, choose as set, mayRun, paint as setAccent, settings, USED } from "./settings.js";
 import { shade } from "./shade.js";
 import { find, parse, source as sourceOf } from "./synctex.js";
 import { compile, stop as stopTex } from "./tex.js";
+import { around, tour } from "./tour.js";
 import { meaning, NotStarted, REPORT, steps as stepsFor } from "./trouble.js";
 import { compile as compileTypst, stop as stopTypst } from "./typst.js";
 import { typst } from "./typst-mode.js";
@@ -81,12 +82,12 @@ function explain(e) {
 }
 /** A list to choose from; with a button as `from`, right above that one and pointing at it, or on its right. */
 /** `beside`: true to the right of `from`, "below" under it, else above; `more`: what the menu has in place of options */
-function choose(options, from, beside = false, more = null) {
+function choose(options, from, beside = false, more = null, asks = "") {
   const menu = $("menu");
   // Closed by hand: iPadOS doesn't submit a form of buttons made just now.
   const button = ([text, do_, danger]) =>
     el("button", { type: "button", textContent: text, className: danger ? "danger" : "", onclick: () => (menu.close(), guard(do_)()) });
-  $("menu-items").replaceChildren(...(more ? [more] : options.map(button)));
+  $("menu-items").replaceChildren(...(asks ? [el("p", { className: "asks", textContent: asks })] : []), ...(more ? [more] : options.map(button)));
   menu.classList.toggle("above", !!from && !beside);
   menu.classList.toggle("beside", beside === true);
   menu.classList.toggle("below", beside === "below");
@@ -150,7 +151,9 @@ async function home() {
   $("home").hidden = false;
   const { templates } = await catalogue();
   const all = await P.projects();
-  $("empty").hidden = all.length > 0;
+  if (settings.welcomed === null) set({ welcomed: USED || all.length > 0 }); // whoever has only updated is not asked
+  $("welcome").hidden = settings.welcomed || all.length > 0;
+  $("empty").hidden = all.length > 0 || !$("welcome").hidden;
   $("projects").replaceChildren(
     ...(await Promise.all(
       all.map(async (p) => {
@@ -191,6 +194,7 @@ async function show(id) {
   const kept = await new N.Comments(id).load(new Set((await files.list()).map((f) => f.path)));
   open = { id, names, meta: await P.about(id, names), notes: kept, file: null, text: "", pdf: null, shut: new Set() };
   open.facts = await learned();
+  if (!settings.welcomed) set({ welcomed: true });
   $("home").hidden = true;
   $("work").hidden = false;
   $("title").textContent = open.meta.name;
@@ -960,6 +964,7 @@ function more() {
     tile("macros", "Macros", "Text styles, and your own", macros, { disabled: !open.file }),
     tile("command", "Commands", "Find anything the app can do", commands),
     tile("tools", "Settings", "Text size, appearance, and updates", preferences),
+    tile("compass", "Walkthrough", "What is where, step by step", walkthrough),
     tile("warning", "Report a problem", "With what helps to find it", report),
     tile("info", "About OpenTeX", `Version ${VERSION}`, about),
   );
@@ -1084,6 +1089,7 @@ function commands() {
     ["Export as…", exportAs],
     ["Project options", options],
     ["Settings", preferences],
+    ["Guided walkthrough", walkthrough],
     ["Report a problem", report],
     ["About OpenTeX", about],
     ["All projects", home],
@@ -1934,6 +1940,99 @@ function chat() {
   } else $("chat").replaceChildren(el("h2", { textContent: "Chat" }), ...said, line, el("p", { textContent: "Messages are gone when the session ends. A comment stays." }));
 }
 
+// ── the guided walkthrough ──
+let touring = null;
+const PRACTICE = "First steps";
+/** The project for it: the one from the last time, or a new one */
+async function practice() {
+  if ((await files.list()).some((f) => f.path === `${PRACTICE}/main.tex`)) return PRACTICE;
+  const { templates } = await catalogue();
+  const id = await P.fromTemplate(templates.find((t) => t.id === "blank"), PRACTICE);
+  await files.write(`${id}/main.tex`, await (await fetch("tour/practice.tex")).text());
+  return id;
+}
+/** A passage in the source, or the whole of it if somebody has taken that out */
+function passage(start, end) {
+  const all = around($("source"));
+  if (!editor || !all) return all;
+  const said = editor.state.doc.toString();
+  const from = said.indexOf(start);
+  const to = from < 0 ? -1 : said.indexOf(end, from + start.length);
+  const [a, b] = to < 0 ? [] : [editor.coordsAtPos(from), editor.coordsAtPos(to + end.length, -1)];
+  if (!a || !b || a.top < all.y - 1 || b.bottom > all.y + all.h + 1) return all;
+  const lines = [];
+  for (let n = editor.state.doc.lineAt(from).number; n <= editor.state.doc.lineAt(to).number; n++) {
+    const l = editor.state.doc.line(n);
+    for (const p of [Math.max(from, l.from), Math.min(to + end.length, l.to)]) lines.push(editor.coordsAtPos(p));
+  }
+  const seen = lines.filter(Boolean);
+  const [x, y] = [Math.min(...seen.map((r) => r.left)) - 2, Math.min(...seen.map((r) => r.top))];
+  return { x, y, w: Math.max(...seen.map((r) => r.right)) + 2 - x, h: Math.max(...seen.map((r) => r.bottom)) - y };
+}
+const reach = (start) => {
+  const at = editor?.state.doc.toString().indexOf(start) ?? -1;
+  if (at >= 0) editor.dispatch({ effects: EditorView.scrollIntoView(at, { y: "nearest", yMargin: 90 }) });
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+};
+/** Without a `level`, it asks how much somebody wants to be told. */
+async function walkthrough(level) {
+  if (touring && !touring.over) return;
+  if (live || back) throw new Error("The walkthrough opens a project of its own. Stop co-working first.");
+  if (typeof level !== "string") {
+    const was = open ? " Your project is saved, and opened again afterwards." : "";
+    return choose([["I'm new to TeX altogether!", () => walkthrough("new")], ["I'm familiar with TeX, but not with OpenTeX.", () => walkthrough("familiar")], ["Not now", () => {}]], null, false, null, `How much would you like to be filled in?${was}`);
+  }
+  const was = open?.id;
+  const isNew = level === "new";
+  if (open) await home();
+  let mine = null;
+  const inside = () => open && open.id === mine;
+  const both = () => $("panes").dataset.view === "split" || view("split");
+  const column = (name) => () => (tab(name, true), new Promise((done) => setTimeout(done, 260))); // it slides
+  const step = (title, text, target, more_ = {}) => ({ title, text, target, here: inside, ...more_ });
+  const start = { here: undefined };
+  const steps = [
+    step("Every document starts here", isNew ? "“New Project” shows the templates: letters, articles, theses, slides, and more. Choose one, and put your own words in place of its text." : "“New Project” shows the templates, for LaTeX, Typst, and others. TeX itself runs on this tablet, without the internet.", () => around($("new")), start),
+    step("Or bring something along", "“Import .zip” takes what you have on Overleaf or on another computer, and “Open Folder” any folder with .tex files. With “Join live session”, you write in somebody else's project, together with them.", () => around($("join"), $("import"), $("folder")), start),
+    step("Now a look inside", `For this, OpenTeX makes a small practice project, “${PRACTICE}”, among your projects. Try what you like in it, and throw it away whenever you want.`, null, {
+      ...start,
+      action: "Open it",
+      then: async () => {
+        mine = await practice();
+        await show(mine);
+        both();
+        tab("files", true);
+      },
+    }),
+    ...(isNew
+      ? [
+          step("You write here…", "This is the source: your text, with commands that say what something is. TeX makes pages of it. So you think about the content, and the layout comes out right by itself.", () => around($("source")), { side: "right", before: both }),
+          step("Commands begin with a backslash", "This one begins a section, and its title stands in the braces. TeX gives it its number, its size, and its place in the table of contents. Type a backslash, and OpenTeX suggests what could follow.", () => passage("\\section{", "}"), { before: () => reach("\\section{") }),
+          step("Formulas are what TeX is famous for", "Between these signs, TeX sets mathematics. You need not know the commands by heart: the formula editor writes them for you. We come to it in a moment.", () => passage("\\[", "\\]"), { before: () => reach("\\[") }),
+          step("Try it: your name", "Tap between these braces, and put your own name there. OpenTeX saves by itself.", () => passage("\\author{", "}"), { before: () => reach("\\author{"), use: true }),
+        ]
+      : []),
+    step("Make pages of it", `${settings.auto ? "OpenTeX compiles by itself, shortly after you have stopped typing. This button does it at once." : "This button does it."} The first time takes a little longer. Try it!`, () => around($("compile")), { before: () => document.activeElement?.blur?.(), use: true }),
+    step(isNew ? "…and the pages appear here" : "The PDF", "Tap a word in it twice, and the source goes to the same place. Two fingers make it larger.", () => around($("paper")), { side: "left", before: both }),
+    step("As much of each as you like", "Only the source, both, or only the pages.", () => around($("view"))),
+    step("Files and outline", isNew ? "The files of your project are here, and beside them, the outline of your document. Tap a heading to go there." : "The files are here, with the main file marked, and beside them, the outline. Hold a file to rename, copy, or delete it.", () => around(document.querySelector("aside")), { side: "right", before: column("files") }),
+    step("If something goes wrong", isNew ? "It does for everybody. Here, OpenTeX says what the matter is, and leads you to the line." : "Errors and warnings, with the line they are about.", () => around(document.querySelector("aside")), { side: "right", before: column("issues") }),
+    step("Write together", "Start co-working here, and send the invitation to somebody. You then write in the same document at the same time, without an account, also with the desktop app.", () => around(document.querySelector("aside")), { side: "right", before: column("people") }),
+    step("Formulas, tables, pictures, and more", isNew ? "The formula editor and the Asset wizard let you put these together with your fingers, and write the code for you." : "The formula editor and the Asset wizard (figures, tables, and ornaments) write plain LaTeX into your source, without a package of their own.", () => around($("sigma"), $("wizard")), { before: column("files") }),
+    step("Hand it out", "The PDF, or the whole project as an archive, or as a Word file, a web page, and more.", () => around($("share"))),
+    step("Everything else is under the nine dots", `Earlier versions of your document, ${isNew ? "" : "the engine, macros, "}the commands, and the settings. This walkthrough is there, too, if you want to see it again.`, () => around($("nine"))),
+    step("That is all you need!", was && was !== PRACTICE ? "Your own project is opened again now." : "Have a look around in the practice project, or go back to your projects with the arrow at the top left.", null),
+  ];
+  touring = tour(steps, () => was && was !== mine && (!open || inside()) && guard(show)(was));
+}
+for (const b of $("welcome").querySelectorAll("button"))
+  b.onclick = guard(async () => {
+    set({ welcomed: true });
+    await home();
+    if (b.dataset.level) await walkthrough(b.dataset.level);
+  });
+$("again").onclick = guard(() => walkthrough());
+
 // ── what the app was opened with ──
 let taking = Promise.resolve();
 globalThis.opentexIncoming = () =>
@@ -1942,6 +2041,7 @@ globalThis.opentexIncoming = () =>
       const f = await incoming();
       if (!f) return;
       for (const d of document.querySelectorAll("dialog[open]")) d.close();
+      touring?.end();
       await save();
       if (f.path) {
         const [id, ...rest] = f.path.split("/");

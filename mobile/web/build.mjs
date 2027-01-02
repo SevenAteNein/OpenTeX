@@ -40,6 +40,8 @@ await build({
 await cp(join(here, "src/inside.py"), join(dist, "python/inside.py"));
 await writeFile(join(dist, "python/opentex.zip"), await desktopCode());
 for (const f of ["index.html", "style.css", "splash.js", "splash.svg", "sheet.png"]) await cp(join(here, "src", f), join(dist, f));
+await mkdir(join(dist, "tour"), { recursive: true });
+await cp(join(data, "tour/practice.tex"), join(dist, "tour/practice.tex"));
 await cp(join(data, "fonts"), join(dist, "fonts"), { recursive: true });
 await mkdir(join(dist, "tex"), { recursive: true });
 await cp(join(here, "src/worker.js"), join(dist, "tex/worker.js"));

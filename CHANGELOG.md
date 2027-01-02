@@ -2,7 +2,7 @@
 
 ## 0.31.0
 
-- **A welcome, and a guided walkthrough.** On the very first start, OpenTeX asks how much you want to be told, and then shows you around: everything gets dark but what matters, and a popover points at it. There is one for whoever is new to TeX, and a shorter one for whoever is not. It runs in a small practice project, so your own documents are not touched, and it is in the Help menu, too. Whoever only updates is not asked.
+- **A welcome, and a guided walkthrough.** On the very first start, OpenTeX asks how much you want to be told, and then shows you around: everything gets dark but what matters, and a popover points at it. There is one for whoever is new to TeX, and a shorter one for whoever is not. It runs in a small practice project, so your own documents are not touched, and it is in the Help menu, too. Whoever only updates is not asked. Tablets have it as well: under the nine dots, and at the bottom of the start page.
 - *Help → Co-working* says what is now true of renamed and deleted files, and of sessions that go on.
 
 ## 0.30.0

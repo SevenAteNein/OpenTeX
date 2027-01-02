@@ -10,7 +10,7 @@ android {
         applicationId = "io.github.sevenatenein.opentex"
         minSdk = 29
         targetSdk = 36
-        versionCode = 196
+        versionCode = 197
         versionName = "0.31.0"
     }
     // The pages of mobile/web, TeX included. TeX's data is not packed again: it is read in pieces.

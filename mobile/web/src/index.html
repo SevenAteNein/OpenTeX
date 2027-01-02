@@ -34,9 +34,17 @@
       </header>
       <div id="projects" class="cards"></div>
       <p id="empty" class="muted" hidden>No projects yet.<br />Create one from a template, open a folder, import a .zip, or join a live co-working session.</p>
+      <section id="welcome" aria-labelledby="welcome-title" hidden>
+        <h1 id="welcome-title">Welcome to OpenTeX!</h1>
+        <p class="muted">Since this looks like your first time using the app, would you like a quick walkthrough of its affordances, and if so, how much would you like to be filled in?</p>
+        <button data-level="new">I'm new to TeX altogether!</button>
+        <button data-level="familiar">I'm familiar with TeX, but not with OpenTeX.</button>
+        <button data-level="">I know what I'm doing!</button>
+      </section>
       <footer>
         <span id="where" class="muted"></span>
         <span class="grow"></span>
+        <button id="again" class="plain">Walkthrough</button>
         <button id="update" hidden></button>
       </footer>
     </main>
