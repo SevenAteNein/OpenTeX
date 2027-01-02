@@ -1026,19 +1026,28 @@ class CodeEditor(QPlainTextEdit):
             edit = QTextCursor(self.document())
             edit.beginEditBlock()
             for c in reversed(its):
-                text = c.selectedText()
-                c.insertText(before + text + after)
+                self._put_around(c, before, after)
             edit.endEditBlock()
             self._unpick()
             return
         cur = self.textCursor() if not its else its[0]
-        text = cur.selectedText()
+        empty = not cur.hasSelection()
         cur.beginEditBlock()
-        cur.insertText(before + text + after)
-        if not text:
-            cur.movePosition(QTextCursor.Left, n=len(after))
+        self._put_around(cur, before, after)
         cur.endEditBlock()
+        if empty:
+            cur.setPosition(cur.position() - _units(after))
         self.setTextCursor(cur)
+
+    @staticmethod
+    def _put_around(cur: QTextCursor, before: str, after: str) -> None:
+        """What is between them stays in the document, and with it the comments on it."""
+        start, end = cur.selectionStart(), cur.selectionEnd()
+        cur.setPosition(end)
+        cur.insertText(after)
+        cur.setPosition(start)
+        cur.insertText(before)
+        cur.setPosition(end + _units(before) + _units(after))
 
     def insert_beside(self, at: int, text: str) -> None:
         """Insert elsewhere in the file as part of the last step, with the cursor staying where it is."""
@@ -1101,12 +1110,11 @@ class CodeEditor(QPlainTextEdit):
 
     def replace_range(self, start: int, end: int, text: str) -> None:
         """Offsets are of the text in Python's characters; Qt counts in UTF-16."""
-        have = self.text()
+        at = _units(self.text()[:start]) + _units(text)
         self._ready_for(text)
+        self.change([(start, end, text)])  # comments on it stay
         cur = self.textCursor()
-        cur.setPosition(_units(have[:start]))
-        cur.setPosition(_units(have[:end]), QTextCursor.KeepAnchor)
-        cur.insertText(text)
+        cur.setPosition(at)
         self.setTextCursor(cur)
 
     def toggle_comment(self) -> None:
@@ -1365,8 +1373,9 @@ class CodeEditor(QPlainTextEdit):
                 self.setTextCursor(cur)
                 return
             if prev != "\\" and (not nxt or nxt in " )]}$,.;:\t"):
-                sel = cur.selectedText()
-                cur.insertText(text + sel + _PAIRS[text])
+                cur.beginEditBlock()
+                self._put_around(cur, text, _PAIRS[text])
+                cur.endEditBlock()
                 cur.movePosition(QTextCursor.Left)
                 self.setTextCursor(cur)
                 self._maybe_complete(text)
@@ -1578,7 +1587,7 @@ class FindBar(QWidget):
         m = next((m for m in pat.finditer(ed.text()) if m.span() == (a, b)), None) if b > a else None
         if m:
             try:
-                ed.textCursor().insertText(self._new(m))
+                ed.replace_range(a, b, self._new(m))
             except (re.error, IndexError) as e:
                 self.said.emit(html.escape(str(e)))
                 return

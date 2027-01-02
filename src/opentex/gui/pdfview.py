@@ -266,15 +266,24 @@ class _Page(QWidget):
         super().__init__()
         self.view = view
         self.index = index
+        self._empty()
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.ClickFocus)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+    def _empty(self) -> None:
         self._img: QImage | None = None
         self._img_scale = 0.0
         self.highlights: list[QRectF] = []
         self.marks: list[Mark] = []
         self.hits: list[tuple[QRectF, bool]] = []  # what was searched for, and whether it is the current one
         self.notes: list[tuple[QRectF, str]] = []  # passages that have a comment or are highlighted, and by whom
-        self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.ClickFocus)
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+
+    def renew(self) -> None:
+        """The same page of another PDF"""
+        self._empty()
+        self.setFixedSize(self.sizeHint())
+        self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802
         w, h = self.view.renderer.page_size(self.index)
@@ -529,14 +538,14 @@ class PdfView(QWidget):
         self.renderer = renderer
         self.choice = None
         self.base_scale = self.logicalDpiX() / 72.0
-        for p in self.pages:
-            p.setParent(None)
-            p.deleteLater()
-        self.pages, self._pictures = [], []
+        self._pictures = []
         self._searching.stop()
         self._unsettle()
         self.container.hide()  # thousands of pages come quicker to what is hidden
-        for i in range(renderer.page_count):
+        self._drop_pages(renderer.page_count)
+        for p in self.pages:  # most often, there are as many as before, and to exchange thousands takes seconds
+            p.renew()
+        for i in range(len(self.pages), renderer.page_count):
             pg = _Page(self, i)
             pg.double_clicked.connect(self._double_clicked)
             pg.setFixedSize(pg.sizeHint())
@@ -550,6 +559,13 @@ class PdfView(QWidget):
         QTimer.singleShot(30, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
         self._update_info()
         return True
+
+    def _drop_pages(self, keep: int = 0) -> None:
+        """All but the first ones"""
+        for p in self.pages[keep:]:
+            p.setParent(None)
+            p.deleteLater()
+        del self.pages[keep:]
 
     def _unsettle(self) -> None:
         """Until the pages have their new places, a change of the scroll position is not the user's."""
@@ -571,9 +587,8 @@ class PdfView(QWidget):
                 return
 
     def clear(self) -> None:
-        for p in self.pages:
-            p.setParent(None)
-        self.pages, self._pictures = [], []
+        self._drop_pages()
+        self._pictures = []
         self._searching.stop()
         self.renderer = None
         self.info.setText(tr("No PDF yet · compile with Ctrl+Enter"))
@@ -591,7 +606,8 @@ class PdfView(QWidget):
         self.zoom = self._most(z)
         for p in self.pages:
             p.invalidate()
-        QTimer.singleShot(0, self, lambda: vbar.setValue(int(frac * vbar.maximum())))
+        self._put()  # otherwise, all pages from the old place to the new one are rendered, and none of them is looked at
+        vbar.setValue(int(frac * vbar.maximum()))
         self._update_info()
 
     def zoom_at(self, z: float, at: QPointF) -> None:

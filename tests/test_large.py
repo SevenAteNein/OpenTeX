@@ -576,6 +576,107 @@ def test_brackets_of_typst_that_are_never_closed():
     assert time.monotonic() - began < 10 and found[0].title("#figure(image(\"a.png\"), caption: [A (b]) ")
 
 
+def test_the_pages_of_the_next_pdf_take_the_place_of_the_old_ones(app):
+    """Exchanging thousands of them held up the window for seconds after each compile."""
+    pymupdf = pytest.importorskip("pymupdf")
+    from opentex.gui.pdfview import PdfView
+
+    def pdf(pages: int, wide: int = 300) -> bytes:
+        d = pymupdf.open()
+        for _ in range(pages):
+            d.new_page(width=wide, height=400)
+        return d.tobytes()
+
+    v = PdfView()
+    v.fit_width = False
+    v.show_data(pdf(5))
+    old = list(v.pages)
+    old[1].highlights.append(None)
+    v.show_data(pdf(7, 200))
+    assert v.pages[:5] == old and [p.index for p in v.pages] == list(range(7)) and not old[1].highlights
+    assert v.pages[1].size() == v.pages[6].size() == v.pages[1].sizeHint()
+    v.show_data(pdf(3))
+    assert v.pages == old[:3] and v.vbox.count() == 3
+    v.clear()
+    assert not v.pages and v.vbox.count() == 0
+
+
+def test_zooming_renders_only_what_is_seen_then(app):
+    pymupdf = pytest.importorskip("pymupdf")
+    from opentex.gui.pdfview import PdfView
+
+    d = pymupdf.open()
+    for _ in range(200):
+        d.new_page(width=300, height=400)
+    v = PdfView()
+    v.resize(600, 500)
+    v.show()
+    v.show_data(d.tobytes())
+    until = time.monotonic() + 0.3
+    while time.monotonic() < until:  # it goes back to where it was scrolled to before
+        app.processEvents()
+    v.set_zoom(0.2)
+    v.scroll.verticalScrollBar().setValue(v.scroll.verticalScrollBar().maximum() // 2)
+    for _ in range(5):
+        app.processEvents()
+    real, rendered = v.renderer.render, []
+    v.renderer.render = lambda i, scale: rendered.append(i) or real(i, scale)
+    v._ahead.stop()
+    at = v.current_page()
+    v.set_zoom(5)
+    for _ in range(3):
+        app.processEvents()
+    v._ahead.stop()
+    assert len(set(rendered)) <= 4 and abs(v.current_page() - at) <= 3
+    v.close()
+
+
+def test_what_is_put_in_bold_keeps_its_comments(app, colours):
+    from PySide6.QtGui import QTextCursor
+
+    from opentex.gui.editor import CodeEditor
+
+    ed = CodeEditor(colours)
+    text = "Some \U0001d538 words\nand some more of them"
+    ed.setPlainText(text)
+    at = text.index("words"), text.index("more")
+    ed.set_marks([("one", at[0], at[0] + 5, "a comment"), ("all", 5, at[1], "another")])
+    cur = ed.textCursor()
+    cur.setPosition(5)
+    cur.setPosition(at[1] + 1, QTextCursor.KeepAnchor)  # the letter before counts as two for Qt
+    ed.setTextCursor(cur)
+    ed.wrap_selection("\\textbf{", "}")
+    now = ed.text()
+    assert now == text[:5] + "\\textbf{" + text[5 : at[1]] + "}" + text[at[1] :]
+    where = ed.marks()
+    assert {k: now[a:b] for k, (a, b) in where.items()} == {"one": "words", "all": text[5 : at[1]]}
+    assert not ed.textCursor().hasSelection() and ed.textCursor().position() == at[1] + 1 + 9
+    ed.undo()
+    assert ed.text() == text
+
+
+def test_what_is_replaced_or_put_in_brackets_keeps_its_comments(app, colours):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent, QTextCursor
+
+    from opentex.gui.editor import CodeEditor
+
+    ed = CodeEditor(colours)
+    ed.setPlainText("Some words here")
+    ed.set_marks([("one", 5, 10, "a comment")])
+    said = lambda: {k: ed.text()[a:b] for k, (a, b) in ed.marks().items()}  # noqa: E731
+    cur = ed.textCursor()
+    cur.setPosition(5)
+    cur.setPosition(10, QTextCursor.KeepAnchor)
+    ed.setTextCursor(cur)
+    ed.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_BraceLeft, Qt.NoModifier, "{"))
+    assert ed.text() == "Some {words} here" and said() == {"one": "words"} and ed.textCursor().position() == 11
+    ed.undo()
+    assert ed.text() == "Some words here" and said() == {"one": "words"}
+    ed.replace_range(5, 10, "others")
+    assert ed.text() == "Some others here" and said() == {"one": "others"} and ed.textCursor().position() == 11
+
+
 def test_thousands_of_comments(app, colours):
     from opentex.core.comments import Comment
     from opentex.gui import notes_panel

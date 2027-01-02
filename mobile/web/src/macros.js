@@ -7,9 +7,9 @@ export const AROUND = {
 /** Put something around what is selected, or around the cursor. */
 export function surround(view, before, after) {
   const { from, to, empty } = view.state.selection.main;
-  const text = before + view.state.sliceDoc(from, to) + after;
-  const at = from + text.length - (empty ? after.length : 0);
-  view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: at }, scrollIntoView: true, userEvent: "input" });
+  const at = to + before.length + (empty ? 0 : after.length);
+  // what is between them stays in the document, and with it the comments on it
+  view.dispatch({ changes: empty ? { from, insert: before + after } : [{ from, insert: before }, { from: to, insert: after }], selection: { anchor: at }, scrollIntoView: true, userEvent: "input" });
   view.focus();
 }
 

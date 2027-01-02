@@ -11,7 +11,6 @@ import threading
 import time
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QTextCursor
 
 from opentex import VERSION
 from opentex.core import cloud
@@ -350,12 +349,8 @@ class McpHost(QObject):
             raise ToolError(f"{rel!r} cannot be opened.")
         if ed.document().isModified():
             ws.save_editor(ed)  # what the user has typed is the user's
-        start, end = ed._qt_positions(text, [at, at + len(old)])
         ws.distrust()
-        cur = QTextCursor(ed.document())
-        cur.setPosition(start)
-        cur.setPosition(end, QTextCursor.KeepAnchor)
-        cur.insertText(new)
+        ed.change([(at, at + len(old), new)])  # comments on it stay
         ws.save_editor(ed, self._who())
         line = text.count("\n", 0, at) + 1
         ed.go_to_line(line)

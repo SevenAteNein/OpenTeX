@@ -8,6 +8,8 @@
 - **Stop stops.** With latexmk, *Stop* and the time limit left TeX itself running, so a document that calls itself without an end went on for ever. Now everything that belongs to it ends at once. Whatever writes half a million lines is stopped by itself, and OpenTeX says why. Long output no longer holds up the window.
 - *Replace all* in tens of thousands of places takes a second instead of a minute. Comments keep to their words when the first or last of them is replaced.
 - Line numbers make way for the text in a very narrow window. With large letters, there was no room left for a single one, and OpenTeX stood still.
+- Comments on a passage stay when it is put in bold, in brackets, or in a macro of yours, and when it is replaced. They were lost.
+- After a compile, the new PDF takes the place of the old one without holding up the window, also with thousands of pages.
 - Opening a project no longer waits for the log of the last time, and a raw log of any length is shown at once.
 - Co-working: a text of more than 10 MB can be replaced as a whole. It jumped back to what it was.
 - Copying, cutting, and deleting a long text no longer takes up to a minute, and the Asset wizard opens at once in long Typst documents.
