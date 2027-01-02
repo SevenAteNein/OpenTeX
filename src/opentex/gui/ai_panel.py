@@ -19,6 +19,8 @@ from opentex.core.i18n import tr
 from opentex.core.logparser import Diagnostic
 from opentex.core.provenance import Author
 
+from .post import tell
+
 MAX_CONTEXT = 24000
 
 
@@ -113,9 +115,9 @@ class AIPanel(QWidget):
 
         def work():
             try:
-                self.bridge.done.emit(talk, ai.chat(cfg, msgs), True)
+                tell(self.bridge, "done", talk, ai.chat(cfg, msgs), True)
             except Exception as e:  # noqa: BLE001
-                self.bridge.done.emit(talk, str(e), False)
+                tell(self.bridge, "done", talk, str(e), False)
 
         threading.Thread(target=work, daemon=True).start()
 

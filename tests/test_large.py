@@ -677,6 +677,85 @@ def test_what_is_replaced_or_put_in_brackets_keeps_its_comments(app, colours):
     assert ed.text() == "Some others here" and said() == {"one": "others"} and ed.textCursor().position() == 11
 
 
+@pytest.mark.parametrize("backwards", [False, True])
+@pytest.mark.parametrize("behind", ["", "%", "s", "$"])
+def test_a_bracket_goes_around_what_is_selected(app, colours, backwards, behind):
+    """Selected from right to left, or before a letter, it was replaced by the bracket."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent, QTextCursor
+
+    from opentex.gui.editor import CodeEditor
+
+    for pair in ("{}", "()", "[]", "$$"):
+        ed = CodeEditor(colours)
+        ed.setPlainText("a word" + behind)
+        cur = ed.textCursor()
+        cur.setPosition(6 if backwards else 2)
+        cur.setPosition(2 if backwards else 6, QTextCursor.KeepAnchor)
+        ed.setTextCursor(cur)
+        ed.keyPressEvent(QKeyEvent(QEvent.KeyPress, 0, Qt.NoModifier, pair[0]))
+        assert ed.text() == f"a {pair[0]}word{pair[1]}{behind}"
+
+
+def test_comments_stay_when_a_file_changes_elsewhere(app, tmp_path):
+    """The same word is close by, and the nearer one after the change."""
+    from opentex.core.comments import Comments
+    from opentex.core.project import create_project
+    from opentex.core.settings import Settings
+    from opentex.gui.app import MainWindow
+
+    text = "word one\nword two\nword three\n"
+    p = create_project(tmp_path, "F", "article")
+    p.main_path.write_text(text, encoding="utf-8")
+    w = MainWindow(Settings(projects_dir=str(tmp_path), auto_compile=False, tex_declined=True, check_updates=False), app)
+    w.open_project(str(p.root))
+    ws = w.workspace
+    ed, rel, at = ws.current_editor(), p.meta.main, text.index("word two")
+    ws.comments.apply(Comments.add(rel, at, at + 4, "word", "Me", "a comment"))
+    ws._place_comments(ed)
+    on = lambda: [ed.text()[a : b + 4] for a, b in ed.marks().values()]  # noqa: E731
+    assert on() == ["word two"]
+    p.main_path.write_text("A new line before it\n" + text.replace("one", "one, and more of it"), encoding="utf-8")
+    ws.reload_from_disk()
+    assert on() == ["word two"]
+    ws.add_to_file(rel, lambda old: "First of all\n" + old, ws._me())
+    assert ed.text().startswith("First of all\nA new line") and on() == ["word two"]
+    w.close_project()
+    w.close()
+
+
+def test_what_threads_say_arrives_or_is_forgotten(app):
+    """A thread that spoke for a window which was being deleted just then took the app along."""
+    import threading
+
+    from PySide6.QtCore import QObject, Signal
+
+    from opentex.gui.post import tell
+
+    class Window(QObject):
+        said = Signal(int)
+
+    here, heard, threads = Window(), [], []
+    here.said.connect(heard.append)
+    nested = Window()
+    nested.said.connect(lambda n: app.processEvents())  # as a dialog does
+    for n in range(40):
+        gone = Window()
+        gone.said.connect(lambda n: heard.append("gone"))
+        t = threading.Thread(target=lambda gone=gone, n=n: [tell(who, "said", n) for who in (gone, nested, here)])
+        t.start()
+        threads.append(t)
+        gone.deleteLater()
+        app.sendPostedEvents(gone, 52)  # DeferredDelete
+        del gone
+    for t in threads:
+        t.join()
+    until = time.monotonic() + 5
+    while len([n for n in heard if n != "gone"]) < 40 and time.monotonic() < until:
+        app.processEvents()
+    assert sorted(n for n in heard if n != "gone") == list(range(40))
+
+
 def test_thousands_of_comments(app, colours):
     from opentex.core.comments import Comment
     from opentex.gui import notes_panel

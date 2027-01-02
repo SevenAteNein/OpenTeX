@@ -15,6 +15,7 @@ from opentex.core.i18n import language, ntr, tr
 from opentex.core.parse import SUFFIXES, NeedsOcr, Parsed, ParseError, parse
 
 from . import sheet
+from .post import tell
 from .theme import Colors
 from .widgets import Dropdown
 
@@ -172,16 +173,10 @@ class Parser(QObject):
             out = str(e)
         except Exception as e:  # noqa: BLE001 - a strange file must not take the app along
             out = f"{type(e).__name__}: {e}"
-        try:
-            self._over.emit(out)
-        except RuntimeError:  # the window is gone
-            pass
+        tell(self, "_over", out)
 
     def _say(self, what: str, share: float) -> None:
-        try:
-            self._step.emit(what, share)
-        except RuntimeError:
-            raise _Gone from None
+        tell(self, "_step", what, share)
 
     def _show(self, what: str, share: float) -> None:
         if self.box:

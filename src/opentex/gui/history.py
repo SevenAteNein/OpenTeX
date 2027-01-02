@@ -46,6 +46,7 @@ from .dialogs import PageTabs
 from .editor import plain_copy, unbroken
 from .pdfview import Mark, PdfView, differences
 from .popover import Popover
+from .post import tell
 from .widgets import Segmented, icon
 
 MAX_LINES = 4000  # of a diff that is shown
@@ -183,11 +184,8 @@ class _Pair(QObject):
                 return
             self.progress[i] = progress = Progress()
             out.append(self._compile(state, progress))
-        try:
-            if not self._stopped:
-                self.done.emit(tuple(out))
-        except RuntimeError:  # the popover was closed meanwhile
-            pass
+        if not self._stopped:
+            tell(self, "done", tuple(out))
 
     def _compile(self, state: dict, progress: Progress) -> tuple[bytes | None, str]:
         folder = Path(tempfile.mkdtemp(prefix="opentex-diff-"))

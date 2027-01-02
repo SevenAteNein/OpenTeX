@@ -9,6 +9,9 @@
 - *Replace all* in tens of thousands of places takes a second instead of a minute. Comments keep to their words when the first or last of them is replaced.
 - Line numbers make way for the text in a very narrow window. With large letters, there was no room left for a single one, and OpenTeX stood still.
 - Comments on a passage stay when it is put in bold, in brackets, or in a macro of yours, and when it is replaced. They were lost.
+- A bracket typed over a selection goes around it also if it was selected from right to left, or if a letter follows. It replaced the selection.
+- When a file changes outside of OpenTeX, a comment stays with its own word, and not with the same word close by.
+- A window closed at the moment when its work in the background was done could take OpenTeX along.
 - After a compile, the new PDF takes the place of the old one without holding up the window, also with thousands of pages.
 - Opening a project no longer waits for the log of the last time, and a raw log of any length is shown at once.
 - Co-working: a text of more than 10 MB can be replaced as a whole. It jumped back to what it was.

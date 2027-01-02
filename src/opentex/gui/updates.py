@@ -16,6 +16,8 @@ from opentex.core import updates as u
 from opentex.core.i18n import tr
 from opentex.core.settings import Settings
 
+from .post import tell
+
 IDLE, CHECKING, CURRENT, AVAILABLE, WORKING, READY, FAILED = "idle", "checking", "current", "available", "working", "ready", "failed"
 PATIENCE_S = 300  # how long OpenTeX stays after its window has closed
 AGAIN_MS = 20 * 60 * 1000  # until it looks again whether a new version has passed its tests
@@ -74,10 +76,7 @@ class Updater(QObject):
                 why = str(e)
             except Exception as e:  # noqa: BLE001
                 why = tr("The update could not be installed: {error}", error=e)
-            try:
-                self._done.emit(result, why)
-            except RuntimeError:  # the program is ending
-                pass
+            tell(self, "_done", result, why)
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()

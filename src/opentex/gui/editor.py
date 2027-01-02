@@ -1368,11 +1368,11 @@ class CodeEditor(QPlainTextEdit):
             cur = self.textCursor()
             prev = cur.block().text()[cur.positionInBlock() - 1 : cur.positionInBlock()]
             nxt = cur.block().text()[cur.positionInBlock() : cur.positionInBlock() + 1]
-            if text == "$" and nxt == "$":
+            if text == "$" and nxt == "$" and not cur.hasSelection():
                 cur.movePosition(QTextCursor.Right)
                 self.setTextCursor(cur)
                 return
-            if prev != "\\" and (not nxt or nxt in " )]}$,.;:\t"):
+            if cur.hasSelection() or prev != "\\" and (not nxt or nxt in " )]}$,.;:\t"):  # what is selected goes between them, always
                 cur.beginEditBlock()
                 self._put_around(cur, text, _PAIRS[text])
                 cur.endEditBlock()

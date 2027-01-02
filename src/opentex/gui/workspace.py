@@ -31,7 +31,7 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QTextCursor
+from PySide6.QtGui import QColor, QDesktopServices, QFont
 
 from opentex.core.i18n import N, ntr, tr
 
@@ -104,6 +104,7 @@ from .pdftext import passage, printed
 from .pdfview import PdfView
 from .popover import SideMenu
 from .position import Position
+from .post import tell
 from .signal_bars import LOST, SignalBadge, said
 from .texmacs_page import UNIT, TexmacsPage
 from .theme import STRIP, Colors, mono_family
@@ -202,10 +203,7 @@ class _Translation(QObject):
             result = e
         except Exception as e:  # noqa: BLE001
             result = TranslateError(str(e) or type(e).__name__)
-        try:
-            self.done.emit(result)
-        except RuntimeError:  # the project was closed meanwhile
-            pass
+        tell(self, "done", result)
 
 
 MANY_PROBLEMS = 1000  # are listed
@@ -1099,10 +1097,7 @@ class Workspace(QWidget):
             try:
                 autosave.make(project, settings, texts)
             except (OSError, ValueError) as e:
-                try:
-                    self._copy_failed.emit(str(e))
-                except RuntimeError:  # the project was closed meanwhile
-                    pass
+                tell(self, "_copy_failed", str(e))
 
         self._copying = threading.Thread(target=work, daemon=True)
         self._copying.start()
@@ -1813,11 +1808,8 @@ class Workspace(QWidget):
         if ed:
             self.prov.wrote(rel, ed.text(), self._me())
             old, new = ed.text(), change(ed.text())
-            same = len(os.path.commonprefix([old, new]))
-            cur = QTextCursor(ed.document())
-            cur.setPosition(ed._qt_positions(old, [same])[0])
-            cur.movePosition(QTextCursor.End, QTextCursor.KeepAnchor)
-            cur.insertText(new[same:])
+            a, b = ot.alike(old, new)
+            ed.change([(a, len(old) - b, new[a : len(new) - b])])  # only what is new: comments on the rest stay
             self.save_editor(ed, who)
             return
         there = path.is_file()
@@ -2202,7 +2194,7 @@ class Workspace(QWidget):
         if text is not None:
             self.prov.wrote(rel, text, self._them())
         if ed and text is not None and ed.text() != text:
-            ed.setPlainText(text)
+            self._take_over(ed, text)
         self.rebuild_index()
 
     # ───────────────────────────── comments ─────────────────────────────
@@ -2241,6 +2233,15 @@ class Workspace(QWidget):
                 texts[c.file] = self._text_of(c.file) or ""
             out.append((c, tr("line {line}", line=texts[c.file].count("\n", 0, c.start) + 1)))
         return out
+
+    def _take_over(self, ed: CodeEditor, text: str) -> None:
+        """Another text for the same file, from elsewhere. Its comments go along with what they are on: the same word may be close by."""
+        rel, new = self.rel(ed.path), text.replace("\r\n", "\n")
+        self.track_comments()
+        if op := ot.diff(ed.text(), new):
+            for c in self.comments.of(rel):
+                c.start, c.end = ot.move(c.start, op), ot.move(c.end, op)
+        ed.setPlainText(text)  # and they are placed anew
 
     def _place_comments(self, ed: CodeEditor) -> None:
         """Find the passages in a text that is new to the editor, and highlight them."""
@@ -2680,7 +2681,7 @@ class Workspace(QWidget):
                     continue
                 if text.replace("\r\n", "\n") != ed.text():
                     cur = ed.textCursor().position()
-                    ed.setPlainText(text)
+                    self._take_over(ed, text)
                     ed.document().setModified(False)
                     c = ed.textCursor()
                     c.setPosition(min(cur, len(text)))

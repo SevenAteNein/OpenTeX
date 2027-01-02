@@ -12,6 +12,7 @@ from opentex.core import overleaf
 from opentex.core.i18n import tr
 
 from . import motion
+from .post import tell
 from .theme import Colors
 from .widgets import Menu, icon
 
@@ -161,10 +162,7 @@ class ImportBox(QWidget):
             out = overleaf.get(url)
         except Exception as e:  # noqa: BLE001 — a page that is not what it was must not leave the field waiting
             out = e
-        try:
-            self._came.emit(turn, out)
-        except RuntimeError:  # the window is gone
-            pass
+        tell(self, "_came", turn, out)
 
     def _answer(self, turn: int, out) -> None:
         if turn != self._turn:

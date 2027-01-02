@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -271,10 +272,10 @@ class AssetWizard(Attached):
             self.pages.addWidget(area)
 
         for form in self.pages.findChildren(QFormLayout):  # a name in the middle of its field, not above it
-            for i in range(form.rowCount()):
-                name, w = form.itemAt(i, QFormLayout.LabelRole), form.itemAt(i, QFormLayout.FieldRole)
-                if name and w and w.sizeHint().height() < 60:
-                    name.widget().setMinimumHeight(w.sizeHint().height())
+            for w in [*_widgets(form, form.parentWidget()), *(c for c in form.children() if isinstance(c, QLayout))]:
+                name = form.labelForField(w)
+                if name and w.sizeHint().height() < 60:
+                    name.setMinimumHeight(w.sizeHint().height())
         self.code = QPlainTextEdit(readOnly=True)
         self.code.setObjectName("plain")
         self.code.setAccessibleName(tr("The LaTeX for this"))
@@ -1494,9 +1495,13 @@ def _say(e: QLineEdit, text: str) -> None:
 
 def _show_row(form: QFormLayout, row, on: bool) -> None:
     form.labelForField(row).setVisible(on)
-    for i in range(row.count()):
-        if w := row.itemAt(i).widget():
-            w.setVisible(on)
+    for w in _widgets(row, form.parentWidget()):
+        w.setVisible(on)
+
+
+def _widgets(layout: QLayout, parent: QWidget) -> list[QWidget]:
+    """Without `itemAt`: the old PySide keeps what that returns after Qt has deleted it, and takes an event at the same address for it."""
+    return [w for w in parent.children() if isinstance(w, QWidget) and layout.indexOf(w) >= 0]
 
 
 def _left(w: QWidget) -> QHBoxLayout:

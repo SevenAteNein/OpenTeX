@@ -368,6 +368,7 @@ class TexmacsBar(QWidget):
     ROOMY = 330  # for a long name and some air: not the name itself, or the rows would change with the font at the cursor
     GAP = 13  # on both sides of a line, as the toolbar has it
     BESIDE, WIDE, APART = 10, 30, 4  # the buttons
+    _columns = 0  # of them, as they are now
 
     def _needed(self, menus: QWidget, columns: int) -> int:
         """Beside the font."""
@@ -390,8 +391,9 @@ class TexmacsBar(QWidget):
 
     def _arrange(self, columns: int) -> None:
         grid = self.quick.layout()
-        if grid.itemAtPosition(0, columns - 1) and not grid.itemAtPosition(0, columns):
+        if columns == self._columns:
             return
+        self._columns = columns
         for b, _ in self.icons:
             grid.removeWidget(b)
         for i, (b, _) in enumerate(self.icons):

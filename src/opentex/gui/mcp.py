@@ -22,6 +22,7 @@ from opentex.core.project import CONTEXT_SUFFIXES, LATEX, SOURCE_SUFFIXES, is_te
 from opentex.core.provenance import Author
 
 from .collab import inside, normal, shareable
+from .post import tell
 
 MUCH = 100_000  # characters in one answer
 HITS = 100
@@ -90,19 +91,13 @@ class McpHost(QObject):
             server.stop()
 
     def _tell(self) -> None:
-        try:
-            self.changed.emit()
-        except RuntimeError:  # the window is gone
-            pass
+        tell(self, "changed")
 
     # ── from the server's threads into the window's ──
 
     def _in_window(self, do, wait: float = 30):
         job = _Job(do)
-        try:
-            self._asked.emit(job)
-        except RuntimeError:
-            raise ToolError("OpenTeX is closing.") from None
+        tell(self, "_asked", job)
         if not job.over.wait(wait):
             raise ToolError("OpenTeX is busy, perhaps with a question to its user. Try again later.")
         if job.error:

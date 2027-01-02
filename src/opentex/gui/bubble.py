@@ -171,6 +171,8 @@ class Tips(QObject):
         app.installEventFilter(self)
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
+        if not isinstance(ev, QEvent):  # the old PySide may take it for what was at the same address before
+            return False
         kind = ev.type()
         if kind == QEvent.ToolTip and isinstance(obj, QWidget):
             text, where = self._ask(obj, ev.pos())

@@ -12,6 +12,8 @@ from opentex.core import tinytex
 from opentex.core.compiler import resolve_backend
 from opentex.core.i18n import tr
 
+from .post import tell
+
 
 def has_tex() -> bool:
     return resolve_backend("auto", "pdflatex") is not None
@@ -119,15 +121,12 @@ class TexNotice(QFrame):
     def _work(self) -> None:
         why = ""
         try:
-            tinytex.install(self._said.emit, self._stop.is_set)
+            tinytex.install(lambda what, how_far: tell(self, "_said", what, how_far), self._stop.is_set)
         except tinytex.TinyTexError as e:
             why = str(e)
         except Exception as e:  # noqa: BLE001
             why = tr("TeX could not be set up: {error}", error=e)
-        try:
-            self._done.emit(why)
-        except RuntimeError:  # the window is gone
-            pass
+        tell(self, "_done", why)
 
     def _say(self, what: str, how_far: float) -> None:
         if not self.working or self._stop.is_set():

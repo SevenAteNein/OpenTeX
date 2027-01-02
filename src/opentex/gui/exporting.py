@@ -16,6 +16,7 @@ from opentex.core.translate import TranslateError
 from opentex.core.zipio import ARCHIVES, export_archive
 
 from .popover import Popover
+from .post import tell
 from .theme import Colors, display_family
 from .undo import PointedList
 from .widgets import FadeLine
@@ -169,10 +170,7 @@ class Exporter(QObject):
             result = e
         except Exception as e:  # noqa: BLE001
             result = TranslateError(str(e) or type(e).__name__)
-        try:
-            self._done.emit(result, dest.name)
-        except RuntimeError:  # the window was closed meanwhile
-            pass
+        tell(self, "_done", result, dest.name)
 
     def _finished(self, result: Exported | TranslateError, name: str) -> None:
         self.busy = False

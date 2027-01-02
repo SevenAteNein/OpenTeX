@@ -14,6 +14,7 @@ from opentex.core import report
 from opentex.core.i18n import language, tr
 
 from .dialogs import TextCheck
+from .post import tell
 
 
 class ReportDialog(QDialog):
@@ -82,10 +83,7 @@ class ReportDialog(QDialog):
         self.title.setFocus()
 
     def _look(self) -> None:
-        try:
-            self._tools.emit(report.tools())
-        except RuntimeError:  # the window is gone
-            pass
+        tell(self, "_tools", report.tools())
 
     def _has_tools(self, found: dict) -> None:
         self.found = found

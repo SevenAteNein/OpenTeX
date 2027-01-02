@@ -8,6 +8,8 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 
+from .post import tell
+
 USUAL = sys.getswitchinterval()
 TURN = 0.0005  # seconds after which the work lets the window have its turn; otherwise, Python takes ten times as long
 BIG = 300_000  # characters: what is shorter is read at once, as nobody notices
@@ -46,10 +48,7 @@ class Aside(QObject):
             said = (True, work())
         except Exception:  # noqa: BLE001 - a text that cannot be read has no outline
             said = (False, None)
-        try:
-            self._ready.emit(kind, (then, *said))
-        except RuntimeError:  # the window was closed meanwhile
-            pass
+        tell(self, "_ready", kind, (then, *said))
 
     def _take(self, kind, said) -> None:
         self._running.discard(kind)

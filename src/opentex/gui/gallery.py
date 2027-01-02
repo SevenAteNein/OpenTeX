@@ -46,6 +46,7 @@ from .about_tools import host
 from .dashboard import CARD, KINDS, _Grid, _scroll, pdf_thumbnail, template_pixmap
 from .importbox import ImportBox
 from .motion import SmoothTabBar
+from .post import tell
 from .theme import Colors
 from .widgets import Check, Dropdown, FadeLine, LogoLabel, Menu, TiltCard, icon
 
@@ -107,8 +108,8 @@ class Previews(QObject):
                 if result.pdf:
                     kept = t.folder / ".preview.pdf"
                     kept.write_bytes(Path(result.pdf).read_bytes())
-                    self._done.emit(t, kept)
-        except (OSError, RuntimeError, ValueError):  # the template was removed, or the program is ending
+                    tell(self, "_done", t, kept)
+        except (OSError, RuntimeError, ValueError):  # the template was removed
             pass
 
     def _draw(self, t: tpl.Template, pdf: Path) -> None:

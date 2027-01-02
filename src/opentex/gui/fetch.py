@@ -10,6 +10,8 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from opentex.core import cloud
 
+from .post import tell
+
 AT_ONCE = 4
 LOOK, TRY = 5000, 12  # look every five seconds whether a lost file has come by itself, and ask for it every twelfth time
 
@@ -69,10 +71,7 @@ class Fetcher(QObject):
             error = 0
         except OSError as e:
             error = e.errno or -1
-        try:
-            self._ended.emit(rel, error)
-        except RuntimeError:  # the project was closed meanwhile
-            pass
+        tell(self, "_ended", rel, error)
 
     def _end(self, rel: str, error: int) -> None:
         self._running.discard(rel)
